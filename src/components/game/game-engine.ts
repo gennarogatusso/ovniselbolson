@@ -975,7 +975,7 @@ export function update(s: S, dt: number): "win" | "lose" | "continue" | null {
             const count=u.attack==='burst'?(u.phase===3?5:3):1,spread=u.phase===3?.22:.17,speed=390+(u.phase-1)*62;
             for(let i=0;i<count;i++){
               const offset=(i-(count-1)/2)*spread,shotAngle=angle+offset;
-              s.lasers.push({x:sx,y:sy,vx:Math.cos(shotAngle)*speed,vy:Math.sin(shotAngle)*speed,life:4,kind:count>1?'ufoBurst':undefined});
+              s.lasers.push({x:sx,y:sy,vx:Math.cos(shotAngle)*speed,vy:Math.sin(shotAngle)*speed,life:4,...(count>1?{kind:'ufoBurst' as const}:{})});
             }
           }
           u.attack='idle';u.windupDuration=0;u.cd=shotInterval(u.hp)*(u.phase===1?1.3:u.phase===2?.90:.72);
