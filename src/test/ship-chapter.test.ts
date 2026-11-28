@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newIntroState, enterShip, update, interactChapter, crossCanStand, SHIP, AGENT_DAMAGE_FACTOR, SWORD_PRIMARY_IMPACT_TIME, SWORD_PRIMARY_SOUND_TIME, triggerSpecial, type S } from '../components/game/game-engine';
+import { newIntroState, enterShip, update, interactChapter, crossCanStand, SHIP, AGENT_DAMAGE_FACTOR, SWORD_PRIMARY_DURATION, SWORD_PRIMARY_IMPACT_TIME, SWORD_PRIMARY_SOUND_TIME, triggerSpecial, type S } from '../components/game/game-engine';
 function tick(s:S,seconds:number){for(let t=0;t<seconds;t+=.02)update(s,.02);}
 function makeAgent(id:number,x:number,kind:S['ship']['agents'][number]['kind']):S['ship']['agents'][number]{
  return {id,x,y:SHIP.floor,hp:160,maxHp:160,kind,cd:100,walk:0,hurt:0,deadTime:0,firePose:0,face:-1,state:'guard',blockFlash:0,shieldBlocks:0,shieldBreak:0,shieldDisabled:false,knockbackX:0,stagger:0};
