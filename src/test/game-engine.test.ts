@@ -85,7 +85,7 @@ describe('OVNI difficulty and narrative', () => {
     const s=newState();enterShip(s);s.ship.stage='contemplate';s.ship.time=5.9;
     update(s,.2);expect(s.ship.stage).toBe('crossSunset');
     s.ship.time=6.9;update(s,.2);expect(s.ship.stage).toBe('crossWalkIntro');
-    for(let i=0;i<100&&s.ship.stage==='crossWalkIntro';i++)update(s,.05);
+    for(let i=0;i<100&&String(s.ship.stage)==='crossWalkIntro';i++)update(s,.05);
     expect(s.ship.stage).toBe('crossWalk');expect(shipAction(s)).toBe('Irse de La Cruz');
     interactShip(s);expect(s.ship.stage).toBe('militaryIntro');expect(s.ship.soldiers).toHaveLength(4);
     expect(s.ship.soldiers.filter(e=>e.role==='bazooka')).toHaveLength(2);
@@ -115,7 +115,7 @@ describe('OVNI difficulty and narrative', () => {
     s.keys.r=true;update(s,1);s.keys.r=false;
     expect(shipAction(s)).toBe('SEGUIR EL CAMINO');
     interactShip(s);expect(s.ship.stage).toBe('trailWalk');
-    s.keys.j=true;for(let i=0;i<100&&s.ship.stage==='trailWalk';i++)update(s,.1);
+    s.keys.j=true;for(let i=0;i<100&&String(s.ship.stage)==='trailWalk';i++)update(s,.1);
     expect(s.ship.stage).toBe('swordIntro');expect(s.ship.trailProgress).toBe(1);expect(update(s,.016)).toBe(null);
   });
   it('restarts the military encounter at full health if the player is defeated',()=>{
@@ -158,11 +158,11 @@ describe('OVNI difficulty and narrative', () => {
     expect(s.ship.x).toBeGreaterThanOrEqual(650);expect(shipAction(s)).toBe('SEGUIR EL CAMINO');
     interactShip(s);expect(s.ship.stage).toBe('trailWalk');
     s.keys.r=true;update(s,1);s.keys.r=false;expect(s.ship.trailProgress).toBe(0);
-    s.keys.j=true;for(let i=0;i<100&&s.ship.stage==='trailWalk';i++)update(s,.1);
+    s.keys.j=true;for(let i=0;i<100&&String(s.ship.stage)==='trailWalk';i++)update(s,.1);
     expect(s.ship.trailProgress).toBe(1);expect(s.ship.stage).toBe('swordIntro');expect(update(s,.016)).toBe(null);
     expect(s.ship.stage).toBe('swordIntro');expect(s.ship.x).toBe(145);expect(shipAction(s)).toBe(null);
     update(s,1);expect(s.ship.x).toBe(145);
-    s.keys.r=true;for(let i=0;i<60&&s.ship.stage==='swordIntro';i++)update(s,.1);s.keys.r=false;
+    s.keys.r=true;for(let i=0;i<60&&String(s.ship.stage)==='swordIntro';i++)update(s,.1);s.keys.r=false;
     expect(s.ship.stage).toBe('swordReady');expect(shipAction(s)).toBe('AGARRAR ESPADA ALIENÍGENA');
     interactShip(s);expect(s.ship.stage).toBe('swordPickup');
     update(s,2.5);expect(s.ship.stage).toBe('swordEquipped');expect(shipAction(s)).toBe(null);
@@ -196,7 +196,7 @@ describe('OVNI difficulty and narrative', () => {
      const s=newState();s.phase='spaceship';s.ship.stage='swordEquipped';s.ship.x=590;s.ship.y=452;
      s.keys.r=true;update(s,.5);
      expect(s.ship.stage).toBe('swordEquipped');expect(s.ship.x).toBeGreaterThan(590);expect(s.ship.walk).toBeGreaterThan(0);
-     for(let i=0;i<30&&s.ship.stage==='swordEquipped';i++)update(s,.1);
+     for(let i=0;i<30&&String(s.ship.stage)==='swordEquipped';i++)update(s,.1);
      expect(s.ship.stage).toBe('baseFade');expect(s.ship.x).toBe(875);expect(s.ship.baseProgress).toBe(0);
      s.keys.r=false;update(s,1.61);expect(s.ship.stage).toBe('baseApproach');
      update(s,7.6);expect(s.ship.stage).toBe('baseEnd');expect(s.ship.baseProgress).toBe(1);
@@ -205,7 +205,7 @@ describe('OVNI difficulty and narrative', () => {
     const s=newState();enterShip(s);s.ship.stage='trailWalk';s.ship.trailProgress=.99;s.keys.j=true;
     update(s,.2);expect(s.ship.stage).toBe('swordIntro');expect(s.ship.baseProgress).toBe(0);
     s.keys.j=false;expect(s.ship.stage).toBe('swordIntro');expect(s.ship.x).toBe(145);
-    s.keys.r=true;for(let i=0;i<60&&s.ship.stage==='swordIntro';i++)update(s,.1);s.keys.r=false;
+    s.keys.r=true;for(let i=0;i<60&&String(s.ship.stage)==='swordIntro';i++)update(s,.1);s.keys.r=false;
     expect(s.ship.stage).toBe('swordReady');expect(shipAction(s)).toBe('AGARRAR ESPADA ALIENÍGENA');
     interactShip(s);expect(s.ship.stage).toBe('swordPickup');
     update(s,2.49);expect(s.ship.stage).toBe('swordPickup');
@@ -376,7 +376,7 @@ describe('OVNI difficulty and narrative', () => {
     expect(s.ship.shots[0]?.specialTarget).toBe('agent');
     expect(s.ship.specialCd).toBe(5);
     const hp=s.ship.hp;s.ship.specialCd=0;s.ship.shots=[];
-    s.keys.roll=true;update(s,.016);
+    s.keys['roll']=true;update(s,.016);
     expect(s.ship.roll).toBeGreaterThan(0);
     s.ship.bolts=[{x:s.ship.x+4,y:s.ship.y-46,vx:0,vy:0,life:1,kind:'rifle'}];
     update(s,.016);expect(s.ship.hp).toBe(hp);
@@ -402,7 +402,7 @@ describe('OVNI difficulty and narrative', () => {
     s.keys.r=true;update(s,.2);expect(s.ship.stage).toBe('agentFight');expect(s.ship.x).toBeGreaterThan(640);
     s.keys.r=false;s.ship.agents[0]!.hp=0;update(s,.016);expect(s.ship.stage).toBe('agentEnd');
     update(s,1.01);expect(s.ship.stage).toBe('swordEquipped');expect(s.ship.agentCombatActive).toBe(false);
-    s.keys.r=true;for(let i=0;i<20&&s.ship.stage==='swordEquipped';i++)update(s,.1);
+    s.keys.r=true;for(let i=0;i<20&&String(s.ship.stage)==='swordEquipped';i++)update(s,.1);
     expect(s.ship.stage).toBe('baseFade');
   });
 

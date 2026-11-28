@@ -250,14 +250,14 @@ function drawCombatWind(c:CanvasRenderingContext2D,s:S){
  for(let i=0;i<22;i++){
   const speed=26+(i%5)*11,phase=(s.t*speed+i*137)%(W+180),x=s.cam+phase-90;
   const y=188+(i*47%244)+Math.sin(s.t*1.5+i*2.1)*25,rotation=s.t*(1.8+(i%4)*.42)+i*1.7,size=3.2+(i%4)*.85;
-  c.save();c.translate(x,y);c.rotate(rotation);c.globalAlpha=.42+(i%3)*.09;c.fillStyle=leaves[i%leaves.length];c.beginPath();c.moveTo(-size*1.7,0);c.quadraticCurveTo(-size*.3,-size*1.25,size*1.8,-size*.15);c.quadraticCurveTo(size*.35,size*1.2,-size*1.7,0);c.fill();c.strokeStyle='rgba(255,226,177,.62)';c.lineWidth=.65;c.beginPath();c.moveTo(-size*1.25,0);c.lineTo(size*1.35,-size*.08);c.stroke();c.restore();
+  c.save();c.translate(x,y);c.rotate(rotation);c.globalAlpha=.42+(i%3)*.09;c.fillStyle=leaves[i%leaves.length]!;c.beginPath();c.moveTo(-size*1.7,0);c.quadraticCurveTo(-size*.3,-size*1.25,size*1.8,-size*.15);c.quadraticCurveTo(size*.35,size*1.2,-size*1.7,0);c.fill();c.strokeStyle='rgba(255,226,177,.62)';c.lineWidth=.65;c.beginPath();c.moveTo(-size*1.25,0);c.lineTo(size*1.35,-size*.08);c.stroke();c.restore();
  }
  if(s.phase==='beam'||s.phase==='rise'){
   // Las hojas cálidas ascienden en espiral hacia el haz durante la abducción.
   for(let i=0;i<14;i++){
    const q=(s.t*.46+i/14)%1,centerX=s.cat.x+(s.u.x-s.cat.x)*q,centerY=s.cat.y-(s.cat.y-(s.u.y+26))*q;
    const angle=s.t*2.6+i*Math.PI*2/14,radius=12+(1-q)*76,x=centerX+Math.cos(angle)*radius,y=centerY+Math.sin(angle)*radius*.34,size=3.5+(i%3);
-   c.save();c.translate(x,y);c.rotate(angle*.8);c.globalAlpha=.48+(1-q)*.32;c.fillStyle=['#e9a14f','#d87945','#edc06e'][i%3];c.beginPath();c.moveTo(-size*1.4,0);c.quadraticCurveTo(-size*.2,-size,size*1.5,-size*.1);c.quadraticCurveTo(size*.2,size,-size*1.4,0);c.fill();c.restore();
+   c.save();c.translate(x,y);c.rotate(angle*.8);c.globalAlpha=.48+(1-q)*.32;c.fillStyle=['#e9a14f','#d87945','#edc06e'][i%3]!;c.beginPath();c.moveTo(-size*1.4,0);c.quadraticCurveTo(-size*.2,-size,size*1.5,-size*.1);c.quadraticCurveTo(size*.2,size,-size*1.4,0);c.fill();c.restore();
   }
  }
  c.restore();
@@ -1314,7 +1314,7 @@ function drawCatUltimateBeam(c:CanvasRenderingContext2D,s:S){
  aura.addColorStop(0,'rgba(255,255,255,.95)');aura.addColorStop(.16,'rgba(231,170,255,.8)');aura.addColorStop(.48,'rgba(172,52,255,.36)');aura.addColorStop(1,'rgba(125,35,255,0)');
  c.fillStyle=aura;c.fillRect(catX-100,catY-100,200,200);
  for(let i=0;i<a.soldiers.length;i++){
-  const soldier=a.soldiers[i],sx=catX,sy=catY+12,tx=soldier.x,ty=soldier.y-58;
+  const soldier=a.soldiers[i];if(!soldier)continue;const sx=catX,sy=catY+12,tx=soldier.x,ty=soldier.y-58;
   const bend=Math.sin(s.t*19+i*2.1)*24,midX=(sx+tx)/2+bend,midY=(sy+ty)/2-55-Math.cos(s.t*15+i)*12;
   const drawPath=()=>{c.beginPath();c.moveTo(sx,sy);c.quadraticCurveTo(midX,midY,tx,ty);};
   const gradient=c.createLinearGradient(sx,sy,tx,ty);
@@ -1785,8 +1785,7 @@ function shipScene(c:CanvasRenderingContext2D,s:S,im:GameImages,p:Palette){
    const frame=art.catThrow[frameIndex];
    if(frame)stillTrimmed(c,frame,0,0,h+14);
   }
-  else if(a.specialAnim>0&&a.stage==='soldierFight')specialPose(c,im.specialFrames,SPECIAL_ATTACK_ANIM_DURATION-a.specialAnim,0,0,h);
-  else if(a.roll>0)pose(c,art.roll,Math.min(5,Math.floor((1-a.roll/SHIP.rollTime)*6)),6,0,0,h);
+    else if(a.roll>0)pose(c,art.roll,Math.min(5,Math.floor((1-a.roll/SHIP.rollTime)*6)),6,0,0,h);
   else if(a.push!=='none')pose(c,art.push,a.push==='lean'?0:a.push==='flight'?1:2,3,0,0,h);
   else if(walkingStage)pose(c,im.chapter.walk,Math.floor(a.walk)%4,4,0,0,h);
   else if(a.stage==='pickup'||a.armed)pose(c,art.pickup,a.stage==='pickup'?Math.min(3,Math.floor(a.time/2.4*4)):3,4,0,0,h);
