@@ -1207,6 +1207,37 @@ function buildCampingSkyDome() {
   return sky;
 }
 
+
+function buildCampingSunsetClouds() {
+  const clouds = new MeshBuilder();
+  const cloudGroups = [
+    [-59, 31, -278, 22, 4, 4.8], [-43, 34, -279, 18, 4.4, 4.8],
+    [-26, 32, -280, 18, 3.4, 4.2], [-5, 34, -282, 23, 4.2, 5],
+    [20, 36, -282, 19, 4.3, 5], [41, 33, -280, 20, 3.4, 4.6],
+    [61, 29, -278, 18, 3, 4.4],
+  ];
+  for (let i = 0; i < cloudGroups.length; i++) {
+    const [x, y, z, w, h, d] = cloudGroups[i]!;
+    clouds.ellipsoid(x, y - 0.28, z, w * 0.49, h * 0.38, d * 0.44, hex("#514957"), 12, 7);
+    clouds.ellipsoid(x - w * 0.23, y + h * 0.12, z + 1.25, w * 0.31, h * 0.62, d * 0.54, hex("#97615f"), 12, 7);
+    clouds.ellipsoid(x - 0.02, y + h * 0.22, z + 1.5, w * 0.34, h * 0.68, d * 0.58,
+      i % 2 ? hex("#cf8064") : hex("#c17660"), 12, 7);
+    clouds.ellipsoid(x + w * 0.25, y + h * 0.10, z + 1.25, w * 0.30, h * 0.52, d * 0.52,
+      i % 2 ? hex("#cf8064") : hex("#c17660"), 12, 7);
+    clouds.ellipsoid(x - w * 0.09, y + h * 0.46, z + 1.42, w * 0.23, h * 0.38, d * 0.35, hex("#e29a70"), 10, 6);
+    clouds.ellipsoid(x + w * 0.24, y + h * 0.35, z + 1.45, w * 0.19, h * 0.34, d * 0.31, hex("#edaa79"), 10, 6);
+  }
+  const wisps = [
+    [-76, 43, -332, 18, 1.25, 2.2], [-28, 47, -346, 23, 1.45, 2.5],
+    [29, 44, -338, 20, 1.2, 2.1], [76, 40, -326, 15, 1.05, 1.8],
+  ];
+  for (const [x, y, z, w, h, d] of wisps) {
+    clouds.ellipsoid(x, y, z, w * 0.5, h, d, hex("#655361"), 12, 6);
+    clouds.ellipsoid(x - w * 0.12, y + 0.35, z + 0.65, w * 0.31, h * 0.72, d * 0.72, hex("#a36b69"), 12, 6);
+  }
+  return clouds;
+}
+
 function buildCampingStarfield() {
   const mesh = new MeshBuilder();
   const random = randomSource(847213);
@@ -2430,12 +2461,16 @@ void main() {
     vec3 nightHorizon = vec3(0.022, 0.033, 0.073);
     vec3 nightSky = mix(nightZenith, nightHorizon, horizon);
     color = mix(vColor, nightSky, night);
-  } else if (uCampingSkyPass > 1.5) {
+  } else if (uCampingSkyPass > 1.5 && uCampingSkyPass < 2.5) {
     color = vColor;
+  } else if (uCampingSkyPass > 2.5) {
+    vec3 nightCloud = vColor * vec3(0.34, 0.42, 0.68);
+    color = mix(vColor, nightCloud, night);
   }
   vec3 highlights = max(color - vec3(0.52, 0.56, 0.62), vec3(0.0));
   color += highlights * 0.18;
   float fog = smoothstep(58.0, uFogFar, vDepth);
+  if (uCampingSkyPass > 0.5) fog = 0.0;
   color = mix(color, uFogColor, fog);
   float scan = 1.0 - 0.022 * (0.5 + 0.5 * sin(gl_FragCoord.y * 3.14159));
   float grain = (hash(floor(gl_FragCoord.xy * 0.72) + floor(uTime * 8.0)) - 0.5) * 0.022;
@@ -3002,6 +3037,7 @@ export function Route40LowPolyOpening() {
     let campingApproachMesh: Mesh | null = null;
     let campingSkyMesh: Mesh | null = null;
     let campingStarsMesh: Mesh | null = null;
+    let campingCloudsMesh: Mesh | null = null;
     let campingSunMesh: Mesh | null = null;
     let campingMoonMesh: Mesh | null = null;
     let campingTrunkWellMesh: Mesh | null = null;
@@ -3279,6 +3315,7 @@ export function Route40LowPolyOpening() {
             campingApproachMesh=createMesh(gl,buildCampingApproach(campingObstacles));
             campingSkyMesh=createMesh(gl,buildCampingSkyDome());
             campingStarsMesh=createMesh(gl,buildCampingStarfield());
+            campingCloudsMesh=createMesh(gl,buildCampingSunsetClouds());
             campingSunMesh=createMesh(gl,buildCampingSun());
             campingMoonMesh=createMesh(gl,buildCampingMoon());
             campingProgress=0;
@@ -3610,6 +3647,10 @@ export function Route40LowPolyOpening() {
         gl.depthMask(false);
         if (campingSkyMesh) {
           bindMesh(gl, program, campingSkyMesh, viewProjection, view, skyAnchor, 1, 0, 1);
+        }
+        const cloudOpacity = 1 - smooth(0.38, 0.94, campingNightProgress);
+        if (campingCloudsMesh && cloudOpacity > 0.002) {
+          bindMesh(gl, program, campingCloudsMesh, viewProjection, view, skyAnchor, cloudOpacity, 0, 3);
         }
         const starOpacity = smooth(0.26, 0.92, campingNightProgress);
         if (campingStarsMesh && starOpacity > 0.002) {
@@ -3959,6 +4000,7 @@ export function Route40LowPolyOpening() {
       if (campingApproachMesh) gl.deleteBuffer(campingApproachMesh.buffer);
       if (campingSkyMesh) gl.deleteBuffer(campingSkyMesh.buffer);
       if (campingStarsMesh) gl.deleteBuffer(campingStarsMesh.buffer);
+      if (campingCloudsMesh) gl.deleteBuffer(campingCloudsMesh.buffer);
       if (campingSunMesh) gl.deleteBuffer(campingSunMesh.buffer);
       if (campingMoonMesh) gl.deleteBuffer(campingMoonMesh.buffer);
       if (campingTrunkWellMesh) gl.deleteBuffer(campingTrunkWellMesh.buffer);
