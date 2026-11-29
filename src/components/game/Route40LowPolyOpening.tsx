@@ -2117,17 +2117,18 @@ function buildCampingFireSmoke() {
 }
 function buildCampingToolboxOpen() {
   const box = new MeshBuilder(), steel = hex("#64727b"), bright = hex("#9aa6ad");
-  box.box([0,0.035,0],[0.66,0.07,0.54],hex("#202a30"));
-  box.box([-0.30,0.135,0],[0.055,0.17,0.54],steel);
-  box.box([0.30,0.135,0],[0.055,0.17,0.54],bright);
-  box.box([0,0.135,-0.245],[0.55,0.17,0.05],steel);
-  box.box([0,0.135,0.245],[0.55,0.17,0.05],bright);
-  box.box([0,0.075,0],[0.54,0.018,0.43],hex("#111a20"));
-  box.box([0,0.405,-0.405],[0.66,0.045,0.27],steel,hex("#84929a"));
-  box.box([0,0.432,-0.405],[0.55,0.012,0.18],hex("#344149"));
-  box.beam([-0.24,0.22,-0.245],[-0.24,0.39,-0.29],0.035,bright);
-  box.beam([0.24,0.22,-0.245],[0.24,0.39,-0.29],0.035,bright);
-  box.box([0,0.22,0.273],[0.13,0.045,0.025],hex("#b8a16f"));
+  // Mantiene prácticamente la misma huella que la caja cerrada original.
+  box.box([0,0.035,0],[0.56,0.07,0.49],hex("#202a30"));
+  box.box([-0.255,0.13,0],[0.05,0.10,0.49],steel);
+  box.box([0.255,0.13,0],[0.05,0.10,0.49],bright);
+  box.box([0,0.13,-0.22],[0.56,0.10,0.05],steel);
+  box.box([0,0.13,0.22],[0.56,0.10,0.05],bright);
+  box.box([0,0.075,0],[0.51,0.018,0.42],hex("#111a20"));
+  box.box([0,0.405,-0.35],[0.56,0.045,0.19],steel,hex("#84929a"));
+  box.box([0,0.432,-0.35],[0.49,0.012,0.13],hex("#344149"));
+  box.beam([-0.22,0.18,-0.22],[-0.22,0.39,-0.24],0.035,bright);
+  box.beam([0.22,0.18,-0.22],[0.22,0.39,-0.24],0.035,bright);
+  box.box([0,0.19,0.248],[0.13,0.045,0.025],hex("#b8a16f"));
   return box;
 }
 function buildCampingFlashlight() {
@@ -3274,8 +3275,8 @@ export function Route40LowPolyOpening() {
       return Math.hypot(campingPlayerX - trunk.x, campingPlayerZ - trunk.z) <= 3.55;
     };
     const campingWoodLocalPoint = () => ({ x: 36.4, z: campingRiverCenter(32) + 22.8 });
-    const campingFlashlightLocalPoint = () => ({ x: campingToolboxX - 0.18, z: campingToolboxZ });
-    const campingMetalCaseLocalPoint = () => ({ x: campingToolboxX + 0.18, z: campingToolboxZ + 0.015 });
+    const campingFlashlightLocalPoint = () => ({ x: campingToolboxX - 0.12, z: campingToolboxZ });
+    const campingMetalCaseLocalPoint = () => ({ x: campingToolboxX + 0.13, z: campingToolboxZ + 0.015 });
     const isPlayerNearTent = () => Math.hypot(campingPlayerX - campingTentX, campingPlayerZ - campingTentZ) <= 4.7;
     const isPlayerNearPlacedToolbox = () => Math.hypot(campingPlayerX - campingToolboxX, campingPlayerZ - campingToolboxZ) <= 3.35;
     const isPlayerNearWood = () => {
@@ -4443,7 +4444,8 @@ export function Route40LowPolyOpening() {
           bindMesh(gl,program,campingToolboxOpenMesh,viewProjection,view,openBoxModel);
           if(!campingFlashlightTaken&&campingFlashlightMesh){
             const p=campingFlashlightLocalPoint();
-            bindMesh(gl,program,campingFlashlightMesh,viewProjection,view,translation(campingOriginX+p.x,campingGroundY+toolboxGround,campingOriginZ+p.z));
+            const flashlightModel=multiply(translation(campingOriginX+p.x,campingGroundY+toolboxGround,campingOriginZ+p.z),rotationY(Math.PI/2));
+            bindMesh(gl,program,campingFlashlightMesh,viewProjection,view,flashlightModel);
           }
           if(!campingMetalCaseTaken&&campingMetalCaseMesh){
             const p=campingMetalCaseLocalPoint();
