@@ -2395,6 +2395,7 @@ export function Route40LowPolyOpening() {
   const gameHudRef = useRef<HTMLDivElement | null>(null);
   const progressRef = useRef<HTMLDivElement | null>(null);
   const speedFxRef = useRef<HTMLDivElement | null>(null);
+  const nitroEdgeFxRef = useRef<HTMLDivElement | null>(null);
   const nitroButtonRef = useRef<HTMLButtonElement | null>(null);
   const nitroMobileStatusRef = useRef<HTMLSpanElement | null>(null);
   const nitroDesktopStatusRef = useRef<HTMLSpanElement | null>(null);
@@ -3414,7 +3415,10 @@ export function Route40LowPolyOpening() {
         const speedIntensity=movingStage
           ? clamp((driveSpeed-3)/5.8,0,.68)*(keys.has("w")&&!keys.has("s")?1:.78)
           : 0;
-        speedFxRef.current.style.opacity=String(Math.max(speedIntensity, nitroVisualPulse * 0.62));
+        speedFxRef.current.style.opacity=String(speedIntensity);
+      }
+      if(nitroEdgeFxRef.current){
+        nitroEdgeFxRef.current.style.opacity=String(nitroVisualPulse*0.78);
       }
 
       frame = window.requestAnimationFrame(animate);
@@ -3516,6 +3520,16 @@ export function Route40LowPolyOpening() {
           }}
         />
       </div>
+      <div
+        ref={nitroEdgeFxRef}
+        className="pointer-events-none absolute inset-0 z-[21]"
+        style={{
+          opacity:0,
+          transition:"opacity 100ms linear",
+          background:"radial-gradient(ellipse at center, transparent 42%, rgba(255,220,182,.07) 58%, rgba(255,205,158,.18) 78%, rgba(8,16,26,.38) 100%)",
+          boxShadow:"inset 0 0 76px rgba(255,194,134,.2)",
+        }}
+      />
       <div
         ref={titleRef}
         className="pointer-events-none absolute inset-x-4 top-[11%] z-10 text-center"
