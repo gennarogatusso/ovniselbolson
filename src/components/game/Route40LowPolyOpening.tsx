@@ -1706,6 +1706,24 @@ function campingTentLocationIsValid(x: number, z: number, obstacles: CampingObst
   return campingToolboxSpotNearTent(x, z, obstacles) !== null;
 }
 
+function buildCampingRiverGlints() {
+  const glints = new MeshBuilder();
+  for(let i=0;i<54;i++){
+    const x=-230+i*8.65;
+    const center=campingRiverCenter(x);
+    const z=center+Math.sin(i*1.79)*4.1;
+    const length=0.72+(i%4)*0.42;
+    const width=0.035+(i%3)*0.012;
+    const y=-0.575;
+    const a:V3=[x,y,z];
+    const b:V3=[x+length,y,z+0.035];
+    const c:V3=[x+length,y,z+0.035+width];
+    const d:V3=[x,y,z+width];
+    glints.quad(a,d,c,b,i%4===0?hex("#a5d8d1"):hex("#4c939b"));
+  }
+  return glints;
+}
+
 function addCampingPine(mesh: MeshBuilder, x: number, z: number, baseY: number, height: number, seed: number) {
   const bark = seed % 2 < 1 ? hex("#49382d") : hex("#594438");
   mesh.box([x, baseY + height * 0.12, z], [height * 0.065, height * 0.25, height * 0.065], bark);
@@ -2271,7 +2289,7 @@ function buildCampingHerbPinch() {
 function buildCampingBong() {
   const bong = new MeshBuilder();
   const glass = hex("#8fc4c2"), glassDark = hex("#5e989d"), water = hex("#74c4d0"), waterLight = hex("#b2e7df");
-  const bowl = hex("#507d7c"), inner = hex("#263d3e");
+  const inner = hex("#263d3e");
   bong.ellipsoid(0,-0.12,0,0.15,0.145,0.125,glass,16,10);
   bong.beam([0,-0.11,0],[0,0.292,0],0.071,glass);
   bong.beam([0.015,-0.04,0.012],[-0.065,-0.205,0.012],0.024,glassDark);
@@ -3827,6 +3845,7 @@ export function Route40LowPolyOpening() {
     let windshieldCracksMesh: Mesh | null = null;
     let windLeafMeshes: Mesh[] = [];
     let campingApproachMesh: Mesh | null = null;
+    let campingRiverGlintsMesh: Mesh | null = null;
     let campingSkyMesh: Mesh | null = null;
     let campingStarsMesh: Mesh | null = null;
     let campingCloudsMesh: Mesh | null = null;
@@ -4156,6 +4175,7 @@ export function Route40LowPolyOpening() {
           try{
             campingObstacles.length=0;
             campingApproachMesh=createMesh(gl,buildCampingApproach(campingObstacles));
+            campingRiverGlintsMesh=createMesh(gl,buildCampingRiverGlints());
             campingSkyMesh=createMesh(gl,buildCampingSkyDome());
             campingStarsMesh=createMesh(gl,buildCampingStarfield());
             campingCloudsMesh=createMesh(gl,buildCampingSunsetClouds());
@@ -4539,6 +4559,17 @@ export function Route40LowPolyOpening() {
           gl.disable(gl.BLEND);
           gl.depthMask(true);
           bindMesh(gl,program,campingApproachMesh,viewProjection,view,campingModel);
+        }
+        if(campingRiverGlintsMesh){
+          const riverDriftX=Math.sin(now*0.00042)*0.62;
+          const riverDriftZ=Math.cos(now*0.00068)*0.11;
+          const shimmerModel=translation(campingOriginX+riverDriftX,campingGroundY,campingOriginZ+riverDriftZ);
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+          gl.depthMask(false);
+          bindMesh(gl,program,campingRiverGlintsMesh,viewProjection,view,shimmerModel,0.24+Math.sin(now*0.003)*0.035);
+          gl.depthMask(true);
+          gl.disable(gl.BLEND);
         }
       }else{
       bindMesh(gl, program, worldMesh, viewProjection, view, identity);
@@ -4946,13 +4977,13 @@ export function Route40LowPolyOpening() {
           const lighterModel=multiply(cameraProp(0.39,-0.34,0.73),scaling(1.12,1.12,1.12));
           bindMesh(gl,program,campingRestLighterMesh,viewProjection,view,lighterModel,seatedFade);
         }
-        const exhaleAge=smokeAge-(1420+campingSmokeVariation*8);
-        if(exhaleAge>0&&exhaleAge<1040&&campingFireSmokeMesh){
+        const exhaleAge=smokeAge-(1640+campingSmokeVariation*8);
+        if(exhaleAge>0&&exhaleAge<880&&campingFireSmokeMesh){
           const variation=campingSmokeVariation;
           const puffCount=3+(variation%2);
           for(let i=0;i<puffCount;i++){
-            const start=i*(88+variation*5);
-            const life=clamp((exhaleAge-start)/(660+variation*20),0,1);
+            const start=i*(70+variation*4);
+            const life=clamp((exhaleAge-start)/(540+variation*12),0,1);
             if(life<=0||life>=1)continue;
             const drift=exhaleAge*0.0022+i*1.37+variation*0.63;
             const x=0.018+Math.sin(drift)*0.036+life*(0.04+variation*0.007);
@@ -5128,6 +5159,7 @@ export function Route40LowPolyOpening() {
       window.cancelAnimationFrame(frame);
       if (worldMesh) gl.deleteBuffer(worldMesh.buffer);
       if (campingApproachMesh) gl.deleteBuffer(campingApproachMesh.buffer);
+      if (campingRiverGlintsMesh) gl.deleteBuffer(campingRiverGlintsMesh.buffer);
       if (campingSkyMesh) gl.deleteBuffer(campingSkyMesh.buffer);
       if (campingStarsMesh) gl.deleteBuffer(campingStarsMesh.buffer);
       if (campingCloudsMesh) gl.deleteBuffer(campingCloudsMesh.buffer);
