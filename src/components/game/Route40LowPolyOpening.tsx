@@ -2321,40 +2321,152 @@ function buildCampingPinchHand() {
 
 function buildCampingCaseContents() {
   const contents = new MeshBuilder();
-  const greens = [hex("#405d32"), hex("#54753b"), hex("#668544"), hex("#344d2d"), hex("#78934d"), hex("#8a9c56")];
+  const stem = hex("#766b3d");
+  const stemLight = hex("#a09155");
+  const leafDark = hex("#294d30");
+  const leafMid = hex("#426b38");
+  const leafLight = hex("#668b45");
+  const budCore = [hex("#496c36"), hex("#587b3c"), hex("#3e6031"), hex("#688848")];
+  const pistil = hex("#d1aa6d");
+
   const buds = [
-    {x:-0.065,y:-0.025,z:0.000,rx:0.052,ry:0.050,rz:0.038},
-    {x:0.000,y:-0.045,z:0.006,rx:0.058,ry:0.052,rz:0.043},
-    {x:0.067,y:-0.025,z:0.002,rx:0.051,ry:0.048,rz:0.038},
-    {x:-0.040,y:0.040,z:-0.004,rx:0.050,ry:0.050,rz:0.039},
-    {x:0.034,y:0.043,z:0.004,rx:0.053,ry:0.050,rz:0.041},
-    {x:0.005,y:0.005,z:0.024,rx:0.044,ry:0.044,rz:0.032},
+    { x: -0.041, y: -0.010, z: -0.034, baseX: -0.004, baseZ: -0.006, size: 0.92 },
+    { x: 0.040, y: -0.008, z: -0.030, baseX: 0.004, baseZ: -0.004, size: 0.88 },
+    { x: -0.036, y: -0.009, z: 0.035, baseX: -0.002, baseZ: 0.006, size: 0.90 },
+    { x: 0.038, y: -0.008, z: 0.034, baseX: 0.003, baseZ: 0.006, size: 0.86 },
   ];
+
+  const addLeaf = (x: number, y: number, z: number, dx: number, dz: number, tone: V3) => {
+    const length = Math.hypot(dx, dz) || 1;
+    const tipX = x + dx;
+    const tipZ = z + dz;
+    contents.beam([x, y, z], [tipX, y + 0.004, tipZ], 0.0045, leafDark);
+    contents.ellipsoid(
+      x + dx * 0.52,
+      y + 0.004,
+      z + dz * 0.52,
+      Math.max(0.006, Math.abs(dx) * 0.63),
+      0.0055,
+      Math.max(0.006, Math.abs(dz) * 0.72),
+      tone,
+      8,
+      4,
+    );
+    contents.beam(
+      [x + dx * 0.12, y + 0.008, z + dz * 0.12],
+      [x + dx * 0.86, y + 0.009, z + dz * 0.86],
+      0.0018,
+      leafLight,
+    );
+    void length;
+  };
+
   buds.forEach((bud, index) => {
-    contents.ellipsoid(bud.x,bud.y,bud.z,bud.rx,bud.ry,bud.rz,greens[index % greens.length],11,7);
-    for(let lobe=0;lobe<6;lobe++){
-      const angle=lobe*2.399+index*0.61;
-      const x=bud.x+Math.cos(angle)*bud.rx*0.58;
-      const y=bud.y+Math.sin(angle)*bud.ry*0.52;
-      const z=bud.z+((lobe%2)?1:-1)*bud.rz*0.31;
-      const tone=greens[(index+lobe+2)%greens.length]!;
-      contents.ellipsoid(x,y,z,bud.rx*0.34,bud.ry*0.33,bud.rz*0.42,tone,7,5);
+    const branchStart: V3 = [bud.baseX, -0.040, bud.baseZ];
+    const branchMiddle: V3 = [
+      bud.baseX + (bud.x - bud.baseX) * 0.58,
+      -0.021,
+      bud.baseZ + (bud.z - bud.baseZ) * 0.58,
+    ];
+    const branchEnd: V3 = [bud.x - (bud.x - bud.baseX) * 0.17, -0.012, bud.z - (bud.z - bud.baseZ) * 0.17];
+
+    // Ramita fina visible debajo de cada flor, con dos nudos laterales.
+    contents.beam(branchStart, branchMiddle, 0.008, stem);
+    contents.beam(branchMiddle, branchEnd, 0.006, stemLight);
+    const leafSide = index % 2 === 0 ? 1 : -1;
+    addLeaf(
+      branchStart[0] + (branchMiddle[0] - branchStart[0]) * 0.34,
+      -0.028,
+      branchStart[2] + (branchMiddle[2] - branchStart[2]) * 0.34,
+      leafSide * 0.017,
+      -leafSide * 0.012,
+      leafMid,
+    );
+    addLeaf(
+      branchMiddle[0],
+      -0.020,
+      branchMiddle[2],
+      -leafSide * 0.012,
+      leafSide * 0.014,
+      leafDark,
+    );
+
+    // Núcleo compacto y pequeñas brácteas superpuestas para evitar el aspecto de una esfera lisa.
+    const radius = bud.size;
+    contents.ellipsoid(bud.x, bud.y, bud.z, 0.018 * radius, 0.020 * radius, 0.016 * radius, budCore[index % budCore.length]!, 9, 6);
+    for (let lobe = 0; lobe < 7; lobe++) {
+      const angle = lobe * 2.399 + index * 0.47;
+      const ring = lobe % 2 === 0 ? 0.0105 : 0.0085;
+      const x = bud.x + Math.cos(angle) * ring * radius;
+      const y = bud.y + Math.sin(angle * 1.3) * 0.009 * radius;
+      const z = bud.z + Math.sin(angle) * ring * 0.82 * radius;
+      const tone = budCore[(index + lobe + 1) % budCore.length]!;
+      contents.ellipsoid(x, y, z, 0.010 * radius, 0.011 * radius, 0.009 * radius, tone, 7, 5);
     }
-    for(let detail=0;detail<3;detail++){
-      const x=bud.x+(detail-1)*bud.rx*0.42;
-      const y=bud.y+bud.ry*0.47;
-      contents.ellipsoid(x,y,bud.z+bud.rz*0.58,0.007,0.010,0.007,hex("#b9aa70"),6,4);
+    for (let tip = 0; tip < 4; tip++) {
+      const angle = tip * Math.PI * 0.5 + index * 0.36;
+      contents.ellipsoid(
+        bud.x + Math.cos(angle) * 0.010,
+        bud.y + 0.012 + (tip % 2) * 0.002,
+        bud.z + Math.sin(angle) * 0.009,
+        0.0028,
+        0.0065,
+        0.0028,
+        pistil,
+        6,
+        4,
+      );
     }
+    // Un pequeño brote claro en la unión de la rama y el cogollo.
+    contents.ellipsoid(branchEnd[0], branchEnd[1], branchEnd[2], 0.006, 0.006, 0.006, leafLight, 7, 4);
   });
   return contents;
 }
 
 function buildCampingHerbPinch() {
   const herb = new MeshBuilder();
-  herb.ellipsoid(-0.018,0,0,0.045,0.038,0.035,hex("#4b6c36"),9,6);
-  herb.ellipsoid(0.018,0.018,0.008,0.038,0.034,0.032,hex("#6d8e46"),8,5);
-  herb.ellipsoid(0.002,-0.024,0.012,0.031,0.027,0.027,hex("#3d5c31"),8,5);
-  herb.ellipsoid(-0.026,0.029,0.018,0.019,0.023,0.018,hex("#8a9b52"),7,5);
+  const stem = hex("#857648");
+  const green = hex("#54783a");
+  const greenLight = hex("#78984a");
+  const budCore = hex("#4d7037");
+  const pistil = hex("#d4b174");
+
+  // La pieza que se retira de la latita tiene una ramita reconocible y una flor compacta.
+  herb.beam([-0.050, -0.039, -0.006], [0.026, 0.012, 0.004], 0.009, stem);
+  herb.beam([-0.016, -0.016, -0.002], [-0.041, 0.008, 0.010], 0.0055, green);
+  herb.ellipsoid(-0.030, 0.004, 0.010, 0.017, 0.006, 0.009, greenLight, 8, 4);
+  herb.beam([0.004, -0.001, 0.002], [0.026, -0.019, -0.012], 0.0048, green);
+  herb.ellipsoid(0.017, -0.012, -0.006, 0.014, 0.005, 0.007, green, 8, 4);
+
+  herb.ellipsoid(0.040, 0.023, 0.005, 0.024, 0.027, 0.021, budCore, 9, 6);
+  for (let lobe = 0; lobe < 8; lobe++) {
+    const angle = lobe * 2.399;
+    herb.ellipsoid(
+      0.040 + Math.cos(angle) * 0.012,
+      0.023 + Math.sin(angle * 1.2) * 0.010,
+      0.005 + Math.sin(angle) * 0.011,
+      0.011,
+      0.012,
+      0.010,
+      lobe % 2 === 0 ? green : greenLight,
+      7,
+      5,
+    );
+  }
+  for (let tip = 0; tip < 4; tip++) {
+    const angle = tip * Math.PI * 0.5;
+    herb.ellipsoid(
+      0.040 + Math.cos(angle) * 0.014,
+      0.038 + (tip % 2) * 0.003,
+      0.005 + Math.sin(angle) * 0.013,
+      0.0028,
+      0.0065,
+      0.0028,
+      pistil,
+      6,
+      4,
+    );
+  }
   return herb;
 }
 
@@ -5999,8 +6111,8 @@ export function Route40LowPolyOpening() {
         }}
         aria-live="polite"
       >
-        <div className={`inline-flex max-w-[min(540px,calc(100vw-32px))] items-center justify-center gap-3 rounded-sm border px-5 py-2.5 text-center font-sans text-sm font-medium leading-snug tracking-[.025em] shadow-[0_8px_34px_rgba(0,0,0,.48)] backdrop-blur-md transition-colors duration-300 sm:px-7 sm:py-3 sm:text-base ${campingObjectiveCompleted ? "border-emerald-300/45 bg-[#071711]/88 text-emerald-50/80" : "border-amber-100/25 bg-[#08111b]/82 text-[#fff0dc]"}`}>
-          <span className={campingObjectiveCompleted ? "line-through decoration-emerald-300/75 decoration-2" : ""}>
+        <div className={`inline-flex max-w-[min(540px,calc(100vw-32px))] items-center justify-center gap-3 rounded-md border-2 px-5 py-3 text-center font-sans text-sm font-bold leading-snug tracking-[.025em] shadow-[0_8px_34px_rgba(0,0,0,.62)] backdrop-blur-md transition-colors duration-300 sm:px-7 sm:py-3.5 sm:text-base ${campingObjectiveCompleted ? "border-[#b6efb2] bg-[#ccefc5]/95 text-[#173a20]" : "border-[#f6d18e] bg-[#f0d8aa]/96 text-[#2b1d12]"}`}>
+          <span className={campingObjectiveCompleted ? "line-through decoration-[#6aab70] decoration-2" : ""}>
             {campingObjective === "assembleTent"
               ? "Objetivo: Armar la carpa"
               : campingObjective === "findToolbox"
