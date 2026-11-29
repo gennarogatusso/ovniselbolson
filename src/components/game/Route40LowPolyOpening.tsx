@@ -1398,6 +1398,20 @@ function campingTerrainSlope(x: number, z: number) {
   return Math.hypot(slopeX, slopeZ);
 }
 
+function campingTentSpotIsValid(obstacles: CampingObstacle[]) {
+  const spot = campingTentSpot();
+  const riverCenter = campingRiverCenter(spot.x);
+  const waterHalfWidth = 9.6 + Math.sin(spot.x * 0.023) * 1.25;
+  const bankGap = spot.z - riverCenter - waterHalfWidth;
+  if (bankGap < 3.2 || bankGap > 8.2) return false;
+  if (campingTerrainSlope(spot.x, spot.z) > 0.16) return false;
+  for (const obstacle of obstacles) {
+    const dx = spot.x - obstacle.x, dz = spot.z - obstacle.z;
+    if (dx * dx + dz * dz < (obstacle.radius + 1.7) * (obstacle.radius + 1.7)) return false;
+  }
+  return true;
+}
+
 function addCampingPine(mesh: MeshBuilder, x: number, z: number, baseY: number, height: number, seed: number) {
   const bark = seed % 2 < 1 ? hex("#49382d") : hex("#594438");
   mesh.box([x, baseY + height * 0.12, z], [height * 0.065, height * 0.25, height * 0.065], bark);
@@ -1779,6 +1793,148 @@ function buildCampingApproach(obstacles: CampingObstacle[] = []) {
   groundQuad([-9.5, 0.012, -35], [-9.5, 0.012, -59], [9.5, 0.012, -59], [9.5, 0.012, -35], hex("#625746"));
   groundQuad([-8.2, 0.025, -38], [-8.2, 0.025, -56], [8.2, 0.025, -56], [8.2, 0.025, -38], hex("#6d5d4a"));
   return mesh;
+}
+
+
+function buildCarTrunkWell() {
+  const well = new MeshBuilder();
+  well.box([0, 0.817, 1.68], [1.36, 0.045, 0.88], hex("#10171c"));
+  well.box([-0.67, 0.92, 1.68], [0.09, 0.20, 0.9], hex("#303a40"));
+  well.box([0.67, 0.92, 1.68], [0.09, 0.20, 0.9], hex("#303a40"));
+  well.box([0, 0.92, 2.08], [1.34, 0.20, 0.08], hex("#39434a"));
+  well.box([0, 0.91, 1.28], [1.30, 0.17, 0.07], hex("#303a40"));
+  return well;
+}
+
+function buildCarTrunkLid() {
+  const lid = new MeshBuilder();
+  lid.box([0, 0.91, 1.88], [1.47, 0.105, 0.67], hex("#202c33"), hex("#4b5960"));
+  lid.box([0, 0.964, 1.87], [1.18, 0.018, 0.47], hex("#303d43"));
+  lid.beam([-0.63, 0.84, 1.58], [-0.63, 0.98, 1.58], 0.055, hex("#8a9698"));
+  lid.beam([0.63, 0.84, 1.58], [0.63, 0.98, 1.58], 0.055, hex("#8a9698"));
+  return lid;
+}
+
+function buildCampingFoldedTent() {
+  const bag = new MeshBuilder();
+  const canvas = hex("#77745c");
+  const shadow = hex("#414b40");
+  bag.ellipsoid(-0.34, 1.075, 1.68, 0.47, 0.19, 0.27, canvas, 10, 6);
+  bag.ellipsoid(-0.34, 1.08, 1.67, 0.37, 0.145, 0.23, hex("#8d896d"), 10, 6);
+  for (const z of [1.48, 1.82]) {
+    bag.box([-0.34, 1.08, z], [0.82, 0.045, 0.075], shadow);
+    bag.box([-0.34, 1.105, z], [0.045, 0.065, 0.09], hex("#b0a27a"));
+  }
+  bag.box([-0.34, 1.25, 1.68], [0.42, 0.055, 0.12], shadow);
+  return bag;
+}
+
+function buildCampingToolbox() {
+  const box = new MeshBuilder();
+  box.box([0.36, 1.035, 1.68], [0.54, 0.34, 0.47], hex("#505d66"), hex("#75818a"));
+  box.box([0.36, 1.213, 1.68], [0.56, 0.045, 0.49], hex("#87939a"));
+  box.box([0.36, 1.24, 1.68], [0.25, 0.07, 0.12], hex("#303940"));
+  box.box([0.36, 1.055, 1.441], [0.12, 0.08, 0.025], hex("#c0aa73"));
+  box.beam([0.12, 1.27, 1.68], [0.60, 1.27, 1.68], 0.035, hex("#aab2b6"));
+  return box;
+}
+
+function buildCampingTent() {
+  const tent = new MeshBuilder();
+  const olive = hex("#696b50");
+  const lit = hex("#85846a");
+  const dark = hex("#343c35");
+  const seam = hex("#b1a783");
+  const leftFront: V3 = [-1.34, 0.07, -1.43];
+  const rightFront: V3 = [1.34, 0.07, -1.43];
+  const leftBack: V3 = [-1.34, 0.07, 1.43];
+  const rightBack: V3 = [1.34, 0.07, 1.43];
+  const frontPeak: V3 = [0, 1.72, -1.43];
+  const backPeak: V3 = [0, 1.72, 1.43];
+  const frontFloor: V3 = [0, 0.075, -1.435];
+
+  tent.quad(leftFront, frontPeak, backPeak, leftBack, olive);
+  tent.quad(frontPeak, rightFront, rightBack, backPeak, lit);
+  tent.triangle(leftBack, backPeak, rightBack, dark);
+  tent.triangle(leftFront, frontPeak, frontFloor, lit);
+  tent.triangle(frontFloor, frontPeak, rightFront, olive);
+  tent.triangle([-0.48, 0.12, -1.448], [0, 1.31, -1.448], [0.48, 0.12, -1.448], dark);
+  tent.beam([-0.49, 0.12, -1.455], [0, 1.34, -1.455], 0.035, seam);
+  tent.beam([0.49, 0.12, -1.455], [0, 1.34, -1.455], 0.035, seam);
+  tent.beam([0, 0.12, -1.46], [0, 1.31, -1.46], 0.018, hex("#c4b58e"));
+  tent.beam(frontPeak, backPeak, 0.075, hex("#3d4541"));
+  tent.beam(leftFront, leftBack, 0.045, seam);
+  tent.beam(rightFront, rightBack, 0.045, seam);
+  tent.beam(leftFront, frontPeak, 0.035, seam);
+  tent.beam(frontPeak, rightFront, 0.035, seam);
+  tent.quad([-1.18, 0.045, -1.25], [-1.18, 0.045, 1.25], [1.18, 0.045, 1.25], [1.18, 0.045, -1.25], dark);
+  for (const side of [-1, 1]) {
+    tent.beam([side * 0.92, 0.7, -0.8], [side * 1.72, 0.08, -1.75], 0.022, seam);
+    tent.beam([side * 0.92, 0.7, 0.8], [side * 1.72, 0.08, 1.75], 0.022, seam);
+    tent.box([side * 1.72, 0.075, -1.75], [0.11, 0.07, 0.18], hex("#51483a"));
+    tent.box([side * 1.72, 0.075, 1.75], [0.11, 0.07, 0.18], hex("#51483a"));
+  }
+  return tent;
+}
+
+function playCampingAssemblySound() {
+  try {
+    const AudioConstructor = window.AudioContext;
+    if (!AudioConstructor) return;
+    const context = new AudioConstructor();
+    void context.resume();
+    const now = context.currentTime;
+    const duration = 2.05;
+    const buffer = context.createBuffer(1, Math.floor(context.sampleRate * duration), context.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) {
+      const fade = 1 - i / samples.length;
+      samples[i] = (Math.random() * 2 - 1) * fade;
+    }
+
+    const fabric = context.createBufferSource();
+    fabric.buffer = buffer;
+    const fabricFilter = context.createBiquadFilter();
+    fabricFilter.type = "bandpass";
+    fabricFilter.frequency.setValueAtTime(620, now);
+    fabricFilter.Q.value = 0.55;
+    const fabricGain = context.createGain();
+    fabricGain.gain.setValueAtTime(0.0001, now);
+    fabricGain.gain.exponentialRampToValueAtTime(0.075, now + 0.12);
+    fabricGain.gain.setValueAtTime(0.052, now + 0.42);
+    fabricGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.95);
+    fabric.connect(fabricFilter);
+    fabricFilter.connect(fabricGain);
+    fabricGain.connect(context.destination);
+    fabric.start(now);
+    fabric.stop(now + duration);
+
+    const rustle = (start: number, length: number, frequency: number, volume: number) => {
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      const filter = context.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(frequency, now + start);
+      filter.Q.value = 0.8;
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(0.0001, now + start);
+      gain.gain.exponentialRampToValueAtTime(volume, now + start + 0.045);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + start + length);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(context.destination);
+      source.start(now + start);
+      source.stop(now + start + length);
+    };
+    rustle(0.18, 0.27, 1050, 0.045);
+    rustle(0.58, 0.32, 1520, 0.035);
+    rustle(1.02, 0.28, 780, 0.045);
+    rustle(1.48, 0.38, 1280, 0.04);
+
+    window.setTimeout(() => { void context.close(); }, 2700);
+  } catch (error) {
+    console.warn("No se pudo reproducir el sonido de armado de la carpa", error);
+  }
 }
 
 function buildCar() {
@@ -2588,15 +2744,19 @@ export function Route40LowPolyOpening() {
   const nitroDesktopStatusRef = useRef<HTMLSpanElement | null>(null);
   const nitroActivateRef = useRef<(() => void) | null>(null);
   const exitVehicleActionRef = useRef<(() => void) | null>(null);
+  const openTrunkActionRef = useRef<(() => void) | null>(null);
+  const takeTentActionRef = useRef<(() => void) | null>(null);
+  const assembleTentActionRef = useRef<(() => void) | null>(null);
   const onFootHudRef = useRef<HTMLDivElement | null>(null);
+  const [campingPrompt, setCampingPrompt] = useState<"none" | "openTrunk" | "takeTent" | "assembleTent">("none");
   const mouseSensitivityRef = useRef(0.00235);
   const [mouseSensitivity, setMouseSensitivity] = useState(0.00235);
   const keysRef = useRef<Set<string>>(new Set());
-  const stageRef = useRef<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "finished" | "crashed">("driving");
+  const stageRef = useRef<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "finished" | "crashed">("driving");
   const engineAudioRef = useRef<EngineAudio | null>(null);
-  const [interactionStage, setInteractionStage] = useState<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "finished" | "crashed">("driving");
+  const [interactionStage, setInteractionStage] = useState<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "finished" | "crashed">("driving");
   const [fallback, setFallback] = useState(false);
-  const setStage = (next: "driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "finished" | "crashed") => {
+  const setStage = (next: "driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "finished" | "crashed") => {
     stageRef.current = next;
     setInteractionStage(next);
   };
@@ -2637,6 +2797,9 @@ export function Route40LowPolyOpening() {
     let campingExitStartedAt=0,campingExitFromX=0,campingExitToX=0;
     let campingPlayerX=0,campingPlayerZ=0,onFootYaw=-Math.PI/2,onFootPitch=0;
     let campingPlayerStartX=0,campingPlayerStartZ=0,campingMaxExploreDistance=0,campingNightProgress=0;
+    let campingTrunkOpenedAt=0,campingTentAssemblyStartedAt=0;
+    let campingTentTaken=false,campingTentCarried=false,campingTentPlaced=false;
+    let activeCampingPrompt: "none" | "openTrunk" | "takeTent" | "assembleTent" = "none";
     const campingObstacles:CampingObstacle[]=[];
     let npcImpactX=0,npcImpactZ=THREAT_Z;
     let impactEffectsPlayed=false;
@@ -2689,6 +2852,41 @@ export function Route40LowPolyOpening() {
       setStage("campingExit");
     };
     exitVehicleActionRef.current = requestVehicleExit;
+    const trunkLocalPoint = () => ({
+      x: campingPathCenter(-campingProgress),
+      z: -campingProgress + 2.35,
+    });
+    const isPlayerNearTrunk = () => {
+      const trunk = trunkLocalPoint();
+      return Math.hypot(campingPlayerX - trunk.x, campingPlayerZ - trunk.z) <= 3.55;
+    };
+    openTrunkActionRef.current = () => {
+      if (stageRef.current !== "campingOnFoot" || campingTrunkOpenedAt > 0 || !isPlayerNearTrunk()) return;
+      campingTrunkOpenedAt = performance.now();
+      activeCampingPrompt = "none";
+      setCampingPrompt("none");
+    };
+    takeTentActionRef.current = () => {
+      if (stageRef.current !== "campingOnFoot" || campingTrunkOpenedAt <= 0 ||
+        performance.now() - campingTrunkOpenedAt < 680 || campingTentTaken || !isPlayerNearTrunk()) return;
+      campingTentTaken = true;
+      campingTentCarried = true;
+      activeCampingPrompt = "none";
+      setCampingPrompt("none");
+    };
+    assembleTentActionRef.current = () => {
+      if (stageRef.current !== "campingOnFoot" || !campingTentCarried ||
+        !campingTentSpotIsValid(campingObstacles)) return;
+      const spot = campingTentSpot();
+      if (Math.hypot(campingPlayerX - spot.x, campingPlayerZ - spot.z) > 4.4) return;
+      campingTentAssemblyStartedAt = performance.now();
+      keys.clear();
+      if (document.pointerLockElement) document.exitPointerLock();
+      activeCampingPrompt = "none";
+      setCampingPrompt("none");
+      playCampingAssemblySound();
+      setStage("campingAssembly");
+    };
     // La cinemática entrega el vehículo ya rodando; no necesita que el jugador lo arranque desde cero.
     let driveSpeed = 4.15;
     let laneOffset = 0;
@@ -2774,7 +2972,7 @@ export function Route40LowPolyOpening() {
       } else {
         return;
       }
-      if(stageRef.current==="campingExit" || stageRef.current==="campingOnFoot"){
+      if(stageRef.current==="campingExit" || stageRef.current==="campingOnFoot" || stageRef.current==="campingAssembly"){
         onFootYaw += dx * mouseSensitivityRef.current;
         onFootPitch = clamp(onFootPitch - dy * 0.0021, -0.38, 0.44);
       }else{
@@ -2806,6 +3004,11 @@ export function Route40LowPolyOpening() {
     let campingStarsMesh: Mesh | null = null;
     let campingSunMesh: Mesh | null = null;
     let campingMoonMesh: Mesh | null = null;
+    let campingTrunkWellMesh: Mesh | null = null;
+    let campingTrunkLidMesh: Mesh | null = null;
+    let campingFoldedTentMesh: Mesh | null = null;
+    let campingToolboxMesh: Mesh | null = null;
+    let campingPlacedTentMesh: Mesh | null = null;
     let windLeaves: Array<{meshIndex:number;phase:number;side:number;speed:number;size:number;lift:number;flutter:number}> = [];
     let pathActors: Array<{mesh:Mesh;baseZ:number;speed:number;lateral:number;reverse:boolean}> = [];
     let trafficActors: Array<{mesh:Mesh;baseZ:number;speed:number}> = [];
@@ -2836,6 +3039,11 @@ export function Route40LowPolyOpening() {
       destinationSignMesh = createMesh(gl, buildDestinationSign());
       skyMesh = createMesh(gl, buildSkyDressing());
       carMesh = createMesh(gl, buildCar());
+      campingTrunkWellMesh = createMesh(gl, buildCarTrunkWell());
+      campingTrunkLidMesh = createMesh(gl, buildCarTrunkLid());
+      campingFoldedTentMesh = createMesh(gl, buildCampingFoldedTent());
+      campingToolboxMesh = createMesh(gl, buildCampingToolbox());
+      campingPlacedTentMesh = createMesh(gl, buildCampingTent());
       lightMesh = createMesh(gl, buildHeadlights());
       cockpitMesh = createMesh(gl, buildCockpit());
       steeringAssemblyMesh = createMesh(gl, buildSteeringAssembly());
@@ -3074,6 +3282,11 @@ export function Route40LowPolyOpening() {
             campingSunMesh=createMesh(gl,buildCampingSun());
             campingMoonMesh=createMesh(gl,buildCampingMoon());
             campingProgress=0;
+            campingTrunkOpenedAt=0;
+            campingTentAssemblyStartedAt=0;
+            campingTentTaken=false;
+            campingTentCarried=false;
+            campingTentPlaced=false;
             campingPlayerStartX=0;
             campingPlayerStartZ=-48;
             campingMaxExploreDistance=0;
@@ -3105,6 +3318,13 @@ export function Route40LowPolyOpening() {
         if(exitProgress>=.999){
           campingPlayerStartX=campingExitToX;
           campingPlayerStartZ=-campingProgress+0.15;
+          setStage("campingOnFoot");
+        }
+      }
+      if(stageRef.current==="campingAssembly"){
+        if(now-campingTentAssemblyStartedAt>=2000){
+          campingTentPlaced=true;
+          campingTentCarried=false;
           setStage("campingOnFoot");
         }
       }
@@ -3152,6 +3372,29 @@ export function Route40LowPolyOpening() {
         );
         campingMaxExploreDistance = Math.max(campingMaxExploreDistance, distanceFromStart);
         campingNightProgress = smooth(4, 91, campingMaxExploreDistance);
+
+        let nextPrompt: "none" | "openTrunk" | "takeTent" | "assembleTent" = "none";
+        if (!campingTentTaken) {
+          if (campingTrunkOpenedAt <= 0 && isPlayerNearTrunk()) {
+            nextPrompt = "openTrunk";
+          } else if (campingTrunkOpenedAt > 0 &&
+            now - campingTrunkOpenedAt >= 680 && !campingTentTaken && isPlayerNearTrunk()) {
+            nextPrompt = "takeTent";
+          }
+        }
+        if (campingTentCarried && !campingTentPlaced && campingTentSpotIsValid(campingObstacles)) {
+          const spot = campingTentSpot();
+          if (Math.hypot(campingPlayerX - spot.x, campingPlayerZ - spot.z) <= 4.4) {
+            nextPrompt = "assembleTent";
+          }
+        }
+        if (nextPrompt !== activeCampingPrompt) {
+          activeCampingPrompt = nextPrompt;
+          setCampingPrompt(nextPrompt);
+        }
+      } else if (activeCampingPrompt !== "none") {
+        activeCampingPrompt = "none";
+        setCampingPrompt("none");
       }
       const rect = canvas.getBoundingClientRect();
       const width = Math.max(1, rect.width);
@@ -3169,7 +3412,7 @@ export function Route40LowPolyOpening() {
       gl.uniform1f(timeLocation, elapsed);
       gl.useProgram(program);
 
-      const campingStage = stageRef.current === "campingArrival" || stageRef.current === "campingParked" || stageRef.current === "campingExit" || stageRef.current === "campingOnFoot";
+      const campingStage = stageRef.current === "campingArrival" || stageRef.current === "campingParked" || stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAssembly";
       gl.uniform1f(fogFarLocation, campingStage ? 470.0 : 238.0);
       gl.uniform3f(
         fogLocation,
@@ -3240,7 +3483,7 @@ export function Route40LowPolyOpening() {
       let eye:V3=cockpitEye;
       let target:V3=cockpitTarget;
       let fov = mix(49, 66, transition) * Math.PI / 180;
-      if(stageRef.current==="campingExit" || stageRef.current==="campingOnFoot"){
+      if(stageRef.current==="campingExit" || stageRef.current==="campingOnFoot" || stageRef.current==="campingAssembly"){
         const playerGround=campingWalkingHeight(campingPlayerX,campingPlayerZ);
         const playerWorldX=campingOriginX+campingPlayerX;
         const playerWorldY=campingGroundY+playerGround;
@@ -3415,7 +3658,7 @@ export function Route40LowPolyOpening() {
       const carRotation=multiply(rotationY(steeringAngle + campingHeading),rotationX(uphillPitch));
       const carModel=multiply(translation(carX,carY,carZ),carRotation);
       const aerialVisibility = 1 - smooth(5.1, 5.95, elapsed);
-      const carVisibility = stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" ? 1 : aerialVisibility;
+      const carVisibility = stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAssembly" ? 1 : aerialVisibility;
       const signalZ=SIGNAL_Z,signalX=roadCenter(signalZ)+3.55,signalGround=roadHeightAt(signalZ)-.18;
       const signalActive=["climbing","signalEncounter","signalAim","escape"].includes(stageRef.current);
       if(signalActive&&signalRedMesh){
@@ -3533,10 +3776,40 @@ export function Route40LowPolyOpening() {
         const exteriorFinish = stageRef.current === "campingOnFoot" ? 1 : 0;
         bindMesh(gl, program, carMesh, viewProjection, view, carModel, 1, exteriorFinish);
       }
+      if (campingStage && campingTrunkOpenedAt > 0 && campingTrunkLidMesh) {
+        const trunkProgress = smooth(0, 900, now - campingTrunkOpenedAt);
+        if (trunkProgress > 0.16 && campingTrunkWellMesh) {
+          bindMesh(gl, program, campingTrunkWellMesh, viewProjection, view, carModel);
+        }
+        if (trunkProgress > 0.28 && !campingTentTaken && campingFoldedTentMesh) {
+          bindMesh(gl, program, campingFoldedTentMesh, viewProjection, view, carModel);
+        }
+        if (trunkProgress > 0.28 && campingToolboxMesh) {
+          bindMesh(gl, program, campingToolboxMesh, viewProjection, view, carModel);
+        }
+        const hingeY = 0.91, hingeZ = 1.55;
+        const lidModel = multiply(
+          carModel,
+          multiply(
+            translation(0, hingeY, hingeZ),
+            multiply(rotationX(-1.16 * trunkProgress), translation(0, -hingeY, -hingeZ)),
+          ),
+        );
+        bindMesh(gl, program, campingTrunkLidMesh, viewProjection, view, lidModel);
+      }
+      if (campingStage && campingTentPlaced && campingPlacedTentMesh) {
+        const spot = campingTentSpot();
+        const tentGround = campingGroundHeight(spot.x, spot.z);
+        const tentModel = multiply(
+          translation(campingOriginX + spot.x, campingGroundY + tentGround + 0.035, campingOriginZ + spot.z),
+          rotationY(0.06),
+        );
+        bindMesh(gl, program, campingPlacedTentMesh, viewProjection, view, tentModel);
+      }
       const lightVisibility = smooth(4.8, 5.65, elapsed);
       if (stageRef.current !== "crashed" && lightVisibility > 0.01) {
         bindMesh(gl, program, lightMesh, viewProjection, view, carModel, 0.045);
-        const showCockpit = stageRef.current !== "campingOnFoot" &&
+        const showCockpit = stageRef.current !== "campingOnFoot" && stageRef.current !== "campingAssembly" &&
           (stageRef.current !== "campingExit" || now-campingExitStartedAt < 430);
         if(showCockpit){
           bindMesh(gl, program, cockpitMesh, viewProjection, view, carModel);
@@ -3607,7 +3880,11 @@ export function Route40LowPolyOpening() {
         const fadeOut=(stageRef.current==="campingArrival"||stageRef.current==="campingParked")
           ? 1-smooth(0,1150,now-campingSceneStartedAt)
           : 0;
-        campingFadeRef.current.style.opacity=String(Math.max(fadeIn,fadeOut));
+        const assemblyAge=now-campingTentAssemblyStartedAt;
+        const assemblyFade=stageRef.current==="campingAssembly"
+          ? smooth(0,360,assemblyAge)*(1-smooth(1380,1980,assemblyAge))
+          : 0;
+        campingFadeRef.current.style.opacity=String(Math.max(fadeIn,fadeOut,assemblyFade));
       }
       if (gameHudRef.current) {
         gameHudRef.current.style.opacity = String(
@@ -3664,6 +3941,9 @@ export function Route40LowPolyOpening() {
       engineAudioRef.current = null;
       nitroActivateRef.current = null;
       exitVehicleActionRef.current = null;
+      openTrunkActionRef.current = null;
+      takeTentActionRef.current = null;
+      assembleTentActionRef.current = null;
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
@@ -3681,6 +3961,11 @@ export function Route40LowPolyOpening() {
       if (campingStarsMesh) gl.deleteBuffer(campingStarsMesh.buffer);
       if (campingSunMesh) gl.deleteBuffer(campingSunMesh.buffer);
       if (campingMoonMesh) gl.deleteBuffer(campingMoonMesh.buffer);
+      if (campingTrunkWellMesh) gl.deleteBuffer(campingTrunkWellMesh.buffer);
+      if (campingTrunkLidMesh) gl.deleteBuffer(campingTrunkLidMesh.buffer);
+      if (campingFoldedTentMesh) gl.deleteBuffer(campingFoldedTentMesh.buffer);
+      if (campingToolboxMesh) gl.deleteBuffer(campingToolboxMesh.buffer);
+      if (campingPlacedTentMesh) gl.deleteBuffer(campingPlacedTentMesh.buffer);
       if (destinationSignMesh) gl.deleteBuffer(destinationSignMesh.buffer);
       if (skyMesh) gl.deleteBuffer(skyMesh.buffer);
       if (carMesh) gl.deleteBuffer(carMesh.buffer);
@@ -3876,6 +4161,21 @@ export function Route40LowPolyOpening() {
           </button>
         </div>
       </div>
+      {campingPrompt !== "none" && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-[18%] z-50 flex justify-center px-5">
+          <button
+            type="button"
+            onClick={() => {
+              if (campingPrompt === "openTrunk") openTrunkActionRef.current?.();
+              else if (campingPrompt === "takeTent") takeTentActionRef.current?.();
+              else if (campingPrompt === "assembleTent") assembleTentActionRef.current?.();
+            }}
+            className="pointer-events-auto min-h-12 border border-amber-100/45 bg-[#101820]/90 px-7 py-3 font-mono text-xs font-black tracking-[.2em] text-amber-50 shadow-[0_8px_32px_rgba(0,0,0,.48)] backdrop-blur-md transition hover:border-amber-100/75 hover:bg-[#25333a]/95 active:translate-y-0.5 sm:text-sm"
+          >
+            {campingPrompt === "openTrunk" ? "Abrir el baúl" : campingPrompt === "takeTent" ? "Agarrar carpa" : "Armar carpa"}
+          </button>
+        </div>
+      )}
       {interactionStage === "campingParked" && (
         <div className="pointer-events-none absolute inset-x-0 bottom-[18%] z-50 flex justify-center px-5">
           <button
