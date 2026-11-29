@@ -1170,11 +1170,13 @@ function buildCampingApproach() {
   const timberLight = hex("#8a6948");
   const timberShadow = hex("#392e25");
   const grass = hex("#26382f");
+  // Mantiene las normales del suelo hacia arriba para una iluminación correcta.
+  const groundQuad = (a: V3, b: V3, c: V3, d: V3, color: V3) => mesh.quad(a, d, c, b, color);
 
   // Explanada de tierra y césped que recibe al vehículo después del salto temporal.
-  mesh.quad([-34, -0.19, 18], [-34, -0.19, -78], [34, -0.19, -78], [34, -0.19, 18], grass);
-  mesh.quad([-29, -0.175, 8], [-31, -0.175, -28], [-9, -0.175, -39], [-7, -0.175, 11], hex("#304033"));
-  mesh.quad([8, -0.175, 10], [10, -0.175, -34], [31, -0.175, -29], [29, -0.175, 12], hex("#2d3b31"));
+  groundQuad([-34, -0.19, 18], [-34, -0.19, -78], [34, -0.19, -78], [34, -0.19, 18], grass);
+  groundQuad([-29, -0.175, 8], [-31, -0.175, -28], [-9, -0.175, -39], [-7, -0.175, 11], hex("#304033"));
+  groundQuad([8, -0.175, 10], [10, -0.175, -34], [31, -0.175, -29], [29, -0.175, 12], hex("#2d3b31"));
 
   // Camino de ripio con bordes irregulares, una curva muy suave y una zona de estacionamiento.
   for (let z = 12; z > -68; z -= 2.5) {
@@ -1186,21 +1188,21 @@ function buildCampingApproach() {
     const half0 = 4.25 + widening0;
     const half1 = 4.25 + widening1;
     const surface = Math.floor((z + 68) / 2.5) % 4 === 0 ? earthLight : earth;
-    mesh.quad(
+    groundQuad(
       [center0 - half0, 0.018, z],
       [center1 - half1, 0.018, nextZ],
       [center1 + half1, 0.018, nextZ],
       [center0 + half0, 0.018, z],
       surface,
     );
-    mesh.quad(
+    groundQuad(
       [center0 - half0 - 0.38, -0.015, z],
       [center1 - half1 - 0.38, -0.015, nextZ],
       [center1 - half1, -0.015, nextZ],
       [center0 - half0, -0.015, z],
       earthDark,
     );
-    mesh.quad(
+    groundQuad(
       [center0 + half0, -0.015, z],
       [center1 + half1, -0.015, nextZ],
       [center1 + half1 + 0.38, -0.015, nextZ],
@@ -1256,8 +1258,8 @@ function buildCampingApproach() {
   }
 
   // La explanada se ensancha después de la tranquera para que el auto pueda detenerse sin quedar sobre el camino.
-  mesh.quad([-9.5, 0.012, -35], [-9.5, 0.012, -59], [9.5, 0.012, -59], [9.5, 0.012, -35], hex("#625746"));
-  mesh.quad([-8.2, 0.025, -38], [-8.2, 0.025, -56], [8.2, 0.025, -56], [8.2, 0.025, -38], hex("#6d5d4a"));
+  groundQuad([-9.5, 0.012, -35], [-9.5, 0.012, -59], [9.5, 0.012, -59], [9.5, 0.012, -35], hex("#625746"));
+  groundQuad([-8.2, 0.025, -38], [-8.2, 0.025, -56], [8.2, 0.025, -56], [8.2, 0.025, -38], hex("#6d5d4a"));
   return mesh;
 }
 
