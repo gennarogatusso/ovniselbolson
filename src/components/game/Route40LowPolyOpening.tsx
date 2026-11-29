@@ -2755,7 +2755,7 @@ export function Route40LowPolyOpening() {
       }
       const nitroStage = (stageRef.current === "driving" && elapsed >= DURATION) || stageRef.current === "climbing";
       let nitroPulse = nitroStage ? getNitroPulse(now) : 0;
-      let nitroVisualPulse = nitroStage ? getNitroVisualPulse(now) : getNitroVisualPulse(now);
+      let nitroVisualPulse = nitroStage ? getNitroVisualPulse(now) : 0;
       let nitroMultiplier = 1 + nitroPulse;
       const roadZForPhysics = elapsed < DURATION ? -elapsed * 4.1 : -DURATION * 4.1 - travelled;
       const steeringInput = (keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0);
@@ -2819,7 +2819,6 @@ export function Route40LowPolyOpening() {
         }
       }
       if(stageRef.current==="signalEncounter"){
-        nitroStartedAt = 0;
         driveSpeed=0;
         if(now-signalEncounterStartedAt>=NPC_NERVOUS_MS){
           signalAimStartedAt=now;
@@ -2837,7 +2836,6 @@ export function Route40LowPolyOpening() {
         }
       }
       if(stageRef.current==="escape"){
-        nitroStartedAt = 0;
         const braking=keys.has("s");
         const accelerating=keys.has("w")&&!braking;
         if(braking)driveSpeed=Math.max(0,driveSpeed-dt*8.2);
