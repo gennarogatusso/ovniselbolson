@@ -1965,6 +1965,7 @@ precision mediump float;
 uniform vec2 uResolution;
 uniform float uTime;
 uniform vec3 uFogColor;
+uniform float uFogFar;
 uniform vec3 uHeadlightPosition;
 uniform float uOpacity;
 varying vec3 vColor;
@@ -1997,7 +1998,7 @@ void main() {
   color += vColor * emissive * 0.28;
 
   // Agua azul/turquesa: ondas y reflejos se animan usando el reloj ya existente del shader.
-  float waterMask = step(vColor.r, 0.24) * step(0.26, vColor.g) * step(0.48, vColor.b);
+  float waterMask = step(vColor.r, 0.10) * step(0.20, vColor.g) * step(0.30, vColor.b);
   float flowA = sin(vWorldPosition.x * 0.31 + vWorldPosition.z * 0.12 + uTime * 1.35);
   float flowB = sin(vWorldPosition.x * 0.13 - vWorldPosition.z * 0.2 - uTime * 0.82);
   float ripple = smoothstep(0.56, 0.96, flowA * 0.62 + flowB * 0.38);
@@ -2005,7 +2006,7 @@ void main() {
   color += waterMask * (vec3(0.045, 0.16, 0.18) * ripple + vec3(0.14, 0.1, 0.052) * skyReflection * 0.38);
   vec3 highlights = max(color - vec3(0.52, 0.56, 0.62), vec3(0.0));
   color += highlights * 0.18;
-  float fog = smoothstep(58.0, 238.0, vDepth);
+  float fog = smoothstep(58.0, uFogFar, vDepth);
   color = mix(color, uFogColor, fog);
   float scan = 1.0 - 0.022 * (0.5 + 0.5 * sin(gl_FragCoord.y * 3.14159));
   float grain = (hash(floor(gl_FragCoord.xy * 0.72) + floor(uTime * 8.0)) - 0.5) * 0.022;
@@ -2564,7 +2565,9 @@ export function Route40LowPolyOpening() {
     gl.clearColor(0, 0, 0, 0);
 
     const fogLocation = gl.getUniformLocation(program, "uFogColor");
+    const fogFarLocation = gl.getUniformLocation(program, "uFogFar");
     gl.uniform3fv(fogLocation, new Float32Array([0.57, 0.36, 0.32]));
+    gl.uniform1f(fogFarLocation, 238.0);
     const resolutionLocation = gl.getUniformLocation(program, "uResolution");
     const timeLocation = gl.getUniformLocation(program, "uTime");
     const headlightLocation = gl.getUniformLocation(program, "uHeadlightPosition");
@@ -2739,6 +2742,8 @@ export function Route40LowPolyOpening() {
       gl.useProgram(program);
 
       const campingStage = stageRef.current === "campingArrival" || stageRef.current === "campingParked";
+      gl.uniform1f(fogFarLocation, campingStage ? 470.0 : 238.0);
+      gl.uniform3f(fogLocation, campingStage ? 0.34 : 0.57, campingStage ? 0.3 : 0.36, campingStage ? 0.38 : 0.32);
       const carZ = campingStage ? campingOriginZ - campingProgress : elapsed < DURATION ? -elapsed * 4.1 : -DURATION * 4.1 - travelled;
       const carX = campingStage ? campingOriginX + campingPathCenter(-campingProgress) : roadCenter(carZ) + laneOffset;
       const carY = campingStage ? campingGroundY : roadHeightAt(carZ) - 0.18;
