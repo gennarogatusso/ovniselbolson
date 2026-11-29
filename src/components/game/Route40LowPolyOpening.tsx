@@ -1813,7 +1813,7 @@ function buildCampingTreeShadows(
   return shadows;
 }
 
-function buildCampingApproach(obstacles: CampingObstacle[] = [], shadowData: Array<{x:number;z:number;height:number}> = [], canopyMesh: MeshBuilder) {
+function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x:number;z:number;height:number}>, canopyMesh: MeshBuilder) {
   const mesh = new MeshBuilder();
   const random = randomSource(4087);
   const earth = hex("#5a5146");
