@@ -3094,6 +3094,7 @@ export function Route40LowPolyOpening() {
       const carRotation=multiply(rotationY(steeringAngle),rotationX(uphillPitch));
       const carModel=multiply(translation(carX,carY,carZ),carRotation);
       const aerialVisibility = 1 - smooth(5.1, 5.95, elapsed);
+      const carVisibility = stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" ? 1 : aerialVisibility;
       const signalZ=SIGNAL_Z,signalX=roadCenter(signalZ)+3.55,signalGround=roadHeightAt(signalZ)-.18;
       const signalActive=["climbing","signalEncounter","signalAim","escape"].includes(stageRef.current);
       if(signalActive&&signalRedMesh){
@@ -3207,7 +3208,7 @@ export function Route40LowPolyOpening() {
         gl.depthMask(true);
         gl.disable(gl.BLEND);
       }
-      if (stageRef.current !== "crashed" && aerialVisibility > 0.01) {
+      if (stageRef.current !== "crashed" && carVisibility > 0.01) {
         bindMesh(gl, program, carMesh, viewProjection, view, carModel);
       }
       if(campingStage && campingPlayerMesh && (stageRef.current==="campingExit" || stageRef.current==="campingOnFoot")){
