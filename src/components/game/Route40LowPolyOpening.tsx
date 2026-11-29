@@ -1155,6 +1155,112 @@ function buildSkyDressing() {
   return sky;
 }
 
+
+function campingPathCenter(z: number) {
+  return Math.sin(z * 0.045) * 1.15 + Math.sin(z * 0.11) * 0.22;
+}
+
+function buildCampingApproach() {
+  const mesh = new MeshBuilder();
+  const random = randomSource(4087);
+  const earth = hex("#5a5146");
+  const earthLight = hex("#756653");
+  const earthDark = hex("#403b35");
+  const timber = hex("#624b37");
+  const timberLight = hex("#8a6948");
+  const timberShadow = hex("#392e25");
+  const grass = hex("#26382f");
+
+  // Explanada de tierra y césped que recibe al vehículo después del salto temporal.
+  mesh.quad([-34, -0.19, 18], [-34, -0.19, -78], [34, -0.19, -78], [34, -0.19, 18], grass);
+  mesh.quad([-29, -0.175, 8], [-31, -0.175, -28], [-9, -0.175, -39], [-7, -0.175, 11], hex("#304033"));
+  mesh.quad([8, -0.175, 10], [10, -0.175, -34], [31, -0.175, -29], [29, -0.175, 12], hex("#2d3b31"));
+
+  // Camino de ripio con bordes irregulares, una curva muy suave y una zona de estacionamiento.
+  for (let z = 12; z > -68; z -= 2.5) {
+    const nextZ = z - 2.5;
+    const center0 = campingPathCenter(z);
+    const center1 = campingPathCenter(nextZ);
+    const widening0 = smooth(27, 45, -z) * 1.8;
+    const widening1 = smooth(27, 45, -nextZ) * 1.8;
+    const half0 = 4.25 + widening0;
+    const half1 = 4.25 + widening1;
+    const surface = Math.floor((z + 68) / 2.5) % 4 === 0 ? earthLight : earth;
+    mesh.quad(
+      [center0 - half0, 0.018, z],
+      [center1 - half1, 0.018, nextZ],
+      [center1 + half1, 0.018, nextZ],
+      [center0 + half0, 0.018, z],
+      surface,
+    );
+    mesh.quad(
+      [center0 - half0 - 0.38, -0.015, z],
+      [center1 - half1 - 0.38, -0.015, nextZ],
+      [center1 - half1, -0.015, nextZ],
+      [center0 - half0, -0.015, z],
+      earthDark,
+    );
+    mesh.quad(
+      [center0 + half0, -0.015, z],
+      [center1 + half1, -0.015, nextZ],
+      [center1 + half1 + 0.38, -0.015, nextZ],
+      [center0 + half0 + 0.38, -0.015, z],
+      earthDark,
+    );
+  }
+
+  // Huellas suaves y piedras pequeñas, sin obstáculos en la huella de las ruedas.
+  for (let i = 0; i < 42; i++) {
+    const z = 9 - random() * 72;
+    const side = i % 2 === 0 ? -1 : 1;
+    const x = campingPathCenter(z) + side * (5.05 + random() * 5.4);
+    const radius = 0.09 + random() * 0.17;
+    mesh.cone(x, -0.015, z, radius, 0.08 + random() * 0.09, 5,
+      i % 3 === 0 ? hex("#777064") : hex("#49483f"));
+  }
+  for (let i = 0; i < 18; i++) {
+    const z = -8 - random() * 57;
+    const side = i % 2 === 0 ? -1 : 1;
+    const x = campingPathCenter(z) + side * (7.2 + random() * 3.2);
+    mesh.cone(x, -0.02, z, 0.24 + random() * 0.24, 0.28 + random() * 0.3, 5,
+      i % 3 === 0 ? hex("#40513b") : hex("#354638"));
+  }
+
+  // Tranquera rústica abierta hacia los laterales para dejar un paso amplio y creíble.
+  const gateZ = -18;
+  const gateCenter = campingPathCenter(gateZ);
+  for (const side of [-1, 1]) {
+    const postX = gateCenter + side * 5.35;
+    mesh.box([postX, 1.83, gateZ], [0.48, 3.66, 0.48], timber, timberShadow);
+    mesh.box([postX, 3.72, gateZ], [0.68, 0.22, 0.68], timberLight);
+    mesh.box([postX, 0.16, gateZ], [0.86, 0.32, 0.82], earthDark);
+    const tipX = gateCenter + side * 9.15;
+    const tipZ = gateZ + 4.05;
+    const hinge: V3 = [postX, 0, gateZ];
+    const tip: V3 = [tipX, 0, tipZ];
+    mesh.beam([hinge[0], 0.56, hinge[2]], [tip[0], 0.56, tip[2]], 0.24, timber);
+    mesh.beam([hinge[0], 1.42, hinge[2]], [tip[0], 1.42, tip[2]], 0.24, timberLight);
+    mesh.beam([hinge[0], 0.56, hinge[2]], [hinge[0], 1.48, hinge[2]], 0.25, timberShadow);
+    mesh.beam([tip[0], 0.56, tip[2]], [tip[0], 1.48, tip[2]], 0.25, timberShadow);
+    mesh.beam([hinge[0], 1.42, hinge[2]], [tip[0], 0.56, tip[2]], 0.15, timberLight);
+    mesh.beam([hinge[0], 0.56, hinge[2]], [tip[0], 1.42, tip[2]], 0.13, timber);
+    for (let rail = 1; rail <= 2; rail++) {
+      const t = rail / 3;
+      const x = mix(postX, tipX, t);
+      const z = mix(gateZ, tipZ, t);
+      mesh.beam([x, 0.5, z], [x, 1.49, z], 0.18, timber);
+    }
+    // Bisagras y herrajes oscuros visibles sobre el poste.
+    mesh.box([postX - side * 0.28, 1.18, gateZ], [0.11, 0.2, 0.62], hex("#292b28"));
+    mesh.box([postX - side * 0.28, 0.63, gateZ], [0.11, 0.2, 0.62], hex("#292b28"));
+  }
+
+  // La explanada se ensancha después de la tranquera para que el auto pueda detenerse sin quedar sobre el camino.
+  mesh.quad([-9.5, 0.012, -35], [-9.5, 0.012, -59], [9.5, 0.012, -59], [9.5, 0.012, -35], hex("#625746"));
+  mesh.quad([-8.2, 0.025, -38], [-8.2, 0.025, -56], [8.2, 0.025, -56], [8.2, 0.025, -38], hex("#6d5d4a"));
+  return mesh;
+}
+
 function buildCar() {
   const car = new MeshBuilder();
   car.box([0, 0.48, 0], [1.9, 0.62, 4.45], hex("#252c32"), hex("#465158"));
@@ -1892,17 +1998,18 @@ export function Route40LowPolyOpening() {
   const locationRef = useRef<HTMLDivElement | null>(null);
   const driverReactionRef = useRef<HTMLDivElement | null>(null);
   const timeJumpRef = useRef<HTMLDivElement | null>(null);
+  const campingFadeRef = useRef<HTMLDivElement | null>(null);
   const gameHudRef = useRef<HTMLDivElement | null>(null);
   const progressRef = useRef<HTMLDivElement | null>(null);
   const speedFxRef = useRef<HTMLDivElement | null>(null);
   const mouseSensitivityRef = useRef(0.00235);
   const [mouseSensitivity, setMouseSensitivity] = useState(0.00235);
   const keysRef = useRef<Set<string>>(new Set());
-  const stageRef = useRef<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "finished" | "crashed">("driving");
+  const stageRef = useRef<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "finished" | "crashed">("driving");
   const engineAudioRef = useRef<EngineAudio | null>(null);
-  const [interactionStage, setInteractionStage] = useState<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "finished" | "crashed">("driving");
+  const [interactionStage, setInteractionStage] = useState<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "finished" | "crashed">("driving");
   const [fallback, setFallback] = useState(false);
-  const setStage = (next: "driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "finished" | "crashed") => {
+  const setStage = (next: "driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "finished" | "crashed") => {
     stageRef.current = next;
     setInteractionStage(next);
   };
@@ -1939,6 +2046,7 @@ export function Route40LowPolyOpening() {
     let climbElapsed = 0;
     let travelled = 0;
     let signalEncounterStartedAt=0,signalAimStartedAt=0,escapeStartedAt=0,npcImpactAt=0;
+    let campingFadeStartedAt=0,campingSceneStartedAt=0,campingOriginX=0,campingOriginZ=0,campingGroundY=0,campingProgress=0;
     let npcImpactX=0,npcImpactZ=THREAT_Z;
     let impactEffectsPlayed=false;
     // La cinemática entrega el vehículo ya rodando; no necesita que el jugador lo arranque desde cero.
@@ -1987,7 +2095,7 @@ export function Route40LowPolyOpening() {
       pointerX = event.clientX;
       pointerY = event.clientY;
       if (event.pointerType === "mouse") {
-        if ((stageRef.current === "driving" && performance.now() - startedAt >= DURATION * 1000) || stageRef.current === "climbing" || stageRef.current === "escape") {
+        if ((stageRef.current === "driving" && performance.now() - startedAt >= DURATION * 1000) || stageRef.current === "climbing" || stageRef.current === "escape" || stageRef.current === "campingArrival" || stageRef.current === "campingParked") {
           startEngineAudio();
           const requestLock = (canvas as HTMLCanvasElement & { requestPointerLock?: () => void | Promise<void> }).requestPointerLock;
           if (requestLock) {
@@ -2042,6 +2150,7 @@ export function Route40LowPolyOpening() {
     let windshieldMesh: Mesh | null = null;
     let windshieldCracksMesh: Mesh | null = null;
     let windLeafMeshes: Mesh[] = [];
+    let campingApproachMesh: Mesh | null = null;
     let windLeaves: Array<{meshIndex:number;phase:number;side:number;speed:number;size:number;lift:number;flutter:number}> = [];
     let pathActors: Array<{mesh:Mesh;baseZ:number;speed:number;lateral:number;reverse:boolean}> = [];
     let trafficActors: Array<{mesh:Mesh;baseZ:number;speed:number}> = [];
@@ -2272,11 +2381,45 @@ export function Route40LowPolyOpening() {
         }
         // Se conserva la salida narrativa, pero recién después de mostrar el salto temporal completo.
         if(npcImpactAt>0&&now-npcImpactAt>=15500){
-          driveSpeed=0;keys.clear();
+          const arrivalZ = -DURATION * 4.1 - travelled;
+          campingOriginX = roadCenter(arrivalZ) + laneOffset;
+          campingOriginZ = arrivalZ;
+          campingGroundY = roadHeightAt(arrivalZ) - 0.18;
+          campingProgress = 0;
+          campingFadeStartedAt = now;
+          driveSpeed=0;laneOffset=0;steeringAngle=0;steeringTarget=0;keys.clear();
+          lookYawTarget=0;lookYaw=0;lookPitchTarget=0;lookPitch=0;
           if(document.pointerLockElement)document.exitPointerLock();
-          engineAudioRef.current?.stop();setStage("finished");
+          engineAudioRef.current?.stop();setStage("campingFade");
         }
       }
+      if(stageRef.current==="campingFade"){
+        driveSpeed=0;
+        if(now-campingFadeStartedAt>=820){
+          try{
+            campingApproachMesh=createMesh(gl,buildCampingApproach());
+            campingProgress=0;
+            campingSceneStartedAt=now;
+            driveSpeed=0;
+            setStage("campingArrival");
+          }catch(error){
+            console.error("No se pudo preparar la llegada al camping",error);
+            setStage("finished");
+          }
+        }
+      }
+      if(stageRef.current==="campingArrival"){
+        const remaining=Math.max(0,48-campingProgress);
+        const desiredSpeed=Math.min(4.1,Math.sqrt(2*1.15*remaining));
+        const response=desiredSpeed<driveSpeed?2.15:1.15;
+        driveSpeed=mix(driveSpeed,desiredSpeed,1-Math.exp(-dt*response));
+        campingProgress+=Math.min(remaining,driveSpeed*dt);
+        if(campingProgress>=47.96&&driveSpeed<=0.22){
+          campingProgress=48;driveSpeed=0;keys.clear();
+          engineAudioRef.current?.stop();setStage("campingParked");
+        }
+      }
+      if(stageRef.current==="campingParked"){driveSpeed=0;}
       const rect = canvas.getBoundingClientRect();
       const width = Math.max(1, rect.width);
       const height = Math.max(1, rect.height);
@@ -2293,9 +2436,11 @@ export function Route40LowPolyOpening() {
       gl.uniform1f(timeLocation, elapsed);
       gl.useProgram(program);
 
-      const carZ = elapsed < DURATION ? -elapsed * 4.1 : -DURATION * 4.1 - travelled;
-      const carX = roadCenter(carZ) + laneOffset;
-      const carY = roadHeightAt(carZ) - 0.18;
+      const campingStage = stageRef.current === "campingArrival" || stageRef.current === "campingParked";
+      const carZ = campingStage ? campingOriginZ - campingProgress : elapsed < DURATION ? -elapsed * 4.1 : -DURATION * 4.1 - travelled;
+      const carX = campingStage ? campingOriginX + campingPathCenter(-campingProgress) : roadCenter(carZ) + laneOffset;
+      const carY = campingStage ? campingGroundY : roadHeightAt(carZ) - 0.18;
+      const activeRoadHeight = carY + 0.18;
       gl.uniform3f(headlightLocation, carX, carY + 0.48, carZ - 2.08);
 
       // Choque por volumen de ambos autos: invadir el carril contrario puede terminar en accidente.
@@ -2329,16 +2474,18 @@ export function Route40LowPolyOpening() {
       const shakeX = Math.sin(now * 0.024) * shake;
       const shakeY = Math.sin(now * 0.039) * shake * 0.62;
       const suspensionBounce = (Math.sin(elapsed * 13.5) + Math.sin(elapsed * 22.0) * 0.32) * (driveSpeed / 5.4) * 0.018;
-      const uphillGrade=clamp((roadHeightAt(carZ-18)-roadHeightAt(carZ+2))/20,0,.48);
+      const uphillGrade=campingStage?0:clamp((roadHeightAt(carZ-18)-roadHeightAt(carZ+2))/20,0,.48);
       const uphillPitch=Math.atan(uphillGrade)*.96;
-      const driverEye: V3 = [carX+shakeX,roadHeightAt(carZ)+1.43+shakeY+suspensionBounce+uphillPitch*.52,carZ+.56];
+      const driverEye: V3 = [carX+shakeX,activeRoadHeight+1.43+shakeY+suspensionBounce+uphillPitch*.52,carZ+.56];
       const driverTarget: V3 = elapsed < DURATION
         ? [roadCenter(carZ - 39) + shakeX * 0.7, roadHeightAt(carZ - 39) + 2.6 + shakeY + uphillPitch*16, carZ - 39]
-        : [
-            carX + Math.sin(lookYaw + steeringAngle) * 39 + shakeX,
-            roadHeightAt(carZ - 39) + 2.6 + lookPitch * 18 + shakeY + uphillPitch*16,
-            carZ + 0.56 - Math.cos(lookYaw + steeringAngle) * 39,
-          ];
+        : campingStage
+          ? [campingOriginX + campingPathCenter(-campingProgress - 39) + shakeX, campingGroundY + 2.78 + lookPitch * 18 + shakeY, carZ - 39]
+          : [
+              carX + Math.sin(lookYaw + steeringAngle) * 39 + shakeX,
+              roadHeightAt(carZ - 39) + 2.6 + lookPitch * 18 + shakeY + uphillPitch*16,
+              carZ + 0.56 - Math.cos(lookYaw + steeringAngle) * 39,
+            ];
       const cockpitEye: V3 = [
         mix(aerialEye[0], driverEye[0], transition),
         mix(aerialEye[1], driverEye[1], transition),
@@ -2361,8 +2508,13 @@ export function Route40LowPolyOpening() {
       const view = lookAt(eye, target, cameraUp);
       const viewProjection = multiply(projection, view);
       const identity = translation(0, 0, 0);
+      if(campingStage){
+        if(campingApproachMesh){
+          const campingModel=translation(campingOriginX,campingGroundY,campingOriginZ);
+          bindMesh(gl,program,campingApproachMesh,viewProjection,view,campingModel);
+        }
+      }else{
       bindMesh(gl, program, worldMesh, viewProjection, view, identity);
-      if (skyMesh) bindMesh(gl, program, skyMesh, viewProjection, view, identity);
       const signReveal = smooth(
         DESTINATION_SIGN_TRIGGER_DISTANCE,
         DESTINATION_SIGN_TRIGGER_DISTANCE + 1.8,
@@ -2431,6 +2583,8 @@ export function Route40LowPolyOpening() {
         const ballModel=multiply(translation(ballX,ballY,ballZ),rotationY(elapsed*3.1));
         bindMesh(gl,program,footballBallMesh,viewProjection,view,ballModel);
       }
+      }
+      if (skyMesh) bindMesh(gl, program, skyMesh, viewProjection, view, identity);
 
       const carRotation=multiply(rotationY(steeringAngle),rotationX(uphillPitch));
       const carModel=multiply(translation(carX,carY,carZ),carRotation);
@@ -2575,12 +2729,14 @@ export function Route40LowPolyOpening() {
       }
 
       if (engineAudioRef.current) {
-        if ((stageRef.current === "driving" || stageRef.current === "climbing" || stageRef.current === "escape") &&
-          (stageRef.current === "climbing" || stageRef.current === "escape" || elapsed >= DURATION)) {
+        if ((stageRef.current === "driving" || stageRef.current === "climbing" || stageRef.current === "escape" || stageRef.current === "campingArrival") &&
+          (stageRef.current === "climbing" || stageRef.current === "escape" || stageRef.current === "campingArrival" || elapsed >= DURATION)) {
           const accelerating = keys.has("w") && !keys.has("s");
-          const throttle = stageRef.current === "escape" ? 0.98 : accelerating
-            ? 0.24 + (driveSpeed / 5.4) * 0.76
-            : keys.has("s") ? 0.1 : 0.14 + (driveSpeed / 5.4) * 0.24;
+          const throttle = stageRef.current === "escape" ? 0.98 : stageRef.current === "campingArrival"
+            ? 0.22 + (driveSpeed / 4.1) * 0.34
+            : accelerating
+              ? 0.24 + (driveSpeed / 5.4) * 0.76
+              : keys.has("s") ? 0.1 : 0.14 + (driveSpeed / 5.4) * 0.24;
           engineAudioRef.current.setThrottle(throttle);
           engineAudioRef.current.setRoadSpeed(driveSpeed / 5.4);
         } else {
@@ -2608,6 +2764,13 @@ export function Route40LowPolyOpening() {
           ? smooth(10, 10.65, impactElapsed) * (1 - smooth(13.75, 14.45, impactElapsed))
           : 0;
         timeJumpRef.current.style.opacity = String(timeJumpOpacity);
+      }
+      if(campingFadeRef.current){
+        const fadeIn=stageRef.current==="campingFade"?smooth(0,820,now-campingFadeStartedAt):0;
+        const fadeOut=(stageRef.current==="campingArrival"||stageRef.current==="campingParked")
+          ? 1-smooth(0,1150,now-campingSceneStartedAt)
+          : 0;
+        campingFadeRef.current.style.opacity=String(Math.max(fadeIn,fadeOut));
       }
       if (gameHudRef.current) {
         gameHudRef.current.style.opacity = String(
@@ -2651,6 +2814,7 @@ export function Route40LowPolyOpening() {
       if (document.pointerLockElement === canvas) document.exitPointerLock();
       window.cancelAnimationFrame(frame);
       if (worldMesh) gl.deleteBuffer(worldMesh.buffer);
+      if (campingApproachMesh) gl.deleteBuffer(campingApproachMesh.buffer);
       if (destinationSignMesh) gl.deleteBuffer(destinationSignMesh.buffer);
       if (skyMesh) gl.deleteBuffer(skyMesh.buffer);
       if (carMesh) gl.deleteBuffer(carMesh.buffer);
@@ -2745,6 +2909,7 @@ export function Route40LowPolyOpening() {
           El Bolsón, Argentina
         </p>
       </div>
+      <div ref={campingFadeRef} className="pointer-events-none absolute inset-0 z-[45] bg-black" style={{ opacity: 0 }} />
       <div
         ref={driverReactionRef}
         className="pointer-events-none absolute inset-x-4 bottom-[10%] z-40 flex justify-center text-center"
