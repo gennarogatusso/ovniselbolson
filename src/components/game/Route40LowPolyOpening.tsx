@@ -156,6 +156,14 @@ class MeshBuilder {
       this.quad(p(a0,b0),p(a1,b0),p(a1,b1),p(a0,b1),color);
     }
   }
+  torusXZ(cx:number,cy:number,cz:number,radius:number,tube:number,color:V3){
+    const around=32,ring=7;
+    for(let i=0;i<around;i++)for(let j=0;j<ring;j++){
+      const a0=i/around*Math.PI*2,a1=(i+1)/around*Math.PI*2,b0=j/ring*Math.PI*2,b1=(j+1)/ring*Math.PI*2;
+      const p=(a:number,b:number):V3=>[cx+(radius+Math.cos(b)*tube)*Math.cos(a),cy+Math.sin(b)*tube,cz+(radius+Math.cos(b)*tube)*Math.sin(a)];
+      this.quad(p(a0,b0),p(a1,b0),p(a1,b1),p(a0,b1),color);
+    }
+  }
   sphere(cx:number,cy:number,cz:number,radius:number,color:V3,segments=14,rings=9){
     const point=(lat:number,lon:number):V3=>[cx+radius*Math.cos(lat)*Math.cos(lon),cy+radius*Math.sin(lat),cz+radius*Math.cos(lat)*Math.sin(lon)];
     for(let r=0;r<rings;r++){
@@ -335,9 +343,9 @@ function addRoadsideMountainRange(
   heightBase: number,
 ) {
   const random = randomSource(seed);
-  const sections = 55;
+  const sections = 72;
   const startZ = 14;
-  const endZ = -520;
+  const endZ = -760;
   const section = (z: number) => {
     const fade = z < -492 ? Math.max(0.12, (z + 520) / 28) : 1;
     const sway = Math.sin(z * 0.043 + seed) * 3.8 + Math.sin(z * 0.091 + seed * 0.3) * 1.9;
@@ -948,10 +956,10 @@ function buildWorld() {
   const destinationSignZ = DESTINATION_SIGN_Z;
 
   // Terreno patagónico nocturno: relieve poligonal y valores oscuros para que destaque la luz del auto.
-  const xSteps = 48, zSteps = 180;
+  const xSteps = 48, zSteps = 220;
   for (let zi = 0; zi < zSteps; zi++) {
-    const z0 = -540 + (zi / zSteps) * 558;
-    const z1 = -540 + ((zi + 1) / zSteps) * 558;
+    const z0 = -760 + (zi / zSteps) * 778;
+    const z1 = -760 + ((zi + 1) / zSteps) * 778;
     for (let xi = 0; xi < xSteps; xi++) {
       const x0 = -176 + (xi / xSteps) * 260;
       const x1 = -176 + ((xi + 1) / xSteps) * 260;
@@ -974,7 +982,7 @@ function buildWorld() {
   addRoadsideMountainRange(world, 1, 89, 112, 160, 21);
 
   // Banquinas, asfalto, marcas viales y pequeños parches de pavimento.
-  for (let z = -520; z < 17; z += 2.5) {
+  for (let z = -760; z < 17; z += 2.5) {
     const next = z + 2.5;
     const c0 = roadCenter(z), c1 = roadCenter(next);
     const left0 = c0 - 4.15, right0 = c0 + 4.15;
@@ -1006,11 +1014,11 @@ function buildWorld() {
 
   // Guardarraíles metálicos con postes separados y sombras propias.
   for (const side of [-1, 1]) {
-    for (let z = -517; z < 15; z += 4.2) {
+    for (let z = -757; z < 15; z += 4.2) {
       const x = roadCenter(z) + side * 4.72;
       world.box([x, roadHeightAt(z) + 0.49, z], [0.14, 0.98, 0.14], hex("#555d5e"));
     }
-    for (let z = -517; z < 14; z += 4.2) {
+    for (let z = -757; z < 14; z += 4.2) {
       const mid = z + 2.1, x = roadCenter(mid) + side * 4.72;
       world.box([x, roadHeightAt(mid) + 0.92, mid], [0.19, 0.18, 4.3], hex("#727a79"), hex("#424c50"));
     }
@@ -1060,7 +1068,7 @@ function buildWorld() {
 
   // Taludes rocosos que acompañan la pendiente y árboles pegados al camino.
   for (const side of [-1, 1]) {
-    for (let z = -178; z >= -512; z -= 5.2) {
+    for (let z = -178; z >= -752; z -= 5.2) {
       if (side < 0 && z < -74 && z > -258) continue;
       const next = z - 5.2;
       const c0 = roadCenter(z), c1 = roadCenter(next);
@@ -1075,14 +1083,14 @@ function buildWorld() {
         hex(side < 0 ? "#3f494b" : "#485152"),
       );
     }
-    for (let z = -180; z >= -508; z -= 8.4) {
+    for (let z = -180; z >= -748; z -= 8.4) {
       if (side < 0 && z < -74 && z > -258) continue;
       const x = roadCenter(z) + side * (8.2 + random() * 2.6);
       const y = roadHeightAt(z) - 1.4 - random() * 0.8;
       const height = 5.2 + random() * 5.5;
       addPine(world, x, z, y, height, Math.floor(random() * 1000));
     }
-    for (let z = -184; z >= -508; z -= 13.5) {
+    for (let z = -184; z >= -748; z -= 13.5) {
       if (side < 0 && z < -74 && z > -258) continue;
       const x = roadCenter(z) + side * (18 + random() * 6.2);
       const y = roadHeightAt(z) - 6.2 - random() * 0.7;
@@ -1093,7 +1101,7 @@ function buildWorld() {
   // Bosque de la última subida: acompaña la ruta hasta después de la secuencia final.
   const uphillForest = randomSource(6182);
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 43; i++) {
+    for (let i = 0; i < 70; i++) {
       const z = -164 - i * 8.4 - uphillForest() * 2.1;
       const x = roadCenter(z) + side * (9.2 + uphillForest() * 8.8);
       const base = terrainSurfaceY(x, z) - 0.1;
@@ -1636,7 +1644,7 @@ function campingToolboxSpotNearTent(
 // La silla aparece una sola vez al terminar de armar la carpa, en un claro cercano.
 function campingChairSpotNearTent(tentX: number, tentZ: number, obstacles: CampingObstacle[]) {
   const candidates: Array<[number, number]> = [
-    [-2.85, 0.25], [-3.15, -0.65], [-2.9, 1.25], [-3.35, -1.35],
+    [-3.2, 0.9], [-3.45, 1.35], [-3.35, 0.25], [-3.8, -0.5],
   ];
   for (const [dx, dz] of candidates) {
     const x = tentX + dx, z = tentZ + dz;
@@ -1649,7 +1657,7 @@ function campingChairSpotNearTent(tentX: number, tentZ: number, obstacles: Campi
     })) continue;
     return { x, z };
   }
-  return { x: tentX - 2.85, z: tentZ + 0.25 };
+  return { x: tentX - 3.2, z: tentZ + 0.9 };
 }
 
 // Busca automáticamente un espacio firme junto a la carpa, separado de la caja y del río.
@@ -1657,16 +1665,22 @@ function campingCampfireSpotNearTent(
   tentX: number, tentZ: number, toolboxX: number, toolboxZ: number, obstacles: CampingObstacle[],
 ): { x: number; z: number } | null {
   const riverSide = Math.sign(tentZ - campingRiverCenter(tentX)) || 1;
-  const offsets: Array<[number, number]> = [
+  // Primero se buscan puntos en el frente de la reposera, ligeramente hacia la izquierda:
+  // quedan entre la carpa y la vista del río, sin ocupar el eje central del paisaje.
+  const preferredOffsets: Array<[number, number]> = [
+    [-5.15, -1.85], [-5.7, -2.25], [-4.7, -2.65], [-5.8, -0.8], [-4.8, -1.2],
+  ];
+  // Alternativas de respaldo mantienen la funcionalidad en claros donde el terreno o los árboles bloqueen el primer grupo.
+  const fallbackOffsets: Array<[number, number]> = [
     [0, riverSide * 3.7], [-3.5, riverSide * 3.0], [3.5, riverSide * 3.0],
     [-4.1, riverSide * 0.7], [4.1, riverSide * 0.7],
     [0, riverSide * 5.1], [-3.2, riverSide * 4.2], [3.2, riverSide * 4.2],
   ];
-  for (const [dx, dz] of offsets) {
+  for (const [dx, dz] of [...preferredOffsets, ...fallbackOffsets]) {
     const x = tentX + dx, z = tentZ + dz;
     if (x < -260 || x > 260 || z < -520 || z > 24) continue;
     const riverGap = Math.abs(z - campingRiverCenter(x)) - (9.6 + Math.sin(x * 0.023) * 1.25);
-    if (riverGap < 5.0 || Math.hypot(x - tentX, z - tentZ) < 2.7) continue;
+    if (riverGap < 1.25 || Math.hypot(x - tentX, z - tentZ) < 2.7) continue;
     if (Math.hypot(x - toolboxX, z - toolboxZ) < 2.45 || isCampingBridgeAccess(x, z, 3.2)) continue;
     if (!campingHasStableFooting(x, z, 0.82, 0.78, 0.2, 0.3)) continue;
     let blocked = false;
@@ -1679,7 +1693,6 @@ function campingCampfireSpotNearTent(
   return null;
 }
 
-// La posición se calcula delante del jugador: no depende de un punto fijo del mapa.
 function campingTentLocationIsValid(x: number, z: number, obstacles: CampingObstacle[]) {
   if (x < -260 || x > 260 || z < -520 || z > 24) return false;
   const riverGap = Math.abs(z - campingRiverCenter(x)) - (9.6 + Math.sin(x * 0.023) * 1.25);
@@ -2218,26 +2231,29 @@ function buildCampingZiplocBag() {
 
 function buildCampingZiplocContents() {
   const contents = new MeshBuilder();
-  const greens = [hex("#405d32"), hex("#54753b"), hex("#668544"), hex("#344d2d"), hex("#78934d")];
+  const greens = [hex("#405d32"), hex("#54753b"), hex("#668544"), hex("#344d2d"), hex("#78934d"), hex("#8a9c56")];
   const buds = [
-    {x:-0.115,y:-0.075,z:0.002,rx:0.068,ry:0.064,rz:0.047},
-    {x:-0.025,y:-0.045,z:0.006,rx:0.072,ry:0.068,rz:0.052},
-    {x:0.085,y:-0.073,z:0.004,rx:0.070,ry:0.060,rz:0.049},
-    {x:0.015,y:0.045,z:0.000,rx:0.061,ry:0.058,rz:0.045},
+    {x:-0.065,y:-0.025,z:0.000,rx:0.052,ry:0.050,rz:0.038},
+    {x:0.000,y:-0.045,z:0.006,rx:0.058,ry:0.052,rz:0.043},
+    {x:0.067,y:-0.025,z:0.002,rx:0.051,ry:0.048,rz:0.038},
+    {x:-0.040,y:0.040,z:-0.004,rx:0.050,ry:0.050,rz:0.039},
+    {x:0.034,y:0.043,z:0.004,rx:0.053,ry:0.050,rz:0.041},
+    {x:0.005,y:0.005,z:0.024,rx:0.044,ry:0.044,rz:0.032},
   ];
   buds.forEach((bud, index) => {
-    contents.ellipsoid(bud.x,bud.y,bud.z,bud.rx,bud.ry,bud.rz,greens[index % greens.length],10,7);
-    for(let lobe=0;lobe<5;lobe++){
-      const angle=lobe*2.399+index*0.71;
-      const x=bud.x+Math.cos(angle)*bud.rx*0.56;
-      const y=bud.y+Math.sin(angle)*bud.ry*0.48;
-      const z=bud.z+((lobe%2)?1:-1)*bud.rz*0.34;
-      contents.ellipsoid(x,y,z,bud.rx*0.37,bud.ry*0.35,bud.rz*0.45,greens[(index+lobe+1)%greens.length]!,7,5);
+    contents.ellipsoid(bud.x,bud.y,bud.z,bud.rx,bud.ry,bud.rz,greens[index % greens.length],11,7);
+    for(let lobe=0;lobe<6;lobe++){
+      const angle=lobe*2.399+index*0.61;
+      const x=bud.x+Math.cos(angle)*bud.rx*0.58;
+      const y=bud.y+Math.sin(angle)*bud.ry*0.52;
+      const z=bud.z+((lobe%2)?1:-1)*bud.rz*0.31;
+      const tone=greens[(index+lobe+2)%greens.length]!;
+      contents.ellipsoid(x,y,z,bud.rx*0.34,bud.ry*0.33,bud.rz*0.42,tone,7,5);
     }
     for(let detail=0;detail<3;detail++){
-      const x=bud.x+(detail-1)*bud.rx*0.38;
-      const y=bud.y+bud.ry*0.48;
-      contents.ellipsoid(x,y,bud.z+bud.rz*0.62,0.009,0.012,0.008,hex("#b6a66a"),6,4);
+      const x=bud.x+(detail-1)*bud.rx*0.42;
+      const y=bud.y+bud.ry*0.47;
+      contents.ellipsoid(x,y,bud.z+bud.rz*0.58,0.007,0.010,0.007,hex("#b9aa70"),6,4);
     }
   });
   return contents;
@@ -2263,11 +2279,13 @@ function buildCampingBong() {
   bong.beam([-0.105,-0.155,0.085],[0.105,-0.155,0.085],0.012,waterLight);
   bong.beam([0.045,-0.025,0],[0.175,0.045,0],0.046,glassDark);
   bong.ellipsoid(0.205,0.075,0,0.064,0.063,0.061,glass,11,7);
-  bong.torusXY(0.205,0.13,0,0.052,0.012,glassDark);
-  bong.disc(0.205,0.13,0.038,0.039,inner,12);
-  bong.ellipsoid(0.205,0.104,0.012,0.036,0.016,0.035,bowl,8,5);
-  bong.torusXY(0,0.295,0,0.047,0.012,glassDark);
-  bong.torusXY(0,0.295,0.003,0.034,0.006,waterLight);
+  bong.ellipsoid(0.205,0.112,0,0.039,0.012,0.039,inner,9,5);
+  bong.torusXZ(0.205,0.13,0,0.052,0.012,glassDark);
+  bong.ellipsoid(0.205,0.151,0,0.028,0.010,0.028,hex("#72924b"),8,5);
+  bong.ellipsoid(0.188,0.154,0.004,0.014,0.009,0.013,hex("#4a6b38"),7,5);
+  bong.ellipsoid(0.221,0.156,-0.004,0.013,0.008,0.012,hex("#91a85a"),7,5);
+  bong.torusXZ(0,0.295,0,0.047,0.012,glassDark);
+  bong.torusXZ(0,0.295,0.003,0.034,0.006,waterLight);
   return bong;
 }
 
@@ -2279,9 +2297,19 @@ function buildCampingBongHighlights() {
   highlights.beam([-0.038,0.238,0.04],[0.015,0.265,0.04],0.009,cool);
   highlights.ellipsoid(-0.093,-0.10,0.10,0.018,0.035,0.008,shine,7,5);
   highlights.beam([0.154,0.079,0.047],[0.181,0.111,0.05],0.011,shine);
-  highlights.torusXY(0,0.295,0.006,0.047,0.006,shine);
+  highlights.torusXZ(0,0.295,0.006,0.047,0.006,shine);
+  highlights.torusXZ(0.205,0.13,0.015,0.052,0.005,shine);
   highlights.beam([-0.11,-0.19,0.018],[0.11,-0.19,0.018],0.008,cool);
   return highlights;
+}
+
+function buildCampingBongEmber() {
+  const ember = new MeshBuilder();
+  ember.ellipsoid(0.205,0.165,0,0.030,0.010,0.030,hex("#b83d25"),9,5);
+  ember.ellipsoid(0.196,0.168,0.002,0.019,0.008,0.019,hex("#ed6a2d"),8,5);
+  ember.ellipsoid(0.217,0.169,-0.003,0.013,0.007,0.014,hex("#ffb24d"),7,5);
+  ember.ellipsoid(0.205,0.175,0,0.008,0.005,0.009,hex("#ffe09a"),7,4);
+  return ember;
 }
 
 function buildCampingLighter() {
@@ -3650,7 +3678,7 @@ export function Route40LowPolyOpening() {
     };
     // La cinemática entrega el vehículo ya rodando; no necesita que el jugador lo arranque desde cero.
     let driveSpeed = 4.15;
-    let laneOffset = 0;
+    let laneOffset = 2.15;
     let steeringAngle = 0;
     let steeringTarget = 0;
     let lookYaw = 0;
@@ -3821,6 +3849,7 @@ export function Route40LowPolyOpening() {
     let campingRestHerbMesh: Mesh | null = null;
     let campingRestBongMesh: Mesh | null = null;
     let campingRestBongHighlightsMesh: Mesh | null = null;
+    let campingRestBongEmberMesh: Mesh | null = null;
     let campingRestLighterMesh: Mesh | null = null;
     let campingWoodPileMesh: Mesh | null = null;
     let campingFirewoodMesh: Mesh | null = null;
@@ -3873,6 +3902,7 @@ export function Route40LowPolyOpening() {
       campingRestHerbMesh = createMesh(gl, buildCampingHerbPinch());
       campingRestBongMesh = createMesh(gl, buildCampingBong());
       campingRestBongHighlightsMesh = createMesh(gl, buildCampingBongHighlights());
+      campingRestBongEmberMesh = createMesh(gl, buildCampingBongEmber());
       campingRestLighterMesh = createMesh(gl, buildCampingLighter());
       campingWoodPileMesh = createMesh(gl, buildCampingWoodPile());
       campingFirewoodMesh = createMesh(gl, buildCampingFirewood());
@@ -4059,7 +4089,7 @@ export function Route40LowPolyOpening() {
         travelled+=actualClimbSpeed*dt;
         const approachingCarZ=-DURATION*4.1-travelled;
         if((automaticBrake&&driveSpeed<=.05)||approachingCarZ<=SIGNAL_STOP_Z){
-          driveSpeed=0;laneOffset=0;signalEncounterStartedAt=now;keys.clear();
+          driveSpeed=0;signalEncounterStartedAt=now;keys.clear();
           lookYawTarget=0;lookYaw=0;lookPitchTarget=0;lookPitch=0;
           engineAudioRef.current?.stop();setStage("signalEncounter");
         }
@@ -4076,8 +4106,8 @@ export function Route40LowPolyOpening() {
         if(now-signalAimStartedAt>=NPC_AIM_HOLD_MS){
           escapeStartedAt=now;
           npcImpactZ=THREAT_Z;
-          npcImpactX=roadCenter(THREAT_Z);
-          driveSpeed=0;laneOffset=0;keys.clear();
+          npcImpactX=roadCenter(THREAT_Z)+laneOffset;
+          driveSpeed=0;keys.clear();
           startEngineAudio();engineAudioRef.current?.setThrottle(.98);setStage("escape");
         }
       }
@@ -4208,7 +4238,8 @@ export function Route40LowPolyOpening() {
         if(ignitionAge>=2760){
           campingCampfireLit=true;
           campingCampfireIgnitionStartedAt=0;
-          campingChairYaw=Math.atan2(-(campingCampfireX-campingChairX),-(campingCampfireZ-campingChairZ));
+          const riverViewTargetZ=campingRiverCenter(campingChairX)-4.5;
+          campingChairYaw=Math.atan2(0,-(riverViewTargetZ-campingChairZ));
           revealCampingObjective("openToolbox");
         }
       }
@@ -4407,7 +4438,7 @@ export function Route40LowPolyOpening() {
       const uphillPitch=Math.atan(uphillGrade)*.96;
       const driverEye: V3 = [carX+shakeX,activeRoadHeight+1.43+shakeY+suspensionBounce+uphillPitch*.52,carZ+.56];
       const driverTarget: V3 = elapsed < DURATION
-        ? [roadCenter(carZ - 39) + shakeX * 0.7, roadHeightAt(carZ - 39) + 2.6 + shakeY + uphillPitch*16, carZ - 39]
+        ? [roadCenter(carZ - 39) + laneOffset + shakeX * 0.7, roadHeightAt(carZ - 39) + 2.6 + shakeY + uphillPitch*16, carZ - 39]
         : campingStage
           ? [campingOriginX + campingPathCenter(-campingProgress - 39) + shakeX, campingGroundY + 2.78 + lookPitch * 18 + shakeY, carZ - 39]
           : [
@@ -4654,7 +4685,7 @@ export function Route40LowPolyOpening() {
         bindMesh(gl,program,signalRedMesh,viewProjection,view,redModel);
       }
       if((stageRef.current==="signalEncounter"||stageRef.current==="signalAim"||stageRef.current==="escape")&&armedThreatBodyMesh){
-        let npcX=roadCenter(THREAT_Z),npcZ=THREAT_Z;
+        let npcX=roadCenter(THREAT_Z)+laneOffset,npcZ=THREAT_Z;
         let npcY=roadHeightAt(npcZ)-.02,impactFall=0;
         if(stageRef.current==="escape"&&npcImpactAt>0){
           const hitAge=(now-npcImpactAt)/1000;
@@ -4892,36 +4923,44 @@ export function Route40LowPolyOpening() {
         if((campingPipePrepared||prepAge>3300)&&campingRestBongMesh){
           const prepBongProgress=campingPipePrepared?1:smooth(3300,5050,prepAge);
           const variation=campingSmokeVariation;
-          const lift=smokeAge>0?smooth(120+variation*48,500+variation*42,smokeAge)*(1-smooth(1180+variation*55,1780+variation*65,smokeAge)):0;
-          const bongX=mix(0.35+variation*0.012,0.018-variation*0.006,lift);
-          const bongY=-0.35+Math.sin(lift*Math.PI)*0.012;
-          const bongDepth=mix(0.78,0.59,lift);
-          const bongTilt=Math.sin(lift*Math.PI)*0.035+Math.sin(smokeAge*0.004+variation)*0.004*lift;
+          const reach=smokeAge>0?smooth(100+variation*22,580+variation*28,smokeAge)*(1-smooth(1180+variation*22,1580+variation*30,smokeAge)):0;
+          const bongX=mix(0.35+variation*0.012,0.012-variation*0.006,reach);
+          const bongY=mix(-0.36,-0.47,reach);
+          const bongDepth=mix(0.84,0.62,reach);
+          const bongTilt=-0.13*reach+Math.sin(smokeAge*0.004+variation)*0.006*reach;
           const bongOpacity=seatedFade*prepBongProgress;
-          const bongModel=multiply(cameraProp(bongX,bongY,bongDepth),multiply(rotationZ(bongTilt),scaling(1.12,1.12,1.12)));
+          const bongRotation=multiply(rotationX(-0.12*reach),rotationZ(bongTilt));
+          const bongModel=multiply(cameraProp(bongX,bongY,bongDepth),multiply(bongRotation,scaling(1.12,1.12,1.12)));
           bindMesh(gl,program,campingRestBongMesh,viewProjection,view,bongModel,bongOpacity*0.42);
           if(campingRestBongHighlightsMesh){
             bindMesh(gl,program,campingRestBongHighlightsMesh,viewProjection,view,bongModel,bongOpacity*0.80);
+          }
+          const emberStrength=smooth(520+variation*18,780+variation*24,smokeAge)*(1-smooth(1220+variation*24,1500+variation*20,smokeAge));
+          if(campingRestBongEmberMesh&&emberStrength>0.001){
+            const heatPulse=0.82+Math.sin(now*0.041+variation*1.8)*0.18;
+            const emberModel=multiply(bongModel,scaling(1+heatPulse*0.08,1+heatPulse*0.12,1+heatPulse*0.08));
+            bindMesh(gl,program,campingRestBongEmberMesh,viewProjection,view,emberModel,emberStrength*heatPulse*0.94);
           }
         }
         if(smokeAge>0&&campingRestLighterMesh&&smokeAge<1050){
           const lighterModel=multiply(cameraProp(0.39,-0.34,0.73),scaling(1.12,1.12,1.12));
           bindMesh(gl,program,campingRestLighterMesh,viewProjection,view,lighterModel,seatedFade);
         }
-        if(smokeAge>340&&smokeAge<2250&&campingFireSmokeMesh){
+        const exhaleAge=smokeAge-(1420+campingSmokeVariation*8);
+        if(exhaleAge>0&&exhaleAge<1040&&campingFireSmokeMesh){
           const variation=campingSmokeVariation;
           const puffCount=3+(variation%2);
           for(let i=0;i<puffCount;i++){
-            const start=360+i*(165+variation*24);
-            const life=clamp((smokeAge-start)/(1180+variation*95),0,1);
+            const start=i*(88+variation*5);
+            const life=clamp((exhaleAge-start)/(660+variation*20),0,1);
             if(life<=0||life>=1)continue;
-            const drift=smokeAge*0.0018+i*1.37+variation*0.63;
-            const x=0.018+Math.sin(drift)*0.022+life*(0.025+variation*0.006);
-            const y=-0.018+life*(0.39+variation*0.024);
-            const depth=0.565+life*0.065;
-            const size=0.13+life*(0.27+variation*0.018);
-            const smokeModel=multiply(cameraProp(x,y,depth),scaling(size,size*1.24,size));
-            bindMesh(gl,program,campingFireSmokeMesh,viewProjection,view,smokeModel,(1-life)*0.18);
+            const drift=exhaleAge*0.0022+i*1.37+variation*0.63;
+            const x=0.018+Math.sin(drift)*0.036+life*(0.04+variation*0.007);
+            const y=-0.17+life*(0.50+variation*0.018);
+            const depth=0.60+life*0.11;
+            const size=0.18+life*(0.34+variation*0.022);
+            const smokeModel=multiply(cameraProp(x,y,depth),scaling(size,size*1.28,size));
+            bindMesh(gl,program,campingFireSmokeMesh,viewProjection,view,smokeModel,(1-life)*0.27);
           }
         }
         gl.depthMask(true); gl.disable(gl.BLEND);
@@ -5111,6 +5150,7 @@ export function Route40LowPolyOpening() {
       if (campingRestHerbMesh) gl.deleteBuffer(campingRestHerbMesh.buffer);
       if (campingRestBongMesh) gl.deleteBuffer(campingRestBongMesh.buffer);
       if (campingRestBongHighlightsMesh) gl.deleteBuffer(campingRestBongHighlightsMesh.buffer);
+      if (campingRestBongEmberMesh) gl.deleteBuffer(campingRestBongEmberMesh.buffer);
       if (campingRestLighterMesh) gl.deleteBuffer(campingRestLighterMesh.buffer);
       if (campingWoodPileMesh) gl.deleteBuffer(campingWoodPileMesh.buffer);
       if (campingFirewoodMesh) gl.deleteBuffer(campingFirewoodMesh.buffer);
