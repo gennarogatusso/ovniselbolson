@@ -1203,10 +1203,20 @@ function campingMountainHeight(x: number, z: number) {
   for (const [peakX, peakZ, peakHeight, width, depth] of CAMPING_MOUNTAIN_PEAKS) {
     const dx = (x - peakX) / width;
     const dz = (z - peakZ) / depth;
-    const candidate = peakHeight * Math.exp(-0.5 * (dx * dx + dz * dz));
+    // Una variación mínima rompe las laderas demasiado perfectas sin desplazar las cumbres.
+    const ridgeVariation =
+      1 + Math.sin(x * 0.12 + z * 0.081) * 0.035 +
+      Math.sin(x * 0.23 - z * 0.17) * 0.018;
+    const candidate = peakHeight * Math.exp(-0.5 * (dx * dx + dz * dz)) * ridgeVariation;
     height = Math.max(height, candidate);
   }
   return height;
+}
+
+// La cordillera forma parte de la misma superficie que el suelo.
+// Así no quedan dos láminas casi coincidentes que generen cortes o parpadeos.
+function campingGroundHeight(x: number, z: number) {
+  return campingTerrainHeight(x, z) + campingMountainHeight(x, z);
 }
 
 function addCampingPine(mesh: MeshBuilder, x: number, z: number, baseY: number, height: number, seed: number) {
@@ -1253,44 +1263,37 @@ function buildCampingApproach() {
     for (let xi = 0; xi < terrainXSteps; xi++) {
       const x0 = -270 + xi * 11.25;
       const x1 = x0 + 11.25;
-      const a: V3 = [x0, campingTerrainHeight(x0, z0), z0];
-      const b: V3 = [x0, campingTerrainHeight(x0, z1), z1];
-      const c: V3 = [x1, campingTerrainHeight(x1, z1), z1];
-      const d: V3 = [x1, campingTerrainHeight(x1, z0), z0];
-      const palette = ["#304337", "#374a38", "#3c4b39", "#344638"];
-      const shade = 0.94 + landscapeRandom() * 0.12;
+      const a: V3 = [x0, campingGroundHeight(x0, z0), z0];
+      const b: V3 = [x0, campingGroundHeight(x0, z1), z1];
+      const c: V3 = [x1, campingGroundHeight(x1, z1), z1];
+      const d: V3 = [x1, campingGroundHeight(x1, z0), z0];
+      const centerX = (x0 + x1) * 0.5;
+      const centerZ = (z0 + z1) * 0.5;
+      const mountainHeight = campingMountainHeight(centerX, centerZ);
+      const mountainSlope = Math.hypot(
+        campingMountainHeight(centerX + 5.6, centerZ) - campingMountainHeight(centerX - 5.6, centerZ),
+        campingMountainHeight(centerX, centerZ + 6.25) - campingMountainHeight(centerX, centerZ - 6.25),
+      );
+      const meadowPalette = ["#304337", "#374a38", "#3c4b39", "#344638"];
+      const lowerSlopePalette = ["#3b5d3e", "#4c7048", "#58784c", "#68794d"];
+      const upperSlopePalette = ["#294b39", "#355a3d", "#416346", "#4b6849"];
+      const rockyPalette = ["#46534a", "#536052", "#5b6253", "#3f5548"];
+      const palette = mountainHeight < 3
+        ? meadowPalette
+        : mountainSlope > 7.2
+          ? rockyPalette
+          : mountainHeight > 43
+            ? upperSlopePalette
+            : lowerSlopePalette;
+      const shade = 0.91 + landscapeRandom() * 0.16;
       const base = hex(palette[Math.floor(landscapeRandom() * palette.length)]!);
       groundQuad(a, b, c, d, [base[0] * shade, base[1] * shade, base[2] * shade]);
     }
   }
 
-  // Dos capas de cordillera verde, con cumbres irregulares y laderas facetadas.
-  const mountainXSteps = 48;
-  const mountainZSteps = 25;
-  for (let zi = 0; zi < mountainZSteps; zi++) {
-    const z0 = -275 - zi * 10.5;
-    const z1 = z0 - 10.5;
-    for (let xi = 0; xi < mountainXSteps; xi++) {
-      const x0 = -270 + xi * 11.25;
-      const x1 = x0 + 11.25;
-      const h00 = campingMountainHeight(x0, z0);
-      const h01 = campingMountainHeight(x0, z1);
-      const h11 = campingMountainHeight(x1, z1);
-      const h10 = campingMountainHeight(x1, z0);
-      const a: V3 = [x0, campingTerrainHeight(x0, z0) + h00, z0];
-      const b: V3 = [x0, campingTerrainHeight(x0, z1) + h01, z1];
-      const c: V3 = [x1, campingTerrainHeight(x1, z1) + h11, z1];
-      const d: V3 = [x1, campingTerrainHeight(x1, z0) + h10, z0];
-      const averageHeight = (h00 + h01 + h11 + h10) * 0.25;
-      const mountainPalette = averageHeight > 45
-        ? ["#294b39", "#355a3d", "#416346"]
-        : averageHeight > 23
-          ? ["#31563b", "#416b45", "#4b7048"]
-          : ["#3b5d3e", "#4c7048", "#58784c"];
-      const color = hex(mountainPalette[Math.floor(landscapeRandom() * mountainPalette.length)]!);
-      groundQuad(a, b, c, d, color);
-    }
-  }
+  // Las montañas ya están integradas en el terreno principal como una única malla continua.
+  // Se conserva el avance del generador pseudoaleatorio anterior para mantener la distribución del bosque.
+  for (let mountainCell = 0; mountainCell < 48 * 25; mountainCell++) landscapeRandom();
 
   // Bosque cercano en capas: deja libre el camino, la explanada y el acceso al puente.
   for (let i = 0; i < 112; i++) {
@@ -1312,7 +1315,7 @@ function buildCampingApproach() {
     const z = -300 - landscapeRandom() * 216;
     const hill = campingMountainHeight(x, z);
     if (hill < 7) continue;
-    const baseY = campingTerrainHeight(x, z) + hill - 0.08;
+    const baseY = campingGroundHeight(x, z) - 0.08;
     const height = 4.5 + landscapeRandom() * 8.2;
     addCampingPine(mesh, x, z, baseY, height, Math.floor(landscapeRandom() * 1000));
     mountainTrees++;
@@ -2816,6 +2819,9 @@ export function Route40LowPolyOpening() {
       if(campingStage){
         if(campingApproachMesh){
           const campingModel=translation(campingOriginX,campingGroundY,campingOriginZ);
+          // La malla del paisaje se dibuja como superficie opaca y con escritura de profundidad activa.
+          gl.disable(gl.BLEND);
+          gl.depthMask(true);
           bindMesh(gl,program,campingApproachMesh,viewProjection,view,campingModel);
         }
       }else{
