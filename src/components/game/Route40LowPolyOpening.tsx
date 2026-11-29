@@ -6030,6 +6030,20 @@ export function Route40LowPolyOpening() {
             }
             gl.depthMask(true);gl.disable(gl.BLEND);
           }
+          if(campingMeteorSmokeMesh&&flightProgress>0.045){
+            gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+            for(let i=0;i<4;i++){
+              const trailProgress=clamp(flightProgress-0.055-i*0.072,0,1);
+              if(trailProgress<=0)continue;
+              const smokePoint=bezierPoint3(meteorStart,meteorControl,meteorEnd,trailProgress);
+              const drift=cinematicAge*0.0012+i*1.47;
+              const smokePosition:V3=[smokePoint[0]+Math.sin(drift)*1.25,smokePoint[1]+1.5+i*0.72,smokePoint[2]+Math.cos(drift*0.8)*1.1];
+              const smokeScale=1.8+i*0.48;
+              const smokeModel=multiply(translation(smokePosition[0],smokePosition[1],smokePosition[2]),scaling(smokeScale,smokeScale*1.22,smokeScale*0.9));
+              bindMesh(gl,program,campingMeteorSmokeMesh,viewProjection,view,smokeModel,0.22-i*0.025);
+            }
+            gl.depthMask(true);gl.disable(gl.BLEND);
+          }
         }
         const impactAge=cinematicAge-7600;
         if(impactAge>=0){
