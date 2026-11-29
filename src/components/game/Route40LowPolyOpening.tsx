@@ -1213,10 +1213,16 @@ function campingMountainHeight(x: number, z: number) {
   return height;
 }
 
-// La cordillera forma parte de la misma superficie que el suelo.
-// Así no quedan dos láminas casi coincidentes que generen cortes o parpadeos.
+// La cordillera comienza detrás del valle del arroyo.
+// El desvanecimiento espacial evita que las colas matemáticas de las cumbres eleven el cauce.
+function campingMountainElevation(x: number, z: number) {
+  const mountainZone = 1 - smooth(-285, -264, z);
+  return campingMountainHeight(x, z) * mountainZone;
+}
+
+// Una sola superficie continua para terreno y laderas, sin mallas superpuestas.
 function campingGroundHeight(x: number, z: number) {
-  return campingTerrainHeight(x, z) + campingMountainHeight(x, z);
+  return campingTerrainHeight(x, z) + campingMountainElevation(x, z);
 }
 
 function addCampingPine(mesh: MeshBuilder, x: number, z: number, baseY: number, height: number, seed: number) {
@@ -1269,10 +1275,10 @@ function buildCampingApproach() {
       const d: V3 = [x1, campingGroundHeight(x1, z0), z0];
       const centerX = (x0 + x1) * 0.5;
       const centerZ = (z0 + z1) * 0.5;
-      const mountainHeight = campingMountainHeight(centerX, centerZ);
+      const mountainHeight = campingMountainElevation(centerX, centerZ);
       const mountainSlope = Math.hypot(
-        campingMountainHeight(centerX + 5.6, centerZ) - campingMountainHeight(centerX - 5.6, centerZ),
-        campingMountainHeight(centerX, centerZ + 6.25) - campingMountainHeight(centerX, centerZ - 6.25),
+        campingMountainElevation(centerX + 5.6, centerZ) - campingMountainElevation(centerX - 5.6, centerZ),
+        campingMountainElevation(centerX, centerZ + 6.25) - campingMountainElevation(centerX, centerZ - 6.25),
       );
       const meadowPalette = ["#304337", "#374a38", "#3c4b39", "#344638"];
       const lowerSlopePalette = ["#3b5d3e", "#4c7048", "#58784c", "#68794d"];
