@@ -2405,7 +2405,7 @@ export function Route40LowPolyOpening() {
       campingExitToX = localCarX + 2.35;
       campingPlayerX = campingExitFromX;
       campingPlayerZ = -campingProgress + 0.15;
-      campingPlayerYaw = -Math.PI/2;
+      campingPlayerYaw = Math.PI/2;
       onFootYaw = -Math.PI/2;
       onFootPitch = 0;
       campingExitStartedAt = performance.now();
@@ -2865,7 +2865,7 @@ export function Route40LowPolyOpening() {
             if(canWalkTo(nextX,campingPlayerZ))campingPlayerX=nextX;
             if(canWalkTo(campingPlayerX,nextZ))campingPlayerZ=nextZ;
           }
-          campingPlayerYaw=Math.atan2(dirX,-dirZ);
+          campingPlayerYaw=Math.atan2(-dirX,-dirZ);
         }
       }
       const rect = canvas.getBoundingClientRect();
