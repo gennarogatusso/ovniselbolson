@@ -4461,6 +4461,7 @@ export function Route40LowPolyOpening() {
       campingToolboxX = toolboxSpot.x;
       campingToolboxZ = toolboxSpot.z;
       campingTentAssemblyStartedAt = performance.now();
+      campingSunsetStartedAt = campingTentAssemblyStartedAt;
       keys.clear();
       if (document.pointerLockElement) document.exitPointerLock();
       activeCampingPrompt = "none";
@@ -4559,7 +4560,6 @@ export function Route40LowPolyOpening() {
         !campingMetalCaseTaken||campingRestCaseOpened||campingRestStartedAt<=0)return;
       campingRestCaseOpened=true;
       campingRestPrepStartedAt=performance.now();
-      campingSunsetStartedAt=campingRestPrepStartedAt;
       activeCampingPrompt="none"; setCampingPrompt("none");
     };
     smokeActionRef.current = () => {
@@ -5396,17 +5396,15 @@ export function Route40LowPolyOpening() {
       const campingStage = stageRef.current === "campingArrival" || stageRef.current === "campingParked" || stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAssembly" || stageRef.current === "campingResting";
       if(campingStage){
         if(campingSunsetStartedAt>0){
-          // La primera parte del atardecer transcurre mientras prepara la pipa (5,9 s).
-          // Entre pitadas el avance queda detenido; cada una aporta su tramo del descenso.
-          const preparationProgress=smooth(0,5900,now-campingSunsetStartedAt);
+          // Desde que se arma la carpa, el sol baja lentamente durante el resto de la preparación.
+          // Las cuatro pitadas completan el recorrido; la última lo oculta totalmente tras la montaña.
+          const setupProgress=smooth(0,180000,now-campingSunsetStartedAt)*0.48;
           const smokingProgress=campingSmokeStartedAt>0
             ? (campingSmokingCount-1+clamp((now-campingSmokeStartedAt)/2500,0,1))/4
             : campingSmokingCount/4;
-          campingNightProgress=clamp(
-            preparationProgress*0.18+smokingProgress*0.82,
-            0,
-            1,
-          );
+          campingNightProgress=campingRestFinished
+            ? 1
+            : clamp(setupProgress+smokingProgress*(1-setupProgress),0,1);
         }else{
           campingNightProgress=0;
         }
