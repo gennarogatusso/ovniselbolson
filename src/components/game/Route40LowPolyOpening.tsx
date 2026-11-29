@@ -1119,13 +1119,36 @@ function buildDestinationSign() {
   return sign;
 }
 
+function buildWindLeaf(baseColor: V3, highlightColor: V3, veinColor: V3) {
+  const leaf = new MeshBuilder();
+  leaf.triangle([-0.18,0,0],[0,0.09,0],[0.18,0,0],baseColor);
+  leaf.triangle([-0.18,0,0],[0.18,0,0],[0,-0.075,0],highlightColor);
+  leaf.beam([-0.145,0,0],[0.15,0,0],0.009,veinColor);
+  return leaf;
+}
+
 function buildSkyDressing() {
   const sky=new MeshBuilder(),random=randomSource(9041);
   // Atardecer naranja con sol bajo y halo cálido.
   sky.disc(-45,52,-420,9.0,hex("#b94f3b"),48);sky.disc(-45,52,-419.7,6.8,hex("#e36f49"),48);
   sky.disc(-45,52,-419.4,4.7,hex("#f5a15f"),48);sky.disc(-45,52,-419.1,2.9,hex("#ffe0a4"),48);
   const clouds=[[-59,31,-278,22,4,4.8],[-43,34,-279,18,4.4,4.8],[-26,32,-280,18,3.4,4.2],[-5,34,-282,23,4.2,5],[20,36,-282,19,4.3,5],[41,33,-280,20,3.4,4.6],[61,29,-278,18,3,4.4]];
-  for(let i=0;i<clouds.length;i++){const [x,y,z,w,h,d]=clouds[i]!;sky.box([x,y,z],[w,h,d],hex("#65515a"),hex("#514957"));sky.box([x-w*.18,y+h*.22,z-.08],[w*.52,h*.58,d*.88],hex("#bd735d"));sky.box([x+w*.22,y+h*.18,z+.05],[w*.48,h*.48,d*.9],i%2?hex("#e08a5d"):hex("#ca795d"));}
+  for(let i=0;i<clouds.length;i++){
+    const [x,y,z,w,h,d]=clouds[i]!;
+    // Volúmenes superpuestos: sombras violetas abajo y bordes iluminados por el atardecer.
+    sky.ellipsoid(x,y-.28,z,w*.49,h*.38,d*.44,hex("#514957"),12,7);
+    sky.ellipsoid(x-w*.23,y+h*.12,z+1.25,w*.31,h*.62,d*.54,hex("#97615f"),12,7);
+    sky.ellipsoid(x-.02,y+h*.22,z+1.5,w*.34,h*.68,d*.58,hex("#bd7561"),12,7);
+    sky.ellipsoid(x+w*.25,y+h*.10,z+1.25,w*.30,h*.52,d*.52,i%2?hex("#cf8064"):hex("#c17660"),12,7);
+    sky.ellipsoid(x-w*.09,y+h*.46,z+1.42,w*.23,h*.38,d*.35,hex("#e29a70"),10,6);
+    sky.ellipsoid(x+w*.24,y+h*.35,z+1.45,w*.19,h*.34,d*.31,hex("#edaa79"),10,6);
+  }
+  // Nubes altas y alargadas que aportan una segunda capa de profundidad al cielo.
+  const wisps=[[-76,43,-332,18,1.25,2.2],[-28,47,-346,23,1.45,2.5],[29,44,-338,20,1.2,2.1],[76,40,-326,15,1.05,1.8]];
+  for(const [x,y,z,w,h,d] of wisps){
+    sky.ellipsoid(x,y,z,w*.5,h,d,hex("#655361"),12,6);
+    sky.ellipsoid(x-w*.12,y+.35,z+.65,w*.31,h*.72,d*.72,hex("#a36b69"),12,6);
+  }
   // Silueta de montañas al fondo, detrás del extremo de la carretera: nunca cruza la calzada ni la cámara.
   const peaks=[[-154,-8],[-128,5],[-106,-4],[-82,23],[-61,-6],[-39,13],[-17,42],[8,5],[32,31],[56,-5],[77,20],[101,-5],[126,14],[154,-8]];
   for(let i=0;i<peaks.length-1;i++){const [x0,y0]=peaks[i]!,[x1,y1]=peaks[i+1]!,px=(x0+x1)*.5,py=Math.max(y0,y1)+11+random()*8,shade=i%3===0?hex("#3b354b"):i%3===1?hex("#514052"):hex("#414057");sky.triangle([x0,-11,-560],[px,py,-566],[x1,-11,-560],shade);sky.triangle([x0,-11,-560.2],[px,Math.max(0,py*.5),-565.9],[x1,-11,-560.2],hex("#6d5360"));}
@@ -1871,6 +1894,7 @@ export function Route40LowPolyOpening() {
   const timeJumpRef = useRef<HTMLDivElement | null>(null);
   const gameHudRef = useRef<HTMLDivElement | null>(null);
   const progressRef = useRef<HTMLDivElement | null>(null);
+  const speedFxRef = useRef<HTMLDivElement | null>(null);
   const mouseSensitivityRef = useRef(0.00235);
   const [mouseSensitivity, setMouseSensitivity] = useState(0.00235);
   const keysRef = useRef<Set<string>>(new Set());
@@ -2017,6 +2041,8 @@ export function Route40LowPolyOpening() {
     let steeringAssemblyMesh: Mesh | null = null;
     let windshieldMesh: Mesh | null = null;
     let windshieldCracksMesh: Mesh | null = null;
+    let windLeafMeshes: Mesh[] = [];
+    let windLeaves: Array<{meshIndex:number;phase:number;side:number;speed:number;size:number;lift:number;flutter:number}> = [];
     let pathActors: Array<{mesh:Mesh;baseZ:number;speed:number;lateral:number;reverse:boolean}> = [];
     let trafficActors: Array<{mesh:Mesh;baseZ:number;speed:number}> = [];
     let footballActors: Array<{mesh:Mesh;baseX:number;baseZ:number;phase:number;speed:number;radiusX:number;radiusZ:number}> = [];
@@ -2051,6 +2077,24 @@ export function Route40LowPolyOpening() {
       steeringAssemblyMesh = createMesh(gl, buildSteeringAssembly());
       windshieldMesh = createMesh(gl, buildWindshield());
       windshieldCracksMesh = createMesh(gl, buildWindshieldCracks());
+      const leafPalettes: Array<[string,string,string]> = [
+        ["#c16f49","#e4a15c","#79503d"],
+        ["#d39a50","#f0bd70","#82603d"],
+        ["#a85e48","#d88a5d","#68483b"],
+      ];
+      windLeafMeshes = leafPalettes.map(([base,highlight,vein]) =>
+        createMesh(gl,buildWindLeaf(hex(base),hex(highlight),hex(vein))),
+      );
+      const leafRandom = randomSource(7319);
+      windLeaves = Array.from({length:12},(_,index)=>({
+        meshIndex:index%windLeafMeshes.length,
+        phase:leafRandom()*42,
+        side:index%2===0?1:-1,
+        speed:.72+leafRandom()*.58,
+        size:.58+leafRandom()*.62,
+        lift:.55+leafRandom()*1.1,
+        flutter:leafRandom()*Math.PI*2,
+      }));
       const people=[
         // Bicicletas: circulación pausada, más lenta que la gente a pie.
         {kind:"bike" as const,baseZ:-112,speed:.28,lateral:-.34,reverse:false,color:"#bb653f"},
@@ -2137,7 +2181,7 @@ export function Route40LowPolyOpening() {
         const throttle = keys.has("w") && !braking;
         const downhillAssist = clamp((roadHeightAt(roadZForPhysics + 3) - roadHeightAt(roadZForPhysics - 3)) * 0.12, 0, 0.5);
         if (throttle) {
-          driveSpeed = Math.min(5.4, driveSpeed + dt * ((2.55 + downhillAssist) * 1.3));
+          driveSpeed = Math.min(5.4, driveSpeed + dt * ((2.55 + downhillAssist) * 1.69));
         } else if (braking) {
           driveSpeed = Math.max(0, driveSpeed - dt * 8.2);
         } else {
@@ -2167,7 +2211,7 @@ export function Route40LowPolyOpening() {
         const brakingDistance=(driveSpeed*driveSpeed)/(2*2.7)+1.0;
         const automaticBrake=distanceToStop<=brakingDistance;
         if(automaticBrake)driveSpeed=Math.max(0,driveSpeed-dt*2.7);
-        else if(throttle)driveSpeed=Math.min(5.4,driveSpeed+dt*((2.25-uphillPenalty)*1.3));
+        else if(throttle)driveSpeed=Math.min(5.4,driveSpeed+dt*((2.25-uphillPenalty)*1.69));
         else if(braking)driveSpeed=Math.max(0,driveSpeed-dt*8.2);
         else driveSpeed=Math.min(5.1,driveSpeed+dt*Math.max(.45,1.2-uphillPenalty));
         climbElapsed+=dt*clamp(driveSpeed/5.1,0,1);
@@ -2206,7 +2250,7 @@ export function Route40LowPolyOpening() {
         const braking=keys.has("s");
         const accelerating=keys.has("w")&&!braking;
         if(braking)driveSpeed=Math.max(0,driveSpeed-dt*8.2);
-        else if(accelerating)driveSpeed=Math.min(9.4,driveSpeed+dt*6.63);
+        else if(accelerating)driveSpeed=Math.min(9.4,driveSpeed+dt*8.619);
         else driveSpeed=Math.min(9.4,driveSpeed+dt*4.2);
         if(keys.has("a"))laneOffset=clamp(laneOffset-dt*1.85,-2.35,2.35);
         if(keys.has("d"))laneOffset=clamp(laneOffset+dt*1.85,-2.35,2.35);
@@ -2345,6 +2389,29 @@ export function Route40LowPolyOpening() {
         const x=roadCenter(z)-2.15,y=roadHeightAt(z)-.16;
         const model=multiply(translation(x,y,z),rotationY(Math.PI));
         bindMesh(gl,program,traffic.mesh,viewProjection,view,model);
+      }
+      // Hojas otoñales que el viento arrastra desde las banquinas hacia el camino.
+      const windSceneActive = elapsed >= DURATION &&
+        ["driving","climbing","escape"].includes(stageRef.current);
+      if(windSceneActive){
+        for(const leaf of windLeaves){
+          const flow=(leaf.phase+elapsed*(1.15+driveSpeed*.18)*leaf.speed)%42;
+          const sweep=flow/42;
+          const z=carZ-44+flow;
+          const x=roadCenter(z)+leaf.side*(8.6-sweep*12.2)+Math.sin(elapsed*2.5*leaf.speed+leaf.flutter)*.8;
+          const y=terrainSurfaceY(x,z)+leaf.lift+Math.sin(elapsed*3.1*leaf.speed+leaf.flutter)*.44;
+          const flutter=elapsed*3.4*leaf.speed+leaf.flutter;
+          const rotation=multiply(
+            rotationY(flutter*.55),
+            multiply(rotationX(Math.sin(flutter*.7)*.62),rotationZ(flutter)),
+          );
+          const model=multiply(
+            translation(x,y,z),
+            multiply(rotation,scaling(leaf.size,leaf.size,leaf.size)),
+          );
+          const leafMesh=windLeafMeshes[leaf.meshIndex];
+          if(leafMesh)bindMesh(gl,program,leafMesh,viewProjection,view,model,.88);
+        }
       }
       // Partido informal de dos equipos, con jugadores que se mueven por el campo.
       for(const player of footballActors){
@@ -2554,6 +2621,14 @@ export function Route40LowPolyOpening() {
           : stageRef.current === "climbing" ? climbElapsed/8.6 : driveElapsed/20;
         progressRef.current.style.width = String(clamp(progress, 0, 1) * 100) + "%";
       }
+      if(speedFxRef.current){
+        const movingStage=elapsed>=DURATION&&
+          ["driving","climbing","escape"].includes(stageRef.current);
+        const speedIntensity=movingStage
+          ? clamp((driveSpeed-3)/5.8,0,.68)*(keys.has("w")&&!keys.has("s")?1:.78)
+          : 0;
+        speedFxRef.current.style.opacity=String(speedIntensity);
+      }
 
       frame = window.requestAnimationFrame(animate);
     };
@@ -2584,6 +2659,7 @@ export function Route40LowPolyOpening() {
       if (steeringAssemblyMesh) gl.deleteBuffer(steeringAssemblyMesh.buffer);
       if (windshieldMesh) gl.deleteBuffer(windshieldMesh.buffer);
       if (windshieldCracksMesh) gl.deleteBuffer(windshieldCracksMesh.buffer);
+      for(const leafMesh of windLeafMeshes) gl.deleteBuffer(leafMesh.buffer);
       if (crashExplosionMesh) gl.deleteBuffer(crashExplosionMesh.buffer);
       if(armedThreatBodyMesh)gl.deleteBuffer(armedThreatBodyMesh.buffer);
       if(armedThreatArmsMesh)gl.deleteBuffer(armedThreatArmsMesh.buffer);
@@ -2615,6 +2691,39 @@ export function Route40LowPolyOpening() {
         role="img"
         aria-label="Cinemática 3D low poly de La Señal en la Ruta 40: un auto atraviesa una carretera patagónica con pinos geométricos y el Piltriquitrón reconstruido como una montaña de polígonos."
       />
+      <style>{`
+        @keyframes route40-speed-rays {
+          from { transform: scale(1.02) rotate(-0.15deg); }
+          to { transform: scale(1.17) rotate(0.55deg); }
+        }
+        @keyframes route40-speed-sides {
+          from { transform: translateX(-0.6%) scaleX(0.98); }
+          to { transform: translateX(0.6%) scaleX(1.04); }
+        }
+      `}</style>
+      <div
+        ref={speedFxRef}
+        className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
+        style={{opacity:0,transition:"opacity 140ms linear",mixBlendMode:"screen"}}
+      >
+        <div
+          className="absolute inset-[-13%]"
+          style={{
+            backgroundImage:"repeating-conic-gradient(from -8deg at 50% 49%, transparent 0deg 8.8deg, rgba(255,226,189,.25) 9deg 9.24deg, transparent 9.5deg 15deg)",
+            maskImage:"radial-gradient(ellipse at center, transparent 0%, transparent 34%, rgba(0,0,0,.35) 57%, black 100%)",
+            WebkitMaskImage:"radial-gradient(ellipse at center, transparent 0%, transparent 34%, rgba(0,0,0,.35) 57%, black 100%)",
+            animation:"route40-speed-rays .62s ease-in-out infinite alternate",
+          }}
+        />
+        <div
+          className="absolute inset-y-[-8%] inset-x-0"
+          style={{
+            background:"linear-gradient(90deg, rgba(255,215,174,.22), transparent 16%, transparent 84%, rgba(255,215,174,.22))",
+            filter:"blur(14px)",
+            animation:"route40-speed-sides .48s ease-in-out infinite alternate",
+          }}
+        />
+      </div>
       <div
         ref={titleRef}
         className="pointer-events-none absolute inset-x-4 top-[11%] z-10 text-center"
