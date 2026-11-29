@@ -1228,6 +1228,16 @@ function campingGroundHeight(x: number, z: number) {
   return campingTerrainHeight(x, z) + campingMountainElevation(x, z);
 }
 
+// Altura de apoyo del personaje según la superficie visible: suelo, estacionamiento o pasarela.
+function campingWalkingHeight(x: number, z: number) {
+  const bridgeCenter = campingRiverCenter(32);
+  if (Math.abs(x - 32) < 1.35 && Math.abs(z - bridgeCenter) < 25) return -0.14;
+  if (Math.abs(z + 47) < 12 && Math.abs(x) < 9.5) return 0.025;
+  const pathHalfWidth = 4.25 + smooth(27, 45, -z) * 1.8;
+  if (z >= -68 && z <= 12 && Math.abs(x - campingPathCenter(z)) < pathHalfWidth) return 0.018;
+  return campingGroundHeight(x, z);
+}
+
 function addCampingPine(mesh: MeshBuilder, x: number, z: number, baseY: number, height: number, seed: number) {
   const bark = seed % 2 < 1 ? hex("#49382d") : hex("#594438");
   mesh.box([x, baseY + height * 0.12, z], [height * 0.065, height * 0.25, height * 0.065], bark);
@@ -2839,12 +2849,12 @@ export function Route40LowPolyOpening() {
           const dirX=(fx*forward+rx*strafe)/magnitude;
           const dirZ=(fz*forward+rz*strafe)/magnitude;
           const distance=2.35*dt;
-          const currentGround=campingGroundHeight(campingPlayerX,campingPlayerZ);
+          const currentGround=campingWalkingHeight(campingPlayerX,campingPlayerZ);
           const canWalkTo=(nextX:number,nextZ:number)=>{
             if(nextX < -266 || nextX > 266 || nextZ > 28 || nextZ < -532)return false;
             const carLocalX=campingPathCenter(-campingProgress);
             if(Math.abs(nextX-carLocalX)<1.45 && Math.abs(nextZ+campingProgress)<2.65)return false;
-            const nextGround=campingGroundHeight(nextX,nextZ);
+            const nextGround=campingWalkingHeight(nextX,nextZ);
             if(campingMountainElevation(nextX,nextZ)>2.8 || Math.abs(nextGround-currentGround)>.42)return false;
             const riverCenter=campingRiverCenter(nextX);
             const riverWidth=9.6+Math.sin(nextX*.023)*1.25;
@@ -3220,7 +3230,7 @@ export function Route40LowPolyOpening() {
         gl.bindBuffer(gl.ARRAY_BUFFER,campingPlayerMesh.buffer);
         gl.bufferData(gl.ARRAY_BUFFER,poseData,gl.DYNAMIC_DRAW);
         campingPlayerMesh.count=poseData.length/9;
-        const ground=campingGroundHeight(campingPlayerX,campingPlayerZ);
+        const ground=campingWalkingHeight(campingPlayerX,campingPlayerZ);
         const bob=movingPlayer?Math.abs(Math.sin(gait*2))*.035:Math.sin(now*.002)*.012;
         const playerModel=multiply(
           translation(campingOriginX+campingPlayerX,campingGroundY+ground+bob,campingOriginZ+campingPlayerZ),
@@ -3267,7 +3277,10 @@ export function Route40LowPolyOpening() {
           const soundBoost = (stageRef.current === "driving" || stageRef.current === "climbing") ? nitroPulse : 0;
           const soundSpeed = driveSpeed * (1 + soundBoost);
           engineAudioRef.current.setThrottle(Math.min(1.22, throttle + soundBoost * 0.22));
-          engineAudioRef.current.setRoadSpeed(Math.min(2, soundSpeed / 5.4));
+          const roadNoiseSpeed = soundBoost > 0
+            ? Math.min(2, soundSpeed / 5.4)
+            : Math.min(1, driveSpeed / 5.4);
+          engineAudioRef.current.setRoadSpeed(roadNoiseSpeed);
         } else {
           engineAudioRef.current.stop();
         }
