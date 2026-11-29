@@ -4069,7 +4069,7 @@ function playCampingMeteorSequenceAudio(context: AudioContext, destination: Audi
   if (context.state === "closed") return;
   if (context.state !== "running") void context.resume();
   const start = context.currentTime + 0.06;
-  const noiseBuffer = context.createBuffer(1, Math.floor(context.sampleRate * 18.8), context.sampleRate);
+  const noiseBuffer = context.createBuffer(1, Math.floor(context.sampleRate * 9.2), context.sampleRate);
   const noiseData = noiseBuffer.getChannelData(0);
   for (let i=0;i<noiseData.length;i++) noiseData[i]=(Math.random()*2-1)*0.72;
   const scheduleNoise = (offset:number,duration:number,filterType:BiquadFilterType,from:number,to:number,peak:number,q=0.72) => {
@@ -6005,6 +6005,8 @@ export function Route40LowPolyOpening() {
           const trailModel=multiply(translation(meteorPosition[0],meteorPosition[1],meteorPosition[2]),multiply(rotationAlignY(trailDirection),scaling(1.3*pulse,1.55,1.3*pulse)));
           gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
           bindMesh(gl,program,campingMeteorTrailMesh,viewProjection,view,trailModel,0.88);
+          const heatAuraModel=multiply(translation(meteorPosition[0],meteorPosition[1],meteorPosition[2]),multiply(rotationAlignY(trailDirection),scaling(0.48*pulse,0.42,0.48*pulse)));
+          bindMesh(gl,program,campingMeteorTrailMesh,viewProjection,view,heatAuraModel,0.38);
           gl.depthMask(true);gl.disable(gl.BLEND);
           const rockModel=multiply(translation(meteorPosition[0],meteorPosition[1],meteorPosition[2]),multiply(rotationY(cinematicAge*0.0014),multiply(rotationZ(0.18),scaling(4.1,3.45,4.5))));
           bindMesh(gl,program,campingMeteoriteMesh,viewProjection,view,rockModel,1);
@@ -6035,6 +6037,7 @@ export function Route40LowPolyOpening() {
             bindMesh(gl,program,campingFireFlameMesh,viewProjection,view,flameModel,blastFade*0.88);
           }
           if(campingMeteorSmokeMesh){
+            gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
             const columnGrowth=smooth(0,6800,impactAge), columnHeight=12+columnGrowth*30;
             for(let i=0;i<6;i++){
               const layer=i/5, drift=impactAge*0.00034+i*1.18;
@@ -6045,6 +6048,7 @@ export function Route40LowPolyOpening() {
               bindMesh(gl,program,campingMeteorSmokeMesh,viewProjection,view,smokeModel,smokeOpacity);
             }
           }
+          gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
           if(campingFireFlameMesh){
             const treeIgnition=smooth(120,1250,impactAge);
             for(let i=0;i<campingMeteorBurnTrees.length;i++){
@@ -6055,8 +6059,10 @@ export function Route40LowPolyOpening() {
               const upperFlame=multiply(translation(flameX+0.45,baseY+tree.height*0.28,flameZ-0.34),scaling(1.05*flicker,2.2*flicker,1.05*flicker));
               bindMesh(gl,program,campingFireFlameMesh,viewProjection,view,upperFlame,treeIgnition*0.62);
               if(campingMeteorSmokeMesh&&i<4){
+                gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
                 const treeSmoke=multiply(translation(flameX+Math.sin(now*0.0004+i)*1.5,baseY+tree.height*0.48,flameZ+Math.cos(now*0.00035+i)*1.2),scaling(2.8,4.5,2.8));
-                bindMesh(gl,program,campingMeteorSmokeMesh,viewProjection,view,treeSmoke,treeIgnition*0.38);
+                bindMesh(gl,program,campingMeteorSmokeMesh,viewProjection,view,treeSmoke,treeIgnition*0.42);
+                gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
               }
             }
           }
