@@ -2283,16 +2283,18 @@ function createEngineAudio(): EngineAudio {
   return {
     context, oscillator, secondOscillator, filter, gain, roadNoise, roadFilter, roadGain,
     setThrottle(value: number) {
-      const amount = clamp(value, 0, 1), now = context.currentTime;
+      const amount = clamp(value, 0, 1.22), now = context.currentTime;
       oscillator.frequency.setTargetAtTime(48 + amount * 74, now, 0.09);
       secondOscillator.frequency.setTargetAtTime(31 + amount * 25, now, 0.12);
       filter.frequency.setTargetAtTime(150 + amount * 620, now, 0.14);
       gain.gain.setTargetAtTime(amount > 0 ? 0.035 + amount * 0.055 : 0, now, 0.18);
     },
     setRoadSpeed(value: number) {
-      const amount = clamp(value, 0, 1), now = context.currentTime;
-      roadFilter.frequency.setTargetAtTime(220 + amount * 680, now, 0.2);
-      roadGain.gain.setTargetAtTime(amount > 0.025 ? 0.003 + amount * 0.014 : 0, now, 0.24);
+      const amount = clamp(value, 0, 2), now = context.currentTime;
+      const normalSpeed = Math.min(amount, 1);
+      const overdrive = Math.max(0, amount - 1);
+      roadFilter.frequency.setTargetAtTime(220 + normalSpeed * 680 + overdrive * 300, now, 0.2);
+      roadGain.gain.setTargetAtTime(amount > 0.025 ? 0.003 + normalSpeed * 0.014 + overdrive * 0.004 : 0, now, 0.24);
     },
     stop() {
       const now = context.currentTime;
@@ -3264,8 +3266,8 @@ export function Route40LowPolyOpening() {
               : keys.has("s") ? 0.1 : 0.14 + (driveSpeed / 5.4) * 0.24;
           const soundBoost = (stageRef.current === "driving" || stageRef.current === "climbing") ? nitroPulse : 0;
           const soundSpeed = driveSpeed * (1 + soundBoost);
-          engineAudioRef.current.setThrottle(Math.min(1, throttle + soundBoost * 0.22));
-          engineAudioRef.current.setRoadSpeed(Math.min(1.8, soundSpeed / 5.4));
+          engineAudioRef.current.setThrottle(Math.min(1.22, throttle + soundBoost * 0.22));
+          engineAudioRef.current.setRoadSpeed(Math.min(2, soundSpeed / 5.4));
         } else {
           engineAudioRef.current.stop();
         }
