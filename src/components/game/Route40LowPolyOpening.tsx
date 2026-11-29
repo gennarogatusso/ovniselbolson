@@ -4,8 +4,8 @@ import { Route40Opening as CanvasFallback } from "./Route40Opening";
 type V3 = [number, number, number];
 type Mesh = { buffer: WebGLBuffer; count: number };
 type CampingObstacle = { x: number; z: number; radius: number };
-type CampingPrompt = "none" | "openTrunk" | "takeTent" | "assembleTent" | "takeToolbox" | "placeToolbox" | "collectWood" | "lightCampfire" | "openToolbox" | "takeFlashlight" | "takeMetalCase";
-type CampingObjective = "none" | "assembleTent" | "findToolbox" | "placeToolbox" | "collectWood" | "openToolbox";
+type CampingPrompt = "none" | "openTrunk" | "takeTent" | "assembleTent" | "takeToolbox" | "placeToolbox" | "collectWood" | "lightCampfire" | "openToolbox" | "takeFlashlight" | "takeMetalCase" | "sitRest" | "openRestCase" | "smoke";
+type CampingObjective = "none" | "assembleTent" | "findToolbox" | "placeToolbox" | "collectWood" | "openToolbox" | "sitRest";
 
 const DURATION = 14.4;
 const SIGNAL_Z = -418;
@@ -1569,6 +1569,14 @@ function isCampingTentClearing(x: number, z: number, radius = 10.5) {
   return Math.hypot(x - spot.x, z - spot.z) < radius;
 }
 
+// Colisionador ajustado al cuerpo y a las varillas laterales de la carpa.
+function isInsideCampingTentCollider(x: number, z: number, tentX: number, tentZ: number) {
+  const dx = x - tentX, dz = z - tentZ, angle = 0.06;
+  const localX = Math.cos(angle) * dx - Math.sin(angle) * dz;
+  const localZ = Math.sin(angle) * dx + Math.cos(angle) * dz;
+  return Math.abs(localX) < 1.76 && Math.abs(localZ) < 1.84;
+}
+
 function campingTerrainSlope(x: number, z: number) {
   const step = 2.0;
   const slopeX = (campingGroundHeight(x + step, z) - campingGroundHeight(x - step, z)) / (step * 2);
@@ -1623,6 +1631,25 @@ function campingToolboxSpotNearTent(
     if (!blocked) return { x, z };
   }
   return null;
+}
+
+// La silla aparece una sola vez al terminar de armar la carpa, en un claro cercano.
+function campingChairSpotNearTent(tentX: number, tentZ: number, obstacles: CampingObstacle[]) {
+  const candidates: Array<[number, number]> = [
+    [-2.85, 0.25], [-3.15, -0.65], [-2.9, 1.25], [-3.35, -1.35],
+  ];
+  for (const [dx, dz] of candidates) {
+    const x = tentX + dx, z = tentZ + dz;
+    const riverGap = Math.abs(z - campingRiverCenter(x)) - (9.6 + Math.sin(x * 0.023) * 1.25);
+    if (riverGap < 3.8 || isCampingBridgeAccess(x, z, 2.8)) continue;
+    if (!campingHasStableFooting(x, z, 0.48, 0.48, 0.24, 0.34)) continue;
+    if (obstacles.some((obstacle) => {
+      const ox = x - obstacle.x, oz = z - obstacle.z;
+      return ox * ox + oz * oz < (obstacle.radius + 0.65) * (obstacle.radius + 0.65);
+    })) continue;
+    return { x, z };
+  }
+  return { x: tentX - 2.85, z: tentZ + 0.25 };
 }
 
 // Busca automáticamente un espacio firme junto a la carpa, separado de la caja y del río.
@@ -2115,6 +2142,93 @@ function buildCampingFireSmoke() {
   smoke.ellipsoid(0,0,0,0.16,0.21,0.15,hex("#89909a"),8,5);
   return smoke;
 }
+function buildCampingChair() {
+  const chair = new MeshBuilder();
+  const frame = hex("#353d40"), frameLight = hex("#687176");
+  const fabric = hex("#687b76"), fabricLight = hex("#89968a"), seams = hex("#c1b397");
+  // Asiento y respaldo de tela tensada, orientados hacia el frente local (-Z).
+  chair.quad([-0.38,0.55,-0.34],[-0.38,0.55,0.34],[0.38,0.55,0.34],[0.38,0.55,-0.34],fabric);
+  chair.quad([-0.38,0.59,0.30],[-0.38,1.18,0.50],[0.38,1.18,0.50],[0.38,0.59,0.30],fabricLight);
+  chair.beam([-0.38,0.56,-0.32],[-0.38,1.15,0.50],0.045,frame);
+  chair.beam([0.38,0.56,-0.32],[0.38,1.15,0.50],0.045,frame);
+  // Patas cruzadas y travesaños plegables.
+  for (const side of [-1,1]) {
+    chair.beam([side*0.34,0.52,-0.30],[side*0.43,0.045,0.40],0.045,frame);
+    chair.beam([side*0.34,0.52,0.30],[side*0.43,0.045,-0.40],0.045,frameLight);
+    chair.beam([side*0.39,0.05,-0.39],[side*0.39,0.05,0.39],0.055,frame);
+    chair.beam([side*0.34,0.72,-0.12],[side*0.34,0.72,0.40],0.055,frame);
+    chair.beam([side*0.34,0.72,0.40],[side*0.34,0.79,0.49],0.055,frame);
+    chair.beam([side*0.34,0.73,-0.28],[side*0.34,0.73,0.10],0.035,seams);
+  }
+  chair.beam([-0.38,1.15,0.50],[0.38,1.15,0.50],0.045,frame);
+  chair.beam([-0.38,0.57,-0.34],[0.38,0.57,-0.34],0.035,seams);
+  return chair;
+}
+
+function buildCampingRestHands() {
+  const hands = new MeshBuilder();
+  const sleeve = hex("#333a40"), sleeveLight = hex("#59636a");
+  const skin = hex("#bd8f70"), skinLight = hex("#d3a487");
+  // Antebrazos, palmas y dedos en proporciones discretas de primera persona.
+  for (const side of [-1,1]) {
+    hands.beam([side*0.82,-0.78,0.02],[side*0.48,-0.39,0.34],0.22,sleeve);
+    hands.beam([side*0.48,-0.39,0.34],[side*0.37,-0.31,0.47],0.15,skin);
+    hands.ellipsoid(side*0.35,-0.30,0.48,0.115,0.075,0.12,skin,10,6);
+    for (let finger=0;finger<4;finger++) {
+      const spread=(finger-1.5)*0.045;
+      hands.beam([side*0.32+spread,-0.30,0.54],[side*0.30+spread,-0.34,0.66],0.026,skinLight);
+    }
+    hands.beam([side*0.29,-0.29,0.49],[side*0.22,-0.36,0.58],0.035,skin);
+    hands.beam([side*0.75,-0.72,0.10],[side*0.57,-0.52,0.28],0.018,sleeveLight);
+  }
+  return hands;
+}
+
+function buildCampingZiplocBag() {
+  const bag = new MeshBuilder();
+  const plastic = hex("#91b7a7"), reflection = hex("#d2e7dc"), green = hex("#527a43"), leaf = hex("#729b50");
+  bag.quad([-0.18,-0.18,0],[-0.17,0.18,0],[0.18,0.18,0],[0.18,-0.18,0],plastic);
+  bag.quad([-0.16,-0.15,0.012],[0.16,-0.15,0.012],[0.15,0.13,0.012],[-0.15,0.13,0.012],hex("#abcab9"));
+  bag.beam([-0.18,0.155,0.025],[0.18,0.155,0.025],0.018,reflection);
+  bag.beam([-0.17,0.125,0.025],[0.17,0.125,0.025],0.012,hex("#6f9b86"));
+  for (let i=0;i<6;i++) {
+    const x=-0.11+i*0.043, y=-0.045+(i%3)*0.035;
+    bag.triangle([x-0.035,y,0.032],[x,y+0.055,0.032],[x+0.035,y,0.032],i%2?leaf:green);
+  }
+  bag.beam([-0.13,-0.12,0.03],[0.12,-0.12,0.03],0.01,reflection);
+  return bag;
+}
+
+function buildCampingHerbPinch() {
+  const herb = new MeshBuilder();
+  const green = hex("#557b3d"), light = hex("#86a95a");
+  for (let i=0;i<5;i++) {
+    const x=(i-2)*0.035;
+    herb.triangle([x-0.035,0,0],[x,0.07+(i%2)*0.025,0],[x+0.035,0,0],i%2?light:green);
+  }
+  return herb;
+}
+
+function buildCampingPipe() {
+  const pipe = new MeshBuilder();
+  const wood = hex("#765038"), woodLight = hex("#a5764f"), dark = hex("#211c19");
+  pipe.beam([-0.24,0,0],[0.12,0,0],0.055,wood);
+  pipe.beam([-0.17,0.025,0],[0.10,0.025,0],0.022,woodLight);
+  pipe.ellipsoid(0.17,0.045,0,0.115,0.13,0.105,wood,10,6);
+  pipe.ellipsoid(0.17,0.158,0,0.073,0.018,0.067,dark,9,5);
+  pipe.beam([0.08,-0.01,0],[0.21,-0.01,0],0.025,woodLight);
+  return pipe;
+}
+
+function buildCampingLighter() {
+  const lighter = new MeshBuilder();
+  lighter.box([0,0,0],[0.14,0.23,0.075],hex("#a5a9a7"),hex("#59636a"));
+  lighter.box([0,0.13,0],[0.14,0.045,0.075],hex("#d0d3ca"));
+  lighter.box([0.045,0.17,0],[0.035,0.07,0.05],hex("#737d7f"));
+  lighter.beam([-0.055,-0.03,0.041],[0.055,-0.03,0.041],0.012,hex("#d5bd81"));
+  return lighter;
+}
+
 function buildCampingToolboxOpen() {
   const box = new MeshBuilder(), steel = hex("#64727b"), bright = hex("#9aa6ad");
   // Mantiene prácticamente la misma huella que la caja cerrada original.
@@ -2143,11 +2257,19 @@ function buildCampingFlashlight() {
 }
 function buildCampingMetalCase() {
   const metalCase = new MeshBuilder();
-  metalCase.box([0,0.15,0],[0.19,0.105,0.20],hex("#4b5962"),hex("#73818a"));
-  metalCase.box([0,0.208,0],[0.195,0.018,0.205],hex("#a5afb3"));
-  metalCase.box([0,0.22,0.105],[0.07,0.032,0.022],hex("#c0a56d"));
-  metalCase.beam([-0.065,0.22,0.09],[0.065,0.22,0.09],0.018,hex("#414a50"));
+  metalCase.box([0,0.075,0],[0.19,0.035,0.20],hex("#4b5962"),hex("#73818a"));
+  metalCase.box([-0.082,0.135,0],[0.026,0.12,0.20],hex("#4b5962"));
+  metalCase.box([0.082,0.135,0],[0.026,0.12,0.20],hex("#73818a"));
+  metalCase.box([0,0.135,-0.087],[0.14,0.12,0.026],hex("#58656d"));
+  metalCase.box([0,0.135,0.087],[0.14,0.12,0.026],hex("#64727b"));
   return metalCase;
+}
+function buildCampingMetalCaseLid() {
+  const lid = new MeshBuilder();
+  lid.box([0,0.208,0],[0.195,0.018,0.205],hex("#a5afb3"));
+  lid.box([0,0.22,0.105],[0.07,0.032,0.022],hex("#c0a56d"));
+  lid.beam([-0.065,0.22,0.09],[0.065,0.22,0.09],0.018,hex("#414a50"));
+  return lid;
 }
 
 function buildCampingFoldedTent() {
@@ -3146,6 +3268,9 @@ export function Route40LowPolyOpening() {
   const openToolboxActionRef = useRef<(() => void) | null>(null);
   const takeFlashlightActionRef = useRef<(() => void) | null>(null);
   const takeMetalCaseActionRef = useRef<(() => void) | null>(null);
+  const sitRestActionRef = useRef<(() => void) | null>(null);
+  const openRestCaseActionRef = useRef<(() => void) | null>(null);
+  const smokeActionRef = useRef<(() => void) | null>(null);
   const onFootHudRef = useRef<HTMLDivElement | null>(null);
   const [campingPrompt, setCampingPrompt] = useState<CampingPrompt>("none");
   const [campingObjective, setCampingObjective] = useState<CampingObjective>("none");
@@ -3156,11 +3281,11 @@ export function Route40LowPolyOpening() {
   const gameStartedRef = useRef(false);
   const gameVolumeRef = useRef(1);
   const keysRef = useRef<Set<string>>(new Set());
-  const stageRef = useRef<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "finished" | "crashed">("driving");
+  const stageRef = useRef<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "finished" | "crashed">("driving");
   const engineAudioRef = useRef<EngineAudio | null>(null);
-  const [interactionStage, setInteractionStage] = useState<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "finished" | "crashed">("driving");
+  const [interactionStage, setInteractionStage] = useState<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "finished" | "crashed">("driving");
   const [fallback, setFallback] = useState(false);
-  const setStage = (next: "driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "finished" | "crashed") => {
+  const setStage = (next: "driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "finished" | "crashed") => {
     stageRef.current = next;
     setInteractionStage(next);
   };
