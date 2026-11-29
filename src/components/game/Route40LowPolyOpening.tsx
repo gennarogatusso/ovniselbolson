@@ -1576,8 +1576,8 @@ function campingTerrainHeight(x: number, z: number) {
     Math.sin(x * 0.071 + z * 0.043) * 0.055;
   // Lecho algo más ancho y profundo que la lámina de agua: evita que los triángulos
   // grandes del terreno sobresalgan sobre el río en los tramos de curva.
-  const channel = 1 - smooth(11.5, 18.5, Math.abs(z - campingRiverCenter(x)));
-  let height = -0.19 + rolling - channel * 1.24;
+  const channel = 1 - smooth(16, 30, Math.abs(z - campingRiverCenter(x)));
+  let height = -0.19 + rolling - channel * 1.55;
   const pathDistance = Math.abs(x - campingPathCenter(z));
   const pathWidthBlend = 1 - smooth(5.5, 10.5, pathDistance);
   // La salida del estacionamiento tenía un desnivel discontinuo de ~0.55 m al terminar
@@ -1684,7 +1684,7 @@ function campingToolboxSpotNearTent(
   for (const [dx, dz] of offsets) {
     const x = tentX + dx, z = tentZ + dz;
     if (x < -260 || x > 260 || z < -520 || z > 24) continue;
-    const riverGap = Math.abs(z - campingRiverCenter(x)) - (9.6 + Math.sin(x * 0.023) * 1.25);
+    const riverGap = Math.abs(z - campingRiverCenter(x)) - (12.2 + Math.sin(x * 0.023) * 1.25);
     if (riverGap < 1.8) continue;
     if (!campingHasStableFooting(x, z, 0.29, 0.25, 0.22, 0.24)) continue;
     let blocked = false;
@@ -1707,7 +1707,7 @@ function campingChairSpotNearTent(tentX: number, tentZ: number, obstacles: Campi
   ];
   for (const [dx, dz] of candidates) {
     const x = tentX + dx, z = tentZ + dz;
-    const riverGap = Math.abs(z - campingRiverCenter(x)) - (9.6 + Math.sin(x * 0.023) * 1.25);
+    const riverGap = Math.abs(z - campingRiverCenter(x)) - (12.2 + Math.sin(x * 0.023) * 1.25);
     if (riverGap < 3.8 || isCampingBridgeAccess(x, z, 2.8)) continue;
     if (!campingHasStableFooting(x, z, 0.48, 0.48, 0.24, 0.34)) continue;
     if (obstacles.some((obstacle) => {
@@ -1738,7 +1738,7 @@ function campingCampfireSpotNearTent(
   for (const [dx, dz] of [...preferredOffsets, ...fallbackOffsets]) {
     const x = tentX + dx, z = tentZ + dz;
     if (x < -260 || x > 260 || z < -520 || z > 24) continue;
-    const riverGap = Math.abs(z - campingRiverCenter(x)) - (9.6 + Math.sin(x * 0.023) * 1.25);
+    const riverGap = Math.abs(z - campingRiverCenter(x)) - (12.2 + Math.sin(x * 0.023) * 1.25);
     if (riverGap < 1.25 || Math.hypot(x - tentX, z - tentZ) < 2.7) continue;
     if (Math.hypot(x - toolboxX, z - toolboxZ) < 2.45 || isCampingBridgeAccess(x, z, 3.2)) continue;
     if (!campingHasStableFooting(x, z, 0.82, 0.78, 0.2, 0.3)) continue;
@@ -1754,7 +1754,7 @@ function campingCampfireSpotNearTent(
 
 function campingTentLocationIsValid(x: number, z: number, obstacles: CampingObstacle[]) {
   if (x < -260 || x > 260 || z < -520 || z > 24) return false;
-  const riverGap = Math.abs(z - campingRiverCenter(x)) - (9.6 + Math.sin(x * 0.023) * 1.25);
+  const riverGap = Math.abs(z - campingRiverCenter(x)) - (12.2 + Math.sin(x * 0.023) * 1.25);
   if (riverGap < 3.2 || riverGap > 15.5) return false;
   if (isCampingBridgeAccess(x, z, 2.8)) return false;
   if (!campingHasStableFooting(x, z, 1.18, 1.25, 0.16, 0.40)) return false;
@@ -1894,7 +1894,27 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
             : lowerSlopePalette;
       const shade = 0.91 + landscapeRandom() * 0.16;
       const base = hex(palette[Math.floor(landscapeRandom() * palette.length)]!);
-      groundQuad(a, b, c, d, [base[0] * shade, base[1] * shade, base[2] * shade], true);
+      const terrainColor:V3=[base[0]*shade,base[1]*shade,base[2]*shade];
+      if(Math.abs(centerZ-campingRiverCenter(centerX))<34){
+        // El terreno cercano al cauce usa celdas más pequeñas para seguir sus curvas.
+        // Así no quedan caras de pasto grandes por encima de la lámina de agua.
+        const riverSubdivisionsX=3,riverSubdivisionsZ=4;
+        for(let subZ=0;subZ<riverSubdivisionsZ;subZ++){
+          const sz0=mix(z0,z1,subZ/riverSubdivisionsZ);
+          const sz1=mix(z0,z1,(subZ+1)/riverSubdivisionsZ);
+          for(let subX=0;subX<riverSubdivisionsX;subX++){
+            const sx0=mix(x0,x1,subX/riverSubdivisionsX);
+            const sx1=mix(x0,x1,(subX+1)/riverSubdivisionsX);
+            const subA:V3=[sx0,campingGroundHeight(sx0,sz0),sz0];
+            const subB:V3=[sx0,campingGroundHeight(sx0,sz1),sz1];
+            const subC:V3=[sx1,campingGroundHeight(sx1,sz1),sz1];
+            const subD:V3=[sx1,campingGroundHeight(sx1,sz0),sz0];
+            groundQuad(subA,subB,subC,subD,terrainColor,true);
+          }
+        }
+      }else{
+        groundQuad(a,b,c,d,terrainColor,true);
+      }
     }
   }
 
@@ -1974,7 +1994,7 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
 
   // El río patagónico cruza el valle y se ensancha con curvas suaves.
   // Las bandas de color imitan profundidad, transparencia y reflejos sin una textura plana.
-  const riverHalfWidth = (x: number) => 9.6 + Math.sin(x * 0.023) * 1.25;
+  const riverHalfWidth = (x: number) => 12.2 + Math.sin(x * 0.023) * 1.25;
   const riverBands = [-1, -0.62, -0.14, 0.38, 0.78, 1];
   const waterPalette = ["#12485a", "#0b3e50", "#0d5362", "#0b4557", "#155b68"];
   for (let x0 = -260; x0 < 260; x0 += 4.5) {
@@ -2348,7 +2368,7 @@ function buildCampingWildflowers(
   const clearSite = (x:number,z:number,radius:number) => {
     if(x < -232 || x > 232 || z > 18 || z < -238) return false;
     if(campingMountainElevation(x,z)>4.2 || campingTerrainSlope(x,z)>0.48) return false;
-    const riverWidth=9.6+Math.sin(x*0.023)*1.25;
+    const riverWidth=12.2+Math.sin(x*0.023)*1.25;
     if(Math.abs(z-campingRiverCenter(x))-riverWidth<2.4) return false;
     if(z>-94 && z<14){
       const pathWidth=4.25+smooth(27,45,-z)*1.8;
@@ -2497,7 +2517,7 @@ function buildCampingWildflowers(
 
   let flowerGroups=0,flowerCount=0;
   const MAX_FLOWER_COUNT=280;
-  const riverHalfWidth=(x:number)=>9.6+Math.sin(x*0.023)*1.25;
+  const riverHalfWidth=(x:number)=>12.2+Math.sin(x*0.023)*1.25;
   const bridgeCenter=campingRiverCenter(32);
   let riverFlowerGroups=0;
 
@@ -3721,7 +3741,7 @@ void main() {
 
       // La franja exterior de la ribera mezcla pasto, limo y grava sin tocar el agua.
       float riverCenter = -142.0 + sin(groundUV.x * 0.018) * 11.0 + sin(groundUV.x * 0.047 + 1.1) * 3.8;
-      float riverWidth = 9.6 + sin(groundUV.x * 0.023) * 1.25;
+      float riverWidth = 12.2 + sin(groundUV.x * 0.023) * 1.25;
       float riverDistance = abs(groundUV.y - riverCenter);
       float bankEdge = smoothstep(riverWidth - 0.35, riverWidth + 0.8, riverDistance)
         * (1.0 - smoothstep(riverWidth + 0.8, riverWidth + 9.0, riverDistance));
@@ -3807,7 +3827,7 @@ void main() {
     float forestReflection = pow(0.5 + 0.5 * sin(riverLocal.x * 0.071 + sin(riverLocal.y * 0.046) * 1.7), 10.0);
 
     float riverCenter = -142.0 + sin(riverLocal.x * 0.018) * 11.0 + sin(riverLocal.x * 0.047 + 1.1) * 3.8;
-    float riverHalfWidth = 9.6 + sin(riverLocal.x * 0.023) * 1.25;
+    float riverHalfWidth = 12.2 + sin(riverLocal.x * 0.023) * 1.25;
     float shoreDistance = abs(riverLocal.y - riverCenter);
     float shallowEdge = smoothstep(riverHalfWidth - 2.55, riverHalfWidth - 0.3, shoreDistance);
     float foamBand = smoothstep(riverHalfWidth - 2.0, riverHalfWidth - 0.35, shoreDistance);
@@ -4539,6 +4559,7 @@ export function Route40LowPolyOpening() {
         !campingMetalCaseTaken||campingRestCaseOpened||campingRestStartedAt<=0)return;
       campingRestCaseOpened=true;
       campingRestPrepStartedAt=performance.now();
+      campingSunsetStartedAt=campingRestPrepStartedAt;
       activeCampingPrompt="none"; setCampingPrompt("none");
     };
     smokeActionRef.current = () => {
@@ -4547,7 +4568,6 @@ export function Route40LowPolyOpening() {
       campingSmokeVariation=campingSmokingCount;
       campingSmokingCount++;
       campingSmokeStartedAt=performance.now();
-      if(campingSunsetStartedAt<=0)campingSunsetStartedAt=campingSmokeStartedAt;
       campingBubbleSoundPlayed=false; campingExhaleSoundPlayed=false; campingCoughSoundPlayed=false;
       activeCampingPrompt="none"; setCampingPrompt("none");
     };
@@ -5243,7 +5263,7 @@ export function Route40LowPolyOpening() {
             if(campingTerrainSlope(nextX,nextZ)>0.96 || Math.abs(nextGround-currentGround)>.42)return false;
             if(campingTentPlaced&&isInsideCampingTentCollider(nextX,nextZ,campingTentX,campingTentZ))return false;
             const riverCenter=campingRiverCenter(nextX);
-            const riverWidth=9.6+Math.sin(nextX*.023)*1.25;
+            const riverWidth=12.2+Math.sin(nextX*.023)*1.25;
             const bridgeCenter=campingRiverCenter(32);
             const onBridge=Math.abs(nextX-32)<1.35 && Math.abs(nextZ-bridgeCenter)<25.7;
             if(Math.abs(nextZ-riverCenter)<riverWidth+.62 && !onBridge)return false;
@@ -5375,9 +5395,21 @@ export function Route40LowPolyOpening() {
 
       const campingStage = stageRef.current === "campingArrival" || stageRef.current === "campingParked" || stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAssembly" || stageRef.current === "campingResting";
       if(campingStage){
-        campingNightProgress=campingSunsetStartedAt>0
-          ? smooth(0,17000,now-campingSunsetStartedAt)
-          : 0;
+        if(campingSunsetStartedAt>0){
+          // La primera parte del atardecer transcurre mientras prepara la pipa (5,9 s).
+          // Entre pitadas el avance queda detenido; cada una aporta su tramo del descenso.
+          const preparationProgress=smooth(0,5900,now-campingSunsetStartedAt);
+          const smokingProgress=campingSmokeStartedAt>0
+            ? (campingSmokingCount-1+clamp((now-campingSmokeStartedAt)/2500,0,1))/4
+            : campingSmokingCount/4;
+          campingNightProgress=clamp(
+            preparationProgress*0.18+smokingProgress*0.82,
+            0,
+            1,
+          );
+        }else{
+          campingNightProgress=0;
+        }
       }
       const campingWindStrength = campingStage
         ? clamp(
