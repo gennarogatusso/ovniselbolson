@@ -214,11 +214,13 @@ function Index() {
 
             <Link
               to="/la-senal-ruta-40"
-              className="mt-8 inline-flex min-h-[54px] items-center gap-3 border border-cyan-100/45 bg-cyan-100/[0.08] px-5 py-3 font-mono text-[11px] font-semibold tracking-[0.16em] text-cyan-50 shadow-[0_0_28px_rgba(103,232,249,0.08)] transition-all hover:-translate-y-0.5 hover:border-cyan-100/80 hover:bg-cyan-100/[0.14]"
+              className="group relative mt-8 inline-flex min-h-[62px] items-center gap-4 overflow-hidden border border-cyan-100/65 bg-[linear-gradient(110deg,rgba(103,232,249,.22),rgba(8,47,73,.78))] px-7 py-4 font-mono text-xs font-bold tracking-[.3em] text-cyan-50 shadow-[0_0_30px_rgba(103,232,249,.14),inset_0_1px_0_rgba(255,255,255,.12)] transition-all duration-300 hover:-translate-y-1 hover:border-cyan-100 hover:shadow-[0_0_42px_rgba(103,232,249,.25)]"
             >
-              <Play size={15} fill="currentColor" />
-              VER PRIMERA CINEMÁTICA
-              <ArrowRight size={16} />
+              <span className="grid h-9 w-9 place-items-center border border-cyan-100/35 bg-cyan-100/10 transition-colors group-hover:bg-cyan-100/20">
+                <Play size={15} fill="currentColor" />
+              </span>
+              <span>JUGAR</span>
+              <ArrowRight size={16} className="transition-transform duration-300 group-hover:translate-x-1" />
             </Link>
 
             <div className="mt-9 flex flex-wrap gap-3">
