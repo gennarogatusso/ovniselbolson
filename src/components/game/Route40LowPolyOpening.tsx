@@ -2125,15 +2125,6 @@ function buildCar() {
   return car;
 }
 
-function buildHeadlights() {
-  const lights = new MeshBuilder();
-  const warm = hex("#ad9872");
-  // Haces bajos y contenidos sobre el asfalto: no invaden la vista frontal del conductor.
-  lights.triangle([-0.43, 0.18, -2.1], [-2.85, 0.14, -34], [-0.12, 0.14, -34], warm);
-  lights.triangle([0.43, 0.18, -2.1], [0.12, 0.14, -34], [2.85, 0.14, -34], warm);
-  return lights;
-}
-
 function buildRefuelHose() {
   const hose = new MeshBuilder();
   const rubber = hex("#171b1e");
@@ -3185,7 +3176,6 @@ export function Route40LowPolyOpening() {
     let destinationSignMesh: Mesh | null = null;
     let skyMesh: Mesh | null = null;
     let carMesh: Mesh | null = null;
-    let lightMesh: Mesh | null = null;
     let cockpitMesh: Mesh | null = null;
     let steeringAssemblyMesh: Mesh | null = null;
     let windshieldMesh: Mesh | null = null;
@@ -3238,7 +3228,6 @@ export function Route40LowPolyOpening() {
       campingFoldedTentMesh = createMesh(gl, buildCampingFoldedTent());
       campingToolboxMesh = createMesh(gl, buildCampingToolbox());
       campingPlacedTentMesh = createMesh(gl, buildCampingTent());
-      lightMesh = createMesh(gl, buildHeadlights());
       cockpitMesh = createMesh(gl, buildCockpit());
       steeringAssemblyMesh = createMesh(gl, buildSteeringAssembly());
       windshieldMesh = createMesh(gl, buildWindshield());
@@ -3331,7 +3320,7 @@ export function Route40LowPolyOpening() {
     setFallback(false);
 
     const animate = (now: number) => {
-      if (!active || !program || !worldMesh || !carMesh || !lightMesh || !cockpitMesh || !steeringAssemblyMesh || !windshieldMesh) return;
+      if (!active || !program || !worldMesh || !carMesh || !cockpitMesh || !steeringAssemblyMesh || !windshieldMesh) return;
       if (!started) {
         startedAt = now;
         previousFrame = now;
@@ -4042,7 +4031,6 @@ export function Route40LowPolyOpening() {
       }
       const lightVisibility = smooth(4.8, 5.65, elapsed);
       if (stageRef.current !== "crashed" && lightVisibility > 0.01) {
-        bindMesh(gl, program, lightMesh, viewProjection, view, carModel, 0.045);
         const showCockpit = stageRef.current !== "campingOnFoot" && stageRef.current !== "campingAssembly" &&
           (stageRef.current !== "campingExit" || now-campingExitStartedAt < 430);
         if(showCockpit){
@@ -4205,7 +4193,6 @@ export function Route40LowPolyOpening() {
       if (destinationSignMesh) gl.deleteBuffer(destinationSignMesh.buffer);
       if (skyMesh) gl.deleteBuffer(skyMesh.buffer);
       if (carMesh) gl.deleteBuffer(carMesh.buffer);
-      if (lightMesh) gl.deleteBuffer(lightMesh.buffer);
       if (cockpitMesh) gl.deleteBuffer(cockpitMesh.buffer);
       if (steeringAssemblyMesh) gl.deleteBuffer(steeringAssemblyMesh.buffer);
       if (windshieldMesh) gl.deleteBuffer(windshieldMesh.buffer);
