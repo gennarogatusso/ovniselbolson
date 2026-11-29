@@ -3596,7 +3596,7 @@ export function Route40LowPolyOpening() {
     let campingFadeStartedAt=0,campingSceneStartedAt=0,campingOriginX=0,campingOriginZ=0,campingGroundY=0,campingProgress=0;
     let campingExitStartedAt=0,campingExitFromX=0,campingExitToX=0;
     let campingPlayerX=0,campingPlayerZ=0,onFootYaw=0,onFootPitch=0;
-    let onFootRunBlend=0,onFootStepPhase=0,onFootMoving=false,onFootCrouchBlend=0;
+    let onFootRunBlend=0,onFootStepPhase=0,onFootMoving=false,onFootCrouchBlend=0,onFootCameraLean=0;
     let campingPlayerStartX=0,campingPlayerStartZ=0,campingMaxExploreDistance=0,campingNightProgress=0;
     let campingTrunkOpenedAt=0,campingTentAssemblyStartedAt=0;
     let campingTentTaken=false,campingTentCarried=false,campingTentPlaced=false;
@@ -3661,6 +3661,7 @@ export function Route40LowPolyOpening() {
       onFootRunBlend = 0;
       onFootStepPhase = 0;
       onFootMoving = false;
+      onFootCameraLean = 0;
       campingExitStartedAt = performance.now();
       keys.clear();
       if (document.pointerLockElement) document.exitPointerLock();
@@ -4401,13 +4402,15 @@ export function Route40LowPolyOpening() {
         onFootRunBlend=mix(onFootRunBlend,keys.has("r")?1:0,1-Math.exp(-dt*8.5));
         onFootCrouchBlend=mix(onFootCrouchBlend,keys.has("control")?1:0,1-Math.exp(-dt*11));
         onFootMoving=magnitude>.001;
+        const lateralLeanTarget=(keys.has("a")?-1:0)+(keys.has("d")?1:0);
+        onFootCameraLean=mix(onFootCameraLean,-lateralLeanTarget*(0.009+onFootRunBlend*0.016),1-Math.exp(-dt*7.2));
         if(onFootMoving){
-          onFootStepPhase+=dt*(7.8+onFootRunBlend*3.6);
+          onFootStepPhase+=dt*(7.8+onFootRunBlend*9.3);
           const fx=Math.sin(onFootYaw),fz=-Math.cos(onFootYaw);
           const rx=Math.cos(onFootYaw),rz=Math.sin(onFootYaw);
           const dirX=(fx*forward+rx*strafe)/magnitude;
           const dirZ=(fz*forward+rz*strafe)/magnitude;
-          const footSpeed=mix(2.35,4.25,onFootRunBlend);
+          const footSpeed=mix(2.35,6.375,onFootRunBlend);
           const distance=footSpeed*dt;
           const currentGround=campingWalkingHeight(campingPlayerX,campingPlayerZ);
           const canWalkTo=(nextX:number,nextZ:number)=>{
@@ -4496,6 +4499,7 @@ export function Route40LowPolyOpening() {
       } else if(stageRef.current!=="campingResting") {
         onFootRunBlend=mix(onFootRunBlend,0,1-Math.exp(-dt*8.5));
         onFootCrouchBlend=mix(onFootCrouchBlend,0,1-Math.exp(-dt*8.5));
+        onFootCameraLean=mix(onFootCameraLean,0,1-Math.exp(-dt*7.2));
         onFootMoving=false;
         if(activeCampingPrompt!=="none"){
           activeCampingPrompt="none";
@@ -4627,8 +4631,8 @@ export function Route40LowPolyOpening() {
         const playerWorldY=campingGroundY+playerGround;
         const playerWorldZ=campingOriginZ+campingPlayerZ;
         const runWeight=onFootMoving?onFootRunBlend:0;
-        const stepBob=Math.abs(Math.sin(onFootStepPhase*2))*0.045*runWeight;
-        const sideSway=Math.sin(onFootStepPhase)*0.014*runWeight;
+        const stepBob=(Math.abs(Math.sin(onFootStepPhase*2))*0.058+Math.sin(onFootStepPhase)*0.008)*runWeight;
+        const sideSway=Math.sin(onFootStepPhase)*0.021*runWeight;
         const rightX=Math.cos(onFootYaw),rightZ=Math.sin(onFootYaw);
         const desiredEye:V3=[
           playerWorldX+rightX*sideSway,
@@ -4657,7 +4661,7 @@ export function Route40LowPolyOpening() {
         }else{
           eye=desiredEye;
           target=desiredTarget;
-          fov=mix(66,69,onFootRunBlend)*Math.PI/180;
+          fov=mix(66,70,onFootMoving?onFootRunBlend:0)*Math.PI/180;
         }
       }else if(stageRef.current==="campingResting"){
         const seatedProgress=smooth(0,2200,now-campingRestStartedAt);
@@ -4684,9 +4688,10 @@ export function Route40LowPolyOpening() {
         fov=66*Math.PI/180;
       }
       const projection = perspective(fov, width / height, 0.1, 520);
-      const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.012*onFootRunBlend:0;
+      const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
+      const cameraLean=onFootMoving?onFootCameraLean:0;
       const cameraUp: V3 = [
-        Math.sin(now * 0.021) * shake * 0.16 + runRoll,
+        Math.sin(now * 0.021) * shake * 0.16 + runRoll + cameraLean,
         1,
         Math.sin(now * 0.017) * shake * 0.12 - runRoll,
       ];
