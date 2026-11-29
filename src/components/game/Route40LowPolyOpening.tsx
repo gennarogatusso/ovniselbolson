@@ -2392,20 +2392,36 @@ export function Route40LowPolyOpening() {
     let impactEffectsPlayed=false;
     let nitroStartedAt = 0;
     let nitroCooldownUntil = 0;
-    // El nitro es un impulso temporal sobre la velocidad real, sin duplicar el controlador de conducción.
+    let nitroVisualFadeStartedAt = 0;
+    const NITRO_DURATION_MS = 12000;
+    const NITRO_VISUAL_FADE_MS = 420;
+    const NITRO_COOLDOWN_MS = 5000;
+    // El multiplicador x2 conserva el mismo valor del impulso anterior durante doce segundos.
     const getNitroPulse = (now: number) => {
       const age = now - nitroStartedAt;
-      if (nitroStartedAt <= 0 || age < 0 || age >= 2700) return 0;
-      return smooth(0, 260, age) * (1 - smooth(2200, 2700, age));
+      if (nitroStartedAt <= 0 || age < 0 || age >= NITRO_DURATION_MS) return 0;
+      return age < 260 ? smooth(0, 260, age) : 1;
+    };
+    const getNitroVisualPulse = (now: number) => {
+      if (nitroStartedAt > 0) {
+        const age = now - nitroStartedAt;
+        if (age < 0 || age >= NITRO_DURATION_MS) return 0;
+        return age < 260 ? smooth(0, 260, age) : 1;
+      }
+      if (nitroVisualFadeStartedAt > 0) {
+        return 1 - smooth(0, NITRO_VISUAL_FADE_MS, now - nitroVisualFadeStartedAt);
+      }
+      return 0;
     };
     const canUseNitro = () =>
       (stageRef.current === "driving" && performance.now() - startedAt >= DURATION * 1000) ||
       stageRef.current === "climbing";
     const activateNitro = () => {
       const at = performance.now();
-      if (!canUseNitro() || at < nitroCooldownUntil) return;
+      if (!canUseNitro() || nitroStartedAt > 0 || at < nitroCooldownUntil) return;
       nitroStartedAt = at;
-      nitroCooldownUntil = at + 7200;
+      nitroCooldownUntil = 0;
+      nitroVisualFadeStartedAt = 0;
     };
     nitroActivateRef.current = activateNitro;
     const requestVehicleExit = () => {
@@ -2448,14 +2464,12 @@ export function Route40LowPolyOpening() {
         if (key.startsWith("arrow")) event.preventDefault();
         keys.add(key);
       }
-      if (key === "s") nitroStartedAt = 0;
       if (key === "w" && (stageRef.current === "driving" || stageRef.current === "climbing") &&
         (stageRef.current === "climbing" || performance.now() - startedAt >= DURATION * 1000)) startEngineAudio();
     };
     const onKeyUp = (event: KeyboardEvent) => keys.delete(event.key.toLowerCase());
     const onBlur = () => {
       keys.clear();
-      nitroStartedAt = 0;
     };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
@@ -2674,8 +2688,14 @@ export function Route40LowPolyOpening() {
       const elapsed = Math.max(0, (now - startedAt) / 1000);
       const dt = clamp((now - previousFrame) / 1000, 0, 0.05);
       previousFrame = now;
+      if (nitroStartedAt > 0 && now - nitroStartedAt >= NITRO_DURATION_MS) {
+        nitroVisualFadeStartedAt = nitroStartedAt + NITRO_DURATION_MS;
+        nitroCooldownUntil = nitroVisualFadeStartedAt + NITRO_COOLDOWN_MS;
+        nitroStartedAt = 0;
+      }
       const nitroStage = (stageRef.current === "driving" && elapsed >= DURATION) || stageRef.current === "climbing";
       let nitroPulse = nitroStage ? getNitroPulse(now) : 0;
+      let nitroVisualPulse = nitroStage ? getNitroVisualPulse(now) : getNitroVisualPulse(now);
       let nitroMultiplier = 1 + nitroPulse;
       const roadZForPhysics = elapsed < DURATION ? -elapsed * 4.1 : -DURATION * 4.1 - travelled;
       const steeringInput = (keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0);
@@ -2686,11 +2706,6 @@ export function Route40LowPolyOpening() {
         const braking = keys.has("s");
         const throttle = keys.has("w") && !braking;
         const downhillAssist = clamp((roadHeightAt(roadZForPhysics + 3) - roadHeightAt(roadZForPhysics - 3)) * 0.12, 0, 0.5);
-        if (braking) {
-          nitroStartedAt = 0;
-          nitroPulse = 0;
-          nitroMultiplier = 1;
-        }
         if (throttle) {
           driveSpeed = Math.min(5.4, driveSpeed + dt * ((2.55 + downhillAssist) * 1.69));
         } else if (braking) {
@@ -2723,11 +2738,6 @@ export function Route40LowPolyOpening() {
         const approachSpeed = driveSpeed * nitroMultiplier;
         const brakingDistance=(approachSpeed*approachSpeed)/(2*2.7)+1.0;
         const automaticBrake=distanceToStop<=brakingDistance;
-        if(automaticBrake || braking){
-          nitroStartedAt=0;
-          nitroPulse=0;
-          nitroMultiplier=1;
-        }
         if(automaticBrake)driveSpeed=Math.max(0,driveSpeed-dt*2.7);
         else if(throttle)driveSpeed=Math.min(5.4,driveSpeed+dt*((2.25-uphillPenalty)*1.69));
         else if(braking)driveSpeed=Math.max(0,driveSpeed-dt*8.2);
@@ -3325,7 +3335,7 @@ export function Route40LowPolyOpening() {
       }
       const nitroVisible = (stageRef.current === "driving" && elapsed >= DURATION) || stageRef.current === "climbing";
       const nitroCooling = now < nitroCooldownUntil;
-      const nitroLabel = nitroPulse > 0.12
+      const nitroLabel = nitroStartedAt > 0
         ? "NITRO ACTIVO"
         : nitroCooling
           ? `RECARGA ${Math.max(1, Math.ceil((nitroCooldownUntil - now) / 1000))}s`
@@ -3352,7 +3362,7 @@ export function Route40LowPolyOpening() {
         const speedIntensity=movingStage
           ? clamp((driveSpeed-3)/5.8,0,.68)*(keys.has("w")&&!keys.has("s")?1:.78)
           : 0;
-        speedFxRef.current.style.opacity=String(Math.max(speedIntensity, nitroPulse * 0.24));
+        speedFxRef.current.style.opacity=String(Math.max(speedIntensity, nitroVisualPulse * 0.62));
       }
 
       frame = window.requestAnimationFrame(animate);
