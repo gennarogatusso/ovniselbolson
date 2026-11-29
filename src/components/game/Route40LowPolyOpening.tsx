@@ -1699,7 +1699,7 @@ function campingToolboxSpotNearTent(
   for (const [dx, dz] of offsets) {
     const x = tentX + dx, z = tentZ + dz;
     if (x < -260 || x > 260 || z < -520 || z > 24) continue;
-    const riverGap = Math.abs(z - campingRiverCenter(x)) - (9.6 + Math.sin(x * 0.023) * 1.25);
+    const riverGap = Math.abs(z - campingRiverCenter(x)) - (12.2 + Math.sin(x * 0.023) * 1.25);
     if (riverGap < 1.8) continue;
     if (!campingHasStableFooting(x, z, 0.29, 0.25, 0.22, 0.24)) continue;
     let blocked = false;
@@ -1722,7 +1722,7 @@ function campingChairSpotNearTent(tentX: number, tentZ: number, obstacles: Campi
   ];
   for (const [dx, dz] of candidates) {
     const x = tentX + dx, z = tentZ + dz;
-    const riverGap = Math.abs(z - campingRiverCenter(x)) - (9.6 + Math.sin(x * 0.023) * 1.25);
+    const riverGap = Math.abs(z - campingRiverCenter(x)) - (12.2 + Math.sin(x * 0.023) * 1.25);
     if (riverGap < 3.8 || isCampingBridgeAccess(x, z, 2.8)) continue;
     if (!campingHasStableFooting(x, z, 0.48, 0.48, 0.24, 0.34)) continue;
     if (obstacles.some((obstacle) => {
@@ -1753,7 +1753,7 @@ function campingCampfireSpotNearTent(
   for (const [dx, dz] of [...preferredOffsets, ...fallbackOffsets]) {
     const x = tentX + dx, z = tentZ + dz;
     if (x < -260 || x > 260 || z < -520 || z > 24) continue;
-    const riverGap = Math.abs(z - campingRiverCenter(x)) - (9.6 + Math.sin(x * 0.023) * 1.25);
+    const riverGap = Math.abs(z - campingRiverCenter(x)) - (12.2 + Math.sin(x * 0.023) * 1.25);
     if (riverGap < 1.25 || Math.hypot(x - tentX, z - tentZ) < 2.7) continue;
     if (Math.hypot(x - toolboxX, z - toolboxZ) < 2.45 || isCampingBridgeAccess(x, z, 3.2)) continue;
     if (!campingHasStableFooting(x, z, 0.82, 0.78, 0.2, 0.3)) continue;
@@ -1769,7 +1769,7 @@ function campingCampfireSpotNearTent(
 
 function campingTentLocationIsValid(x: number, z: number, obstacles: CampingObstacle[]) {
   if (x < -260 || x > 260 || z < -520 || z > 24) return false;
-  const riverGap = Math.abs(z - campingRiverCenter(x)) - (9.6 + Math.sin(x * 0.023) * 1.25);
+  const riverGap = Math.abs(z - campingRiverCenter(x)) - (12.2 + Math.sin(x * 0.023) * 1.25);
   if (riverGap < 3.2 || riverGap > 15.5) return false;
   if (isCampingBridgeAccess(x, z, 2.8)) return false;
   if (!campingHasStableFooting(x, z, 1.18, 1.25, 0.16, 0.40)) return false;
@@ -2383,7 +2383,7 @@ function buildCampingWildflowers(
   const clearSite = (x:number,z:number,radius:number) => {
     if(x < -232 || x > 232 || z > 18 || z < -238) return false;
     if(campingMountainElevation(x,z)>4.2 || campingTerrainSlope(x,z)>0.48) return false;
-    const riverWidth=9.6+Math.sin(x*0.023)*1.25;
+    const riverWidth=12.2+Math.sin(x*0.023)*1.25;
     if(Math.abs(z-campingRiverCenter(x))-riverWidth<2.4) return false;
     if(z>-94 && z<14){
       const pathWidth=4.25+smooth(27,45,-z)*1.8;
@@ -2532,7 +2532,7 @@ function buildCampingWildflowers(
 
   let flowerGroups=0,flowerCount=0;
   const MAX_FLOWER_COUNT=280;
-  const riverHalfWidth=(x:number)=>9.6+Math.sin(x*0.023)*1.25;
+  const riverHalfWidth=(x:number)=>12.2+Math.sin(x*0.023)*1.25;
   const bridgeCenter=campingRiverCenter(32);
   let riverFlowerGroups=0;
 
