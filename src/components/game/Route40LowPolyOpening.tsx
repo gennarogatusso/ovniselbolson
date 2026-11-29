@@ -6050,11 +6050,6 @@ export function Route40LowPolyOpening() {
             const lidModel=multiply(caseModel,lidPivot);
             bindMesh(gl,program,campingMetalCaseLidMesh,viewProjection,view,lidModel,caseOpacity);
           }
-          if(campingRestCaseContentsMesh){
-            const remainingMaterialOpacity=caseOpacity*(1-smooth(2500,3300,prepAge)*0.20);
-            const contentsModel=multiply(caseModel,translation(0,0.135,0));
-            bindMesh(gl,program,campingRestCaseContentsMesh,viewProjection,view,contentsModel,remainingMaterialOpacity);
-          }
           const transfer=smooth(2550,4550,prepAge);
           const release=smooth(4250,4750,prepAge);
           if(campingRestHerbMesh&&prepAge<4900){
