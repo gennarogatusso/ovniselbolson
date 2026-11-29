@@ -3326,7 +3326,7 @@ export function Route40LowPolyOpening() {
     let campingFadeStartedAt=0,campingSceneStartedAt=0,campingOriginX=0,campingOriginZ=0,campingGroundY=0,campingProgress=0;
     let campingExitStartedAt=0,campingExitFromX=0,campingExitToX=0;
     let campingPlayerX=0,campingPlayerZ=0,onFootYaw=0,onFootPitch=0;
-    let onFootRunBlend=0,onFootStepPhase=0,onFootMoving=false;
+    let onFootRunBlend=0,onFootStepPhase=0,onFootMoving=false,onFootCrouchBlend=0;
     let campingPlayerStartX=0,campingPlayerStartZ=0,campingMaxExploreDistance=0,campingNightProgress=0;
     let campingTrunkOpenedAt=0,campingTentAssemblyStartedAt=0;
     let campingTentTaken=false,campingTentCarried=false,campingTentPlaced=false;
@@ -3336,6 +3336,10 @@ export function Route40LowPolyOpening() {
     let campingCampfireLit=false,campingCampfireX=0,campingCampfireZ=0;
     let campingCampfireIgnitionStartedAt=0,campingCampfireSoundPlayed=false;
     let campingToolboxOpened=false,campingFlashlightTaken=false,campingMetalCaseTaken=false;
+    let campingChairPlaced=false,campingChairX=0,campingChairZ=0,campingChairYaw=0;
+    let campingRestStartedAt=0,campingRestStartEye:V3=[0,0,0],campingRestSeatEye:V3=[0,0,0];
+    let campingRestStartYaw=0,campingRestCameraYaw=0,campingRestCaseOpened=false,campingRestPrepStartedAt=0;
+    let campingPipePrepared=false,campingSmokingCount=0,campingSmokeStartedAt=0,campingSmokeVariation=0,campingRestFinished=false;
     let activeCampingPrompt: CampingPrompt = "none";
     const campingObstacles:CampingObstacle[]=[];
     let npcImpactX=0,npcImpactZ=THREAT_Z;
@@ -3405,6 +3409,7 @@ export function Route40LowPolyOpening() {
     const campingMetalCaseLocalPoint = () => ({ x: campingToolboxX + 0.13, z: campingToolboxZ + 0.015 });
     const isPlayerNearTent = () => Math.hypot(campingPlayerX - campingTentX, campingPlayerZ - campingTentZ) <= 4.7;
     const isPlayerNearPlacedToolbox = () => Math.hypot(campingPlayerX - campingToolboxX, campingPlayerZ - campingToolboxZ) <= 3.35;
+    const isPlayerNearChair = () => campingChairPlaced && Math.hypot(campingPlayerX-campingChairX,campingPlayerZ-campingChairZ)<=2.35;
     const isPlayerNearWood = () => {
       const wood = campingWoodLocalPoint();
       return Math.hypot(campingPlayerX - wood.x, campingPlayerZ - wood.z) <= 3.25;
@@ -3493,6 +3498,7 @@ export function Route40LowPolyOpening() {
       if(stageRef.current!=="campingOnFoot"||!campingToolboxOpened||campingFlashlightTaken||
         activeCampingPrompt!=="takeFlashlight"||fd>2.2||(!campingMetalCaseTaken&&fd>md+0.015))return;
       campingFlashlightTaken=true; activeCampingPrompt="none"; setCampingPrompt("none");
+      if(campingMetalCaseTaken&&campingCampfireLit&&campingChairPlaced)setCampingObjective("sitRest");
     };
     takeMetalCaseActionRef.current = () => {
       const flashlight=campingFlashlightLocalPoint(), metalCase=campingMetalCaseLocalPoint();
@@ -3501,6 +3507,49 @@ export function Route40LowPolyOpening() {
       if(stageRef.current!=="campingOnFoot"||!campingToolboxOpened||campingMetalCaseTaken||
         activeCampingPrompt!=="takeMetalCase"||md>2.2||(!campingFlashlightTaken&&md>=fd))return;
       campingMetalCaseTaken=true; activeCampingPrompt="none"; setCampingPrompt("none");
+      if(campingFlashlightTaken&&campingCampfireLit&&campingChairPlaced)setCampingObjective("sitRest");
+    };
+    sitRestActionRef.current = () => {
+      if(stageRef.current!=="campingOnFoot"||!campingCampfireLit||!campingChairPlaced||
+        !campingToolboxOpened||!campingFlashlightTaken||!campingMetalCaseTaken||
+        !campingRestFinished===false||!isPlayerNearChair())return;
+      const ground=campingWalkingHeight(campingPlayerX,campingPlayerZ);
+      const startGroundY=campingGroundY+ground;
+      campingRestStartEye=[
+        campingOriginX+campingPlayerX,
+        startGroundY+1.58-onFootCrouchBlend*0.46,
+        campingOriginZ+campingPlayerZ,
+      ];
+      campingRestStartYaw=onFootYaw;
+      campingRestSeatEye=[
+        campingOriginX+campingChairX,
+        campingGroundY+campingGroundHeight(campingChairX,campingChairZ)+1.02,
+        campingOriginZ+campingChairZ,
+      ];
+      campingRestCameraYaw=campingChairYaw;
+      campingRestStartedAt=performance.now();
+      campingRestCaseOpened=false; campingRestPrepStartedAt=0; campingPipePrepared=false;
+      campingSmokingCount=0; campingSmokeStartedAt=0; campingRestFinished=false;
+      activeCampingPrompt="none"; setCampingPrompt("none"); setCampingObjective("none");
+      keys.clear(); onFootMoving=false; onFootCrouchBlend=0;
+      if(document.pointerLockElement)document.exitPointerLock();
+      setStage("campingResting");
+    };
+    openRestCaseActionRef.current = () => {
+      if(stageRef.current!=="campingResting"||activeCampingPrompt!=="openRestCase"||
+        !campingMetalCaseTaken||campingRestCaseOpened||campingRestStartedAt<=0)return;
+      campingRestCaseOpened=true;
+      campingRestPrepStartedAt=performance.now();
+      activeCampingPrompt="none"; setCampingPrompt("none");
+    };
+    smokeActionRef.current = () => {
+      if(stageRef.current!=="campingResting"||!campingPipePrepared||campingRestFinished||
+        campingSmokeStartedAt>0||campingSmokingCount>=4||activeCampingPrompt!=="smoke")return;
+      campingSmokeVariation=campingSmokingCount;
+      campingSmokingCount++;
+      campingSmokeStartedAt=performance.now();
+      activeCampingPrompt="none"; setCampingPrompt("none");
+      playCampingLighterSound(engineAudioRef.current?.context,engineAudioRef.current?.master);
     };
     // La cinemática entrega el vehículo ya rodando; no necesita que el jugador lo arranque desde cero.
     let driveSpeed = 4.15;
@@ -3537,10 +3586,18 @@ export function Route40LowPolyOpening() {
             case "openToolbox": openToolboxActionRef.current?.(); break;
             case "takeFlashlight": takeFlashlightActionRef.current?.(); break;
             case "takeMetalCase": takeMetalCaseActionRef.current?.(); break;
+            case "sitRest": sitRestActionRef.current?.(); break;
           }
           return;
         }
+        if(stageRef.current==="campingResting"&&activeCampingPrompt!=="none"){
+          event.preventDefault();
+          if(activeCampingPrompt==="openRestCase")openRestCaseActionRef.current?.();
+          else if(activeCampingPrompt==="smoke")smokeActionRef.current?.();
+          return;
+        }
       }
+      if(key==="control"&&stageRef.current==="campingOnFoot"){event.preventDefault();keys.add("control");return;}
       if (key === "r" && !event.repeat) {
         if (stageRef.current === "campingOnFoot") {
           keys.add("r");
@@ -3551,6 +3608,7 @@ export function Route40LowPolyOpening() {
       }
       if (["w", "a", "s", "d", "arrowleft", "arrowright", "arrowup", "arrowdown", "q"].includes(key)) {
         if (stageRef.current === "campingOnFoot" && campingCampfireIgnitionStartedAt > 0) return;
+        if (stageRef.current === "campingResting") return;
         if (key.startsWith("arrow")) event.preventDefault();
         keys.add(key);
       }
@@ -3970,6 +4028,11 @@ export function Route40LowPolyOpening() {
             campingCampfireLit=false;campingCampfireX=0;campingCampfireZ=0;
             campingCampfireIgnitionStartedAt=0;campingCampfireSoundPlayed=false;
             campingToolboxOpened=false;campingFlashlightTaken=false;campingMetalCaseTaken=false;
+            campingChairPlaced=false;campingChairX=0;campingChairZ=0;campingChairYaw=0;
+            campingRestStartedAt=0;campingRestStartEye=[0,0,0];campingRestSeatEye=[0,0,0];
+            campingRestStartYaw=0;campingRestCameraYaw=0;campingRestCaseOpened=false;campingRestPrepStartedAt=0;
+            campingPipePrepared=false;campingSmokingCount=0;campingSmokeStartedAt=0;campingSmokeVariation=0;campingRestFinished=false;
+            onFootCrouchBlend=0;
             setCampingPrompt("none");
             setCampingObjective("none");
             campingPlayerStartX=0;
@@ -4010,6 +4073,10 @@ export function Route40LowPolyOpening() {
         if(now-campingTentAssemblyStartedAt>=2000){
           campingTentPlaced=true;
           campingTentCarried=false;
+          if(!campingChairPlaced){
+            const chairSpot=campingChairSpotNearTent(campingTentX,campingTentZ,campingObstacles);
+            campingChairX=chairSpot.x; campingChairZ=chairSpot.z; campingChairPlaced=true;
+          }
           setCampingObjective("findToolbox");
           setStage("campingOnFoot");
         }
@@ -4023,6 +4090,7 @@ export function Route40LowPolyOpening() {
         if(ignitionAge>=2760){
           campingCampfireLit=true;
           campingCampfireIgnitionStartedAt=0;
+          campingChairYaw=Math.atan2(-(campingCampfireX-campingChairX),-(campingCampfireZ-campingChairZ));
           setCampingObjective("openToolbox");
         }
       }
@@ -4031,6 +4099,7 @@ export function Route40LowPolyOpening() {
         const strafe=(keys.has("d")?1:0)-(keys.has("a")?1:0);
         const magnitude=Math.hypot(forward,strafe);
         onFootRunBlend=mix(onFootRunBlend,keys.has("r")?1:0,1-Math.exp(-dt*8.5));
+        onFootCrouchBlend=mix(onFootCrouchBlend,keys.has("control")?1:0,1-Math.exp(-dt*11));
         onFootMoving=magnitude>.001;
         if(onFootMoving){
           onFootStepPhase+=dt*(7.8+onFootRunBlend*3.6);
@@ -4049,6 +4118,7 @@ export function Route40LowPolyOpening() {
             const nextGround=campingWalkingHeight(nextX,nextZ);
             // Se permiten laderas transitables; solo se bloquean pendientes cercanas a un risco.
             if(campingTerrainSlope(nextX,nextZ)>0.96 || Math.abs(nextGround-currentGround)>.42)return false;
+            if(campingTentPlaced&&isInsideCampingTentCollider(nextX,nextZ,campingTentX,campingTentZ))return false;
             const riverCenter=campingRiverCenter(nextX);
             const riverWidth=9.6+Math.sin(nextX*.023)*1.25;
             const bridgeCenter=campingRiverCenter(32);
@@ -4117,16 +4187,35 @@ export function Route40LowPolyOpening() {
           if(!campingFlashlightTaken&&fd<=2.2&&(campingMetalCaseTaken||fd<=md+0.015)) nextPrompt="takeFlashlight";
           else if(!campingMetalCaseTaken&&md<=2.2) nextPrompt="takeMetalCase";
         }
+        if(campingCampfireLit&&campingChairPlaced&&campingToolboxOpened&&campingFlashlightTaken&&campingMetalCaseTaken&&
+          campingRestStartedAt<=0&&isPlayerNearChair())nextPrompt="sitRest";
         if (nextPrompt !== activeCampingPrompt) {
           activeCampingPrompt = nextPrompt;
           setCampingPrompt(nextPrompt);
         }
-      } else {
+      } else if(stageRef.current!=="campingResting") {
         onFootRunBlend=mix(onFootRunBlend,0,1-Math.exp(-dt*8.5));
+        onFootCrouchBlend=mix(onFootCrouchBlend,0,1-Math.exp(-dt*8.5));
         onFootMoving=false;
         if(activeCampingPrompt!=="none"){
           activeCampingPrompt="none";
           setCampingPrompt("none");
+        }
+      }
+      if(stageRef.current==="campingResting"){
+        const seatedAge=now-campingRestStartedAt;
+        if(seatedAge>=2200&&campingRestPrepStartedAt<=0&&!campingPipePrepared&&campingSmokingCount===0&&
+          !campingRestCaseOpened&&activeCampingPrompt==="none"){
+          activeCampingPrompt="openRestCase"; setCampingPrompt("openRestCase");
+        }
+        if(campingRestPrepStartedAt>0&&now-campingRestPrepStartedAt>=5900){
+          campingPipePrepared=true; campingRestPrepStartedAt=0;
+          activeCampingPrompt="smoke"; setCampingPrompt("smoke");
+        }
+        if(campingSmokeStartedAt>0&&now-campingSmokeStartedAt>=2500){
+          campingSmokeStartedAt=0;
+          if(campingSmokingCount<4){activeCampingPrompt="smoke";setCampingPrompt("smoke");}
+          else{campingRestFinished=true;activeCampingPrompt="none";setCampingPrompt("none");}
         }
       }
       const rect = canvas.getBoundingClientRect();
@@ -4145,7 +4234,7 @@ export function Route40LowPolyOpening() {
       gl.uniform1f(timeLocation, elapsed);
       gl.useProgram(program);
 
-      const campingStage = stageRef.current === "campingArrival" || stageRef.current === "campingParked" || stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAssembly";
+      const campingStage = stageRef.current === "campingArrival" || stageRef.current === "campingParked" || stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAssembly" || stageRef.current === "campingResting";
       gl.uniform1f(fogFarLocation, campingStage ? 470.0 : 238.0);
       gl.uniform3f(
         fogLocation,
