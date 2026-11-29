@@ -18,7 +18,8 @@ const FIELD_Z_OFFSET = -149;
 const NPC_NERVOUS_MS = 3000;
 const NPC_AIM_RAISE_MS = 720;
 const NPC_AIM_HOLD_MS = 1000;
-const NPC_WARNING_TEXT = "Tené cuidado... Esta noche vienen ellos.";
+const NPC_FIRST_WARNING_TEXT = "¡BAJATE DEL AUTO!";
+const NPC_SECOND_WARNING_TEXT = "¡¡ELLOS YA ESTAN ENTRE NOSOTROS, BAJATE!!"
 const DESTINATION_SIGN_Z = -94;
 const DESTINATION_SIGN_TRIGGER_DISTANCE = 7.5;
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
@@ -1441,27 +1442,52 @@ function buildCampingMilkyWayNebulae() {
 
 function buildCampingSun() {
   const sun = new MeshBuilder();
-  sun.disc(0, 0, 0, 23.8, hex("#dfc66f"), 64);
-  sun.disc(0, 0, 0.025, 19.2, hex("#f0dc91"), 64);
-  sun.disc(0, 0, 0.05, 13.5, hex("#fff0b8"), 64);
-  sun.disc(0, 0, 0.075, 8.0, hex("#fffdf1"), 64);
+  const segments = 64;
+  const bands = 22;
+  const radius = 23.8;
+  const edge = hex("#e7c96e");
+  const center = hex("#fffdf2");
+  const blend = (t:number):V3 => [
+    mix(center[0],edge[0],t),
+    mix(center[1],edge[1],t),
+    mix(center[2],edge[2],t),
+  ];
+  for(let band=0;band<bands;band++){
+    const t0=band/bands,t1=(band+1)/bands;
+    const r0=radius*t0,r1=radius*t1;
+    const color=blend((t0+t1)*0.5);
+    for(let i=0;i<segments;i++){
+      const a0=i/segments*Math.PI*2;
+      const a1=(i+1)/segments*Math.PI*2;
+      const outerA:V3=[Math.cos(a0)*r1,Math.sin(a0)*r1,0];
+      const outerB:V3=[Math.cos(a1)*r1,Math.sin(a1)*r1,0];
+      if(band===0){
+        sun.triangle([0,0,0],outerA,outerB,color);
+      }else{
+        const innerA:V3=[Math.cos(a0)*r0,Math.sin(a0)*r0,0];
+        const innerB:V3=[Math.cos(a1)*r0,Math.sin(a1)*r0,0];
+        sun.quad(innerA,outerA,outerB,innerB,color);
+      }
+    }
+  }
   return sun;
 }
 
 function buildCampingSunGlow() {
   const glow = new MeshBuilder();
   const segments = 72;
-  const innerRadius = 24.2;
-  const outerRadius = 82;
-  const bands = 15;
+  const innerRadius = 17.8;
+  const outerRadius = 53;
+  const bands = 20;
   for (let band=0;band<bands;band++) {
     const t=(band+0.5)/bands;
     const r0=mix(innerRadius,outerRadius,band/bands);
     const r1=mix(innerRadius,outerRadius,(band+1)/bands);
+    // Mezcla aditiva: el resplandor cae suavemente, sin formar un disco blanco enorme.
     const color:V3=[
-      mix(1.0,0.52,t),
-      mix(0.99,0.50,t),
-      mix(0.83,0.38,t),
+      mix(0.72,0.012,t),
+      mix(0.62,0.010,t),
+      mix(0.34,0.004,t),
     ];
     for(let i=0;i<segments;i++){
       const a0=i/segments*Math.PI*2;
@@ -3104,6 +3130,47 @@ function playCampingExhaleSound(existingContext?: AudioContext, destination?: Au
   }
 }
 
+function playCampingCoughSound(existingContext?: AudioContext, destination?: AudioNode) {
+  try {
+    const ownsContext = !existingContext;
+    const context = existingContext ?? new window.AudioContext();
+    const output = destination ?? context.destination;
+    if (context.state === "suspended") void context.resume();
+    const now = context.currentTime;
+    const coughBurst = (start:number,length:number,frequency:number,volume:number) => {
+      const buffer = context.createBuffer(1,Math.floor(context.sampleRate*length),context.sampleRate);
+      const samples = buffer.getChannelData(0);
+      for(let i=0;i<samples.length;i++){
+        const fade=1-i/samples.length;
+        samples[i]=(Math.random()*2-1)*Math.pow(fade,0.42);
+      }
+      const source=context.createBufferSource();
+      const filter=context.createBiquadFilter();
+      const gain=context.createGain();
+      source.buffer=buffer;
+      filter.type="bandpass";
+      filter.frequency.setValueAtTime(frequency,now+start);
+      filter.frequency.exponentialRampToValueAtTime(frequency*0.64,now+start+length);
+      filter.Q.value=0.82;
+      gain.gain.setValueAtTime(0.0001,now+start);
+      gain.gain.exponentialRampToValueAtTime(volume,now+start+0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001,now+start+length);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(output);
+      source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};
+      source.start(now+start);
+      source.stop(now+start+length);
+    };
+    // Dos expulsiones cortas y ásperas, con una pequeña pausa entre ambas.
+    coughBurst(0,0.22,920,0.105);
+    coughBurst(0.25,0.34,690,0.095);
+    if(ownsContext)window.setTimeout(()=>{void context.close();},1050);
+  } catch(error) {
+    console.warn("No se pudo reproducir la tos",error);
+  }
+}
+
 function playCampingLighterSound(existingContext?: AudioContext, destination?: AudioNode) {
   try {
     let context: AudioContext;
@@ -4087,6 +4154,10 @@ export function Route40LowPolyOpening() {
   const npcDialogueRef = useRef<HTMLDivElement | null>(null);
   const npcDialogueTextRef = useRef<HTMLSpanElement | null>(null);
   const locationRef = useRef<HTMLDivElement | null>(null);
+  const openingThoughtRef = useRef<HTMLDivElement | null>(null);
+  const driverDialogueRef = useRef<HTMLDivElement | null>(null);
+  const campingArrivalThoughtRef = useRef<HTMLDivElement | null>(null);
+  const campingAfterSmokeRef = useRef<HTMLDivElement | null>(null);
   const driverReactionRef = useRef<HTMLDivElement | null>(null);
   const timeJumpRef = useRef<HTMLDivElement | null>(null);
   const campingFadeRef = useRef<HTMLDivElement | null>(null);
@@ -4262,10 +4333,10 @@ export function Route40LowPolyOpening() {
     let campingCampfireIgnitionStartedAt=0,campingCampfireSoundPlayed=false;
     let campingToolboxOpened=false,campingFlashlightTaken=false,campingMetalCaseTaken=false;
     let campingChairPlaced=false,campingChairX=0,campingChairZ=0,campingChairYaw=0;
-    let campingRestStartedAt=0,campingSunsetStartedAt=0,campingRestStartEye:V3=[0,0,0],campingRestSeatEye:V3=[0,0,0];
+    let campingRestStartedAt=0,campingSunsetStartedAt=0,campingRestFinishedAt=0,campingRestStartEye:V3=[0,0,0],campingRestSeatEye:V3=[0,0,0];
     let campingRestStartYaw=0,campingRestStartPitch=0,campingRestCameraYaw=0,campingRestTargetYaw=0,campingRestCaseOpened=false,campingRestPrepStartedAt=0;
     let campingPipePrepared=false,campingSmokingCount=0,campingSmokeStartedAt=0,campingSmokeVariation=0,campingRestFinished=false;
-    let campingBubbleSoundPlayed=false,campingExhaleSoundPlayed=false;
+    let campingBubbleSoundPlayed=false,campingExhaleSoundPlayed=false,campingCoughSoundPlayed=false;
     let activeCampingPrompt: CampingPrompt = "none";
     const campingObstacles:CampingObstacle[]=[];
     let npcImpactX=0,npcImpactZ=THREAT_Z;
@@ -4456,8 +4527,8 @@ export function Route40LowPolyOpening() {
       campingRestCameraYaw=-campingChairYaw; campingRestTargetYaw=-campingChairYaw;
       campingRestStartedAt=performance.now();
       campingRestCaseOpened=false; campingRestPrepStartedAt=0; campingPipePrepared=false;
-      campingSmokingCount=0; campingSmokeStartedAt=0; campingSunsetStartedAt=0; campingRestFinished=false;
-      campingBubbleSoundPlayed=false; campingExhaleSoundPlayed=false;
+      campingSmokingCount=0; campingSmokeStartedAt=0; campingSunsetStartedAt=0; campingRestFinishedAt=0; campingRestFinished=false;
+      campingBubbleSoundPlayed=false; campingExhaleSoundPlayed=false; campingCoughSoundPlayed=false;
       activeCampingPrompt="none"; setCampingPrompt("none"); completeCampingObjective("none");
       keys.clear(); onFootMoving=false; onFootCrouchBlend=0;
       if(document.pointerLockElement)document.exitPointerLock();
@@ -4477,7 +4548,7 @@ export function Route40LowPolyOpening() {
       campingSmokingCount++;
       campingSmokeStartedAt=performance.now();
       if(campingSunsetStartedAt<=0)campingSunsetStartedAt=campingSmokeStartedAt;
-      campingBubbleSoundPlayed=false; campingExhaleSoundPlayed=false;
+      campingBubbleSoundPlayed=false; campingExhaleSoundPlayed=false; campingCoughSoundPlayed=false;
       activeCampingPrompt="none"; setCampingPrompt("none");
     };
     // La cinemática entrega el vehículo ya rodando; no necesita que el jugador lo arranque desde cero.
@@ -4512,6 +4583,7 @@ export function Route40LowPolyOpening() {
       campingRestPrepStartedAt = shiftTimer(campingRestPrepStartedAt);
       campingSmokeStartedAt = shiftTimer(campingSmokeStartedAt);
       campingSunsetStartedAt = shiftTimer(campingSunsetStartedAt);
+      campingRestFinishedAt = shiftTimer(campingRestFinishedAt);
       nitroStartedAt = shiftTimer(nitroStartedAt);
       nitroCooldownUntil = shiftTimer(nitroCooldownUntil);
       nitroVisualFadeStartedAt = shiftTimer(nitroVisualFadeStartedAt);
@@ -5076,7 +5148,7 @@ export function Route40LowPolyOpening() {
             campingCampfireIgnitionStartedAt=0;campingCampfireSoundPlayed=false;
             campingToolboxOpened=false;campingFlashlightTaken=false;campingMetalCaseTaken=false;
             campingChairPlaced=false;campingChairX=0;campingChairZ=0;campingChairYaw=0;
-            campingRestStartedAt=0;campingSunsetStartedAt=0;campingRestStartEye=[0,0,0];campingRestSeatEye=[0,0,0];
+            campingRestStartedAt=0;campingSunsetStartedAt=0;campingRestFinishedAt=0;campingRestStartEye=[0,0,0];campingRestSeatEye=[0,0,0];
             campingRestStartYaw=0;campingRestStartPitch=0;campingRestCameraYaw=0;campingRestTargetYaw=0;campingRestCaseOpened=false;campingRestPrepStartedAt=0;
             campingPipePrepared=false;campingSmokingCount=0;campingSmokeStartedAt=0;campingSmokeVariation=0;campingRestFinished=false;
             onFootCrouchBlend=0;
@@ -5274,11 +5346,15 @@ export function Route40LowPolyOpening() {
             campingExhaleSoundPlayed=true;
             playCampingExhaleSound(engineAudioRef.current?.context,engineAudioRef.current?.master);
           }
+          if(smokeAudioAge>=1900&&!campingCoughSoundPlayed){
+            campingCoughSoundPlayed=true;
+            playCampingCoughSound(engineAudioRef.current?.context,engineAudioRef.current?.master);
+          }
         }
         if(campingSmokeStartedAt>0&&now-campingSmokeStartedAt>=2500){
           campingSmokeStartedAt=0;
           if(campingSmokingCount<4){activeCampingPrompt="smoke";setCampingPrompt("smoke");}
-          else{campingRestFinished=true;activeCampingPrompt="none";setCampingPrompt("none");}
+          else{campingRestFinished=true;campingRestFinishedAt=now;activeCampingPrompt="none";setCampingPrompt("none");}
         }
       }
       const rect = canvas.getBoundingClientRect();
@@ -5300,7 +5376,7 @@ export function Route40LowPolyOpening() {
       const campingStage = stageRef.current === "campingArrival" || stageRef.current === "campingParked" || stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAssembly" || stageRef.current === "campingResting";
       if(campingStage){
         campingNightProgress=campingSunsetStartedAt>0
-          ? smooth(0,12000,now-campingSunsetStartedAt)
+          ? smooth(0,17000,now-campingSunsetStartedAt)
           : 0;
       }
       const campingWindStrength = campingStage
@@ -5637,9 +5713,9 @@ export function Route40LowPolyOpening() {
         // Desde la silla, el sol sigue la línea visual hacia la cumbre central del Piltriquitrón.
         // El desplazamiento vertical pasa de estar sobre la cresta a quedar detrás de ella.
         const piltriPeakTarget:V3=[
-          campingOriginX - 22,
-          campingGroundY + 136,
-          campingOriginZ - 424,
+          campingOriginX - 122,
+          campingGroundY + 142,
+          campingOriginZ - 420,
         ];
         const peakVector=sub(piltriPeakTarget,eye);
         const sunAbovePeak=mix(55,-115,campingNightProgress);
@@ -5656,7 +5732,7 @@ export function Route40LowPolyOpening() {
             rotationX(Math.asin(clamp(sunDirection[1], -1, 1))),
           ),
         );
-        const sunGlowOpacity = 0.34 * (1 - smooth(0.90, 1.0, campingNightProgress));
+        const sunGlowOpacity = 0.24 * (1 - smooth(0.93, 1.0, campingNightProgress));
         if(campingSunGlowMesh&&sunGlowOpacity>0.002){
           gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
           bindMesh(gl,program,campingSunGlowMesh,viewProjection,view,sunModel,sunGlowOpacity,0,2);
@@ -5737,10 +5813,16 @@ export function Route40LowPolyOpening() {
               ? 3+clamp((now-signalAimStartedAt)/1000,0,1)
               : -1;
           if(warningAge>=0){
-            const reveal=smooth(0.08,1.35,warningAge);
-            const visibleCharacters=Math.min(NPC_WARNING_TEXT.length,Math.ceil(NPC_WARNING_TEXT.length*reveal));
-            npcDialogueTextRef.current.textContent=NPC_WARNING_TEXT.slice(0,visibleCharacters);
-            const opacity=smooth(0.06,0.28,warningAge)*(1-smooth(3.72,4.02,warningAge));
+            const firstLineEnd=1.34;
+            const firstLine=warningAge<firstLineEnd;
+            const activeText=firstLine?NPC_FIRST_WARNING_TEXT:NPC_SECOND_WARNING_TEXT;
+            const lineAge=firstLine?warningAge:warningAge-firstLineEnd;
+            const lineDuration=firstLine?firstLineEnd:4-firstLineEnd;
+            const typeDuration=firstLine?0.72:1.28;
+            const reveal=smooth(0.035,typeDuration,lineAge);
+            const visibleCharacters=Math.min(activeText.length,Math.ceil(activeText.length*reveal));
+            npcDialogueTextRef.current.textContent=activeText.slice(0,visibleCharacters);
+            const opacity=smooth(0.035,0.19,lineAge)*(1-smooth(lineDuration-0.18,lineDuration,lineAge));
             const headX=npcX-Math.sin(bodySway)*2.82;
             const headY=npcY+bodyBob+Math.cos(bodySway)*2.82;
             const anchor=projectToViewport([headX,headY,npcZ],viewProjection,rect.width,rect.height);
@@ -6073,6 +6155,32 @@ export function Route40LowPolyOpening() {
         locationRef.current.style.opacity = String(locationOpacity);
       }
       const impactElapsed = npcImpactAt > 0 ? (now - npcImpactAt) / 1000 : -1;
+      if(openingThoughtRef.current){
+        const opacity=smooth(1.05,1.5,elapsed)*(1-smooth(5.3,5.95,elapsed));
+        openingThoughtRef.current.style.opacity=String(opacity);
+      }
+      if(driverDialogueRef.current){
+        const escapeAge=escapeStartedAt>0?now-escapeStartedAt:-1;
+        let opacity=stageRef.current==="escape"&&escapeAge>=0
+          ? smooth(70,240,escapeAge)*(1-smooth(1450,1820,escapeAge))
+          : 0;
+        if(impactElapsed>=0)opacity*=1-smooth(0,0.24,impactElapsed);
+        driverDialogueRef.current.style.opacity=String(opacity);
+      }
+      if(campingArrivalThoughtRef.current){
+        const arrivalAge=campingSceneStartedAt>0?now-campingSceneStartedAt:-1;
+        const opacity=stageRef.current==="campingArrival"&&arrivalAge>=0
+          ? smooth(360,850,arrivalAge)*(1-smooth(4700,5350,arrivalAge))
+          : 0;
+        campingArrivalThoughtRef.current.style.opacity=String(opacity);
+      }
+      if(campingAfterSmokeRef.current){
+        const finishedAge=campingRestFinishedAt>0?now-campingRestFinishedAt:-1;
+        const opacity=stageRef.current==="campingResting"&&finishedAge>=0
+          ? smooth(120,500,finishedAge)*(1-smooth(3900,4550,finishedAge))
+          : 0;
+        campingAfterSmokeRef.current.style.opacity=String(opacity);
+      }
       if (driverReactionRef.current) {
         const reactionOpacity = impactElapsed >= 0
           ? smooth(0.08, 0.28, impactElapsed) * (1 - smooth(2.7, 3.25, impactElapsed))
@@ -6526,6 +6634,16 @@ export function Route40LowPolyOpening() {
         </p>
         <div className="mx-auto mt-4 h-px w-40 bg-[#d8b68f]/65 shadow-[0_0_12px_rgba(218,171,126,0.3)]" />
       </div>
+      <div
+        ref={openingThoughtRef}
+        className="pointer-events-none absolute inset-x-5 bottom-[13%] z-30 flex justify-center px-3 text-center"
+        style={{opacity:0}}
+        aria-live="polite"
+      >
+        <p className="max-w-3xl font-serif text-xl italic tracking-[.025em] text-white drop-shadow-[0_3px_18px_rgba(0,0,0,.95)] sm:text-3xl">
+          Aghh, tengo que llegar al camping antes que oscurezca.
+        </p>
+      </div>
       <div className="pointer-events-none absolute inset-0 z-10 opacity-[0.14] mix-blend-screen" style={{ background: "repeating-linear-gradient(0deg, rgba(0,0,0,0.45) 0px, rgba(0,0,0,0.45) 1px, transparent 1px, transparent 4px)" }} />
       <div className="pointer-events-none absolute inset-0 z-10 opacity-[0.12]" style={{ background: "linear-gradient(90deg, rgba(193,78,68,0.14), transparent 14%, transparent 86%, rgba(75,155,174,0.13)), radial-gradient(ellipse at center, transparent 48%, rgba(0,0,0,0.55) 100%)" }} />
       <div
@@ -6535,6 +6653,16 @@ export function Route40LowPolyOpening() {
       >
         <p className="inline-block border-y border-amber-100/25 px-5 py-2 font-serif text-lg tracking-[0.2em] text-[#f0dfc8] drop-shadow-[0_2px_14px_rgba(0,0,0,0.82)] sm:text-2xl">
           El Bolsón, Argentina
+        </p>
+      </div>
+      <div
+        ref={campingArrivalThoughtRef}
+        className="pointer-events-none absolute inset-x-5 top-[17%] z-30 flex justify-center px-3 text-center"
+        style={{opacity:0}}
+        aria-live="polite"
+      >
+        <p className="max-w-3xl font-serif text-xl italic tracking-[.025em] text-white drop-shadow-[0_3px_18px_rgba(0,0,0,.95)] sm:text-3xl">
+          Qué lindo lugar, esta es la paz que buscaba.
         </p>
       </div>
       {wantedStarsVisible && (
@@ -6560,12 +6688,32 @@ export function Route40LowPolyOpening() {
       )}
       <div ref={campingFadeRef} className="pointer-events-none absolute inset-0 z-[45] bg-black" style={{ opacity: 0 }} />
       <div
+        ref={driverDialogueRef}
+        className="pointer-events-none absolute inset-x-4 bottom-[10%] z-40 flex justify-center text-center"
+        style={{opacity:0}}
+        aria-live="polite"
+      >
+        <p className="max-w-3xl font-serif text-xl italic tracking-[.035em] text-white drop-shadow-[0_3px_18px_rgba(0,0,0,.95)] sm:text-3xl">
+          ¡CORRETE O TE ATROPELLO, ENFERMO!
+        </p>
+      </div>
+      <div
         ref={driverReactionRef}
         className="pointer-events-none absolute inset-x-4 bottom-[10%] z-40 flex justify-center text-center"
         style={{ opacity: 0 }}
       >
         <p className="max-w-2xl border-y border-amber-100/30 bg-[#101820]/72 px-6 py-4 font-serif text-xl tracking-[0.09em] text-[#fff0d8] shadow-[0_0_35px_rgba(0,0,0,0.45)] backdrop-blur-sm sm:text-3xl">
           ¡MIERDA, MIERDA, MIERDA!
+        </p>
+      </div>
+      <div
+        ref={campingAfterSmokeRef}
+        className="pointer-events-none absolute inset-x-5 bottom-[14%] z-40 flex justify-center px-3 text-center"
+        style={{opacity:0}}
+        aria-live="polite"
+      >
+        <p className="max-w-3xl font-serif text-xl italic tracking-[.025em] text-white drop-shadow-[0_3px_18px_rgba(0,0,0,.95)] sm:text-3xl">
+          Agghh, creo que fumé demasiado.
         </p>
       </div>
       <div
