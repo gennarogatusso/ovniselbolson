@@ -2200,16 +2200,17 @@ function buildCampingWildflowers(
   const random = randomSource(76123);
   const sites: Array<{x:number;z:number;radius:number}> = [];
   const lupinColors: V3[][] = [
-    [hex("#594c83"),hex("#7968a0"),hex("#a095bb"),hex("#c4bbcf")],
-    [hex("#536b91"),hex("#7087ad"),hex("#98a8c4"),hex("#c8c9d2")],
-    [hex("#705783"),hex("#9479a8"),hex("#b5a2c4"),hex("#d0c7d7")],
+    [hex("#6751a3"),hex("#8a72bb"),hex("#b2a2d5"),hex("#ded4eb")],
+    [hex("#4d6f9e"),hex("#6e91bb"),hex("#a1b9d7"),hex("#d4e0e9")],
+    [hex("#79548e"),hex("#a276b0"),hex("#c2a5d0"),hex("#e2d4e4")],
   ];
   const flowers = [
-    {petal:hex("#81729a"),center:hex("#c6a86c"),leaf:hex("#59734d")},
-    {petal:hex("#c9b56f"),center:hex("#927346"),leaf:hex("#60764e")},
-    {petal:hex("#d5d0c4"),center:hex("#b69b64"),leaf:hex("#526e4a")},
-    {petal:hex("#b7838d"),center:hex("#c3a16b"),leaf:hex("#61784e")},
-    {petal:hex("#75658e"),center:hex("#d0b678"),leaf:hex("#4f6949")},
+    {petal:hex("#a58bc5"),center:hex("#e2c477"),leaf:hex("#59734d")},
+    {petal:hex("#e0bf69"),center:hex("#9b7545"),leaf:hex("#60764e")},
+    {petal:hex("#e4dfd0"),center:hex("#c5a45d"),leaf:hex("#526e4a")},
+    {petal:hex("#d18da0"),center:hex("#d3ae70"),leaf:hex("#61784e")},
+    {petal:hex("#8e7ab0"),center:hex("#e0c47b"),leaf:hex("#4f6949")},
+    {petal:hex("#9eb8ce"),center:hex("#d8bd78"),leaf:hex("#58734b")},
   ];
 
   const clearSite = (x:number,z:number,radius:number) => {
@@ -2256,7 +2257,7 @@ function buildCampingWildflowers(
     // Hojas palmadas, con siete folíolos estrechos en cada uno de dos niveles.
     for(let tier=0;tier<2;tier++){
       const hy=y+height*(0.20+tier*0.18);
-      const length=(0.17+random()*0.035)*(tier===0?1:0.86);
+      const length=(0.20+random()*0.045)*(tier===0?1:0.86);
       const colors=[hex("#58764d"),hex("#668153"),hex("#476844")];
       const leafColor=colors[(tier+Math.floor(random()*3))%3]!;
       for(let j=0;j<7;j++){
@@ -2270,30 +2271,30 @@ function buildCampingWildflowers(
       }
     }
     // Racimo floral vertical con flores lilas, violetas, azules y algunos ápices pálidos.
-    for(let bloom=0;bloom<7;bloom++){
-      const t=bloom/6;
-      const bx=x+Math.sin(phase+bloom*0.82)*0.014;
-      const bz=z+Math.cos(phase+bloom*0.82)*0.014;
-      const by=y+height*(0.49+t*0.39);
-      const color=bloom===6 && random()>0.42?palette[3]!:palette[bloom%3]!;
-      floret(bx,by,bz,(0.071-t*0.018)*(0.9+random()*0.18),color,phase+bloom*0.31);
+    for(let bloom=0;bloom<9;bloom++){
+      const t=bloom/8;
+      const bx=x+Math.sin(phase+bloom*0.82)*0.018;
+      const bz=z+Math.cos(phase+bloom*0.82)*0.018;
+      const by=y+height*(0.48+t*0.40);
+      const color=bloom===8 && random()>0.38?palette[3]!:palette[bloom%3]!;
+      floret(bx,by,bz,(0.088-t*0.022)*(0.9+random()*0.2),color,phase+bloom*0.31);
     }
   };
 
   const addFlower=(x:number,z:number,palette:{petal:V3;center:V3;leaf:V3})=>{
     const y=campingGroundHeight(x,z)+0.016;
-    const stem=0.13+random()*0.105;
+    const stem=0.19+random()*0.13;
     mesh.cone(x,y,z,0.008,stem,4,hex("#55734a"),hex("#6b8455"));
     for(let leaf=0;leaf<2;leaf++){
       const a=random()*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a);
       const base:V3=[x,y+stem*0.28,z];
-      const shoulder:V3=[x+dx*0.075,y+stem*0.38,z+dz*0.075];
-      const tip:V3=[x+dx*0.14,y+stem*0.32,z+dz*0.14];
+      const shoulder:V3=[x+dx*0.095,y+stem*0.38,z+dz*0.095];
+      const tip:V3=[x+dx*0.18,y+stem*0.32,z+dz*0.18];
       const sx=-dz*0.022,sz=dx*0.022;
       mesh.triangle(base,[shoulder[0]+sx,shoulder[1],shoulder[2]+sz],tip,palette.leaf);
       mesh.triangle(base,tip,[shoulder[0]-sx,shoulder[1],shoulder[2]-sz],palette.leaf);
     }
-    const by=y+stem,r=0.047+random()*0.016,count=4+Math.floor(random()*3),phase=random()*Math.PI*2;
+    const by=y+stem,r=0.068+random()*0.024,count=4+Math.floor(random()*3),phase=random()*Math.PI*2;
     const center:V3=[x,by+0.006,z];
     for(let p=0;p<count;p++){
       const a=phase+p/count*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a);
@@ -2324,46 +2325,90 @@ function buildCampingWildflowers(
   };
 
   let lupinGroups=0,lupinPlants=0;
+  const MAX_LUPIN_GROUPS=34,MAX_LUPIN_PLANTS=84;
   const addLupinGroup=(x:number,z:number)=>{
-    const radius=1.18;
-    if(lupinGroups>=13 || lupinPlants>=22 || !clearSite(x,z,radius)) return false;
+    const radius=1.42;
+    if(lupinGroups>=MAX_LUPIN_GROUPS || lupinPlants>=MAX_LUPIN_PLANTS || !clearSite(x,z,radius)) return false;
     sites.push({x,z,radius});
-    const count=lupinPlants<21 && random()>0.42?2:1;
+    const count=Math.min(MAX_LUPIN_PLANTS-lupinPlants,random()>0.18?(random()>0.64?3:2):1);
     const palette=lupinColors[Math.floor(random()*lupinColors.length)]!;
-    const offsets: Array<[number,number]> = count === 2 ? [[-0.34,0.08],[0.38,-0.12]] : [[0,0]];
+    const offsets: Array<[number,number]> = count===3
+      ? [[-0.43,0.18],[0.43,0.14],[0,-0.46]]
+      : count===2 ? [[-0.38,0.08],[0.40,-0.14]] : [[0,0]];
     for(let i=0;i<count;i++){
       const [ox,oz]=offsets[i]!;
-      addLupin(x+ox,z+oz,0.72+random()*0.20,palette,random()*Math.PI*2);
+      addLupin(x+ox,z+oz,0.96+random()*0.24,palette,random()*Math.PI*2);
       lupinPlants++;
     }
     lupinGroups++;
     return true;
   };
 
-  // Algunos grupos crecen junto a pinos; otros ocupan claros y laderas suaves.
-  for(let i=0;i<trees.length && lupinGroups<8;i++){
+  // Después de cruzar la pasarela hay un claro propio de chochos: grupos visibles
+  // en la margen opuesta, separados del acceso para no tapar el paso.
+  let farBankLupinGroups=0;
+  for(let attempt=0;attempt<1100 && farBankLupinGroups<20 && lupinGroups<MAX_LUPIN_GROUPS;attempt++){
+    const x=-8+random()*100;
+    const z=campingRiverCenter(x)-(34+random()*48);
+    if(addLupinGroup(x,z)) farBankLupinGroups++;
+  }
+
+  // Otros grupos acompañan algunos pinos y claros del resto del camping.
+  for(let i=0;i<trees.length && lupinGroups<28;i++){
     if(random()>0.36) continue;
     const tree=trees[i]!,angle=random()*Math.PI*2,distance=3.25+random()*0.75;
     addLupinGroup(tree.x+Math.cos(angle)*distance,tree.z+Math.sin(angle)*distance);
   }
-  for(let attempt=0;attempt<190 && lupinGroups<13;attempt++){
+  for(let attempt=0;attempt<360 && lupinGroups<MAX_LUPIN_GROUPS;attempt++){
     addLupinGroup(-216+random()*432,12-random()*222);
   }
 
   let flowerGroups=0,flowerCount=0;
-  for(let attempt=0;attempt<320 && flowerGroups<17 && flowerCount<48;attempt++){
-    const x=-218+random()*436,z=14-random()*218,radius=0.82;
+  const MAX_FLOWER_COUNT=280;
+  const riverHalfWidth=(x:number)=>9.6+Math.sin(x*0.023)*1.25;
+  const bridgeCenter=campingRiverCenter(32);
+  let riverFlowerGroups=0;
+
+  // Flores silvestres en franjas a los dos costados de la orilla.
+  // Se evita el corredor de la pasarela y se mantienen libres el río y sus accesos.
+  for(let attempt=0;attempt<1800 && riverFlowerGroups<48 && flowerCount<248;attempt++){
+    const x=-210+random()*420;
+    const side=riverFlowerGroups%2===0?-1:1;
+    const bankOffset=riverHalfWidth(x)+8.5+random()*4.5;
+    const z=campingRiverCenter(x)+side*bankOffset;
+    if(Math.abs(x-32)<13 && Math.abs(z-bridgeCenter)<36) continue;
+    const radius=1.28;
     if(!clearSite(x,z,radius)) continue;
     sites.push({x,z,radius});
-    const count=Math.min(48-flowerCount,2+Math.floor(random()*2));
+    const count=Math.min(248-flowerCount,4+Math.floor(random()*3));
     for(let i=0;i<count;i++){
-      const a=random()*Math.PI*2,d=0.12+random()*0.62;
+      const a=random()*Math.PI*2,d=0.18+random()*0.82;
+      addFlower(x+Math.cos(a)*d,z+Math.sin(a)*d,flowers[Math.floor(random()*flowers.length)]!);
+      flowerCount++;
+    }
+    if(riverFlowerGroups%2===0){
+      const a=random()*Math.PI*2;
+      addGreenSprig(x+Math.cos(a)*0.56,z+Math.sin(a)*0.56);
+    }
+    riverFlowerGroups++;
+    flowerGroups++;
+  }
+
+  // Unos pocos ramilletes aislados completan los claros sin quitar protagonismo a la ribera.
+  const backgroundFlowerTarget=riverFlowerGroups+8;
+  for(let attempt=0;attempt<520 && flowerGroups<backgroundFlowerTarget && flowerCount<MAX_FLOWER_COUNT;attempt++){
+    const x=-218+random()*436,z=14-random()*218,radius=0.98;
+    if(!clearSite(x,z,radius)) continue;
+    sites.push({x,z,radius});
+    const count=Math.min(MAX_FLOWER_COUNT-flowerCount,3+Math.floor(random()*3));
+    for(let i=0;i<count;i++){
+      const a=random()*Math.PI*2,d=0.16+random()*0.74;
       addFlower(x+Math.cos(a)*d,z+Math.sin(a)*d,flowers[Math.floor(random()*flowers.length)]!);
       flowerCount++;
     }
     if(flowerGroups%2===0){
       const a=random()*Math.PI*2;
-      addGreenSprig(x+Math.cos(a)*0.45,z+Math.sin(a)*0.45);
+      addGreenSprig(x+Math.cos(a)*0.48,z+Math.sin(a)*0.48);
     }
     flowerGroups++;
   }
