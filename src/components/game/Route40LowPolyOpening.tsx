@@ -3946,7 +3946,7 @@ export function Route40LowPolyOpening() {
       keys.clear();
       setPauseVisible(false);
       const audioContext = engineAudioRef.current?.context;
-      if (audioContext?.state === "suspended") void audioContext.resume();
+      if (audioContext && audioContext.state !== "running" && audioContext.state !== "closed") void audioContext.resume();
     };
     pauseResumeActionRef.current = resumeGame;
     const pauseGame = () => {
