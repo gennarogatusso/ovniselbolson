@@ -2132,19 +2132,19 @@ function buildCampingToolboxOpen() {
 }
 function buildCampingFlashlight() {
   const light = new MeshBuilder();
-  light.beam([-0.18,0.235,0],[0.10,0.235,0],0.075,hex("#242d33"));
-  light.ellipsoid(-0.06,0.235,0,0.14,0.045,0.045,hex("#46545c"),9,5);
-  light.ellipsoid(0.115,0.235,0,0.075,0.075,0.075,hex("#a6b0b4"),9,5);
-  light.ellipsoid(0.17,0.235,0,0.035,0.048,0.048,hex("#e8dba9"),8,5);
-  light.box([-0.12,0.285,0],[0.085,0.02,0.09],hex("#68747a"));
+  light.beam([-0.18,0.155,0],[0.10,0.155,0],0.075,hex("#242d33"));
+  light.ellipsoid(-0.06,0.155,0,0.14,0.045,0.045,hex("#46545c"),9,5);
+  light.ellipsoid(0.115,0.155,0,0.075,0.075,0.075,hex("#a6b0b4"),9,5);
+  light.ellipsoid(0.17,0.155,0,0.035,0.048,0.048,hex("#e8dba9"),8,5);
+  light.box([-0.12,0.205,0],[0.085,0.02,0.09],hex("#68747a"));
   return light;
 }
 function buildCampingMetalCase() {
   const metalCase = new MeshBuilder();
-  metalCase.box([0,0.22,0],[0.19,0.105,0.20],hex("#4b5962"),hex("#73818a"));
-  metalCase.box([0,0.278,0],[0.195,0.018,0.205],hex("#a5afb3"));
-  metalCase.box([0,0.29,0.105],[0.07,0.032,0.022],hex("#c0a56d"));
-  metalCase.beam([-0.065,0.29,0.09],[0.065,0.29,0.09],0.018,hex("#414a50"));
+  metalCase.box([0,0.15,0],[0.19,0.105,0.20],hex("#4b5962"),hex("#73818a"));
+  metalCase.box([0,0.208,0],[0.195,0.018,0.205],hex("#a5afb3"));
+  metalCase.box([0,0.22,0.105],[0.07,0.032,0.022],hex("#c0a56d"));
+  metalCase.beam([-0.065,0.22,0.09],[0.065,0.22,0.09],0.018,hex("#414a50"));
   return metalCase;
 }
 
@@ -3364,7 +3364,7 @@ export function Route40LowPolyOpening() {
       const fd=Math.hypot(campingPlayerX-flashlight.x,campingPlayerZ-flashlight.z);
       const md=Math.hypot(campingPlayerX-metalCase.x,campingPlayerZ-metalCase.z);
       if(stageRef.current!=="campingOnFoot"||!campingToolboxOpened||campingFlashlightTaken||
-        activeCampingPrompt!=="takeFlashlight"||fd>2.2||fd>md+0.015)return;
+        activeCampingPrompt!=="takeFlashlight"||fd>2.2||(!campingMetalCaseTaken&&fd>md+0.015))return;
       campingFlashlightTaken=true; activeCampingPrompt="none"; setCampingPrompt("none");
     };
     takeMetalCaseActionRef.current = () => {
@@ -3372,7 +3372,7 @@ export function Route40LowPolyOpening() {
       const fd=Math.hypot(campingPlayerX-flashlight.x,campingPlayerZ-flashlight.z);
       const md=Math.hypot(campingPlayerX-metalCase.x,campingPlayerZ-metalCase.z);
       if(stageRef.current!=="campingOnFoot"||!campingToolboxOpened||campingMetalCaseTaken||
-        activeCampingPrompt!=="takeMetalCase"||md>2.2||md>=fd)return;
+        activeCampingPrompt!=="takeMetalCase"||md>2.2||(!campingFlashlightTaken&&md>=fd))return;
       campingMetalCaseTaken=true; activeCampingPrompt="none"; setCampingPrompt("none");
     };
     // La cinemática entrega el vehículo ya rodando; no necesita que el jugador lo arranque desde cero.
@@ -4454,7 +4454,7 @@ export function Route40LowPolyOpening() {
           bindMesh(gl,program,campingToolboxMesh,viewProjection,view,toolboxModel);
         }
       }
-      if(campingStage&&!campingWoodTaken&&campingWoodPileMesh){
+      if(campingStage&&campingToolboxPlaced&&!campingWoodTaken&&campingWoodPileMesh){
         const p=campingWoodLocalPoint();
         const model=translation(campingOriginX+p.x,campingGroundY+campingGroundHeight(p.x,p.z),campingOriginZ+p.z);
         bindMesh(gl,program,campingWoodPileMesh,viewProjection,view,model);
