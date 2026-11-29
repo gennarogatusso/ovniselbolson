@@ -3526,7 +3526,7 @@ export function Route40LowPolyOpening() {
         campingGroundY+campingGroundHeight(campingChairX,campingChairZ)+1.02,
         campingOriginZ+campingChairZ,
       ];
-      campingRestCameraYaw=campingChairYaw; campingRestTargetYaw=campingChairYaw;
+      campingRestCameraYaw=-campingChairYaw; campingRestTargetYaw=-campingChairYaw;
       campingRestStartedAt=performance.now();
       campingRestCaseOpened=false; campingRestPrepStartedAt=0; campingPipePrepared=false;
       campingSmokingCount=0; campingSmokeStartedAt=0; campingRestFinished=false;
@@ -3567,6 +3567,7 @@ export function Route40LowPolyOpening() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!gameStartedRef.current) return;
       const key = event.key.toLowerCase();
+      if(keys.has("control")&&["w","a","s","d","r","e"].includes(key))event.preventDefault();
       if (key === "e" && !event.repeat) {
         if (stageRef.current === "campingParked") {
           event.preventDefault();
