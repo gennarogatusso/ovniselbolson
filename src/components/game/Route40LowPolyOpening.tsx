@@ -3419,7 +3419,7 @@ attribute vec3 aColor;
 uniform mat4 uViewProjection;
 uniform mat4 uView;
 uniform mat4 uModel;
-uniform float uTime;
+uniform float uCampingWindTime;
 uniform float uCampingWind;
 varying vec3 vColor;
 varying vec3 vNormal;
@@ -3431,8 +3431,8 @@ void main() {
   if (uCampingWind > 0.001) {
     float heightWeight = smoothstep(1.2, 8.0, aPosition.y);
     float treePhase = sin(aPosition.x * 0.173 + aPosition.z * 0.117);
-    float breezeWave = sin(uTime * 0.78 + treePhase * 2.1 + aPosition.y * 0.09);
-    float gustWave = sin(uTime * 0.39 - treePhase * 1.6 + aPosition.x * 0.035);
+    float breezeWave = sin(uCampingWindTime * 0.78 + treePhase * 2.1 + aPosition.y * 0.09);
+    float gustWave = sin(uCampingWindTime * 0.39 - treePhase * 1.6 + aPosition.x * 0.035);
     float windStrength = clamp(uCampingWind, 0.0, 1.3) * heightWeight;
     world.x += (breezeWave * 0.047 + gustWave * 0.018) * windStrength;
     world.z += (gustWave * 0.032 + breezeWave * 0.009) * windStrength;
@@ -4768,6 +4768,7 @@ export function Route40LowPolyOpening() {
     const campfirePositionLocation = gl.getUniformLocation(program, "uCampfirePosition");
     const campfireStrengthLocation = gl.getUniformLocation(program, "uCampfireStrength");
     const campingWindLocation = gl.getUniformLocation(program, "uCampingWind");
+    const campingWindTimeLocation = gl.getUniformLocation(program, "uCampingWindTime");
 
     setFallback(false);
 
@@ -5366,6 +5367,7 @@ export function Route40LowPolyOpening() {
         }
         if(campingTreeCanopyMesh){
           const canopyModel=translation(campingOriginX,campingGroundY,campingOriginZ);
+          gl.uniform1f(campingWindTimeLocation,elapsed);
           gl.uniform1f(campingWindLocation,campingWindStrength);
           bindMesh(gl,program,campingTreeCanopyMesh,viewProjection,view,canopyModel);
           gl.uniform1f(campingWindLocation,0);
