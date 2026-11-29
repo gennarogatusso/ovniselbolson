@@ -2968,6 +2968,7 @@ export function Route40LowPolyOpening() {
     let campingFadeStartedAt=0,campingSceneStartedAt=0,campingOriginX=0,campingOriginZ=0,campingGroundY=0,campingProgress=0;
     let campingExitStartedAt=0,campingExitFromX=0,campingExitToX=0;
     let campingPlayerX=0,campingPlayerZ=0,onFootYaw=0,onFootPitch=0;
+    let onFootRunBlend=0,onFootStepPhase=0,onFootMoving=false;
     let campingPlayerStartX=0,campingPlayerStartZ=0,campingMaxExploreDistance=0,campingNightProgress=0;
     let campingTrunkOpenedAt=0,campingTentAssemblyStartedAt=0;
     let campingTentTaken=false,campingTentCarried=false,campingTentPlaced=false;
@@ -3018,6 +3019,9 @@ export function Route40LowPolyOpening() {
       campingPlayerZ = -campingProgress + 0.15;
       onFootYaw = 0;
       onFootPitch = 0;
+      onFootRunBlend = 0;
+      onFootStepPhase = 0;
+      onFootMoving = false;
       campingExitStartedAt = performance.now();
       keys.clear();
       if (document.pointerLockElement) document.exitPointerLock();
@@ -3087,6 +3091,10 @@ export function Route40LowPolyOpening() {
         }
       }
       if (key === "r" && !event.repeat) {
+        if (stageRef.current === "campingOnFoot") {
+          keys.add("r");
+          return;
+        }
         activateNitro();
         return;
       }
@@ -3520,12 +3528,16 @@ export function Route40LowPolyOpening() {
         const forward=(keys.has("w")?1:0)-(keys.has("s")?1:0);
         const strafe=(keys.has("d")?1:0)-(keys.has("a")?1:0);
         const magnitude=Math.hypot(forward,strafe);
-        if(magnitude>.001){
+        onFootRunBlend=mix(onFootRunBlend,keys.has("r")?1:0,1-Math.exp(-dt*8.5));
+        onFootMoving=magnitude>.001;
+        if(onFootMoving){
+          onFootStepPhase+=dt*(7.8+onFootRunBlend*3.6);
           const fx=Math.sin(onFootYaw),fz=-Math.cos(onFootYaw);
           const rx=Math.cos(onFootYaw),rz=Math.sin(onFootYaw);
           const dirX=(fx*forward+rx*strafe)/magnitude;
           const dirZ=(fz*forward+rz*strafe)/magnitude;
-          const distance=2.35*dt;
+          const footSpeed=mix(2.35,4.25,onFootRunBlend);
+          const distance=footSpeed*dt;
           const currentGround=campingWalkingHeight(campingPlayerX,campingPlayerZ);
           const canWalkTo=(nextX:number,nextZ:number)=>{
             // Límites coincidentes con el terreno generado: el jugador no sale de la malla.
@@ -3586,9 +3598,13 @@ export function Route40LowPolyOpening() {
           activeCampingPrompt = nextPrompt;
           setCampingPrompt(nextPrompt);
         }
-      } else if (activeCampingPrompt !== "none") {
-        activeCampingPrompt = "none";
-        setCampingPrompt("none");
+      } else {
+        onFootRunBlend=mix(onFootRunBlend,0,1-Math.exp(-dt*8.5));
+        onFootMoving=false;
+        if(activeCampingPrompt!=="none"){
+          activeCampingPrompt="none";
+          setCampingPrompt("none");
+        }
       }
       const rect = canvas.getBoundingClientRect();
       const width = Math.max(1, rect.width);
@@ -3682,7 +3698,15 @@ export function Route40LowPolyOpening() {
         const playerWorldX=campingOriginX+campingPlayerX;
         const playerWorldY=campingGroundY+playerGround;
         const playerWorldZ=campingOriginZ+campingPlayerZ;
-        const desiredEye:V3=[playerWorldX,playerWorldY+1.58,playerWorldZ];
+        const runWeight=onFootMoving?onFootRunBlend:0;
+        const stepBob=Math.abs(Math.sin(onFootStepPhase*2))*0.045*runWeight;
+        const sideSway=Math.sin(onFootStepPhase)*0.014*runWeight;
+        const rightX=Math.cos(onFootYaw),rightZ=Math.sin(onFootYaw);
+        const desiredEye:V3=[
+          playerWorldX+rightX*sideSway,
+          playerWorldY+1.58+stepBob,
+          playerWorldZ+rightZ*sideSway,
+        ];
         const horizontalLook=Math.cos(onFootPitch);
         const desiredTarget:V3=[
           desiredEye[0]+Math.sin(onFootYaw)*horizontalLook*28,
@@ -3705,14 +3729,15 @@ export function Route40LowPolyOpening() {
         }else{
           eye=desiredEye;
           target=desiredTarget;
-          fov=66*Math.PI/180;
+          fov=mix(66,69,onFootRunBlend)*Math.PI/180;
         }
       }
       const projection = perspective(fov, width / height, 0.1, 520);
+      const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.012*onFootRunBlend:0;
       const cameraUp: V3 = [
-        Math.sin(now * 0.021) * shake * 0.16,
+        Math.sin(now * 0.021) * shake * 0.16 + runRoll,
         1,
-        Math.sin(now * 0.017) * shake * 0.12,
+        Math.sin(now * 0.017) * shake * 0.12 - runRoll,
       ];
       const view = lookAt(eye, target, cameraUp);
       const viewProjection = multiply(projection, view);
@@ -4397,7 +4422,7 @@ export function Route40LowPolyOpening() {
         style={{opacity:0}}
       >
         <div className="border border-amber-100/25 bg-[#101820]/78 px-5 py-3 font-mono text-[10px] tracking-[.16em] text-amber-50 shadow-[0_5px_22px_rgba(0,0,0,.4)] backdrop-blur-md sm:text-xs">
-          WASD · CAMINAR <span className="mx-2 text-amber-100/35">|</span> RATÓN · MIRAR ALREDEDOR <span className="mx-2 text-amber-100/35">|</span> CLIC · CAPTURAR CÁMARA
+          WASD · CAMINAR <span className="mx-2 text-amber-100/35">|</span> R · CORRER <span className="mx-2 text-amber-100/35">|</span> RATÓN · MIRAR ALREDEDOR <span className="mx-2 text-amber-100/35">|</span> CLIC · CAPTURAR CÁMARA
         </div>
       </div>
       <div
