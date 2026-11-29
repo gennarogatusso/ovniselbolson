@@ -1350,9 +1350,9 @@ function buildCampingStarfield() {
     scale(pole, offset),
   ));
 
-  for (let i = 0; i < 2300; i++) {
+  for (let i = 0; i < 3200; i++) {
     const angle = random() * Math.PI * 2;
-    const offset = (random() + random() - 1) * 0.235;
+    const offset = (random() + random() - 1) * 0.265;
     const direction = bandDirection(angle, offset);
     if (direction[1] < -0.085) continue;
     const lane = Math.abs(offset) < 0.042 && Math.sin(angle * 3.2 + 0.8) > -0.12;
@@ -1364,14 +1364,14 @@ function buildCampingStarfield() {
       : tint < 0.78
         ? hex(core > 0.45 ? "#a0a9c9" : "#68769a")
         : hex(core > 0.45 ? "#c5c9dc" : "#8c91b2");
-    const size = 0.42 + random() * (core > 0.45 ? 1.45 : 0.85);
+    const size = 0.48 + random() * (core > 0.45 ? 1.65 : 1.05);
     addStar(direction, size, color);
   }
 
   // Estrellas puntuales más definidas dentro de la banda, especialmente en la zona central.
-  for (let i = 0; i < 1450; i++) {
+  for (let i = 0; i < 1900; i++) {
     const angle = random() * Math.PI * 2;
-    const offset = (random() + random() - 1) * 0.16;
+    const offset = (random() + random() - 1) * 0.18;
     const direction = bandDirection(angle, offset);
     if (direction[1] < -0.085) continue;
     const tint = random();
@@ -1394,17 +1394,17 @@ function buildCampingMilkyWayNebulae() {
     add(scale(axisA, Math.cos(angle)), scale(axisB, Math.sin(angle))),
     scale(pole, offset),
   ));
-  const colors = ["#58658f", "#747da7", "#9295bd", "#67739e", "#a2a5c7"];
-  for (let i = 0; i < 34; i++) {
+  const colors = ["#4c5d8e", "#6978a9", "#858fbe", "#626f9e", "#a9afd1", "#70628f", "#c0c2da"];
+  for (let i = 0; i < 58; i++) {
     const angle = random() * Math.PI * 2;
-    const offset = (random() + random() - 1) * 0.12;
+    const offset = (random() + random() - 1) * 0.15;
     const direction = makeDirection(angle, offset);
     if (direction[1] < -0.04) continue;
     const tangent = norm(add(scale(axisA, -Math.sin(angle)), scale(axisB, Math.cos(angle))));
     const across = norm(cross(direction, tangent));
     const center = scale(direction, 469 - random() * 1.7);
-    const length = 8 + random() * 23;
-    const width = 2.4 + random() * 6.4;
+    const length = 12 + random() * 25;
+    const width = 3.5 + random() * 7.2;
     const point = (along: number, side: number): V3 =>
       add(add(center, scale(tangent, along)), scale(across, side));
     const color = hex(colors[Math.floor(random() * colors.length)]!);
@@ -1415,7 +1415,7 @@ function buildCampingMilkyWayNebulae() {
       point(-length * 0.82, width),
       color,
     );
-    if (i % 3 === 0) {
+    if (i % 2 === 0) {
       const inner = hex("#b5b5d0");
       const shorter = length * 0.45;
       const thinner = width * 0.34;
@@ -1439,11 +1439,25 @@ function buildCampingSun() {
   return sun;
 }
 
+function buildCampingMoonGlow() {
+  const glow = new MeshBuilder();
+  glow.disc(0, 0, 0, 29, hex("#34496f"), 64);
+  glow.disc(0, 0, 0.018, 23.5, hex("#536e9c"), 64);
+  glow.disc(0, 0, 0.036, 18, hex("#849fc4"), 64);
+  return glow;
+}
+
 function buildCampingMoon() {
   const moon = new MeshBuilder();
-  moon.disc(0, 0, 0, 5.4, hex("#9baac2"), 48);
-  moon.disc(0, 0, 0.025, 4.55, hex("#d7dfeb"), 48);
-  moon.disc(-0.8, 0.65, 0.05, 0.34, hex("#f1eee2"), 20);
+  moon.disc(0, 0, 0, 15.2, hex("#8397b7"), 64);
+  moon.disc(0, 0, 0.025, 13.8, hex("#bdcbe0"), 64);
+  moon.disc(0, 0, 0.05, 12.5, hex("#e2e8ef"), 64);
+  moon.disc(0, 0, 0.075, 11.45, hex("#f0f0e9"), 64);
+  moon.disc(-3.9, 3.1, 0.09, 1.45, hex("#c3ccda"), 24);
+  moon.disc(4.2, -2.6, 0.095, 1.05, hex("#c4ccd8"), 20);
+  moon.disc(1.4, 5.1, 0.10, 0.78, hex("#d0d8e1"), 20);
+  moon.disc(-5.2, -3.7, 0.105, 0.62, hex("#d2d9e2"), 18);
+  moon.disc(-1.1, 0.7, 0.11, 0.34, hex("#faf8ed"), 20);
   return moon;
 }
 
@@ -2576,10 +2590,10 @@ void main() {
   vec3 sunsetSun = normalize(vec3(-0.38, mix(0.52, -0.12, night), 0.74));
   float diffuse = max(dot(n, sunsetSun), 0.0);
   float ambient = 0.49 + max(n.y, 0.0) * 0.13;
-  vec3 moonDirection = normalize(vec3(0.42, 0.82, 0.38));
+  vec3 moonDirection = normalize(vec3(0.42, 0.36, 0.83));
   float moonDiffuse = max(dot(n, moonDirection), 0.0);
   float dayLight = ambient + diffuse * 0.31 + floor(diffuse * 4.0) * 0.025;
-  float nightLight = 0.235 + max(n.y, 0.0) * 0.055 + moonDiffuse * 0.15;
+  float nightLight = 0.245 + max(n.y, 0.0) * 0.065 + moonDiffuse * 0.25;
   float light = mix(dayLight, nightLight, night);
 
   // Haz cálido de los faros: ilumina el asfalto, la vegetación cercana y los bordes del camino.
@@ -2602,6 +2616,8 @@ void main() {
   // Acabado exterior opcional del auto: brillos metálicos y reflejos de cielo solo al explorar a pie.
   vec3 viewDirection = normalize(uCameraPosition - vWorldPosition);
   float viewFacing = max(dot(n, viewDirection), 0.0);
+  float moonGlint = pow(max(dot(reflect(-moonDirection, n), viewDirection), 0.0), 18.0) * night;
+  color += vec3(0.14, 0.2, 0.34) * moonGlint * 0.28;
   float paintRim = pow(1.0 - viewFacing, 3.2);
   float sunGlint = pow(max(dot(reflect(-sunsetSun, n), viewDirection), 0.0), 22.0) * (1.0 - night);
   float paintMask = uVehicleFinish
@@ -2630,6 +2646,9 @@ void main() {
   float skyReflection = pow(0.5 + 0.5 * sin(vWorldPosition.x * 0.095 + uTime * 0.1), 8.0);
   float forestReflection = pow(0.5 + 0.5 * sin(vWorldPosition.x * 0.071 + sin(vWorldPosition.z * 0.046) * 1.7), 10.0);
   color += waterMask * (vec3(0.045, 0.16, 0.18) * ripple + vec3(0.14, 0.1, 0.052) * skyReflection * 0.38);
+  float moonWaterReflection = smoothstep(0.5, 0.94, night);
+  float moonWaterGlitter = pow(0.5 + 0.5 * sin(vWorldPosition.x * 0.18 + vWorldPosition.z * 0.055 - uTime * 0.24), 14.0);
+  color += waterMask * vec3(0.13, 0.22, 0.42) * moonWaterReflection * (0.14 + moonWaterGlitter * 0.72);
   color -= waterMask * vec3(0.012, 0.045, 0.038) * forestReflection;
   if (uCampingSkyPass > 0.5 && uCampingSkyPass < 1.5) {
     float horizon = smoothstep(0.12, 0.72, vColor.r);
@@ -2778,13 +2797,14 @@ function bindMesh(
 
 
 type EngineAudio = {
-  context: AudioContext; oscillator: OscillatorNode; secondOscillator: OscillatorNode;
+  context: AudioContext; master: GainNode; oscillator: OscillatorNode; secondOscillator: OscillatorNode;
   filter: BiquadFilterNode; gain: GainNode;
   roadNoise: AudioBufferSourceNode; roadFilter: BiquadFilterNode; roadGain: GainNode;
+  setVolume: (value: number) => void;
   setThrottle: (value: number) => void; setRoadSpeed: (value: number) => void;
   stop: () => void; destroy: () => void;
 };
-function playNpcImpactSequence(context: AudioContext) {
+function playNpcImpactSequence(context: AudioContext, destination: AudioNode = context.destination) {
   if (context.state === "suspended") void context.resume();
   const now = context.currentTime;
 
@@ -2807,7 +2827,7 @@ function playNpcImpactSequence(context: AudioContext) {
   impactGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.23);
   impactNoise.connect(impactFilter);
   impactFilter.connect(impactGain);
-  impactGain.connect(context.destination);
+  impactGain.connect(destination);
   impactNoise.onended = () => {
     impactNoise.disconnect();
     impactFilter.disconnect();
@@ -2824,7 +2844,7 @@ function playNpcImpactSequence(context: AudioContext) {
   thumpGain.gain.exponentialRampToValueAtTime(0.22, now + 0.008);
   thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
   thump.connect(thumpGain);
-  thumpGain.connect(context.destination);
+  thumpGain.connect(destination);
   thump.onended = () => {
     thump.disconnect();
     thumpGain.disconnect();
@@ -2849,7 +2869,7 @@ function playNpcImpactSequence(context: AudioContext) {
   cryGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.56);
   cry.connect(cryFormant);
   cryFormant.connect(cryGain);
-  cryGain.connect(context.destination);
+  cryGain.connect(destination);
   cry.onended = () => {
     cry.disconnect();
     cryFormant.disconnect();
@@ -2872,7 +2892,7 @@ function playNpcImpactSequence(context: AudioContext) {
   harmonicGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
   cryHarmonic.connect(harmonicFilter);
   harmonicFilter.connect(harmonicGain);
-  harmonicGain.connect(context.destination);
+  harmonicGain.connect(destination);
   cryHarmonic.onended = () => {
     cryHarmonic.disconnect();
     harmonicFilter.disconnect();
@@ -2884,10 +2904,13 @@ function playNpcImpactSequence(context: AudioContext) {
 
 function createEngineAudio(): EngineAudio {
   const context = new window.AudioContext();
+  const master = context.createGain();
+  master.gain.value = 1;
+  master.connect(context.destination);
   const filter = context.createBiquadFilter();
   filter.type = "lowpass"; filter.frequency.value = 185; filter.Q.value = 0.7;
   const gain = context.createGain(); gain.gain.value = 0;
-  filter.connect(gain); gain.connect(context.destination);
+  filter.connect(gain); gain.connect(master);
   const oscillator = context.createOscillator();
   oscillator.type = "sawtooth"; oscillator.frequency.value = 52;
   oscillator.connect(filter); oscillator.start();
@@ -2901,7 +2924,7 @@ function createEngineAudio(): EngineAudio {
   const roadGain = context.createGain();
   roadGain.gain.value = 0;
   roadFilter.connect(roadGain);
-  roadGain.connect(context.destination);
+  roadGain.connect(master);
   const noiseBuffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
   const noiseData = noiseBuffer.getChannelData(0);
   for (let i = 0; i < noiseData.length; i++) noiseData[i] = (Math.random() * 2 - 1) * 0.22;
@@ -2911,7 +2934,10 @@ function createEngineAudio(): EngineAudio {
   roadNoise.connect(roadFilter);
   roadNoise.start();
   return {
-    context, oscillator, secondOscillator, filter, gain, roadNoise, roadFilter, roadGain,
+    context, master, oscillator, secondOscillator, filter, gain, roadNoise, roadFilter, roadGain,
+    setVolume(value: number) {
+      master.gain.setTargetAtTime(clamp(value, 0, 1), context.currentTime, 0.035);
+    },
     setThrottle(value: number) {
       const amount = clamp(value, 0, 1.22), now = context.currentTime;
       oscillator.frequency.setTargetAtTime(48 + amount * 74, now, 0.09);
@@ -2955,7 +2981,6 @@ export function Route40LowPolyOpening() {
   const nitroEdgeFxRef = useRef<HTMLDivElement | null>(null);
   const nitroButtonRef = useRef<HTMLButtonElement | null>(null);
   const nitroMobileStatusRef = useRef<HTMLSpanElement | null>(null);
-  const nitroDesktopStatusRef = useRef<HTMLSpanElement | null>(null);
   const nitroActivateRef = useRef<(() => void) | null>(null);
   const exitVehicleActionRef = useRef<(() => void) | null>(null);
   const openTrunkActionRef = useRef<(() => void) | null>(null);
@@ -2967,7 +2992,11 @@ export function Route40LowPolyOpening() {
   const [campingPrompt, setCampingPrompt] = useState<CampingPrompt>("none");
   const [campingObjective, setCampingObjective] = useState<CampingObjective>("none");
   const mouseSensitivityRef = useRef(0.00235);
-  const [mouseSensitivity, setMouseSensitivity] = useState(0.00235);
+  const [menuVisible, setMenuVisible] = useState(true);
+  const [menuPanel, setMenuPanel] = useState<"main" | "controls" | "volume">("main");
+  const [gameVolume, setGameVolume] = useState(1);
+  const gameStartedRef = useRef(false);
+  const gameVolumeRef = useRef(1);
   const keysRef = useRef<Set<string>>(new Set());
   const stageRef = useRef<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "finished" | "crashed">("driving");
   const engineAudioRef = useRef<EngineAudio | null>(null);
@@ -2980,6 +3009,7 @@ export function Route40LowPolyOpening() {
   const startEngineAudio = () => {
     try {
       if (!engineAudioRef.current) engineAudioRef.current = createEngineAudio();
+      engineAudioRef.current.setVolume(gameVolumeRef.current);
       void engineAudioRef.current.context.resume();
       engineAudioRef.current.setThrottle(0.32);
     } catch (error) {
@@ -3155,6 +3185,7 @@ export function Route40LowPolyOpening() {
     stageRef.current = "driving";
     setInteractionStage("driving");
     const onKeyDown = (event: KeyboardEvent) => {
+      if (!gameStartedRef.current) return;
       const key = event.key.toLowerCase();
       if (key === "e" && !event.repeat) {
         if (stageRef.current === "campingParked") {
@@ -3281,6 +3312,7 @@ export function Route40LowPolyOpening() {
     let campingNebulaMesh: Mesh | null = null;
     let campingSunMesh: Mesh | null = null;
     let campingMoonMesh: Mesh | null = null;
+    let campingMoonGlowMesh: Mesh | null = null;
     let campingTrunkWellMesh: Mesh | null = null;
     let campingTrunkLidMesh: Mesh | null = null;
     let campingFoldedTentMesh: Mesh | null = null;
@@ -3415,6 +3447,10 @@ export function Route40LowPolyOpening() {
     const animate = (now: number) => {
       if (!active || !program || !worldMesh || !carMesh || !cockpitMesh || !steeringAssemblyMesh || !windshieldMesh) return;
       if (!started) {
+        if (!gameStartedRef.current) {
+          frame = window.requestAnimationFrame(animate);
+          return;
+        }
         startedAt = now;
         previousFrame = now;
         started = true;
@@ -3537,7 +3573,7 @@ export function Route40LowPolyOpening() {
           if(!impactEffectsPlayed){
             impactEffectsPlayed=true;
             const audioContext=engineAudioRef.current?.context;
-            if(audioContext)playNpcImpactSequence(audioContext);
+            if(audioContext)playNpcImpactSequence(audioContext, engineAudioRef.current?.master ?? audioContext.destination);
           }
         }
         // Se conserva la salida narrativa, pero recién después de mostrar el salto temporal completo.
@@ -3565,6 +3601,7 @@ export function Route40LowPolyOpening() {
             campingCloudsMesh=createMesh(gl,buildCampingSunsetClouds());
             campingNebulaMesh=createMesh(gl,buildCampingMilkyWayNebulae());
             campingSunMesh=createMesh(gl,buildCampingSun());
+            campingMoonGlowMesh=createMesh(gl,buildCampingMoonGlow());
             campingMoonMesh=createMesh(gl,buildCampingMoon());
             campingProgress=0;
             campingTrunkOpenedAt=0;
@@ -3939,7 +3976,7 @@ export function Route40LowPolyOpening() {
         if (campingCloudsMesh && cloudOpacity > 0.002) {
           bindMesh(gl, program, campingCloudsMesh, viewProjection, view, skyAnchor, cloudOpacity, 0, 3);
         }
-        const nebulaOpacity = smooth(0.34, 0.84, campingNightProgress) * 0.24;
+        const nebulaOpacity = smooth(0.34, 0.84, campingNightProgress) * 0.36;
         if (campingNebulaMesh && nebulaOpacity > 0.002) {
           bindMesh(gl, program, campingNebulaMesh, viewProjection, view, skyAnchor, nebulaOpacity, 0, 4);
         }
@@ -3975,6 +4012,9 @@ export function Route40LowPolyOpening() {
           ),
         );
         const moonOpacity = smooth(0.65, 0.98, campingNightProgress);
+        if (campingMoonGlowMesh && moonOpacity > 0.002) {
+          bindMesh(gl, program, campingMoonGlowMesh, viewProjection, view, moonModel, moonOpacity * 0.34, 0, 2);
+        }
         if (campingMoonMesh && moonOpacity > 0.002) {
           bindMesh(gl, program, campingMoonMesh, viewProjection, view, moonModel, moonOpacity, 0, 2);
         }
@@ -4236,19 +4276,16 @@ export function Route40LowPolyOpening() {
       }
       const nitroVisible = (stageRef.current === "driving" && elapsed >= DURATION) || stageRef.current === "climbing";
       const nitroCooling = now < nitroCooldownUntil;
-      const nitroLabel = nitroStartedAt > 0
+      const nitroActive = nitroStartedAt > 0;
+      const nitroLabel = nitroActive
         ? "NITRO ACTIVO"
         : nitroCooling
           ? `RECARGA ${Math.max(1, Math.ceil((nitroCooldownUntil - now) / 1000))}s`
-          : "R · NITRO";
-      if (nitroDesktopStatusRef.current) {
-        nitroDesktopStatusRef.current.style.display = nitroVisible ? "inline-flex" : "none";
-        nitroDesktopStatusRef.current.textContent = nitroLabel;
-      }
+          : "NITRO · R";
       if (nitroButtonRef.current) {
         nitroButtonRef.current.style.display = nitroVisible ? "inline-flex" : "none";
-        nitroButtonRef.current.disabled = !nitroVisible || (nitroCooling && nitroPulse <= 0.12);
-        nitroButtonRef.current.style.opacity = nitroCooling && nitroPulse <= 0.12 ? "0.55" : "1";
+        nitroButtonRef.current.disabled = !nitroVisible || nitroCooling || nitroActive;
+        nitroButtonRef.current.style.opacity = !nitroVisible || nitroCooling || nitroActive ? "0.58" : "1";
       }
       if (nitroMobileStatusRef.current) nitroMobileStatusRef.current.textContent = nitroLabel;
       if (progressRef.current) {
@@ -4304,6 +4341,7 @@ export function Route40LowPolyOpening() {
       if (campingNebulaMesh) gl.deleteBuffer(campingNebulaMesh.buffer);
       if (campingSunMesh) gl.deleteBuffer(campingSunMesh.buffer);
       if (campingMoonMesh) gl.deleteBuffer(campingMoonMesh.buffer);
+      if (campingMoonGlowMesh) gl.deleteBuffer(campingMoonGlowMesh.buffer);
       if (campingTrunkWellMesh) gl.deleteBuffer(campingTrunkWellMesh.buffer);
       if (campingTrunkLidMesh) gl.deleteBuffer(campingTrunkLidMesh.buffer);
       if (campingFoldedTentMesh) gl.deleteBuffer(campingFoldedTentMesh.buffer);
@@ -4335,6 +4373,87 @@ export function Route40LowPolyOpening() {
 
   return (
     <div className="fixed inset-0 z-[2000] h-[100svh] w-screen overflow-hidden bg-[#17212a] text-white">
+      {menuVisible && (
+        <div className="absolute inset-0 z-[100] overflow-hidden bg-[#05080d]" role="dialog" aria-modal="true" aria-label="Menú principal de La Señal en la Ruta 40">
+          <img
+            src="/imagens/La%20Se%C3%B1al_%20Ruta%2040.png"
+            alt="Ilustración principal de La Señal en la Ruta 40"
+            draggable={false}
+            className="absolute inset-0 h-full w-full select-none object-cover object-center"
+          />
+          <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(4,8,14,.9)_0%,rgba(4,8,14,.72)_30%,rgba(4,8,14,.22)_70%,rgba(4,8,14,.08)_100%),linear-gradient(0deg,rgba(3,7,12,.48),transparent_48%)]" />
+          <div className="relative flex h-full w-full items-center px-6 py-8 sm:px-12 md:px-20">
+            <div className="w-full max-w-[340px] border-l border-amber-100/35 bg-[#080f18]/55 px-6 py-7 shadow-[0_18px_60px_rgba(0,0,0,.36)] backdrop-blur-[3px] sm:px-8">
+              <p className="mb-2 font-mono text-[10px] tracking-[.38em] text-amber-100/75">DEMO · PATAGONIA ARGENTINA</p>
+              {menuPanel === "main" ? (
+                <>
+                  <h1 className="mb-7 font-serif text-xl tracking-[.2em] text-[#f2e5d1] drop-shadow-[0_2px_12px_rgba(0,0,0,.8)]">MENÚ PRINCIPAL</h1>
+                  <div className="flex flex-col gap-2.5">
+                    <button type="button" onClick={() => {
+                      gameStartedRef.current = true;
+                      setMenuVisible(false);
+                    }} className="w-full border border-amber-100/55 bg-[#9d6945]/75 px-5 py-4 text-left font-mono text-xs font-bold tracking-[.3em] text-[#fff3df] shadow-[0_6px_24px_rgba(0,0,0,.25)] transition hover:border-amber-100 hover:bg-[#b17b51]/90">
+                      JUGAR
+                    </button>
+                    <button type="button" onClick={() => setMenuPanel("controls")} className="w-full border border-white/20 bg-[#101820]/55 px-5 py-3.5 text-left font-mono text-xs tracking-[.26em] text-white/90 transition hover:border-amber-100/60 hover:bg-[#1b2832]/85">
+                      CONTROLES
+                    </button>
+                    <button type="button" onClick={() => setMenuPanel("volume")} className="w-full border border-white/20 bg-[#101820]/55 px-5 py-3.5 text-left font-mono text-xs tracking-[.26em] text-white/90 transition hover:border-amber-100/60 hover:bg-[#1b2832]/85">
+                      VOLUMEN
+                    </button>
+                  </div>
+                </>
+              ) : menuPanel === "controls" ? (
+                <>
+                  <h2 className="mb-6 font-serif text-xl tracking-[.18em] text-[#f2e5d1]">CONTROLES</h2>
+                  <div className="space-y-3 font-mono text-[11px] leading-relaxed tracking-[.08em] text-white/85">
+                    <p><strong className="text-amber-100">W</strong> · Acelerar / avanzar</p>
+                    <p><strong className="text-amber-100">S</strong> · Frenar</p>
+                    <p><strong className="text-amber-100">A / D</strong> · Girar a los lados</p>
+                    <p><strong className="text-amber-100">R</strong> · Activar nitro</p>
+                    <p><strong className="text-amber-100">RATÓN</strong> · Mirar alrededor</p>
+                    <p><strong className="text-amber-100">CLIC</strong> · Capturar / liberar cámara</p>
+                    <p><strong className="text-amber-100">E</strong> · Interactuar en el camping</p>
+                  </div>
+                  <button type="button" onClick={() => setMenuPanel("main")} className="mt-7 w-full border border-amber-100/40 bg-[#101820]/75 px-5 py-3 font-mono text-xs tracking-[.26em] text-amber-50 transition hover:bg-[#1b2832]">
+                    VOLVER
+                  </button>
+                </>
+              ) : (
+                <>
+                  <h2 className="mb-2 font-serif text-xl tracking-[.18em] text-[#f2e5d1]">VOLUMEN</h2>
+                  <div className="mb-6 flex items-center justify-between font-mono text-[11px] tracking-[.12em] text-white/80">
+                    <label htmlFor="route40-game-volume">SONIDO DEL JUEGO</label>
+                    <span>{Math.round(gameVolume * 100)}%</span>
+                  </div>
+                  <input
+                    id="route40-game-volume"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    value={gameVolume}
+                    onChange={(event) => {
+                      const value = Number(event.currentTarget.value);
+                      gameVolumeRef.current = value;
+                      setGameVolume(value);
+                      engineAudioRef.current?.setVolume(value);
+                    }}
+                    className="w-full accent-amber-200"
+                    aria-label="Volumen del juego"
+                  />
+                  <button type="button" onClick={() => setMenuPanel("main")} className="mt-7 w-full border border-amber-100/40 bg-[#101820]/75 px-5 py-3 font-mono text-xs tracking-[.26em] text-amber-50 transition hover:bg-[#1b2832]">
+                    VOLVER
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+          <div className="pointer-events-none absolute bottom-4 right-5 font-mono text-[9px] tracking-[.2em] text-white/45">
+            LA SEÑAL EN LA RUTA 40 · DEMO
+          </div>
+        </div>
+      )}
       <div
         className="absolute inset-0"
         style={{
@@ -4436,39 +4555,10 @@ export function Route40LowPolyOpening() {
         className="pointer-events-none absolute inset-x-0 bottom-5 z-30 flex flex-col items-center gap-2 px-3 text-center transition-opacity duration-300"
         style={{ opacity: 0 }}
       >
-        <div className="rounded-sm border border-amber-100/25 bg-[#101820]/70 px-4 py-2 font-mono text-[10px] tracking-[.12em] text-amber-50 shadow-[0_0_30px_rgba(255,176,105,.14)] backdrop-blur-md sm:text-xs">
-          "W · ACELERAR"
-          <span className="mx-2 text-amber-100/35">|</span>
-          A / D · DIRECCIÓN
-          <span className="mx-2 text-amber-100/35">|</span>
-          S · FRENAR
-          <span className="mx-2 text-amber-100/35">|</span>
-          MOVÉ EL MOUSE PARA MIRAR · ESC PARA SOLTAR
-          <span ref={nitroDesktopStatusRef} className="ml-2 inline-flex border border-amber-200/25 px-2 py-0.5 text-amber-100" style={{display:"none"}}>R · NITRO</span>
-        </div>
-        <div className="pointer-events-auto mx-auto hidden items-center gap-2 rounded-sm border border-amber-100/15 bg-[#101820]/65 px-3 py-1 font-mono text-[9px] tracking-[.12em] text-amber-50/80 md:flex">
-          <label htmlFor="route40-mouse-sensitivity">SENSIBILIDAD</label>
-          <input
-            id="route40-mouse-sensitivity"
-            type="range"
-            min="0.001"
-            max="0.006"
-            step="0.00025"
-            value={mouseSensitivity}
-            onChange={(event) => {
-              const value = Number(event.currentTarget.value);
-              mouseSensitivityRef.current = value;
-              setMouseSensitivity(value);
-            }}
-            className="w-24 accent-amber-200"
-            aria-label="Sensibilidad de la cámara"
-          />
-        </div>
         <div className="h-1 w-44 overflow-hidden rounded-full bg-white/15">
           <div ref={progressRef} className="h-full w-0 bg-amber-200 shadow-[0_0_12px_rgba(255,206,137,.9)] transition-[width] duration-100" />
         </div>
         <div className="pointer-events-auto flex flex-col items-center gap-2 md:hidden">
-          <p className="font-mono text-[9px] tracking-[.18em] text-amber-50/70">MANTENÉ W PARA AVANZAR · S PARA FRENAR · DESLIZÁ PARA MIRAR</p>
           <div className="flex items-center gap-3">
             {(["a", "w", "s", "d"] as const).map((key) => (
               <button
@@ -4491,18 +4581,18 @@ export function Route40LowPolyOpening() {
               </button>
             ))}
           </div>
-          <button
-            ref={nitroButtonRef}
-            type="button"
-            onClick={() => nitroActivateRef.current?.()}
-            className="hidden min-h-11 items-center justify-center rounded-lg border border-cyan-200/55 bg-[#12343d]/90 px-6 font-mono text-xs font-black tracking-[.2em] text-cyan-50 shadow-[0_5px_22px_rgba(0,0,0,.42)] backdrop-blur-md active:translate-y-0.5 active:bg-cyan-200/20 disabled:cursor-not-allowed"
-            aria-label="Activar nitro"
-            style={{display:"none"}}
-          >
-            <span ref={nitroMobileStatusRef}>R · NITRO</span>
-          </button>
         </div>
       </div>
+      <button
+        ref={nitroButtonRef}
+        type="button"
+        onClick={() => nitroActivateRef.current?.()}
+        className="pointer-events-auto absolute bottom-7 right-5 z-40 min-h-12 min-w-[142px] items-center justify-center border border-cyan-200/55 bg-[#12343d]/90 px-5 py-3 font-mono text-[11px] font-black tracking-[.18em] text-cyan-50 shadow-[0_5px_22px_rgba(0,0,0,.48)] backdrop-blur-md transition hover:bg-[#1b4a55] active:translate-y-0.5 disabled:cursor-not-allowed md:bottom-9 md:right-9"
+        aria-label="Activar nitro; se muestra el tiempo de recarga"
+        style={{display:"none"}}
+      >
+        <span ref={nitroMobileStatusRef}>NITRO · R</span>
+      </button>
       {campingPrompt !== "none" && (
         <div className="pointer-events-none absolute inset-x-0 bottom-[18%] z-50 flex justify-center px-5">
           <button
