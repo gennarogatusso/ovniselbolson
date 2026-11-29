@@ -4376,12 +4376,13 @@ export function Route40LowPolyOpening() {
       {menuVisible && (
         <div className="absolute inset-0 z-[100] overflow-hidden bg-[#05080d]" role="dialog" aria-modal="true" aria-label="Menú principal de La Señal en la Ruta 40">
           <img
-            src="/imagens/La%20Se%C3%B1al_%20Ruta%2040.png"
-            alt="Ilustración principal de La Señal en la Ruta 40"
+            src="/imagens/UFO%20sobre%20la%20ruta%2040%20patag%C3%B3nica.png"
+            alt="Un OVNI sobre la Ruta 40 patagónica"
             draggable={false}
-            className="absolute inset-0 h-full w-full select-none object-cover object-center"
+            className="absolute inset-0 h-full w-full scale-[1.02] select-none object-cover"
+            style={{ objectPosition: "58% 52%" }}
           />
-          <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(4,8,14,.9)_0%,rgba(4,8,14,.72)_30%,rgba(4,8,14,.22)_70%,rgba(4,8,14,.08)_100%),linear-gradient(0deg,rgba(3,7,12,.48),transparent_48%)]" />
+          <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(4,8,14,.78)_0%,rgba(4,8,14,.52)_30%,rgba(4,8,14,.16)_70%,rgba(4,8,14,.05)_100%),linear-gradient(0deg,rgba(3,7,12,.44),transparent_48%)]" />
           <div className="relative flex h-full w-full items-center px-6 py-8 sm:px-12 md:px-20">
             <div className="w-full max-w-[340px] border-l border-amber-100/35 bg-[#080f18]/55 px-6 py-7 shadow-[0_18px_60px_rgba(0,0,0,.36)] backdrop-blur-[3px] sm:px-8">
               <p className="mb-2 font-mono text-[10px] tracking-[.38em] text-amber-100/75">DEMO · PATAGONIA ARGENTINA</p>
