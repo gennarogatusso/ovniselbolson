@@ -2216,6 +2216,8 @@ function buildCampingPipe() {
   pipe.beam([-0.17,0.025,0],[0.10,0.025,0],0.022,woodLight);
   pipe.ellipsoid(0.17,0.045,0,0.115,0.13,0.105,wood,10,6);
   pipe.ellipsoid(0.17,0.158,0,0.073,0.018,0.067,dark,9,5);
+  pipe.triangle([0.125,0.168,-0.025],[0.17,0.205,0],[0.215,0.168,0.03],hex("#77934d"));
+  pipe.triangle([0.145,0.17,0.025],[0.19,0.198,0.035],[0.22,0.17,-0.02],hex("#557b3d"));
   pipe.beam([0.08,-0.01,0],[0.21,-0.01,0],0.025,woodLight);
   return pipe;
 }
@@ -4784,7 +4786,7 @@ export function Route40LowPolyOpening() {
           const bagOpacity=seatedFade*(1-smooth(4300,5550,prepAge));
           const bagLift=smooth(2050,3150,prepAge);
           const bagModel=multiply(cameraProp(-0.30,-0.39+bagLift*0.06,0.82),scaling(1.28,1.28,1.28));
-          bindMesh(gl,program,campingRestBagMesh,viewProjection,view,bagModel,bagOpacity);
+          bindMesh(gl,program,campingRestBagMesh,viewProjection,view,bagModel,bagOpacity*0.62);
           if(campingRestHerbMesh&&prepAge<5100){
             const transfer=smooth(3550,4900,prepAge);
             const herbX=mix(-0.30,0.34,transfer);
