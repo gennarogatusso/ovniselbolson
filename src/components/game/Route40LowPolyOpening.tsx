@@ -1200,7 +1200,12 @@ function buildSkyDressing(includeDistantMountains = true) {
 
 
 function campingPathCenter(z: number) {
-  return Math.sin(z * 0.045) * 1.15 + Math.sin(z * 0.11) * 0.22;
+  // Curva suave de aproximación: el camino se desplaza lateralmente y vuelve a alinearse antes de la tranquera.
+  const entryT = clamp(-z / 18, 0, 1);
+  const entryCurve = z <= 0 && z >= -18
+    ? 3.4 * Math.pow(Math.sin(Math.PI * entryT), 2)
+    : 0;
+  return Math.sin(z * 0.045) * 1.15 + Math.sin(z * 0.11) * 0.22 + entryCurve;
 }
 
 
@@ -3150,7 +3155,10 @@ export function Route40LowPolyOpening() {
         bindMesh(gl, program, skyMesh, viewProjection, view, identity);
       }
 
-      const carRotation=multiply(rotationY(steeringAngle),rotationX(uphillPitch));
+      const campingLocalZ = -campingProgress;
+      const campingPathSlope = (campingPathCenter(campingLocalZ + 0.35) - campingPathCenter(campingLocalZ - 0.35)) / 0.7;
+      const campingHeading = campingStage ? Math.atan2(campingPathSlope, 1) : 0;
+      const carRotation=multiply(rotationY(steeringAngle + campingHeading),rotationX(uphillPitch));
       const carModel=multiply(translation(carX,carY,carZ),carRotation);
       const aerialVisibility = 1 - smooth(5.1, 5.95, elapsed);
       const carVisibility = stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" ? 1 : aerialVisibility;
