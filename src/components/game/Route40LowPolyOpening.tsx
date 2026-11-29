@@ -3257,7 +3257,7 @@ void main() {
   // Las superficies marcadas recuperan su color original antes de aplicar el material.
   // Los tres canales llevan una etiqueta interna que se decodifica antes de iluminar.
   float groundMaterialMask =
-    step(1.10, vColor.r) * (1.0 - step(1.55, vColor.r)) *
+    step(1.12, vColor.r) * (1.0 - step(1.55, vColor.r)) *
     step(0.40, vColor.g) * (1.0 - step(0.71, vColor.g)) *
     step(0.49, vColor.b) * (1.0 - step(0.69, vColor.b));
   vec3 surfaceColor = vColor;
