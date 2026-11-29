@@ -762,6 +762,37 @@ function buildPathPedestrian(kind:"walk"|"run",jacket:string,skin:string,gait=Ma
   m.beam([-.23,1.3,0],[-.36-armSwing,.93,-.11],.105,cloth);m.beam([-.36-armSwing,.93,-.11],[-.42-armSwing,.73,-.16],.07,flesh);
   m.beam([.23,1.3,0],[.36+armSwing,.94,.11],.105,cloth);m.beam([.36+armSwing,.94,.11],[.42+armSwing,.74,.16],.07,flesh);return m;
 }
+function buildCampingFirstPersonArms(gait:number){
+  const arms=new MeshBuilder();
+  const sleeve=hex("#4e5b50"),sleeveLight=hex("#687863"),skin=hex("#c99576"),skinLight=hex("#dfad8d");
+  const sway=Math.sin(gait)*.045;
+  const lift=Math.abs(Math.cos(gait))*.018;
+  for(const side of [-1,1]){
+    const offset=side*sway;
+    const shoulder:V3=[side*.86,-.97,-.48];
+    const elbow:V3=[side*(.63+offset),-.76+lift,-.82];
+    const wrist:V3=[side*(.39+offset*.7),-.62+lift*.4,-1.13];
+    const palm:V3=[side*(.34+offset*.55),-.615+lift*.35,-1.22];
+    arms.beam(shoulder,elbow,.215,sleeve);
+    arms.ellipsoid(elbow[0],elbow[1],elbow[2],.16,.16,.15,sleeve,8,5);
+    arms.beam(elbow,wrist,.145,sleeveLight);
+    arms.ellipsoid(wrist[0],wrist[1],wrist[2],.115,.105,.12,skin,8,5);
+    arms.ellipsoid(palm[0],palm[1],palm[2],.145,.095,.17,skinLight,9,6);
+    for(let finger=0;finger<4;finger++){
+      const spread=(finger-1.5)*.055;
+      const start:V3=[palm[0]+spread,palm[1]-.018,palm[2]-.075];
+      const end:V3=[palm[0]+spread*1.18,palm[1]-.105,palm[2]-.205-Math.abs(finger-1.5)*.012];
+      arms.beam(start,end,.039,skin);
+      arms.ellipsoid(end[0],end[1],end[2],.034,.035,.041,skinLight,7,4);
+    }
+    const thumbStart:V3=[palm[0]-side*.105,palm[1]+.005,palm[2]-.005];
+    const thumbMid:V3=[palm[0]-side*.17,palm[1]-.045,palm[2]-.09];
+    const thumbEnd:V3=[palm[0]-side*.145,palm[1]-.085,palm[2]-.15];
+    arms.beam(thumbStart,thumbMid,.052,skin);
+    arms.beam(thumbMid,thumbEnd,.045,skinLight);
+  }
+  return arms;
+}
 function buildPathCyclist(jacket:string){
   const m=new MeshBuilder(),frame=hex("#202b31"),rubber=hex("#171d21"),skin=hex("#c99473"),cloth=hex(jacket);
   m.torusYZ(0,.43,-.64,.37,.035,rubber);m.torusYZ(0,.43,.64,.37,.035,rubber);
@@ -2384,9 +2415,7 @@ export function Route40LowPolyOpening() {
     let signalEncounterStartedAt=0,signalAimStartedAt=0,escapeStartedAt=0,npcImpactAt=0;
     let campingFadeStartedAt=0,campingSceneStartedAt=0,campingOriginX=0,campingOriginZ=0,campingGroundY=0,campingProgress=0;
     let campingExitStartedAt=0,campingExitFromX=0,campingExitToX=0;
-    let campingPlayerX=0,campingPlayerZ=0,campingPlayerYaw=-Math.PI/2,onFootYaw=-Math.PI/2,onFootPitch=0;
-    let cameraFollowInitialized=false;
-    let cameraFollowEye:V3=[0,0,0],cameraFollowTarget:V3=[0,0,0];
+    let campingPlayerX=0,campingPlayerZ=0,onFootYaw=-Math.PI/2,onFootPitch=0;
     const campingObstacles:CampingObstacle[]=[];
     let npcImpactX=0,npcImpactZ=THREAT_Z;
     let impactEffectsPlayed=false;
@@ -2431,11 +2460,9 @@ export function Route40LowPolyOpening() {
       campingExitToX = localCarX + 2.35;
       campingPlayerX = campingExitFromX;
       campingPlayerZ = -campingProgress + 0.15;
-      campingPlayerYaw = Math.PI/2;
       onFootYaw = -Math.PI/2;
       onFootPitch = 0;
       campingExitStartedAt = performance.now();
-      cameraFollowInitialized = false;
       keys.clear();
       if (document.pointerLockElement) document.exitPointerLock();
       setStage("campingExit");
@@ -2555,7 +2582,7 @@ export function Route40LowPolyOpening() {
     let windLeafMeshes: Mesh[] = [];
     let campingApproachMesh: Mesh | null = null;
     let campingSkyMesh: Mesh | null = null;
-    let campingPlayerMesh: Mesh | null = null;
+    let campingArmsMesh: Mesh | null = null;
     let windLeaves: Array<{meshIndex:number;phase:number;side:number;speed:number;size:number;lift:number;flutter:number}> = [];
     let pathActors: Array<{mesh:Mesh;baseZ:number;speed:number;lateral:number;reverse:boolean}> = [];
     let trafficActors: Array<{mesh:Mesh;baseZ:number;speed:number}> = [];
@@ -2586,7 +2613,7 @@ export function Route40LowPolyOpening() {
       destinationSignMesh = createMesh(gl, buildDestinationSign());
       skyMesh = createMesh(gl, buildSkyDressing());
       carMesh = createMesh(gl, buildCar());
-      campingPlayerMesh = createMesh(gl, buildPathPedestrian("walk","#4e5b50","#c99576"));
+      campingArmsMesh = createMesh(gl, buildCampingFirstPersonArms(Math.PI/2));
       lightMesh = createMesh(gl, buildHeadlights());
       cockpitMesh = createMesh(gl, buildCockpit());
       steeringAssemblyMesh = createMesh(gl, buildSteeringAssembly());
@@ -2885,7 +2912,7 @@ export function Route40LowPolyOpening() {
             if(canWalkTo(nextX,campingPlayerZ))campingPlayerX=nextX;
             if(canWalkTo(campingPlayerX,nextZ))campingPlayerZ=nextZ;
           }
-          campingPlayerYaw=Math.atan2(-dirX,-dirZ);
+          // La cámara permanece anclada al protagonista; la orientación se controla con el ratón.
         }
       }
       const rect = canvas.getBoundingClientRect();
@@ -2970,53 +2997,34 @@ export function Route40LowPolyOpening() {
       let target:V3=cockpitTarget;
       let fov = mix(49, 66, transition) * Math.PI / 180;
       if(stageRef.current==="campingExit" || stageRef.current==="campingOnFoot"){
-        const playerGround=campingGroundHeight(campingPlayerX,campingPlayerZ);
+        const playerGround=campingWalkingHeight(campingPlayerX,campingPlayerZ);
         const playerWorldX=campingOriginX+campingPlayerX;
         const playerWorldY=campingGroundY+playerGround;
         const playerWorldZ=campingOriginZ+campingPlayerZ;
-        const desiredEye:V3=[
-          playerWorldX-Math.sin(onFootYaw)*5.4,
-          playerWorldY+2.55-onFootPitch*1.45,
-          playerWorldZ+Math.cos(onFootYaw)*5.4,
-        ];
+        const desiredEye:V3=[playerWorldX,playerWorldY+1.58,playerWorldZ];
+        const horizontalLook=Math.cos(onFootPitch);
         const desiredTarget:V3=[
-          playerWorldX,
-          playerWorldY+1.25+onFootPitch*2.1,
-          playerWorldZ,
-        ];
-        if(!cameraFollowInitialized){
-          cameraFollowEye=[cockpitEye[0],cockpitEye[1],cockpitEye[2]];
-          cameraFollowTarget=[cockpitTarget[0],cockpitTarget[1],cockpitTarget[2]];
-          cameraFollowInitialized=true;
-        }
-        const follow=1-Math.exp(-dt*5.8);
-        cameraFollowEye=[
-          mix(cameraFollowEye[0],desiredEye[0],follow),
-          mix(cameraFollowEye[1],desiredEye[1],follow),
-          mix(cameraFollowEye[2],desiredEye[2],follow),
-        ];
-        cameraFollowTarget=[
-          mix(cameraFollowTarget[0],desiredTarget[0],follow),
-          mix(cameraFollowTarget[1],desiredTarget[1],follow),
-          mix(cameraFollowTarget[2],desiredTarget[2],follow),
+          desiredEye[0]+Math.sin(onFootYaw)*horizontalLook*28,
+          desiredEye[1]+Math.sin(onFootPitch)*28,
+          desiredEye[2]-Math.cos(onFootYaw)*horizontalLook*28,
         ];
         if(stageRef.current==="campingExit"){
           const blend=smooth(0,1120,now-campingExitStartedAt);
           eye=[
-            mix(cockpitEye[0],cameraFollowEye[0],blend),
-            mix(cockpitEye[1],cameraFollowEye[1],blend),
-            mix(cockpitEye[2],cameraFollowEye[2],blend),
+            mix(cockpitEye[0],desiredEye[0],blend),
+            mix(cockpitEye[1],desiredEye[1],blend),
+            mix(cockpitEye[2],desiredEye[2],blend),
           ];
           target=[
-            mix(cockpitTarget[0],cameraFollowTarget[0],blend),
-            mix(cockpitTarget[1],cameraFollowTarget[1],blend),
-            mix(cockpitTarget[2],cameraFollowTarget[2],blend),
+            mix(cockpitTarget[0],desiredTarget[0],blend),
+            mix(cockpitTarget[1],desiredTarget[1],blend),
+            mix(cockpitTarget[2],desiredTarget[2],blend),
           ];
-          fov=mix(fov,60*Math.PI/180,blend);
+          fov=mix(fov,66*Math.PI/180,blend);
         }else{
-          eye=cameraFollowEye;
-          target=cameraFollowTarget;
-          fov=60*Math.PI/180;
+          eye=desiredEye;
+          target=desiredTarget;
+          fov=66*Math.PI/180;
         }
       }
       const projection = perspective(fov, width / height, 0.1, 520);
@@ -3233,20 +3241,28 @@ export function Route40LowPolyOpening() {
       if (stageRef.current !== "crashed" && carVisibility > 0.01) {
         bindMesh(gl, program, carMesh, viewProjection, view, carModel);
       }
-      if(campingStage && campingPlayerMesh && (stageRef.current==="campingExit" || stageRef.current==="campingOnFoot")){
+      if(campingStage && campingArmsMesh && (stageRef.current==="campingExit" || stageRef.current==="campingOnFoot")){
         const movingPlayer=stageRef.current==="campingExit" || keys.has("w") || keys.has("a") || keys.has("s") || keys.has("d");
-        const gait=movingPlayer?now*.009:Math.PI/2;
-        const poseData=buildPathPedestrian("walk","#4e5b50","#c99576",gait).data();
-        gl.bindBuffer(gl.ARRAY_BUFFER,campingPlayerMesh.buffer);
-        gl.bufferData(gl.ARRAY_BUFFER,poseData,gl.DYNAMIC_DRAW);
-        campingPlayerMesh.count=poseData.length/9;
-        const ground=campingWalkingHeight(campingPlayerX,campingPlayerZ);
-        const bob=movingPlayer?Math.abs(Math.sin(gait*2))*.035:Math.sin(now*.002)*.012;
-        const playerModel=multiply(
-          translation(campingOriginX+campingPlayerX,campingGroundY+ground+bob,campingOriginZ+campingPlayerZ),
-          rotationY(campingPlayerYaw),
+        const gait=movingPlayer?now*.009:Math.PI/2+Math.sin(now*.0018)*.035;
+        const armData=buildCampingFirstPersonArms(gait).data();
+        gl.bindBuffer(gl.ARRAY_BUFFER,campingArmsMesh.buffer);
+        gl.bufferData(gl.ARRAY_BUFFER,armData,gl.DYNAMIC_DRAW);
+        campingArmsMesh.count=armData.length/9;
+        const armModel=multiply(
+          translation(eye[0],eye[1],eye[2]),
+          multiply(rotationY(-onFootYaw),rotationX(onFootPitch)),
         );
-        bindMesh(gl,program,campingPlayerMesh,viewProjection,view,playerModel);
+        const armOpacity=stageRef.current==="campingExit"
+          ? smooth(240,800,now-campingExitStartedAt)
+          : 1;
+        if(armOpacity>.01){
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+          gl.depthMask(false);
+          bindMesh(gl,program,campingArmsMesh,viewProjection,view,armModel,armOpacity);
+          gl.depthMask(true);
+          gl.disable(gl.BLEND);
+        }
       }
       const lightVisibility = smooth(4.8, 5.65, elapsed);
       if (stageRef.current !== "crashed" && lightVisibility > 0.01) {
@@ -3388,7 +3404,7 @@ export function Route40LowPolyOpening() {
       if (document.pointerLockElement === canvas) document.exitPointerLock();
       window.cancelAnimationFrame(frame);
       if (worldMesh) gl.deleteBuffer(worldMesh.buffer);
-      if (campingPlayerMesh) gl.deleteBuffer(campingPlayerMesh.buffer);
+      if (campingArmsMesh) gl.deleteBuffer(campingArmsMesh.buffer);
       if (campingApproachMesh) gl.deleteBuffer(campingApproachMesh.buffer);
       if (campingSkyMesh) gl.deleteBuffer(campingSkyMesh.buffer);
       if (destinationSignMesh) gl.deleteBuffer(destinationSignMesh.buffer);
