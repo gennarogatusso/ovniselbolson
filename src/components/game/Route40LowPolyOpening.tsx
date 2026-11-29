@@ -2989,6 +2989,18 @@ export function Route40LowPolyOpening() {
     setInteractionStage("driving");
     const onKeyDown = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
+      if (key === "e" && !event.repeat) {
+        if (stageRef.current === "campingParked") {
+          event.preventDefault();
+          requestVehicleExit();
+          return;
+        }
+        if (stageRef.current === "campingOnFoot" && activeCampingPrompt === "takeTent") {
+          event.preventDefault();
+          takeTentActionRef.current?.();
+          return;
+        }
+      }
       if (key === "r" && !event.repeat) {
         activateNitro();
         return;
@@ -4273,7 +4285,7 @@ export function Route40LowPolyOpening() {
             }}
             className="pointer-events-auto min-h-12 border border-amber-100/45 bg-[#101820]/90 px-7 py-3 font-mono text-xs font-black tracking-[.2em] text-amber-50 shadow-[0_8px_32px_rgba(0,0,0,.48)] backdrop-blur-md transition hover:border-amber-100/75 hover:bg-[#25333a]/95 active:translate-y-0.5 sm:text-sm"
           >
-            {campingPrompt === "openTrunk" ? "Abrir el baúl" : campingPrompt === "takeTent" ? "Agarrar carpa" : "Armar carpa"}
+            {campingPrompt === "openTrunk" ? "Abrir el baúl" : campingPrompt === "takeTent" ? "E — Agarrar carpa" : "Armar carpa"}
           </button>
         </div>
       )}
@@ -4284,7 +4296,7 @@ export function Route40LowPolyOpening() {
             onClick={() => exitVehicleActionRef.current?.()}
             className="pointer-events-auto min-h-12 border border-amber-100/45 bg-[#101820]/88 px-7 py-3 font-mono text-xs font-black tracking-[.2em] text-amber-50 shadow-[0_8px_32px_rgba(0,0,0,.48)] backdrop-blur-md transition hover:border-amber-100/75 hover:bg-[#25333a]/95 active:translate-y-0.5 sm:text-sm"
           >
-            Bajarse del auto
+            E — Bajarse del auto
           </button>
         </div>
       )}
