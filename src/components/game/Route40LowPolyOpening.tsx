@@ -2227,27 +2227,27 @@ function buildCampingRestHands() {
   return hands;
 }
 
-function buildCampingZiplocBag() {
-  const bag = new MeshBuilder();
-  const plastic = hex("#83a99a"), reflection = hex("#e1eee6"), seam = hex("#6d9384");
-  const front = hex("#bed8cc"), back = hex("#789e90");
-  bag.quad([-0.225,-0.215,-0.035],[-0.225,0.185,-0.035],[0.225,0.185,-0.035],[0.225,-0.215,-0.035],back);
-  bag.quad([-0.218,-0.205,0.046],[0.218,-0.205,0.046],[0.211,0.158,0.046],[-0.211,0.158,0.046],front);
-  bag.beam([-0.225,-0.205,0.052],[-0.205,0.174,0.052],0.014,reflection);
-  bag.beam([0.225,-0.205,0.052],[0.205,0.174,0.052],0.014,reflection);
-  bag.beam([-0.218,-0.205,0.052],[0.218,-0.205,0.052],0.015,seam);
-  bag.beam([-0.205,0.174,0.06],[0.205,0.174,0.06],0.021,reflection);
-  bag.beam([-0.205,0.145,0.061],[0.205,0.145,0.061],0.012,seam);
-  bag.beam([-0.19,0.119,0.061],[0.19,0.119,0.061],0.009,reflection);
-  bag.beam([-0.17,-0.145,0.06],[-0.10,-0.11,0.06],0.009,reflection);
-  bag.beam([0.16,-0.12,0.06],[0.205,-0.16,0.06],0.009,reflection);
-  bag.beam([-0.19,0.035,0.06],[-0.155,-0.025,0.06],0.008,reflection);
-  bag.beam([0.18,0.055,0.06],[0.145,0.005,0.06],0.008,reflection);
-  bag.beam([-0.10,0.18,-0.025],[0.10,0.18,-0.025],0.012,plastic);
-  return bag;
+function buildCampingPinchHand() {
+  const hand = new MeshBuilder();
+  const skin = hex("#bd8e70"), skinLight = hex("#d4a487"), sleeve = hex("#343d43");
+  hand.beam([0,-0.19,-0.05],[0,-0.105,0.005],0.115,sleeve);
+  hand.ellipsoid(0,-0.075,0.018,0.105,0.065,0.092,skin,11,7);
+  // Índice: se curva hacia el punto de pinza desde arriba.
+  hand.beam([-0.055,-0.055,0.052],[-0.038,-0.002,0.102],0.033,skin);
+  hand.ellipsoid(-0.038,-0.002,0.102,0.019,0.018,0.021,skinLight,7,5);
+  hand.beam([-0.038,-0.002,0.102],[-0.012,0.012,0.116],0.026,skinLight);
+  // Pulgar: se opone al índice sin atravesar el material.
+  hand.beam([0.063,-0.082,0.038],[0.044,-0.025,0.089],0.042,skin);
+  hand.ellipsoid(0.044,-0.025,0.089,0.024,0.022,0.025,skinLight,8,5);
+  hand.beam([0.044,-0.025,0.089],[0.012,0.006,0.112],0.030,skin);
+  // Dos dedos restantes, plegados sobre la palma.
+  hand.beam([-0.03,-0.10,0.075],[0.005,-0.075,0.112],0.025,skin);
+  hand.beam([0.005,-0.075,0.112],[0.031,-0.09,0.103],0.022,skinLight);
+  hand.beam([0.014,-0.12,0.069],[0.048,-0.11,0.095],0.023,skin);
+  return hand;
 }
 
-function buildCampingZiplocContents() {
+function buildCampingCaseContents() {
   const contents = new MeshBuilder();
   const greens = [hex("#405d32"), hex("#54753b"), hex("#668544"), hex("#344d2d"), hex("#78934d"), hex("#8a9c56")];
   const buds = [
@@ -2299,12 +2299,17 @@ function buildCampingBong() {
   bong.ellipsoid(0.205,0.075,0,0.064,0.063,0.061,glass,11,7);
   bong.ellipsoid(0.205,0.112,0,0.039,0.012,0.039,inner,9,5);
   bong.torusXZ(0.205,0.13,0,0.052,0.012,glassDark);
-  bong.ellipsoid(0.205,0.151,0,0.028,0.010,0.028,hex("#72924b"),8,5);
-  bong.ellipsoid(0.188,0.154,0.004,0.014,0.009,0.013,hex("#4a6b38"),7,5);
-  bong.ellipsoid(0.221,0.156,-0.004,0.013,0.008,0.012,hex("#91a85a"),7,5);
   bong.torusXZ(0,0.295,0,0.047,0.012,glassDark);
   bong.torusXZ(0,0.295,0.003,0.034,0.006,waterLight);
   return bong;
+}
+
+function buildCampingBongContents() {
+  const contents = new MeshBuilder();
+  contents.ellipsoid(0.205,0.151,0,0.028,0.010,0.028,hex("#72924b"),8,5);
+  contents.ellipsoid(0.188,0.154,0.004,0.014,0.009,0.013,hex("#4a6b38"),7,5);
+  contents.ellipsoid(0.221,0.156,-0.004,0.013,0.008,0.012,hex("#91a85a"),7,5);
+  return contents;
 }
 
 function buildCampingBongHighlights() {
@@ -2501,6 +2506,79 @@ function playCampingAssemblySound() {
     window.setTimeout(() => { void context.close(); }, 2700);
   } catch (error) {
     console.warn("No se pudo reproducir el sonido de armado de la carpa", error);
+  }
+}
+
+
+function playCampingBongBubbles(existingContext?: AudioContext, destination?: AudioNode) {
+  try {
+    const ownsContext = !existingContext;
+    const context = existingContext ?? new window.AudioContext();
+    const output = destination ?? context.destination;
+    if (context.state === "suspended") void context.resume();
+    const now = context.currentTime;
+    for (let i = 0; i < 5; i++) {
+      const start = now + i * 0.105;
+      const oscillator = context.createOscillator();
+      const filter = context.createBiquadFilter();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(205 + (i % 3) * 31, start);
+      oscillator.frequency.exponentialRampToValueAtTime(76 + (i % 2) * 13, start + 0.135);
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(720 - (i % 2) * 110, start);
+      filter.Q.value = 1.6;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.052, start + 0.014);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.17);
+      oscillator.connect(filter);
+      filter.connect(gain);
+      gain.connect(output);
+      oscillator.start(start);
+      oscillator.stop(start + 0.18);
+      oscillator.onended = () => { oscillator.disconnect(); filter.disconnect(); gain.disconnect(); };
+    }
+    if (ownsContext) window.setTimeout(() => { void context.close(); }, 1150);
+  } catch (error) {
+    console.warn("No se pudo reproducir el burbujeo del bong", error);
+  }
+}
+
+function playCampingExhaleSound(existingContext?: AudioContext, destination?: AudioNode) {
+  try {
+    const ownsContext = !existingContext;
+    const context = existingContext ?? new window.AudioContext();
+    const output = destination ?? context.destination;
+    if (context.state === "suspended") void context.resume();
+    const now = context.currentTime;
+    const duration = 0.92;
+    const buffer = context.createBuffer(1, Math.floor(context.sampleRate * duration), context.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) {
+      const fade = 1 - i / samples.length;
+      samples[i] = (Math.random() * 2 - 1) * fade;
+    }
+    const source = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const gain = context.createGain();
+    source.buffer = buffer;
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(760, now);
+    filter.frequency.exponentialRampToValueAtTime(390, now + 0.78);
+    filter.Q.value = 0.48;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.072, now + 0.10);
+    gain.gain.setValueAtTime(0.052, now + 0.24);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(output);
+    source.start(now);
+    source.stop(now + duration);
+    source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
+    if (ownsContext) window.setTimeout(() => { void context.close(); }, 1200);
+  } catch (error) {
+    console.warn("No se pudo reproducir la exhalación", error);
   }
 }
 
@@ -3532,6 +3610,7 @@ export function Route40LowPolyOpening() {
     let campingRestStartedAt=0,campingRestStartEye:V3=[0,0,0],campingRestSeatEye:V3=[0,0,0];
     let campingRestStartYaw=0,campingRestStartPitch=0,campingRestCameraYaw=0,campingRestTargetYaw=0,campingRestCaseOpened=false,campingRestPrepStartedAt=0;
     let campingPipePrepared=false,campingSmokingCount=0,campingSmokeStartedAt=0,campingSmokeVariation=0,campingRestFinished=false;
+    let campingBubbleSoundPlayed=false,campingExhaleSoundPlayed=false;
     let activeCampingPrompt: CampingPrompt = "none";
     const campingObstacles:CampingObstacle[]=[];
     let npcImpactX=0,npcImpactZ=THREAT_Z;
@@ -3722,6 +3801,7 @@ export function Route40LowPolyOpening() {
       campingRestStartedAt=performance.now();
       campingRestCaseOpened=false; campingRestPrepStartedAt=0; campingPipePrepared=false;
       campingSmokingCount=0; campingSmokeStartedAt=0; campingRestFinished=false;
+      campingBubbleSoundPlayed=false; campingExhaleSoundPlayed=false;
       activeCampingPrompt="none"; setCampingPrompt("none"); completeCampingObjective("none");
       keys.clear(); onFootMoving=false; onFootCrouchBlend=0;
       if(document.pointerLockElement)document.exitPointerLock();
@@ -3740,8 +3820,8 @@ export function Route40LowPolyOpening() {
       campingSmokeVariation=campingSmokingCount;
       campingSmokingCount++;
       campingSmokeStartedAt=performance.now();
+      campingBubbleSoundPlayed=false; campingExhaleSoundPlayed=false;
       activeCampingPrompt="none"; setCampingPrompt("none");
-      playCampingLighterSound(engineAudioRef.current?.context,engineAudioRef.current?.master);
     };
     // La cinemática entrega el vehículo ya rodando; no necesita que el jugador lo arranque desde cero.
     let driveSpeed = 4.15;
@@ -3912,10 +3992,11 @@ export function Route40LowPolyOpening() {
     let campingMetalCaseLidMesh: Mesh | null = null;
     let campingChairMesh: Mesh | null = null;
     let campingRestHandsMesh: Mesh | null = null;
-    let campingRestBagMesh: Mesh | null = null;
-    let campingRestBagContentsMesh: Mesh | null = null;
+    let campingRestCaseContentsMesh: Mesh | null = null;
+    let campingRestPinchHandMesh: Mesh | null = null;
     let campingRestHerbMesh: Mesh | null = null;
     let campingRestBongMesh: Mesh | null = null;
+    let campingRestBongContentsMesh: Mesh | null = null;
     let campingRestBongHighlightsMesh: Mesh | null = null;
     let campingRestBongEmberMesh: Mesh | null = null;
     let campingRestLighterMesh: Mesh | null = null;
@@ -3965,10 +4046,11 @@ export function Route40LowPolyOpening() {
       campingMetalCaseLidMesh = createMesh(gl, buildCampingMetalCaseLid());
       campingChairMesh = createMesh(gl, buildCampingChair());
       campingRestHandsMesh = createMesh(gl, buildCampingRestHands());
-      campingRestBagMesh = createMesh(gl, buildCampingZiplocBag());
-      campingRestBagContentsMesh = createMesh(gl, buildCampingZiplocContents());
+      campingRestCaseContentsMesh = createMesh(gl, buildCampingCaseContents());
+      campingRestPinchHandMesh = createMesh(gl, buildCampingPinchHand());
       campingRestHerbMesh = createMesh(gl, buildCampingHerbPinch());
       campingRestBongMesh = createMesh(gl, buildCampingBong());
+      campingRestBongContentsMesh = createMesh(gl, buildCampingBongContents());
       campingRestBongHighlightsMesh = createMesh(gl, buildCampingBongHighlights());
       campingRestBongEmberMesh = createMesh(gl, buildCampingBongEmber());
       campingRestLighterMesh = createMesh(gl, buildCampingLighter());
@@ -4429,6 +4511,17 @@ export function Route40LowPolyOpening() {
         if(campingRestPrepStartedAt>0&&now-campingRestPrepStartedAt>=5900){
           campingPipePrepared=true; campingRestPrepStartedAt=0;
           activeCampingPrompt="smoke"; setCampingPrompt("smoke");
+        }
+        if(campingSmokeStartedAt>0){
+          const smokeAudioAge=now-campingSmokeStartedAt;
+          if(smokeAudioAge>=610&&!campingBubbleSoundPlayed){
+            campingBubbleSoundPlayed=true;
+            playCampingBongBubbles(engineAudioRef.current?.context,engineAudioRef.current?.master);
+          }
+          if(smokeAudioAge>=1640&&!campingExhaleSoundPlayed){
+            campingExhaleSoundPlayed=true;
+            playCampingExhaleSound(engineAudioRef.current?.context,engineAudioRef.current?.master);
+          }
         }
         if(campingSmokeStartedAt>0&&now-campingSmokeStartedAt>=2500){
           campingSmokeStartedAt=0;
@@ -4983,21 +5076,47 @@ export function Route40LowPolyOpening() {
           gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
           bindMesh(gl,program,campingRestHandsMesh,viewProjection,view,handsModel,seatedFade);
         }
-        if(prepAge>0&&prepAge<5550&&campingRestBagMesh){
-          const bagOpacity=seatedFade*(1-smooth(4300,5550,prepAge));
-          const bagLift=smooth(2050,3150,prepAge);
-          const bagModel=multiply(cameraProp(-0.22,-0.37+bagLift*0.04,0.80),scaling(1.43,1.43,1.43));
-          if(campingRestBagContentsMesh){
-            bindMesh(gl,program,campingRestBagContentsMesh,viewProjection,view,bagModel,bagOpacity*0.96);
+        if(prepAge>0&&prepAge<5550){
+          const caseOpacity=seatedFade*(1-smooth(4850,5550,prepAge));
+          const caseModel=multiply(cameraProp(-0.25,-0.49,0.88),scaling(2.05,2.05,2.05));
+          if(campingMetalCaseMesh){
+            bindMesh(gl,program,campingMetalCaseMesh,viewProjection,view,caseModel,caseOpacity);
           }
-          bindMesh(gl,program,campingRestBagMesh,viewProjection,view,bagModel,bagOpacity*0.34);
-          if(campingRestHerbMesh&&prepAge<5100){
-            const transfer=smooth(3550,4900,prepAge);
-            const herbX=mix(-0.22,0.44,transfer);
-            const herbY=mix(-0.41+bagLift*0.04,-0.27,transfer);
-            const herbDepth=mix(0.78,0.68,transfer);
-            const herbModel=multiply(cameraProp(herbX,herbY,herbDepth),scaling(0.72,0.72,0.72));
-            bindMesh(gl,program,campingRestHerbMesh,viewProjection,view,herbModel,bagOpacity*(1-smooth(4650,5100,prepAge)));
+          const lidProgress=smooth(180,980,prepAge);
+          if(campingMetalCaseLidMesh){
+            const lidPivot=multiply(
+              translation(0,0.208,-0.085),
+              multiply(rotationX(-1.18*lidProgress),translation(0,-0.208,0.085)),
+            );
+            const lidModel=multiply(caseModel,lidPivot);
+            bindMesh(gl,program,campingMetalCaseLidMesh,viewProjection,view,lidModel,caseOpacity);
+          }
+          if(campingRestCaseContentsMesh){
+            const remainingMaterialOpacity=caseOpacity*(1-smooth(2500,3300,prepAge)*0.20);
+            const contentsModel=multiply(caseModel,translation(0,0.135,0));
+            bindMesh(gl,program,campingRestCaseContentsMesh,viewProjection,view,contentsModel,remainingMaterialOpacity);
+          }
+          const transfer=smooth(2550,4550,prepAge);
+          if(campingRestHerbMesh&&prepAge<4900){
+            const release=smooth(4250,4750,prepAge);
+            const herbX=mix(-0.25,0.575,transfer);
+            const herbY=mix(-0.355,-0.205,transfer)-release*0.025;
+            const herbDepth=mix(0.87,0.82,transfer);
+            const herbModel=multiply(cameraProp(herbX,herbY,herbDepth),scaling(0.78,0.78,0.78));
+            bindMesh(gl,program,campingRestHerbMesh,viewProjection,view,herbModel,caseOpacity*(1-smooth(4480,4900,prepAge)));
+          }
+          if(campingRestPinchHandMesh&&prepAge>1450&&prepAge<5100){
+            const pinchReach=smooth(1450,2550,prepAge)*(1-smooth(4450,5100,prepAge));
+            const pinchX=mix(-0.31,0.49,transfer);
+            const pinchY=mix(-0.34,-0.225,transfer);
+            const pinchDepth=mix(0.91,0.78,transfer);
+            const pinchModel=multiply(
+              cameraProp(pinchX,pinchY,pinchDepth),
+              multiply(rotationZ(-0.18+release*0.14),scaling(1.08,1.08,1.08)),
+            );
+            gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+            bindMesh(gl,program,campingRestPinchHandMesh,viewProjection,view,pinchModel,caseOpacity*pinchReach);
+            gl.depthMask(true); gl.disable(gl.BLEND);
           }
         }
         if((campingPipePrepared||prepAge>3300)&&campingRestBongMesh){
@@ -5012,6 +5131,10 @@ export function Route40LowPolyOpening() {
           const bongRotation=multiply(rotationX(-0.12*reach),rotationZ(bongTilt));
           const bongModel=multiply(cameraProp(bongX,bongY,bongDepth),multiply(bongRotation,scaling(1.12,1.12,1.12)));
           bindMesh(gl,program,campingRestBongMesh,viewProjection,view,bongModel,bongOpacity*0.42);
+          const bowlLoadOpacity=campingPipePrepared?1:smooth(4380,5100,prepAge);
+          if(campingRestBongContentsMesh&&bowlLoadOpacity>0.001){
+            bindMesh(gl,program,campingRestBongContentsMesh,viewProjection,view,bongModel,bongOpacity*bowlLoadOpacity);
+          }
           if(campingRestBongHighlightsMesh){
             bindMesh(gl,program,campingRestBongHighlightsMesh,viewProjection,view,bongModel,bongOpacity*0.80);
           }
@@ -5027,21 +5150,25 @@ export function Route40LowPolyOpening() {
           bindMesh(gl,program,campingRestLighterMesh,viewProjection,view,lighterModel,seatedFade);
         }
         const exhaleAge=smokeAge-(1640+campingSmokeVariation*8);
-        if(exhaleAge>0&&exhaleAge<880&&campingFireSmokeMesh){
+        if(exhaleAge>0&&exhaleAge<1120&&campingFireSmokeMesh){
           const variation=campingSmokeVariation;
-          const puffCount=3+(variation%2);
+          const puffCount=6;
+          gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
           for(let i=0;i<puffCount;i++){
-            const start=i*(70+variation*4);
-            const life=clamp((exhaleAge-start)/(540+variation*12),0,1);
+            const start=i*(54+variation*3);
+            const life=clamp((exhaleAge-start)/(760+variation*22),0,1);
             if(life<=0||life>=1)continue;
-            const drift=exhaleAge*0.0022+i*1.37+variation*0.63;
-            const x=0.018+Math.sin(drift)*0.036+life*(0.04+variation*0.007);
-            const y=-0.17+life*(0.50+variation*0.018);
-            const depth=0.60+life*0.11;
-            const size=0.18+life*(0.34+variation*0.022);
-            const smokeModel=multiply(cameraProp(x,y,depth),scaling(size,size*1.28,size));
-            bindMesh(gl,program,campingFireSmokeMesh,viewProjection,view,smokeModel,(1-life)*0.27);
+            const drift=exhaleAge*0.0017+i*1.37+variation*0.63;
+            const x=Math.sin(drift)*0.095+Math.sin(drift*0.57+i)*0.035+life*(i%2?0.065:-0.035);
+            const y=-0.15+life*(0.62+variation*0.018);
+            const depth=0.61+life*0.13;
+            const size=0.22+life*(0.48+variation*0.018);
+            const smokeModel=multiply(cameraProp(x,y,depth),scaling(size,size*1.22,size*0.92));
+            bindMesh(gl,program,campingFireSmokeMesh,viewProjection,view,smokeModel,(1-life)*0.17);
+            const innerModel=multiply(cameraProp(x-0.012,y+0.018,depth+0.012),scaling(size*0.70,size*0.82,size*0.70));
+            bindMesh(gl,program,campingFireSmokeMesh,viewProjection,view,innerModel,(1-life)*0.11);
           }
+          gl.depthMask(true); gl.disable(gl.BLEND);
         }
         gl.depthMask(true); gl.disable(gl.BLEND);
       }
@@ -5226,10 +5353,11 @@ export function Route40LowPolyOpening() {
       if (campingMetalCaseLidMesh) gl.deleteBuffer(campingMetalCaseLidMesh.buffer);
       if (campingChairMesh) gl.deleteBuffer(campingChairMesh.buffer);
       if (campingRestHandsMesh) gl.deleteBuffer(campingRestHandsMesh.buffer);
-      if (campingRestBagMesh) gl.deleteBuffer(campingRestBagMesh.buffer);
-      if (campingRestBagContentsMesh) gl.deleteBuffer(campingRestBagContentsMesh.buffer);
+      if (campingRestCaseContentsMesh) gl.deleteBuffer(campingRestCaseContentsMesh.buffer);
+      if (campingRestPinchHandMesh) gl.deleteBuffer(campingRestPinchHandMesh.buffer);
       if (campingRestHerbMesh) gl.deleteBuffer(campingRestHerbMesh.buffer);
       if (campingRestBongMesh) gl.deleteBuffer(campingRestBongMesh.buffer);
+      if (campingRestBongContentsMesh) gl.deleteBuffer(campingRestBongContentsMesh.buffer);
       if (campingRestBongHighlightsMesh) gl.deleteBuffer(campingRestBongHighlightsMesh.buffer);
       if (campingRestBongEmberMesh) gl.deleteBuffer(campingRestBongEmberMesh.buffer);
       if (campingRestLighterMesh) gl.deleteBuffer(campingRestLighterMesh.buffer);
