@@ -1190,8 +1190,8 @@ function campingTerrainHeight(x: number, z: number) {
   const rolling = Math.sin(x * 0.018 + z * 0.009) * 0.26 +
     Math.sin(z * 0.022 - x * 0.031) * 0.18 +
     Math.sin(x * 0.071 + z * 0.043) * 0.055;
-  const channel = 1 - smooth(7, 18, Math.abs(z - campingRiverCenter(x)));
-  let height = -0.19 + rolling - channel * 1.22;
+  const channel = 1 - smooth(7, 13, Math.abs(z - campingRiverCenter(x)));
+  let height = -0.19 + rolling - channel * 0.86;
   const pathBlend = (1 - smooth(7, 16, Math.abs(x - campingPathCenter(z)))) *
     (1 - smooth(-92, -72, z));
   height = mix(height, -0.19, pathBlend);
@@ -1463,10 +1463,7 @@ function buildCampingApproach() {
   }
 
 
-  // Explanada de tierra y césped que recibe al vehículo después del salto temporal.
-  groundQuad([-34, -0.19, 18], [-34, -0.19, -78], [34, -0.19, -78], [34, -0.19, 18], grass);
-  groundQuad([-29, -0.175, 8], [-31, -0.175, -28], [-9, -0.175, -39], [-7, -0.175, 11], hex("#304033"));
-  groundQuad([8, -0.175, 10], [10, -0.175, -34], [31, -0.175, -29], [29, -0.175, 12], hex("#2d3b31"));
+  // La malla de terreno ampliada reemplaza las antiguas plataformas rectangulares de césped.
 
   // Camino de ripio con bordes irregulares, una curva muy suave y una zona de estacionamiento.
   for (let z = 12; z > -68; z -= 2.5) {
@@ -2003,7 +2000,9 @@ void main() {
   float flowB = sin(vWorldPosition.x * 0.13 - vWorldPosition.z * 0.2 - uTime * 0.82);
   float ripple = smoothstep(0.56, 0.96, flowA * 0.62 + flowB * 0.38);
   float skyReflection = pow(0.5 + 0.5 * sin(vWorldPosition.x * 0.095 + uTime * 0.1), 8.0);
+  float forestReflection = pow(0.5 + 0.5 * sin(vWorldPosition.x * 0.071 + sin(vWorldPosition.z * 0.046) * 1.7), 10.0);
   color += waterMask * (vec3(0.045, 0.16, 0.18) * ripple + vec3(0.14, 0.1, 0.052) * skyReflection * 0.38);
+  color -= waterMask * vec3(0.012, 0.045, 0.038) * forestReflection;
   vec3 highlights = max(color - vec3(0.52, 0.56, 0.62), vec3(0.0));
   color += highlights * 0.18;
   float fog = smoothstep(58.0, uFogFar, vDepth);
