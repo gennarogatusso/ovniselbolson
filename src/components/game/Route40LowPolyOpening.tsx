@@ -2187,6 +2187,110 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
   // La explanada se ensancha después de la tranquera para que el auto pueda detenerse sin quedar sobre el camino.
   groundQuad([-9.5, 0.012, -35], [-9.5, 0.012, -59], [9.5, 0.012, -59], [9.5, 0.012, -35], hex("#625746"), true);
   groundQuad([-8.2, 0.025, -38], [-8.2, 0.025, -56], [8.2, 0.025, -56], [8.2, 0.025, -38], hex("#6d5d4a"), true);
+
+  // Cerro Piltriquitrón: macizo low-poly distante, detrás del estacionamiento y del valle.
+  // Se integra en la malla estática del camping: no crea colisiones ni agrega objetos por cuadro.
+  const piltriProfile: Array<[number, number, number]> = [
+    [-258, 48, -394], [-238, 72, -399], [-218, 66, -398],
+    [-198, 91, -405], [-180, 80, -402], [-160, 110, -410],
+    [-142, 102, -407], [-122, 142, -420], [-104, 132, -416],
+    [-86, 108, -410], [-66, 117, -419], [-46, 104, -414],
+    [-22, 136, -424], [0, 120, -419], [24, 108, -413],
+    [48, 126, -422], [71, 114, -417], [94, 96, -409],
+    [116, 105, -414], [138, 132, -424], [158, 113, -418],
+    [180, 99, -410], [202, 86, -404], [224, 70, -398],
+    [247, 50, -393],
+  ];
+  const piltriFront: V3[] = [];
+  const piltriLower: V3[] = [];
+  const piltriShoulder: V3[] = [];
+  const piltriRidge: V3[] = [];
+  const piltriRearShoulder: V3[] = [];
+  const piltriRear: V3[] = [];
+  const interpolatePiltri = (a: V3, b: V3, t: number): V3 => [
+    mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t),
+  ];
+  for (const [x, summitY, summitZ] of piltriProfile) {
+    const frontX = x * 1.12;
+    piltriFront.push([frontX, campingGroundHeight(frontX, -292) + 0.55, -292]);
+
+    const lowerX = x * 1.055;
+    const lowerZ = mix(-292, summitZ, 0.46);
+    piltriLower.push([
+      lowerX,
+      campingGroundHeight(lowerX, lowerZ) + 10 + summitY * 0.075,
+      lowerZ,
+    ]);
+
+    const shoulderX = x * 0.97;
+    const shoulderZ = mix(-292, summitZ, 0.79);
+    piltriShoulder.push([
+      shoulderX,
+      Math.max(campingGroundHeight(shoulderX, shoulderZ) + 22 + summitY * 0.12, summitY * 0.69),
+      shoulderZ,
+    ]);
+
+    piltriRidge.push([x, Math.max(summitY, campingGroundHeight(x, summitZ) + 18), summitZ]);
+
+    const rearX = x * 0.99;
+    const rearZ = mix(summitZ, -510, 0.56);
+    piltriRearShoulder.push([
+      rearX,
+      campingGroundHeight(rearX, rearZ) + 12 + summitY * 0.075,
+      rearZ,
+    ]);
+
+    const backX = x * 1.10;
+    piltriRear.push([backX, campingGroundHeight(backX, -510) + 0.45, -510]);
+  }
+
+  const piltriGreen = [
+    hex("#465c43"), hex("#596a49"), hex("#68764f"), hex("#3d5144"),
+    hex("#77805a"), hex("#526348"),
+  ];
+  const piltriTransition = [
+    hex("#48584e"), hex("#5c6758"), hex("#747565"), hex("#3e514d"),
+    hex("#687466"), hex("#52615b"),
+  ];
+  const piltriRock = [
+    hex("#3f4e60"), hex("#526273"), hex("#667786"), hex("#788893"),
+    hex("#46586a"), hex("#87969d"), hex("#5b6b79"),
+  ];
+  const piltriShadow = [
+    hex("#293744"), hex("#354554"), hex("#465564"), hex("#53616d"),
+  ];
+
+  const addPiltriFrontBand = (near: V3[], far: V3[], palette: V3[], phase: number) => {
+    for (let i = 0; i < piltriProfile.length - 1; i++) {
+      const colorA = palette[(i * 2 + phase) % palette.length]!;
+      const colorB = palette[(i * 3 + phase + 2) % palette.length]!;
+      mesh.triangle(near[i]!, near[i + 1]!, far[i + 1]!, colorA);
+      mesh.triangle(near[i]!, far[i + 1]!, far[i]!, colorB);
+    }
+  };
+  const addPiltriBackBand = (near: V3[], far: V3[], palette: V3[], phase: number) => {
+    for (let i = 0; i < piltriProfile.length - 1; i++) {
+      const colorA = palette[(i * 2 + phase) % palette.length]!;
+      const colorB = palette[(i * 3 + phase + 1) % palette.length]!;
+      mesh.triangle(near[i]!, far[i]!, far[i + 1]!, colorA);
+      mesh.triangle(near[i]!, far[i + 1]!, near[i + 1]!, colorB);
+    }
+  };
+
+  addPiltriFrontBand(piltriFront, piltriLower, piltriGreen, 1);
+  addPiltriFrontBand(piltriLower, piltriShoulder, piltriTransition, 2);
+  addPiltriFrontBand(piltriShoulder, piltriRidge, piltriRock, 0);
+  addPiltriBackBand(piltriRidge, piltriRearShoulder, piltriShadow, 1);
+  addPiltriBackBand(piltriRearShoulder, piltriRear, piltriShadow, 2);
+
+  // Planos claros y oscuros sobre las caras altas para remarcar los filos quebrados de la cumbre.
+  for (let i = 2; i < piltriProfile.length - 2; i += 3) {
+    const leftFace = interpolatePiltri(piltriShoulder[i]!, piltriRidge[i]!, 0.58);
+    const rightFace = interpolatePiltri(piltriShoulder[i + 1]!, piltriRidge[i + 1]!, 0.36);
+    const crestFace = interpolatePiltri(piltriRidge[i]!, piltriRidge[i + 1]!, 0.42);
+    mesh.triangle(leftFace, crestFace, rightFace, hex(i % 2 === 0 ? "#a0adb3" : "#8797a2"));
+  }
+
   return mesh;
 }
 
