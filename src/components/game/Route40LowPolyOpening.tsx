@@ -5073,8 +5073,9 @@ export function Route40LowPolyOpening() {
           const smokeHandMotion=smokeAge>0?Math.sin(smokeAge*0.0055+campingSmokeVariation*0.9)*0.026:0;
           const handReach=smokeAge>0?smooth(120,520,smokeAge)*(1-smooth(980,1480,smokeAge)):0;
           const handsModel=multiply(cameraProp(-handReach*0.035,-0.10+prepHandMotion+handReach*0.025+Math.max(0,smokeHandMotion),1.12),rotationZ(smokeHandMotion*0.35-prepHandMotion*0.2-handReach*0.025));
+          const activePinchBlend=prepAge>0?smooth(1450,2550,prepAge)*(1-smooth(4450,5100,prepAge)):0;
           gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-          bindMesh(gl,program,campingRestHandsMesh,viewProjection,view,handsModel,seatedFade);
+          bindMesh(gl,program,campingRestHandsMesh,viewProjection,view,handsModel,seatedFade*(1-activePinchBlend*0.92));
         }
         if(prepAge>0&&prepAge<5550){
           const caseOpacity=seatedFade*(1-smooth(4850,5550,prepAge));
@@ -5097,10 +5098,10 @@ export function Route40LowPolyOpening() {
             bindMesh(gl,program,campingRestCaseContentsMesh,viewProjection,view,contentsModel,remainingMaterialOpacity);
           }
           const transfer=smooth(2550,4550,prepAge);
+          const release=smooth(4250,4750,prepAge);
           if(campingRestHerbMesh&&prepAge<4900){
-            const release=smooth(4250,4750,prepAge);
             const herbX=mix(-0.25,0.575,transfer);
-            const herbY=mix(-0.355,-0.205,transfer)-release*0.025;
+            const herbY=mix(-0.22,-0.205,transfer)-release*0.025;
             const herbDepth=mix(0.87,0.82,transfer);
             const herbModel=multiply(cameraProp(herbX,herbY,herbDepth),scaling(0.78,0.78,0.78));
             bindMesh(gl,program,campingRestHerbMesh,viewProjection,view,herbModel,caseOpacity*(1-smooth(4480,4900,prepAge)));
@@ -5108,7 +5109,7 @@ export function Route40LowPolyOpening() {
           if(campingRestPinchHandMesh&&prepAge>1450&&prepAge<5100){
             const pinchReach=smooth(1450,2550,prepAge)*(1-smooth(4450,5100,prepAge));
             const pinchX=mix(-0.31,0.49,transfer);
-            const pinchY=mix(-0.34,-0.225,transfer);
+            const pinchY=mix(-0.22,-0.205,transfer);
             const pinchDepth=mix(0.91,0.78,transfer);
             const pinchModel=multiply(
               cameraProp(pinchX,pinchY,pinchDepth),
