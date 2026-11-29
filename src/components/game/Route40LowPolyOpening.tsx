@@ -1755,7 +1755,7 @@ function buildCampingRiverGlints() {
   return glints;
 }
 
-function addCampingPine(mesh: MeshBuilder, x: number, z: number, baseY: number, height: number, seed: number) {
+function addCampingPine(mesh: MeshBuilder, canopyMesh: MeshBuilder, x: number, z: number, baseY: number, height: number, seed: number) {
   const bark = seed % 2 < 1 ? hex("#49382d") : hex("#594438");
   mesh.box([x, baseY + height * 0.12, z], [height * 0.065, height * 0.25, height * 0.065], bark);
   const palettes = [
@@ -1770,7 +1770,7 @@ function addCampingPine(mesh: MeshBuilder, x: number, z: number, baseY: number, 
     const y = baseY + height * (0.2 + fraction * 0.22);
     const tierHeight = height * (0.52 - fraction * 0.07);
     const radius = height * (0.34 - fraction * 0.075);
-    mesh.cone(x, y, z, radius, tierHeight, 5 + (layer % 2),
+    canopyMesh.cone(x, y, z, radius, tierHeight, 5 + (layer % 2),
       palette[0], palette[1]);
   }
 }
@@ -1813,7 +1813,7 @@ function buildCampingTreeShadows(
   return shadows;
 }
 
-function buildCampingApproach(obstacles: CampingObstacle[] = [], shadowData: Array<{x:number;z:number;height:number}> = []) {
+function buildCampingApproach(obstacles: CampingObstacle[] = [], shadowData: Array<{x:number;z:number;height:number}> = [], canopyMesh: MeshBuilder) {
   const mesh = new MeshBuilder();
   const random = randomSource(4087);
   const earth = hex("#5a5146");
@@ -1893,7 +1893,7 @@ function buildCampingApproach(obstacles: CampingObstacle[] = [], shadowData: Arr
     plantedTrees.push({ x, z, radius: 1.25 });
     obstacles.push({ x, z, radius: 1.25 });
     shadowData.push({x,z,height});
-    addCampingPine(mesh, x, z, baseY - 0.035, height, seed);
+    addCampingPine(mesh, canopyMesh, x, z, baseY - 0.035, height, seed);
     nearForestCount++;
   };
 
@@ -2089,7 +2089,7 @@ function buildCampingApproach(obstacles: CampingObstacle[] = [], shadowData: Arr
       const palette = ["#1b302c", "#263a32", "#304239"];
       const color = hex(palette[(i + layer) % palette.length]!);
       const highlight = hex(layer === 0 ? "#405244" : "#435747");
-      mesh.cone(x, baseY, z, radius, layerHeight, 5 + (layer % 2), color, highlight);
+      canopyMesh.cone(x, baseY, z, radius, layerHeight, 5 + (layer % 2), color, highlight);
     }
   }
 
@@ -3419,16 +3419,29 @@ attribute vec3 aColor;
 uniform mat4 uViewProjection;
 uniform mat4 uView;
 uniform mat4 uModel;
+uniform float uTime;
+uniform float uCampingWind;
 varying vec3 vColor;
 varying vec3 vNormal;
 varying float vDepth;
 varying vec3 vWorldPosition;
+varying vec3 vLocalPosition;
 void main() {
   vec4 world = uModel * vec4(aPosition, 1.0);
+  if (uCampingWind > 0.001) {
+    float heightWeight = smoothstep(1.2, 8.0, aPosition.y);
+    float treePhase = sin(aPosition.x * 0.173 + aPosition.z * 0.117);
+    float breezeWave = sin(uTime * 0.78 + treePhase * 2.1 + aPosition.y * 0.09);
+    float gustWave = sin(uTime * 0.39 - treePhase * 1.6 + aPosition.x * 0.035);
+    float windStrength = clamp(uCampingWind, 0.0, 1.3) * heightWeight;
+    world.x += (breezeWave * 0.047 + gustWave * 0.018) * windStrength;
+    world.z += (gustWave * 0.032 + breezeWave * 0.009) * windStrength;
+  }
   vec4 viewPosition = uView * world;
   vDepth = length(viewPosition.xyz);
   vNormal = mat3(uModel) * aNormal;
   vWorldPosition = world.xyz;
+  vLocalPosition = aPosition;
   vColor = aColor;
   gl_Position = uViewProjection * world;
 }
@@ -3452,6 +3465,7 @@ varying vec3 vColor;
 varying vec3 vNormal;
 varying float vDepth;
 varying vec3 vWorldPosition;
+varying vec3 vLocalPosition;
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
@@ -3604,18 +3618,44 @@ void main() {
     + vec3(1.0, 0.78, 0.55) * sunGlint * 0.16;
   color = mix(color, glassReflection, glassMask);
 
-  // Agua azul/turquesa: ondas y reflejos se animan usando el reloj ya existente del shader.
+  // Agua del camping: corriente longitudinal, pequeñas ondas cruzadas y reflejos discretos.
+  // Se reutilizan las caras y el reloj del shader; no se crea una segunda superficie.
   float waterMask = step(vColor.r, 0.10) * step(0.20, vColor.g) * step(0.30, vColor.b);
-  float flowA = sin(vWorldPosition.x * 0.31 + vWorldPosition.z * 0.12 + uTime * 1.35);
-  float flowB = sin(vWorldPosition.x * 0.13 - vWorldPosition.z * 0.2 - uTime * 0.82);
-  float ripple = smoothstep(0.56, 0.96, flowA * 0.62 + flowB * 0.38);
-  float skyReflection = pow(0.5 + 0.5 * sin(vWorldPosition.x * 0.095 + uTime * 0.1), 8.0);
-  float forestReflection = pow(0.5 + 0.5 * sin(vWorldPosition.x * 0.071 + sin(vWorldPosition.z * 0.046) * 1.7), 10.0);
-  color += waterMask * (vec3(0.045, 0.16, 0.18) * ripple + vec3(0.14, 0.1, 0.052) * skyReflection * 0.38);
-  float moonWaterReflection = smoothstep(0.5, 0.94, night);
-  float moonWaterGlitter = pow(0.5 + 0.5 * sin(vWorldPosition.x * 0.18 + vWorldPosition.z * 0.055 - uTime * 0.24), 14.0);
-  color += waterMask * vec3(0.13, 0.22, 0.42) * moonWaterReflection * (0.14 + moonWaterGlitter * 0.72);
-  color -= waterMask * vec3(0.012, 0.045, 0.038) * forestReflection;
+  if (waterMask > 0.5) {
+    vec2 riverLocal = vLocalPosition.xz;
+    float flowA = sin(riverLocal.x * 0.31 - uTime * 1.22 + riverLocal.y * 0.12);
+    float flowB = sin(riverLocal.x * 0.67 - uTime * 1.78 + sin(riverLocal.y * 0.31) * 0.72);
+    float crossRipple = sin(riverLocal.y * 0.82 + uTime * 0.63 + riverLocal.x * 0.08);
+    float current = flowA * 0.48 + flowB * 0.34 + crossRipple * 0.18;
+    float ripple = smoothstep(0.12, 0.82, current);
+    float fineRipple = pow(0.5 + 0.5 * sin(riverLocal.x * 0.92 - uTime * 2.05 + riverLocal.y * 0.2), 9.0);
+    float skyReflection = pow(0.5 + 0.5 * sin(riverLocal.x * 0.095 + uTime * 0.12), 8.0);
+    float mountainReflection = pow(0.5 + 0.5 * sin(riverLocal.y * 0.105 + sin(riverLocal.x * 0.021) * 0.85), 7.0);
+    float forestReflection = pow(0.5 + 0.5 * sin(riverLocal.x * 0.071 + sin(riverLocal.y * 0.046) * 1.7), 10.0);
+
+    float riverCenter = -142.0 + sin(riverLocal.x * 0.018) * 11.0 + sin(riverLocal.x * 0.047 + 1.1) * 3.8;
+    float riverHalfWidth = 9.6 + sin(riverLocal.x * 0.023) * 1.25;
+    float shoreDistance = abs(riverLocal.y - riverCenter);
+    float shallowEdge = smoothstep(riverHalfWidth - 2.55, riverHalfWidth - 0.3, shoreDistance);
+    float foamBand = smoothstep(riverHalfWidth - 2.0, riverHalfWidth - 0.35, shoreDistance);
+    float foamWave = sin(riverLocal.x * 0.29 - uTime * 1.38 + sin(riverLocal.y * 0.42) * 1.1)
+      * cos(riverLocal.x * 0.61 + uTime * 0.74 + riverLocal.y * 0.12);
+    float brokenFoam = foamBand * smoothstep(0.48, 0.9, 0.5 + 0.5 * foamWave);
+
+    color += vec3(0.026, 0.105, 0.13) * ripple;
+    color += vec3(0.055, 0.085, 0.095) * fineRipple * 0.48;
+    color += vec3(0.14, 0.1, 0.052) * skyReflection * 0.25;
+    color += vec3(0.045, 0.09, 0.13) * mountainReflection * 0.24;
+    color -= vec3(0.012, 0.045, 0.038) * forestReflection * 0.72;
+    // La franja somera aclara los bordes y simula el fondo visible bajo poca profundidad,
+    // sin transparencia real ni problemas de ordenamiento de superficies.
+    color += vec3(0.018, 0.052, 0.052) * shallowEdge;
+    color += vec3(0.20, 0.29, 0.30) * brokenFoam * 0.22;
+
+    float moonWaterReflection = smoothstep(0.5, 0.94, night);
+    float moonWaterGlitter = pow(0.5 + 0.5 * sin(riverLocal.x * 0.18 + riverLocal.y * 0.055 - uTime * 0.24), 14.0);
+    color += vec3(0.13, 0.22, 0.42) * moonWaterReflection * (0.14 + moonWaterGlitter * 0.72);
+  }
   if (uCampingSkyPass > 0.5 && uCampingSkyPass < 1.5) {
     float horizon = smoothstep(0.12, 0.72, vColor.r);
     vec3 nightZenith = vec3(0.006, 0.012, 0.034);
@@ -4534,6 +4574,7 @@ export function Route40LowPolyOpening() {
     let windshieldCracksMesh: Mesh | null = null;
     let windLeafMeshes: Mesh[] = [];
     let campingApproachMesh: Mesh | null = null;
+    let campingTreeCanopyMesh: Mesh | null = null;
     let campingWildflowersMesh: Mesh | null = null;
     let campingTreeShadowMesh: Mesh | null = null;
     let campingRiverGlintsMesh: Mesh | null = null;
@@ -4572,6 +4613,7 @@ export function Route40LowPolyOpening() {
     let campingFireSmokeMesh: Mesh | null = null;
     let campingPlacedTentMesh: Mesh | null = null;
     let windLeaves: Array<{meshIndex:number;phase:number;side:number;speed:number;size:number;lift:number;flutter:number}> = [];
+    let campingWindLeaves: Array<{meshIndex:number;phase:number;speed:number;size:number;lift:number;flutter:number}> = [];
     let pathActors: Array<{mesh:Mesh;baseZ:number;speed:number;lateral:number;reverse:boolean}> = [];
     let trafficActors: Array<{mesh:Mesh;baseZ:number;speed:number}> = [];
     let footballActors: Array<{mesh:Mesh;baseX:number;baseZ:number;phase:number;speed:number;radiusX:number;radiusZ:number}> = [];
@@ -4647,6 +4689,16 @@ export function Route40LowPolyOpening() {
         lift:.55+leafRandom()*1.1,
         flutter:leafRandom()*Math.PI*2,
       }));
+      // Siete hojas reutilizan los mismos modelos de la carretera; no se crean objetos durante el juego.
+      const campingLeafRandom = randomSource(19407);
+      campingWindLeaves = Array.from({length:7},(_,index)=>({
+        meshIndex:index%windLeafMeshes.length,
+        phase:campingLeafRandom()*18,
+        speed:0.58+campingLeafRandom()*0.48,
+        size:0.62+campingLeafRandom()*0.48,
+        lift:0.85+campingLeafRandom()*1.2,
+        flutter:campingLeafRandom()*Math.PI*2,
+      }));
       const people=[
         // Bicicletas: circulación pausada, más lenta que la gente a pie.
         {kind:"bike" as const,baseZ:-112,speed:.28,lateral:-.34,reverse:false,color:"#bb653f"},
@@ -4715,6 +4767,7 @@ export function Route40LowPolyOpening() {
     const cameraPositionLocation = gl.getUniformLocation(program, "uCameraPosition");
     const campfirePositionLocation = gl.getUniformLocation(program, "uCampfirePosition");
     const campfireStrengthLocation = gl.getUniformLocation(program, "uCampfireStrength");
+    const campingWindLocation = gl.getUniformLocation(program, "uCampingWind");
 
     setFallback(false);
 
@@ -4875,7 +4928,16 @@ export function Route40LowPolyOpening() {
         if(now-campingFadeStartedAt>=820){
           try{
             campingObstacles.length=0;
-            campingApproachMesh=createMesh(gl,buildCampingApproach(campingObstacles,campingTreeShadowData));
+            const treeCanopyBuilder = new MeshBuilder();
+            campingApproachMesh=createMesh(gl,buildCampingApproach(campingObstacles,campingTreeShadowData,treeCanopyBuilder));
+            try {
+              campingTreeCanopyMesh = treeCanopyBuilder.values.length > 0
+                ? createMesh(gl, treeCanopyBuilder)
+                : null;
+            } catch (canopyError) {
+              console.warn("No se pudo preparar la animación de las copas; se conserva el camping",canopyError);
+              campingTreeCanopyMesh = null;
+            }
             try {
               campingWildflowersMesh=createMesh(gl,buildCampingWildflowers(campingObstacles,campingTreeShadowData));
             } catch (vegetationError) {
@@ -5128,6 +5190,16 @@ export function Route40LowPolyOpening() {
       gl.useProgram(program);
 
       const campingStage = stageRef.current === "campingArrival" || stageRef.current === "campingParked" || stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAssembly" || stageRef.current === "campingResting";
+      const campingWindStrength = campingStage
+        ? clamp(
+            0.61
+              + Math.sin(elapsed * 0.31 + 0.7) * 0.13
+              + Math.sin(elapsed * 0.79 + 1.9) * 0.12
+              + Math.pow(Math.max(0, Math.sin(elapsed * 0.22 - 1.1)), 4) * 0.27,
+            0.32,
+            1.08,
+          )
+        : 0;
       if(campingStage&&campingTreeShadowMesh&&Math.abs(campingNightProgress-lastCampingShadowProgress)>=0.055){
         const updatedShadows=buildCampingTreeShadows(campingTreeShadowData,campingNightProgress);
         gl.bindBuffer(gl.ARRAY_BUFFER,campingTreeShadowMesh.buffer);
@@ -5292,6 +5364,12 @@ export function Route40LowPolyOpening() {
           gl.depthMask(true);
           bindMesh(gl,program,campingApproachMesh,viewProjection,view,campingModel);
         }
+        if(campingTreeCanopyMesh){
+          const canopyModel=translation(campingOriginX,campingGroundY,campingOriginZ);
+          gl.uniform1f(campingWindLocation,campingWindStrength);
+          bindMesh(gl,program,campingTreeCanopyMesh,viewProjection,view,canopyModel);
+          gl.uniform1f(campingWindLocation,0);
+        }
         if(campingTreeShadowMesh){
           const shadowOpacity=0.29*(1-smooth(0.72,0.98,campingNightProgress));
           if(shadowOpacity>0.002){
@@ -5315,6 +5393,41 @@ export function Route40LowPolyOpening() {
           bindMesh(gl,program,campingRiverGlintsMesh,viewProjection,view,shimmerModel,0.24+Math.sin(now*0.003)*0.035);
           gl.depthMask(true);
           gl.disable(gl.BLEND);
+        }
+        if(campingWindLeaves.length>0&&windLeafMeshes.length>0){
+          const viewForward=norm(sub(target,eye));
+          const viewRight=norm(cross(viewForward,[0,1,0]));
+          for(let i=0;i<campingWindLeaves.length;i++){
+            const leaf=campingWindLeaves[i]!;
+            const leafPhase=elapsed*leaf.speed+leaf.phase;
+            const cycle=((leafPhase%18)+18)%18/18;
+            const flutter=elapsed*(1.55+campingWindStrength*0.75)*leaf.speed+leaf.flutter;
+            const forwardDistance=-8+cycle*34;
+            const lateral=Math.sin(flutter*0.48)* (5.2+(i%3)*1.35)
+              +Math.cos(flutter*0.31+leaf.phase)*1.35;
+            const leafX=eye[0]+viewForward[0]*forwardDistance+viewRight[0]*lateral
+              +campingWindStrength*0.42;
+            const leafZ=eye[2]+viewForward[2]*forwardDistance+viewRight[2]*lateral
+              +campingWindStrength*0.18;
+            const localX=clamp(leafX-campingOriginX,-258,258);
+            const localZ=clamp(leafZ-campingOriginZ,-520,24);
+            const groundY=campingGroundY+campingGroundHeight(localX,localZ);
+            const nearGround=i%3===0;
+            const lift=nearGround?0.25+leaf.lift*0.12:leaf.lift;
+            const gustLift=Math.max(0,campingWindStrength-0.7)*(nearGround?0.22:0.56);
+            const leafY=groundY+lift
+              +Math.sin(flutter*1.18)*(nearGround?0.12:0.34)+gustLift;
+            const rotation=multiply(
+              rotationY(flutter*0.62),
+              multiply(rotationX(Math.sin(flutter*0.72)*0.52),rotationZ(flutter*0.86)),
+            );
+            const leafModel=multiply(
+              translation(leafX,leafY,leafZ),
+              multiply(rotation,scaling(leaf.size,leaf.size,leaf.size)),
+            );
+            const leafMesh=windLeafMeshes[leaf.meshIndex];
+            if(leafMesh)bindMesh(gl,program,leafMesh,viewProjection,view,leafModel,0.96);
+          }
         }
       }else{
       bindMesh(gl, program, worldMesh, viewProjection, view, identity);
@@ -5947,6 +6060,7 @@ export function Route40LowPolyOpening() {
       window.cancelAnimationFrame(frame);
       if (worldMesh) gl.deleteBuffer(worldMesh.buffer);
       if (campingApproachMesh) gl.deleteBuffer(campingApproachMesh.buffer);
+      if (campingTreeCanopyMesh) gl.deleteBuffer(campingTreeCanopyMesh.buffer);
       if (campingWildflowersMesh) gl.deleteBuffer(campingWildflowersMesh.buffer);
       if (campingTreeShadowMesh) gl.deleteBuffer(campingTreeShadowMesh.buffer);
       if (campingRiverGlintsMesh) gl.deleteBuffer(campingRiverGlintsMesh.buffer);
