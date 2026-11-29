@@ -1412,6 +1412,23 @@ function campingRiverCenter(x: number) {
   return -142 + Math.sin(x * 0.018) * 11 + Math.sin(x * 0.047 + 1.1) * 3.8;
 }
 
+// Sendero natural que conecta el estacionamiento con el claro de la carpa.
+// Mantiene despejado un corredor de suelo, sin crear una barrera invisible.
+function campingAccessTrailCenter(z: number) {
+  const progress = smooth(55, 132, -z);
+  return mix(2.4, campingTentSpot().x, progress) + Math.sin((-z - 55) * 0.035) * 1.15;
+}
+function isCampingAccessTrail(x: number, z: number, halfWidth = 3.35) {
+  if (z > -53 || z < -136) return false;
+  return Math.abs(x - campingAccessTrailCenter(z)) < halfWidth;
+}
+
+// El corredor de llegada al puente queda libre de piedras y matorrales.
+function isCampingBridgeAccess(x: number, z: number, halfWidth = 5.2) {
+  const bridgeCenter = campingRiverCenter(32);
+  return Math.abs(x - 32) < halfWidth && Math.abs(z - bridgeCenter) < 28;
+}
+
 function campingTerrainHeight(x: number, z: number) {
   const rolling = Math.sin(x * 0.018 + z * 0.009) * 0.26 +
     Math.sin(z * 0.022 - x * 0.031) * 0.18 +
@@ -1576,8 +1593,7 @@ function buildCampingApproach(obstacles: CampingObstacle[] = []) {
     if (x < -238 || x > 238 || z > 25 || z < -286) return;
     if (z > -74 && Math.abs(x) < 20.5) return;
     if (Math.abs(z - campingRiverCenter(x)) < 13.8) return;
-    const bridgeCenter = campingRiverCenter(32);
-    if (Math.abs(x - 32) < 10.5 && Math.abs(z - bridgeCenter) < 27) return;
+    if (isCampingAccessTrail(x, z, 4.2) || isCampingBridgeAccess(x, z, 10.5)) return;
     if (isCampingTentClearing(x, z, 11.5)) return;
     if (campingTerrainSlope(x, z) > 0.62) return;
     for (const tree of plantedTrees) {
@@ -1681,7 +1697,7 @@ function buildCampingApproach(obstacles: CampingObstacle[] = []) {
     const x = -210 + landscapeRandom() * 420;
     const side = i % 2 === 0 ? -1 : 1;
     const z = campingRiverCenter(x) + side * (12.5 + landscapeRandom() * 6.5);
-    if (isCampingTentClearing(x, z, 9.0)) continue;
+    if (isCampingTentClearing(x, z, 9.0) || isCampingAccessTrail(x, z, 4.0) || isCampingBridgeAccess(x, z)) continue;
     const y = campingTerrainHeight(x, z);
     const radius = 0.85 + landscapeRandom() * 1.0;
     obstacles.push({x,z,radius:radius+0.25});
@@ -1700,7 +1716,7 @@ function buildCampingApproach(obstacles: CampingObstacle[] = []) {
     const x = -225 + landscapeRandom() * 450;
     const side = i % 2 === 0 ? -1 : 1;
     const z = campingRiverCenter(x) + side * (9.2 + landscapeRandom() * 5.7);
-    if (isCampingTentClearing(x, z, 8.5)) continue;
+    if (isCampingTentClearing(x, z, 8.5) || isCampingAccessTrail(x, z, 3.8) || isCampingBridgeAccess(x, z)) continue;
     const y = campingTerrainHeight(x, z);
     const radius = 0.28 + landscapeRandom() * 0.72;
     obstacles.push({x,z,radius:radius+0.42});
@@ -3443,19 +3459,25 @@ export function Route40LowPolyOpening() {
           const distance=2.35*dt;
           const currentGround=campingWalkingHeight(campingPlayerX,campingPlayerZ);
           const canWalkTo=(nextX:number,nextZ:number)=>{
+            // Límites coincidentes con el terreno generado: el jugador no sale de la malla.
             if(nextX < -266 || nextX > 266 || nextZ > 28 || nextZ < -532)return false;
             const carLocalX=campingPathCenter(-campingProgress);
             if(Math.abs(nextX-carLocalX)<1.45 && Math.abs(nextZ+campingProgress)<2.65)return false;
             const nextGround=campingWalkingHeight(nextX,nextZ);
-            if(campingMountainElevation(nextX,nextZ)>2.8 || Math.abs(nextGround-currentGround)>.42)return false;
+            // Se permiten laderas transitables; solo se bloquean pendientes cercanas a un risco.
+            if(campingTerrainSlope(nextX,nextZ)>0.96 || Math.abs(nextGround-currentGround)>.42)return false;
             const riverCenter=campingRiverCenter(nextX);
             const riverWidth=9.6+Math.sin(nextX*.023)*1.25;
             const bridgeCenter=campingRiverCenter(32);
-            const onBridge=Math.abs(nextX-32)<1.35 && Math.abs(nextZ-bridgeCenter)<24;
+            const onBridge=Math.abs(nextX-32)<1.35 && Math.abs(nextZ-bridgeCenter)<25.7;
             if(Math.abs(nextZ-riverCenter)<riverWidth+.62 && !onBridge)return false;
-            for(const obstacle of campingObstacles){
-              const dx=nextX-obstacle.x,dz=nextZ-obstacle.z;
-              if(dx*dx+dz*dz < (obstacle.radius+.48)*(obstacle.radius+.48))return false;
+            // La entrada y la pasarela se reservan libres de objetos pequeños; fuera de ellas
+            // todas las colisiones originales contra pinos, rocas y arbustos siguen activas.
+            if(!isCampingBridgeAccess(nextX,nextZ)){
+              for(const obstacle of campingObstacles){
+                const dx=nextX-obstacle.x,dz=nextZ-obstacle.z;
+                if(dx*dx+dz*dz < (obstacle.radius+.48)*(obstacle.radius+.48))return false;
+              }
             }
             return true;
           };
