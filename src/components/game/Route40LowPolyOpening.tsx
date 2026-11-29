@@ -1826,7 +1826,7 @@ function buildCampingApproach(obstacles: CampingObstacle[] = [], shadowData: Arr
   // Etiqueta cromática imperceptible: permite aplicar textura procedural solo a estas superficies,
   // sin sumar vértices, mallas, texturas GPU ni modificar alturas o colisiones.
   const groundQuad = (a: V3, b: V3, c: V3, d: V3, color: V3, textured = false) => {
-    const materialColor: V3 = textured ? [color[0] + 0.62, color[1] + 0.18, color[2] + 0.32] : color;
+    const materialColor: V3 = textured ? [color[0] + 1.0, color[1] + 0.18, color[2] + 0.32] : color;
     mesh.quad(a, d, c, b, materialColor);
   };
 
@@ -3257,11 +3257,11 @@ void main() {
   // Las superficies marcadas recuperan su color original antes de aplicar el material.
   // Los tres canales llevan una etiqueta interna que se decodifica antes de iluminar.
   float groundMaterialMask =
-    step(0.72, vColor.r) * (1.0 - step(1.12, vColor.r)) *
+    step(1.10, vColor.r) * (1.0 - step(1.55, vColor.r)) *
     step(0.40, vColor.g) * (1.0 - step(0.71, vColor.g)) *
     step(0.49, vColor.b) * (1.0 - step(0.69, vColor.b));
   vec3 surfaceColor = vColor;
-  surfaceColor.r = max(0.0, surfaceColor.r - groundMaterialMask * 0.62);
+  surfaceColor.r = max(0.0, surfaceColor.r - groundMaterialMask * 1.0);
   surfaceColor.g = max(0.0, surfaceColor.g - groundMaterialMask * 0.18);
   surfaceColor.b = max(0.0, surfaceColor.b - groundMaterialMask * 0.32);
   float soilMaterialMask = groundMaterialMask * step(-0.004, surfaceColor.r - surfaceColor.g);
