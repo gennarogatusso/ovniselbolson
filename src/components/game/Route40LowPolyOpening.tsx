@@ -1238,7 +1238,6 @@ function buildCampingApproach() {
   const timber = hex("#624b37");
   const timberLight = hex("#8a6948");
   const timberShadow = hex("#392e25");
-  const grass = hex("#26382f");
   // Mantiene las normales del suelo hacia arriba para una iluminación correcta.
   const groundQuad = (a: V3, b: V3, c: V3, d: V3, color: V3) => mesh.quad(a, d, c, b, color);
 
