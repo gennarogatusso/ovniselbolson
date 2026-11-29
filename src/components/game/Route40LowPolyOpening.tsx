@@ -2191,6 +2191,185 @@ function buildCampingApproach(obstacles: CampingObstacle[] = [], shadowData: Arr
 }
 
 
+// Vegetación decorativa estática, combinada en una sola malla de bajo costo.
+function buildCampingWildflowers(
+  obstacles: CampingObstacle[] = [],
+  trees: Array<{x:number;z:number;height:number}> = [],
+) {
+  const mesh = new MeshBuilder();
+  const random = randomSource(76123);
+  const sites: Array<{x:number;z:number;radius:number}> = [];
+  const lupinColors: V3[][] = [
+    [hex("#594c83"),hex("#7968a0"),hex("#a095bb"),hex("#c4bbcf")],
+    [hex("#536b91"),hex("#7087ad"),hex("#98a8c4"),hex("#c8c9d2")],
+    [hex("#705783"),hex("#9479a8"),hex("#b5a2c4"),hex("#d0c7d7")],
+  ];
+  const flowers = [
+    {petal:hex("#81729a"),center:hex("#c6a86c"),leaf:hex("#59734d")},
+    {petal:hex("#c9b56f"),center:hex("#927346"),leaf:hex("#60764e")},
+    {petal:hex("#d5d0c4"),center:hex("#b69b64"),leaf:hex("#526e4a")},
+    {petal:hex("#b7838d"),center:hex("#c3a16b"),leaf:hex("#61784e")},
+    {petal:hex("#75658e"),center:hex("#d0b678"),leaf:hex("#4f6949")},
+  ];
+
+  const clearSite = (x:number,z:number,radius:number) => {
+    if(x < -232 || x > 232 || z > 18 || z < -238) return false;
+    if(campingMountainElevation(x,z)>4.2 || campingTerrainSlope(x,z)>0.48) return false;
+    const riverWidth=9.6+Math.sin(x*0.023)*1.25;
+    if(Math.abs(z-campingRiverCenter(x))-riverWidth<2.4) return false;
+    if(z>-94 && z<14){
+      const pathWidth=4.25+smooth(27,45,-z)*1.8;
+      if(Math.abs(x-campingPathCenter(z))<pathWidth+1.8) return false;
+      if(z>-62 && z<-33 && Math.abs(x)<12.2) return false;
+    }
+    if(isCampingAccessTrail(x,z,5.3) || isCampingBridgeAccess(x,z,8.2)) return false;
+    if(isCampingTentClearing(x,z,18.5)) return false;
+    for(const obstacle of obstacles){
+      const dx=x-obstacle.x,dz=z-obstacle.z;
+      const gap=obstacle.radius+radius+0.32;
+      if(dx*dx+dz*dz<gap*gap) return false;
+    }
+    for(const site of sites){
+      const dx=x-site.x,dz=z-site.z;
+      const gap=site.radius+radius+0.62;
+      if(dx*dx+dz*dz<gap*gap) return false;
+    }
+    return true;
+  };
+
+  const floret=(x:number,y:number,z:number,r:number,color:V3,phase:number)=>{
+    const root:V3=[x,y-0.006,z];
+    for(let p=0;p<4;p++){
+      const a=phase+p*Math.PI*0.5,dx=Math.cos(a),dz=Math.sin(a);
+      const sx=-dz*r*0.34,sz=dx*r*0.34;
+      const tip:V3=[x+dx*r,y+0.008,z+dz*r];
+      const left:V3=[x+dx*r*0.52+sx,y+0.022,z+dz*r*0.52+sz];
+      const right:V3=[x+dx*r*0.52-sx,y+0.022,z+dz*r*0.52-sz];
+      mesh.triangle(root,left,tip,color);
+      mesh.triangle(root,tip,right,color);
+    }
+  };
+
+  const addLupin=(x:number,z:number,height:number,palette:V3[],phase:number)=>{
+    const y=campingGroundHeight(x,z)+0.018;
+    mesh.cone(x,y,z,0.014,height*0.79,4,hex("#52704a"),hex("#6d8458"));
+    // Hojas palmadas, con siete folíolos estrechos en cada uno de dos niveles.
+    for(let tier=0;tier<2;tier++){
+      const hy=y+height*(0.20+tier*0.18);
+      const length=(0.17+random()*0.035)*(tier===0?1:0.86);
+      const colors=[hex("#58764d"),hex("#668153"),hex("#476844")];
+      const leafColor=colors[(tier+Math.floor(random()*3))%3]!;
+      for(let j=0;j<7;j++){
+        const a=phase+tier*0.38+j/7*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a);
+        const sx=-dz*0.027,sz=dx*0.027;
+        const hub:V3=[x+dx*0.018,hy,z+dz*0.018];
+        const shoulder:V3=[x+dx*length*0.54,hy+0.014,z+dz*length*0.54];
+        const tip:V3=[x+dx*length,hy+0.026,z+dz*length];
+        mesh.triangle(hub,[shoulder[0]+sx,shoulder[1],shoulder[2]+sz],tip,leafColor);
+        mesh.triangle(hub,tip,[shoulder[0]-sx,shoulder[1],shoulder[2]-sz],leafColor);
+      }
+    }
+    // Racimo floral vertical con flores lilas, violetas, azules y algunos ápices pálidos.
+    for(let bloom=0;bloom<7;bloom++){
+      const t=bloom/6;
+      const bx=x+Math.sin(phase+bloom*0.82)*0.014;
+      const bz=z+Math.cos(phase+bloom*0.82)*0.014;
+      const by=y+height*(0.49+t*0.39);
+      const color=bloom===6 && random()>0.42?palette[3]!:palette[bloom%3]!;
+      floret(bx,by,bz,(0.071-t*0.018)*(0.9+random()*0.18),color,phase+bloom*0.31);
+    }
+  };
+
+  const addFlower=(x:number,z:number,palette:{petal:V3;center:V3;leaf:V3})=>{
+    const y=campingGroundHeight(x,z)+0.016;
+    const stem=0.13+random()*0.105;
+    mesh.cone(x,y,z,0.008,stem,4,hex("#55734a"),hex("#6b8455"));
+    for(let leaf=0;leaf<2;leaf++){
+      const a=random()*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a);
+      const base:V3=[x,y+stem*0.28,z];
+      const shoulder:V3=[x+dx*0.075,y+stem*0.38,z+dz*0.075];
+      const tip:V3=[x+dx*0.14,y+stem*0.32,z+dz*0.14];
+      const sx=-dz*0.022,sz=dx*0.022;
+      mesh.triangle(base,[shoulder[0]+sx,shoulder[1],shoulder[2]+sz],tip,palette.leaf);
+      mesh.triangle(base,tip,[shoulder[0]-sx,shoulder[1],shoulder[2]-sz],palette.leaf);
+    }
+    const by=y+stem,r=0.047+random()*0.016,count=4+Math.floor(random()*3),phase=random()*Math.PI*2;
+    const center:V3=[x,by+0.006,z];
+    for(let p=0;p<count;p++){
+      const a=phase+p/count*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a);
+      const sx=-dz*r*0.31,sz=dx*r*0.31;
+      const tip:V3=[x+dx*r,by,z+dz*r];
+      const left:V3=[x+dx*r*0.48+sx,by+0.014,z+dz*r*0.48+sz];
+      const right:V3=[x+dx*r*0.48-sx,by+0.014,z+dz*r*0.48-sz];
+      mesh.triangle(center,left,tip,palette.petal);
+      mesh.triangle(center,tip,right,palette.petal);
+    }
+    mesh.triangle([x-0.009,by+0.012,z],[x,by+0.018,z+0.009],[x+0.009,by+0.012,z],palette.center);
+  };
+
+  const addGreenSprig=(x:number,z:number)=>{
+    const y=campingGroundHeight(x,z)+0.014;
+    const greens=[hex("#526f49"),hex("#668052"),hex("#71865a")];
+    for(let leaf=0;leaf<5;leaf++){
+      const a=leaf/5*Math.PI*2+random()*0.12,dx=Math.cos(a),dz=Math.sin(a);
+      const length=0.12+random()*0.055;
+      const root:V3=[x,y+0.012,z];
+      const mid:V3=[x+dx*length*0.56,y+0.055,z+dz*length*0.56];
+      const tip:V3=[x+dx*length,y+0.105+random()*0.035,z+dz*length];
+      const sx=-dz*0.022,sz=dx*0.022;
+      const color=greens[Math.floor(random()*greens.length)]!;
+      mesh.triangle(root,[mid[0]+sx,mid[1],mid[2]+sz],tip,color);
+      mesh.triangle(root,tip,[mid[0]-sx,mid[1],mid[2]-sz],color);
+    }
+  };
+
+  let lupinGroups=0,lupinPlants=0;
+  const addLupinGroup=(x:number,z:number)=>{
+    const radius=1.18;
+    if(lupinGroups>=13 || lupinPlants>=22 || !clearSite(x,z,radius)) return false;
+    sites.push({x,z,radius});
+    const count=lupinPlants<21 && random()>0.42?2:1;
+    const palette=lupinColors[Math.floor(random()*lupinColors.length)]!;
+    const offsets:Array<[number,number]>=count===2?[[-0.34,0.08],[0.38,-0.12]]:[[0,0]];
+    for(let i=0;i<count;i++){
+      const [ox,oz]=offsets[i]!;
+      addLupin(x+ox,z+oz,0.72+random()*0.20,palette,random()*Math.PI*2);
+      lupinPlants++;
+    }
+    lupinGroups++;
+    return true;
+  };
+
+  // Algunos grupos crecen junto a pinos; otros ocupan claros y laderas suaves.
+  for(let i=0;i<trees.length && lupinGroups<8;i++){
+    if(random()>0.36) continue;
+    const tree=trees[i]!,angle=random()*Math.PI*2,distance=3.25+random()*0.75;
+    addLupinGroup(tree.x+Math.cos(angle)*distance,tree.z+Math.sin(angle)*distance);
+  }
+  for(let attempt=0;attempt<190 && lupinGroups<13;attempt++){
+    addLupinGroup(-216+random()*432,12-random()*222);
+  }
+
+  let flowerGroups=0,flowerCount=0;
+  for(let attempt=0;attempt<320 && flowerGroups<17 && flowerCount<48;attempt++){
+    const x=-218+random()*436,z=14-random()*218,radius=0.82;
+    if(!clearSite(x,z,radius)) continue;
+    sites.push({x,z,radius});
+    const count=Math.min(48-flowerCount,2+Math.floor(random()*2));
+    for(let i=0;i<count;i++){
+      const a=random()*Math.PI*2,d=0.12+random()*0.62;
+      addFlower(x+Math.cos(a)*d,z+Math.sin(a)*d,flowers[Math.floor(random()*flowers.length)]!);
+      flowerCount++;
+    }
+    if(flowerGroups%2===0){
+      const a=random()*Math.PI*2;
+      addGreenSprig(x+Math.cos(a)*0.45,z+Math.sin(a)*0.45);
+    }
+    flowerGroups++;
+  }
+  return mesh;
+}
+
 function buildCarTrunkWell() {
   const well = new MeshBuilder();
   well.box([0, 0.817, 1.68], [1.36, 0.045, 0.88], hex("#10171c"));
@@ -4310,6 +4489,7 @@ export function Route40LowPolyOpening() {
     let windshieldCracksMesh: Mesh | null = null;
     let windLeafMeshes: Mesh[] = [];
     let campingApproachMesh: Mesh | null = null;
+    let campingWildflowersMesh: Mesh | null = null;
     let campingTreeShadowMesh: Mesh | null = null;
     let campingRiverGlintsMesh: Mesh | null = null;
     let campingSkyMesh: Mesh | null = null;
@@ -4651,6 +4831,12 @@ export function Route40LowPolyOpening() {
           try{
             campingObstacles.length=0;
             campingApproachMesh=createMesh(gl,buildCampingApproach(campingObstacles,campingTreeShadowData));
+            try {
+              campingWildflowersMesh=createMesh(gl,buildCampingWildflowers(campingObstacles,campingTreeShadowData));
+            } catch (vegetationError) {
+              console.warn("No se pudo preparar la vegetación decorativa del camping",vegetationError);
+              campingWildflowersMesh=null;
+            }
             campingTreeShadowMesh=createMesh(gl,buildCampingTreeShadows(campingTreeShadowData,0));
             lastCampingShadowProgress=0;
             campingRiverGlintsMesh=createMesh(gl,buildCampingRiverGlints());
@@ -5069,6 +5255,10 @@ export function Route40LowPolyOpening() {
             bindMesh(gl,program,campingTreeShadowMesh,viewProjection,view,shadowModel,shadowOpacity);
             gl.depthMask(true); gl.disable(gl.BLEND);
           }
+        }
+        if(campingWildflowersMesh){
+          const vegetationModel=translation(campingOriginX,campingGroundY,campingOriginZ);
+          bindMesh(gl,program,campingWildflowersMesh,viewProjection,view,vegetationModel);
         }
         if(campingRiverGlintsMesh){
           const riverDriftX=Math.sin(now*0.00042)*0.62;
@@ -5712,6 +5902,7 @@ export function Route40LowPolyOpening() {
       window.cancelAnimationFrame(frame);
       if (worldMesh) gl.deleteBuffer(worldMesh.buffer);
       if (campingApproachMesh) gl.deleteBuffer(campingApproachMesh.buffer);
+      if (campingWildflowersMesh) gl.deleteBuffer(campingWildflowersMesh.buffer);
       if (campingTreeShadowMesh) gl.deleteBuffer(campingTreeShadowMesh.buffer);
       if (campingRiverGlintsMesh) gl.deleteBuffer(campingRiverGlintsMesh.buffer);
       if (campingSkyMesh) gl.deleteBuffer(campingSkyMesh.buffer);
