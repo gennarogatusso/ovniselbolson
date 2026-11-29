@@ -1149,6 +1149,12 @@ function buildSkyDressing(includeDistantMountains = true) {
     sky.ellipsoid(x,y,z,w*.5,h,d,hex("#655361"),12,6);
     sky.ellipsoid(x-w*.12,y+.35,z+.65,w*.31,h*.72,d*.72,hex("#a36b69"),12,6);
   }
+  if (!includeDistantMountains) {
+    // Luna fría y discreta para la escena contemplativa del camping.
+    sky.disc(112, 66, -418.2, 8.2, hex("#7e8297"), 48);
+    sky.disc(112, 66, -417.9, 5.9, hex("#d6d4c9"), 48);
+    sky.disc(110.4, 67.1, -417.6, 1.05, hex("#eeeadc"), 24);
+  }
   if (includeDistantMountains) {
     // Silueta de montañas al fondo, detrás del extremo de la carretera: nunca cruza la calzada ni la cámara.
     const peaks=[[-154,-8],[-128,5],[-106,-4],[-82,23],[-61,-6],[-39,13],[-17,42],[8,5],[32,31],[56,-5],[77,20],[101,-5],[126,14],[154,-8]];
@@ -1163,6 +1169,66 @@ function campingPathCenter(z: number) {
   return Math.sin(z * 0.045) * 1.15 + Math.sin(z * 0.11) * 0.22;
 }
 
+
+const CAMPING_MOUNTAIN_PEAKS: Array<[number, number, number, number, number]> = [
+  [-225, -385, 35, 82, 105],
+  [-155, -430, 63, 85, 115],
+  [-75, -385, 48, 78, 110],
+  [10, -435, 72, 94, 110],
+  [95, -395, 52, 82, 115],
+  [175, -438, 68, 88, 105],
+  [240, -385, 38, 72, 110],
+  [-180, -480, 26, 80, 85],
+  [70, -495, 35, 90, 95],
+];
+
+function campingRiverCenter(x: number) {
+  return -142 + Math.sin(x * 0.018) * 11 + Math.sin(x * 0.047 + 1.1) * 3.8;
+}
+
+function campingTerrainHeight(x: number, z: number) {
+  const rolling = Math.sin(x * 0.018 + z * 0.009) * 0.26 +
+    Math.sin(z * 0.022 - x * 0.031) * 0.18 +
+    Math.sin(x * 0.071 + z * 0.043) * 0.055;
+  const channel = 1 - smooth(7, 18, Math.abs(z - campingRiverCenter(x)));
+  let height = -0.19 + rolling - channel * 1.22;
+  const pathBlend = (1 - smooth(7, 16, Math.abs(x - campingPathCenter(z)))) *
+    (1 - smooth(-92, -72, z));
+  height = mix(height, -0.19, pathBlend);
+  return height;
+}
+
+function campingMountainHeight(x: number, z: number) {
+  let height = 0;
+  for (const [peakX, peakZ, peakHeight, width, depth] of CAMPING_MOUNTAIN_PEAKS) {
+    const dx = (x - peakX) / width;
+    const dz = (z - peakZ) / depth;
+    const candidate = peakHeight * Math.exp(-0.5 * (dx * dx + dz * dz));
+    height = Math.max(height, candidate);
+  }
+  return height;
+}
+
+function addCampingPine(mesh: MeshBuilder, x: number, z: number, baseY: number, height: number, seed: number) {
+  const bark = seed % 2 < 1 ? hex("#49382d") : hex("#594438");
+  mesh.box([x, baseY + height * 0.12, z], [height * 0.065, height * 0.25, height * 0.065], bark);
+  const palettes = [
+    [hex("#19342f"), hex("#2b4939")],
+    [hex("#203b34"), hex("#38543e")],
+    [hex("#294337"), hex("#526344")],
+    [hex("#1b302d"), hex("#344b39")],
+  ];
+  const palette = palettes[Math.floor(seed) % palettes.length]!;
+  for (let layer = 0; layer < 3; layer++) {
+    const fraction = layer / 3;
+    const y = baseY + height * (0.2 + fraction * 0.22);
+    const tierHeight = height * (0.52 - fraction * 0.07);
+    const radius = height * (0.34 - fraction * 0.075);
+    mesh.cone(x, y, z, radius, tierHeight, 5 + (layer % 2),
+      palette[0], palette[1]);
+  }
+}
+
 function buildCampingApproach() {
   const mesh = new MeshBuilder();
   const random = randomSource(4087);
@@ -1175,6 +1241,201 @@ function buildCampingApproach() {
   const grass = hex("#26382f");
   // Mantiene las normales del suelo hacia arriba para una iluminación correcta.
   const groundQuad = (a: V3, b: V3, c: V3, d: V3, color: V3) => mesh.quad(a, d, c, b, color);
+
+
+  const landscapeRandom = randomSource(59381);
+
+  // Terreno natural amplio: ondulaciones suaves y una depresión que recibe el cauce del río.
+  const terrainXSteps = 48;
+  const terrainZSteps = 46;
+  for (let zi = 0; zi < terrainZSteps; zi++) {
+    const z0 = 35 - zi * 12.5;
+    const z1 = z0 - 12.5;
+    for (let xi = 0; xi < terrainXSteps; xi++) {
+      const x0 = -270 + xi * 11.25;
+      const x1 = x0 + 11.25;
+      const a: V3 = [x0, campingTerrainHeight(x0, z0), z0];
+      const b: V3 = [x0, campingTerrainHeight(x0, z1), z1];
+      const c: V3 = [x1, campingTerrainHeight(x1, z1), z1];
+      const d: V3 = [x1, campingTerrainHeight(x1, z0), z0];
+      const palette = ["#304337", "#374a38", "#3c4b39", "#344638"];
+      const shade = 0.94 + landscapeRandom() * 0.12;
+      const base = hex(palette[Math.floor(landscapeRandom() * palette.length)]!);
+      groundQuad(a, b, c, d, [base[0] * shade, base[1] * shade, base[2] * shade]);
+    }
+  }
+
+  // Dos capas de cordillera verde, con cumbres irregulares y laderas facetadas.
+  const mountainXSteps = 48;
+  const mountainZSteps = 25;
+  for (let zi = 0; zi < mountainZSteps; zi++) {
+    const z0 = -275 - zi * 10.5;
+    const z1 = z0 - 10.5;
+    for (let xi = 0; xi < mountainXSteps; xi++) {
+      const x0 = -270 + xi * 11.25;
+      const x1 = x0 + 11.25;
+      const h00 = campingMountainHeight(x0, z0);
+      const h01 = campingMountainHeight(x0, z1);
+      const h11 = campingMountainHeight(x1, z1);
+      const h10 = campingMountainHeight(x1, z0);
+      const a: V3 = [x0, campingTerrainHeight(x0, z0) + h00, z0];
+      const b: V3 = [x0, campingTerrainHeight(x0, z1) + h01, z1];
+      const c: V3 = [x1, campingTerrainHeight(x1, z1) + h11, z1];
+      const d: V3 = [x1, campingTerrainHeight(x1, z0) + h10, z0];
+      const averageHeight = (h00 + h01 + h11 + h10) * 0.25;
+      const mountainPalette = averageHeight > 45
+        ? ["#294b39", "#355a3d", "#416346"]
+        : averageHeight > 23
+          ? ["#31563b", "#416b45", "#4b7048"]
+          : ["#3b5d3e", "#4c7048", "#58784c"];
+      const color = hex(mountainPalette[Math.floor(landscapeRandom() * mountainPalette.length)]!);
+      groundQuad(a, b, c, d, color);
+    }
+  }
+
+  // Bosque cercano en capas: deja libre el camino, la explanada y el acceso al puente.
+  for (let i = 0; i < 112; i++) {
+    const x = (landscapeRandom() * 2 - 1) * 178;
+    const z = 28 - landscapeRandom() * 272;
+    if (z > -74 && Math.abs(x) < 18) continue;
+    if (Math.abs(z - campingRiverCenter(x)) < 13.5) continue;
+    const bridgeCenter = campingRiverCenter(32);
+    if (Math.abs(x - 32) < 9 && Math.abs(z - bridgeCenter) < 25) continue;
+    const baseY = campingTerrainHeight(x, z);
+    const height = 5.4 + landscapeRandom() * 8.4;
+    addCampingPine(mesh, x, z, baseY - 0.06, height, Math.floor(landscapeRandom() * 1000));
+  }
+
+  // Pinos sobre las laderas: su base sigue la altura real de cada montaña.
+  let mountainTrees = 0;
+  for (let i = 0; i < 126 && mountainTrees < 96; i++) {
+    const x = (landscapeRandom() * 2 - 1) * 255;
+    const z = -300 - landscapeRandom() * 216;
+    const hill = campingMountainHeight(x, z);
+    if (hill < 7) continue;
+    const baseY = campingTerrainHeight(x, z) + hill - 0.08;
+    const height = 4.5 + landscapeRandom() * 8.2;
+    addCampingPine(mesh, x, z, baseY, height, Math.floor(landscapeRandom() * 1000));
+    mountainTrees++;
+  }
+
+  // El río patagónico cruza el valle y se ensancha con curvas suaves.
+  // Las bandas de color imitan profundidad, transparencia y reflejos sin una textura plana.
+  const riverHalfWidth = (x: number) => 9.6 + Math.sin(x * 0.023) * 1.25;
+  const riverBands = [-1, -0.62, -0.14, 0.38, 0.78, 1];
+  const waterPalette = ["#12485a", "#0b3e50", "#0d5362", "#0b4557", "#155b68"];
+  for (let x0 = -260; x0 < 260; x0 += 4.5) {
+    const x1 = x0 + 4.5;
+    const center0 = campingRiverCenter(x0);
+    const center1 = campingRiverCenter(x1);
+    const width0 = riverHalfWidth(x0);
+    const width1 = riverHalfWidth(x1);
+    for (let band = 0; band < riverBands.length - 1; band++) {
+      const t0 = riverBands[band]!;
+      const t1 = riverBands[band + 1]!;
+      const wave0 = Math.sin(x0 * 0.09 + band * 1.7) * 0.025;
+      const wave1 = Math.sin(x1 * 0.09 + band * 1.7) * 0.025;
+      const a: V3 = [x0, -0.62 + wave0, center0 + width0 * t0];
+      const b: V3 = [x1, -0.62 + wave1, center1 + width1 * t0];
+      const c: V3 = [x1, -0.62 + wave1, center1 + width1 * t1];
+      const d: V3 = [x0, -0.62 + wave0, center0 + width0 * t1];
+      groundQuad(a, b, c, d, hex(waterPalette[Math.min(band, waterPalette.length - 1)]!));
+    }
+  }
+
+  // Pequeñas lenguas de agua clara sobre las piedras de las orillas.
+  for (let i = 0; i < 36; i++) {
+    const x = -220 + landscapeRandom() * 440;
+    const side = i % 2 === 0 ? -1 : 1;
+    const z = campingRiverCenter(x) + side * (8.7 + landscapeRandom() * 2.1);
+    const y = -0.53 + Math.sin(x * 0.11 + i) * 0.018;
+    const length = 0.6 + landscapeRandom() * 1.8;
+    mesh.triangle(
+      [x - length, y, z - 0.08],
+      [x + length, y + 0.008, z + 0.05],
+      [x + length * 0.25, y + 0.01, z + 0.24],
+      hex("#216c79"),
+    );
+  }
+
+  // Vegetación ribereña: matorrales, helechos y piedras en las dos orillas.
+  for (let i = 0; i < 42; i++) {
+    const x = -210 + landscapeRandom() * 420;
+    const side = i % 2 === 0 ? -1 : 1;
+    const z = campingRiverCenter(x) + side * (12.5 + landscapeRandom() * 6.5);
+    const y = campingTerrainHeight(x, z);
+    const radius = 0.85 + landscapeRandom() * 1.0;
+    const shrubColor = i % 3 === 0 ? hex("#385941") : i % 3 === 1 ? hex("#496545") : hex("#2b493a");
+    mesh.ellipsoid(x, y + 0.48, z, radius, 0.62 + landscapeRandom() * 0.35, radius * 0.82, shrubColor, 7, 4);
+    if (i % 2 === 0) {
+      for (let frond = 0; frond < 5; frond++) {
+        const angle = frond / 5 * Math.PI * 2;
+        const tip: V3 = [x + Math.cos(angle) * 1.05, y + 0.62 + landscapeRandom() * 0.22, z + Math.sin(angle) * 1.05];
+        mesh.beam([x, y + 0.12, z], tip, 0.075, hex(frond % 2 ? "#56794c" : "#426b45"));
+      }
+    }
+  }
+
+  for (let i = 0; i < 68; i++) {
+    const x = -225 + landscapeRandom() * 450;
+    const side = i % 2 === 0 ? -1 : 1;
+    const z = campingRiverCenter(x) + side * (9.2 + landscapeRandom() * 5.7);
+    const y = campingTerrainHeight(x, z);
+    const radius = 0.28 + landscapeRandom() * 0.72;
+    mesh.ellipsoid(x, y + radius * 0.36, z, radius, radius * 0.58, radius * 0.7,
+      i % 3 === 0 ? hex("#77776c") : i % 3 === 1 ? hex("#626a65") : hex("#4b5c59"), 7, 4);
+  }
+
+  // Pasarela colgante verde de estructura 3D, tablones, barandas, tensores y cables curvos.
+  const bridgeX = 32;
+  const bridgeCenterZ = campingRiverCenter(bridgeX);
+  const bridgeNearZ = bridgeCenterZ + 18;
+  const bridgeFarZ = bridgeCenterZ - 18;
+  const bridgeDeckY = -0.14;
+  const bridgeGreen = hex("#28664f");
+  const bridgeHighlight = hex("#438365");
+  const bridgeCable = hex("#1c463b");
+  const bridgeWood = hex("#776248");
+  for (let i = 0; i <= 43; i++) {
+    const t = i / 43;
+    const z = mix(bridgeNearZ, bridgeFarZ, t);
+    mesh.box([bridgeX, bridgeDeckY, z], [2.8, 0.16, 0.78],
+      i % 4 === 0 ? hex("#8a755a") : bridgeWood,
+      hex("#4e5746"));
+  }
+  for (const side of [-1, 1]) {
+    const x = bridgeX + side * 1.48;
+    mesh.beam([x, bridgeDeckY - 0.12, bridgeNearZ], [x, bridgeDeckY - 0.12, bridgeFarZ], 0.2, bridgeCable);
+    mesh.beam([x, 1.25, bridgeNearZ], [x, 1.25, bridgeFarZ], 0.16, bridgeGreen);
+    mesh.beam([x, 0.56, bridgeNearZ], [x, 0.56, bridgeFarZ], 0.1, bridgeHighlight);
+    for (let post = 0; post <= 12; post++) {
+      const t = post / 12;
+      const z = mix(bridgeNearZ, bridgeFarZ, t);
+      mesh.beam([x, bridgeDeckY + 0.04, z], [x, 1.3, z], 0.095, bridgeGreen);
+    }
+    // Curva de los cables superiores segmentada para que no parezcan barras rectas.
+    let previous: V3 = [x, 1.32, bridgeNearZ];
+    for (let segment = 1; segment <= 12; segment++) {
+      const t = segment / 12;
+      const z = mix(bridgeNearZ, bridgeFarZ, t);
+      const y = 1.32 + Math.sin(t * Math.PI) * 0.62;
+      const next: V3 = [x, y, z];
+      mesh.beam(previous, next, 0.07, bridgeCable);
+      previous = next;
+    }
+  }
+  // Accesos de tablones y anclajes sobre ambas márgenes.
+  for (let i = 1; i <= 5; i++) {
+    const nearZ = bridgeNearZ + i * 1.45;
+    const farZ = bridgeFarZ - i * 1.45;
+    mesh.box([bridgeX, bridgeDeckY - 0.03, nearZ], [2.8, 0.12, 1.3], bridgeWood);
+    mesh.box([bridgeX, bridgeDeckY - 0.03, farZ], [2.8, 0.12, 1.3], bridgeWood);
+  }
+  for (const side of [-1, 1]) {
+    mesh.box([bridgeX + side * 1.8, 0.48, bridgeNearZ], [0.28, 1.15, 0.42], bridgeGreen);
+    mesh.box([bridgeX + side * 1.8, 0.48, bridgeFarZ], [0.28, 1.15, 0.42], bridgeGreen);
+  }
+
 
   // Pinos de borde para que la tranquera ya se perciba dentro de un bosque; la densidad completa queda para la etapa 2.
   const campingTrees: Array<[number, number, number]> = [
@@ -1734,6 +1995,14 @@ void main() {
   color += vec3(1.0, 0.78, 0.52) * headlight * 0.30;
   float emissive = smoothstep(0.70, 0.96, max(max(vColor.r, vColor.g), vColor.b));
   color += vColor * emissive * 0.28;
+
+  // Agua azul/turquesa: ondas y reflejos se animan usando el reloj ya existente del shader.
+  float waterMask = step(vColor.r, 0.24) * step(0.26, vColor.g) * step(0.48, vColor.b);
+  float flowA = sin(vWorldPosition.x * 0.31 + vWorldPosition.z * 0.12 + uTime * 1.35);
+  float flowB = sin(vWorldPosition.x * 0.13 - vWorldPosition.z * 0.2 - uTime * 0.82);
+  float ripple = smoothstep(0.56, 0.96, flowA * 0.62 + flowB * 0.38);
+  float skyReflection = pow(0.5 + 0.5 * sin(vWorldPosition.x * 0.095 + uTime * 0.1), 8.0);
+  color += waterMask * (vec3(0.045, 0.16, 0.18) * ripple + vec3(0.14, 0.1, 0.052) * skyReflection * 0.38);
   vec3 highlights = max(color - vec3(0.52, 0.56, 0.62), vec3(0.0));
   color += highlights * 0.18;
   float fog = smoothstep(58.0, 238.0, vDepth);
