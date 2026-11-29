@@ -4563,7 +4563,7 @@ export function Route40LowPolyOpening() {
       campingRestCameraYaw=-campingChairYaw; campingRestTargetYaw=-campingChairYaw;
       campingRestStartedAt=performance.now();
       campingRestCaseOpened=false; campingRestPrepStartedAt=0; campingPipePrepared=false;
-      campingSmokingCount=0; campingSmokeStartedAt=0; campingSunsetStartedAt=0; campingRestFinishedAt=0; campingRestFinished=false;
+      campingSmokingCount=0; campingSmokeStartedAt=0; campingRestFinishedAt=0; campingRestFinished=false;
       campingBubbleSoundPlayed=false; campingExhaleSoundPlayed=false; campingCoughSoundPlayed=false;
       activeCampingPrompt="none"; setCampingPrompt("none"); completeCampingObjective("none");
       keys.clear(); onFootMoving=false; onFootCrouchBlend=0;
