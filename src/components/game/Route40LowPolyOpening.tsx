@@ -5308,7 +5308,7 @@ export function Route40LowPolyOpening() {
           </button>
         </div>
       )}
-      <div className="pointer-events-none absolute inset-x-0 top-[13%] z-40 flex justify-center px-4 transition-all duration-500 ease-out" style={{opacity:campingObjective!=="none"?1:0,transform:campingObjective!=="none"?"translateY(0)":"translateY(-10px)",visibility:campingObjective!=="none"?"visible":"hidden"}}>
+      <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center px-4 transition-all duration-500 ease-out" style={{opacity:campingObjective!=="none"?1:0,transform:campingObjective!=="none"?"translateY(0)":"translateY(-10px)",visibility:campingObjective!=="none"?"visible":"hidden"}}>
         <div className="max-w-[min(520px,calc(100vw-32px))] border border-amber-100/30 bg-[#08111b]/82 px-6 py-3 text-center font-serif text-sm tracking-[.07em] text-[#fff0dc] shadow-[0_8px_34px_rgba(0,0,0,.48)] backdrop-blur-md sm:px-8 sm:py-3.5 sm:text-lg">
           {campingObjective === "assembleTent"
             ? "Objetivo: Arma la Carpa"
