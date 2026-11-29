@@ -4699,6 +4699,17 @@ export function Route40LowPolyOpening() {
       campingBubbleSoundPlayed=false; campingExhaleSoundPlayed=false; campingCoughSoundPlayed=false;
       activeCampingPrompt="none"; setCampingPrompt("none");
     };
+    standUpActionRef.current = () => {
+      if(stageRef.current!=="campingResting"||!campingRestFinished||campingSmokingCount!==4||campingMeteorSequenceStartedAt>0||activeCampingPrompt!=="standUp")return;
+      campingMeteorSequenceStartedAt=performance.now(); campingMeteorEndingRef.current=false;
+      activeCampingPrompt="none"; setCampingPrompt("none"); revealCampingObjective("none");
+      keys.clear(); onFootMoving=false; onFootRunBlend=0; onFootCrouchBlend=0;
+      if(document.pointerLockElement)document.exitPointerLock();
+      if(!engineAudioRef.current)startEngineAudio(); engineAudioRef.current?.stop();
+      const audio=engineAudioRef.current;
+      if(audio){try{playCampingMeteorSequenceAudio(audio.context,audio.master);}catch(error){console.warn("No se pudo iniciar el audio de la cinemática",error);}}
+      setStage("campingCinematic");
+    };
     // La cinemática entrega el vehículo ya rodando; no necesita que el jugador lo arranque desde cero.
     let driveSpeed = 4.15;
     let laneOffset = 2.15;
@@ -4747,7 +4758,7 @@ export function Route40LowPolyOpening() {
     };
     pauseResumeActionRef.current = resumeGame;
     const pauseGame = () => {
-      if (pausedRef.current || stageRef.current === "crashed" || stageRef.current === "finished") return;
+      if (pausedRef.current || stageRef.current === "crashed" || stageRef.current === "finished" || stageRef.current === "campingCinematic") return;
       pausedRef.current = true;
       pauseStartedAt = performance.now();
       keys.clear();
@@ -4762,11 +4773,13 @@ export function Route40LowPolyOpening() {
       const key = event.key.toLowerCase();
       if (key === "escape" && !event.repeat) {
         event.preventDefault();
+        if(stageRef.current==="campingCinematic")return;
         if (pausedRef.current) resumeGame();
         else pauseGame();
         return;
       }
       if (pausedRef.current) return;
+      if(stageRef.current==="campingCinematic"){event.preventDefault();return;}
       if(keys.has("control")&&["w","a","s","d","r","e"].includes(key))event.preventDefault();
       if (key === "e" && !event.repeat) {
         if (stageRef.current === "campingParked") {
@@ -4795,6 +4808,7 @@ export function Route40LowPolyOpening() {
           event.preventDefault();
           if(activeCampingPrompt==="openRestCase")openRestCaseActionRef.current?.();
           else if(activeCampingPrompt==="smoke")smokeActionRef.current?.();
+          else if(activeCampingPrompt==="standUp")standUpActionRef.current?.();
           return;
         }
       }
@@ -5525,7 +5539,7 @@ export function Route40LowPolyOpening() {
         if(campingSmokeStartedAt>0&&now-campingSmokeStartedAt>=2500){
           campingSmokeStartedAt=0;
           if(campingSmokingCount<4){activeCampingPrompt="smoke";setCampingPrompt("smoke");}
-          else{campingRestFinished=true;campingRestFinishedAt=now;activeCampingPrompt="none";setCampingPrompt("none");}
+          else{campingRestFinished=true;campingRestFinishedAt=now;activeCampingPrompt="standUp";setCampingPrompt("standUp");}
         }
       }
       const rect = canvas.getBoundingClientRect();
@@ -5544,7 +5558,7 @@ export function Route40LowPolyOpening() {
       gl.uniform1f(timeLocation, elapsed);
       gl.useProgram(program);
 
-      const campingStage = stageRef.current === "campingArrival" || stageRef.current === "campingParked" || stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAssembly" || stageRef.current === "campingResting";
+      const campingStage = stageRef.current === "campingArrival" || stageRef.current === "campingParked" || stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAssembly" || stageRef.current === "campingResting" || stageRef.current === "campingCinematic";
       if(campingStage){
         if(campingSunsetStartedAt>0){
           // Desde que se arma la carpa, el sol baja lentamente durante el resto de la preparación.
@@ -5560,6 +5574,11 @@ export function Route40LowPolyOpening() {
           campingNightProgress=0;
         }
       }
+      const meteorSequenceAge=campingMeteorSequenceStartedAt>0?now-campingMeteorSequenceStartedAt:-1;
+      const meteorImpactAge=meteorSequenceAge-7600;
+      const meteorLightStrength=stageRef.current==="campingCinematic"&&meteorImpactAge>=0?(0.7+1.5*(1-smooth(250,1900,meteorImpactAge)))*(1-smooth(14500,19000,meteorImpactAge)):0;
+      gl.uniform3f(meteorLightPositionLocation,campingOriginX+campingMeteorImpactLocalX,campingGroundY+campingGroundHeight(campingMeteorImpactLocalX,campingMeteorImpactLocalZ)+2.5,campingOriginZ+campingMeteorImpactLocalZ);
+      gl.uniform1f(meteorLightStrengthLocation,meteorLightStrength);
       const campingWindStrength = campingStage
         ? clamp(
             0.78
@@ -5713,6 +5732,32 @@ export function Route40LowPolyOpening() {
         target=[mix(startTarget[0],seatedTarget[0],seatedProgress),mix(startTarget[1],seatedTarget[1],seatedProgress),mix(startTarget[2],seatedTarget[2],seatedProgress)];
         campingRestCameraYaw=seatedYaw;
         fov=66*Math.PI/180;
+      }else if(stageRef.current==="campingCinematic"){
+        const cinematicAge=now-campingMeteorSequenceStartedAt;
+        const lift=smooth(0,1450,cinematicAge);
+        const standEye:V3=[campingRestSeatEye[0],campingRestSeatEye[1]+0.58,campingRestSeatEye[2]];
+        const impactWorld:V3=[campingOriginX+campingMeteorImpactLocalX,campingGroundY+campingGroundHeight(campingMeteorImpactLocalX,campingMeteorImpactLocalZ),campingOriginZ+campingMeteorImpactLocalZ];
+        const meteorStart:V3=[impactWorld[0]-145,impactWorld[1]+164,impactWorld[2]+124];
+        const meteorControl:V3=[impactWorld[0]-70,impactWorld[1]+112,impactWorld[2]+56];
+        const flightProgress=smooth(0,5400,cinematicAge-2200);
+        const meteorFocus=bezierPoint3(meteorStart,meteorControl,[impactWorld[0],impactWorld[1]+2.4,impactWorld[2]],flightProgress);
+        const forward:V3=[Math.sin(campingRestCameraYaw),0,-Math.cos(campingRestCameraYaw)];
+        const lookUp=smooth(760,2500,cinematicAge);
+        const initialTarget:V3=[standEye[0]+forward[0]*27,standEye[1]+8.5+lookUp*7.5,standEye[2]+forward[2]*27];
+        const trackingBlend=smooth(2150,2920,cinematicAge);
+        let cinematicTarget:V3=[mix(initialTarget[0],meteorFocus[0],trackingBlend),mix(initialTarget[1],meteorFocus[1],trackingBlend),mix(initialTarget[2],meteorFocus[2],trackingBlend)];
+        if(cinematicAge>=7600){
+          const afterImpact=smooth(7600,9300,cinematicAge);
+          const smokeFocus:V3=[impactWorld[0]+2,impactWorld[1]+25,impactWorld[2]];
+          cinematicTarget=[mix(meteorFocus[0],smokeFocus[0],afterImpact),mix(meteorFocus[1],smokeFocus[1],afterImpact),mix(meteorFocus[2],smokeFocus[2],afterImpact)];
+        }
+        const impactAge=cinematicAge-7600;
+        const shakeEnvelope=(1-smooth(0,1750,impactAge))*Math.max(0,1-impactAge/2200);
+        const shakeX=(Math.sin(now*0.047)*0.62+Math.sin(now*0.083)*0.18)*shakeEnvelope;
+        const shakeY=Math.sin(now*0.061)*0.48*shakeEnvelope;
+        eye=[mix(campingRestSeatEye[0],standEye[0],lift)+shakeX,mix(campingRestSeatEye[1],standEye[1],lift)+shakeY,standEye[2]];
+        target=[cinematicTarget[0]+shakeX*0.42,cinematicTarget[1]+shakeY*0.55,cinematicTarget[2]];
+        fov=mix(66,62,smooth(1200,3000,cinematicAge))*Math.PI/180;
       }
       const projection = perspective(fov, width / height, 0.1, 520);
       const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
@@ -5945,13 +5990,97 @@ export function Route40LowPolyOpening() {
         bindMesh(gl, program, skyMesh, viewProjection, view, identity);
       }
 
+      if(stageRef.current==="campingCinematic"&&campingMeteorSequenceStartedAt>0){
+        const cinematicAge=now-campingMeteorSequenceStartedAt;
+        const impactWorld:V3=[campingOriginX+campingMeteorImpactLocalX,campingGroundY+campingGroundHeight(campingMeteorImpactLocalX,campingMeteorImpactLocalZ),campingOriginZ+campingMeteorImpactLocalZ];
+        const meteorStart:V3=[impactWorld[0]-145,impactWorld[1]+164,impactWorld[2]+124];
+        const meteorControl:V3=[impactWorld[0]-70,impactWorld[1]+112,impactWorld[2]+56];
+        const meteorEnd:V3=[impactWorld[0],impactWorld[1]+2.4,impactWorld[2]];
+        if(cinematicAge>=2200&&cinematicAge<7600&&campingMeteoriteMesh&&campingMeteorTrailMesh){
+          const flightProgress=smooth(0,5400,cinematicAge-2200);
+          const meteorPosition=bezierPoint3(meteorStart,meteorControl,meteorEnd,flightProgress);
+          const previousPosition=bezierPoint3(meteorStart,meteorControl,meteorEnd,Math.max(0,flightProgress-0.055));
+          const trailDirection=norm(sub(previousPosition,meteorPosition));
+          const pulse=0.94+Math.sin(cinematicAge*0.021)*0.06;
+          const trailModel=multiply(translation(meteorPosition[0],meteorPosition[1],meteorPosition[2]),multiply(rotationAlignY(trailDirection),scaling(1.3*pulse,1.55,1.3*pulse)));
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+          bindMesh(gl,program,campingMeteorTrailMesh,viewProjection,view,trailModel,0.88);
+          gl.depthMask(true);gl.disable(gl.BLEND);
+          const rockModel=multiply(translation(meteorPosition[0],meteorPosition[1],meteorPosition[2]),multiply(rotationY(cinematicAge*0.0014),multiply(rotationZ(0.18),scaling(4.1,3.45,4.5))));
+          bindMesh(gl,program,campingMeteoriteMesh,viewProjection,view,rockModel,1);
+          if(campingFireEmberMesh){
+            gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+            for(let i=0;i<5;i++){
+              const sparkPhase=cinematicAge*0.0024+i*1.71;
+              const sparkPosition:V3=[meteorPosition[0]+Math.sin(sparkPhase)*(3+i*0.42),meteorPosition[1]+Math.cos(sparkPhase*0.82)*(1.8+i*0.24),meteorPosition[2]+Math.cos(sparkPhase*1.13)*(2.8+i*0.3)];
+              const sparkModel=multiply(translation(sparkPosition[0],sparkPosition[1],sparkPosition[2]),scaling(0.62,0.9,0.62));
+              bindMesh(gl,program,campingFireEmberMesh,viewProjection,view,sparkModel,0.86);
+            }
+            gl.depthMask(true);gl.disable(gl.BLEND);
+          }
+        }
+        const impactAge=cinematicAge-7600;
+        if(impactAge>=0){
+          const blastFade=1-smooth(1550,3850,impactAge), blastSize=4.4+smooth(0,420,impactAge)*12.8;
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+          if(campingMeteorShockwaveMesh){
+            const waveRadius=1.8+smooth(120,1650,impactAge)*33;
+            const waveModel=multiply(translation(impactWorld[0],impactWorld[1]+0.28,impactWorld[2]),scaling(waveRadius,1,waveRadius));
+            bindMesh(gl,program,campingMeteorShockwaveMesh,viewProjection,view,waveModel,0.72*(1-smooth(900,2350,impactAge)));
+          }
+          const blastModel=multiply(translation(impactWorld[0],impactWorld[1]+2.2,impactWorld[2]),scaling(blastSize,blastSize*1.12,blastSize));
+          if(crashExplosionMesh&&blastFade>0.001)bindMesh(gl,program,crashExplosionMesh,viewProjection,view,blastModel,blastFade*0.94);
+          if(campingFireFlameMesh&&blastFade>0.001){
+            const flameModel=multiply(translation(impactWorld[0],impactWorld[1]+1.1,impactWorld[2]),scaling(blastSize*0.78,blastSize*1.1,blastSize*0.78));
+            bindMesh(gl,program,campingFireFlameMesh,viewProjection,view,flameModel,blastFade*0.88);
+          }
+          if(campingMeteorSmokeMesh){
+            const columnGrowth=smooth(0,6800,impactAge), columnHeight=12+columnGrowth*30;
+            for(let i=0;i<6;i++){
+              const layer=i/5, drift=impactAge*0.00034+i*1.18;
+              const smokeX=impactWorld[0]+Math.sin(drift)*(1.4+layer*4.6), smokeZ=impactWorld[2]+Math.cos(drift*0.82)*(1.3+layer*3.2);
+              const smokeY=impactWorld[1]+4+layer*columnHeight, smokeSize=4.6+layer*5.8+columnGrowth*1.8;
+              const smokeModel=multiply(translation(smokeX,smokeY,smokeZ),scaling(smokeSize,smokeSize*(1.1+layer*0.1),smokeSize*0.88));
+              const smokeOpacity=(0.42-layer*0.045)*(1-smooth(14500,19000,cinematicAge));
+              bindMesh(gl,program,campingMeteorSmokeMesh,viewProjection,view,smokeModel,smokeOpacity);
+            }
+          }
+          if(campingFireFlameMesh){
+            const treeIgnition=smooth(120,1250,impactAge);
+            for(let i=0;i<campingMeteorBurnTrees.length;i++){
+              const tree=campingMeteorBurnTrees[i]!, baseY=campingGroundY+campingGroundHeight(tree.x,tree.z), flicker=0.88+Math.sin(now*0.017+i*1.9)*0.12;
+              const flameX=campingOriginX+tree.x, flameZ=campingOriginZ+tree.z;
+              const lowerFlame=multiply(translation(flameX,baseY+0.22,flameZ),multiply(rotationY(i*1.7+now*0.00035),scaling(1.65*flicker,3.1*flicker,1.65*flicker)));
+              bindMesh(gl,program,campingFireFlameMesh,viewProjection,view,lowerFlame,treeIgnition*0.96);
+              const upperFlame=multiply(translation(flameX+0.45,baseY+tree.height*0.28,flameZ-0.34),scaling(1.05*flicker,2.2*flicker,1.05*flicker));
+              bindMesh(gl,program,campingFireFlameMesh,viewProjection,view,upperFlame,treeIgnition*0.62);
+              if(campingMeteorSmokeMesh&&i<4){
+                const treeSmoke=multiply(translation(flameX+Math.sin(now*0.0004+i)*1.5,baseY+tree.height*0.48,flameZ+Math.cos(now*0.00035+i)*1.2),scaling(2.8,4.5,2.8));
+                bindMesh(gl,program,campingMeteorSmokeMesh,viewProjection,view,treeSmoke,treeIgnition*0.38);
+              }
+            }
+          }
+          if(campingMeteoriteMesh){
+            for(let i=0;i<8;i++){
+              const angle=i*2.399, travel=2+Math.min(13,impactAge*0.006)*(0.55+(i%3)*0.22), fall=impactAge/1000;
+              const debrisX=impactWorld[0]+Math.cos(angle)*travel, debrisZ=impactWorld[2]+Math.sin(angle)*travel*0.72;
+              const debrisY=impactWorld[1]+2+Math.sin(angle*1.7)*travel*0.28-fall*fall*2.2;
+              if(debrisY>impactWorld[1]+0.12&&impactAge<3000){
+                const debrisModel=multiply(translation(debrisX,debrisY,debrisZ),multiply(rotationY(now*0.002+i),scaling(0.34,0.3,0.38)));
+                bindMesh(gl,program,campingMeteoriteMesh,viewProjection,view,debrisModel,1-smooth(1900,3000,impactAge));
+              }
+            }
+          }
+          gl.depthMask(true);gl.disable(gl.BLEND);
+        }
+      }
       const campingLocalZ = -campingProgress;
       const campingPathSlope = (campingPathCenter(campingLocalZ + 0.35) - campingPathCenter(campingLocalZ - 0.35)) / 0.7;
       const campingHeading = campingStage ? Math.atan2(campingPathSlope, 1) : 0;
       const carRotation=multiply(rotationY(steeringAngle + campingHeading),rotationX(uphillPitch));
       const carModel=multiply(translation(carX,carY,carZ),carRotation);
       const aerialVisibility = 1 - smooth(5.1, 5.95, elapsed);
-      const carVisibility = stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAssembly" || stageRef.current === "campingResting" ? 1 : aerialVisibility;
+      const carVisibility = stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAssembly" || stageRef.current === "campingResting" || stageRef.current === "campingCinematic" ? 1 : aerialVisibility;
       const signalZ=SIGNAL_Z,signalX=roadCenter(signalZ)+3.55,signalGround=roadHeightAt(signalZ)-.18;
       const signalActive=["climbing","signalEncounter","signalAim","escape"].includes(stageRef.current);
       if(signalActive&&signalRedMesh){
@@ -6277,7 +6406,7 @@ export function Route40LowPolyOpening() {
       }
       const lightVisibility = smooth(4.8, 5.65, elapsed);
       if (stageRef.current !== "crashed" && lightVisibility > 0.01) {
-        const showCockpit = stageRef.current !== "campingOnFoot" && stageRef.current !== "campingAssembly" && stageRef.current !== "campingResting" &&
+        const showCockpit = stageRef.current !== "campingOnFoot" && stageRef.current !== "campingAssembly" && stageRef.current !== "campingResting" && stageRef.current !== "campingCinematic" &&
           (stageRef.current !== "campingExit" || now-campingExitStartedAt < 430);
         if(showCockpit){
           bindMesh(gl, program, cockpitMesh, viewProjection, view, carModel);
@@ -6356,6 +6485,23 @@ export function Route40LowPolyOpening() {
           ? smooth(120,500,finishedAge)*(1-smooth(3900,4550,finishedAge))
           : 0;
         campingAfterSmokeRef.current.style.opacity=String(opacity);
+      }
+      const cinematicAge=campingMeteorSequenceStartedAt>0?now-campingMeteorSequenceStartedAt:-1;
+      if(campingMeteorDialogueRef.current){
+        const opacity=stageRef.current==="campingCinematic"&&cinematicAge>=0?smooth(2350,2750,cinematicAge)*(1-smooth(4920,5550,cinematicAge)):0;
+        campingMeteorDialogueRef.current.style.opacity=String(opacity);
+      }
+      if(campingMeteorFlashRef.current){
+        const impactAge=cinematicAge-7600;
+        const opacity=stageRef.current==="campingCinematic"&&impactAge>=0?0.92*(1-smooth(80,720,impactAge))+0.18*(1-smooth(820,1900,impactAge)):0;
+        campingMeteorFlashRef.current.style.opacity=String(clamp(opacity,0,0.96));
+      }
+      if(campingMeteorFadeRef.current){
+        const opacity=campingMeteorEndingRef.current?1:stageRef.current==="campingCinematic"&&cinematicAge>=0?smooth(16600,19500,cinematicAge):0;
+        campingMeteorFadeRef.current.style.opacity=String(opacity);
+      }
+      if(stageRef.current==="campingCinematic"&&cinematicAge>=19800&&!campingMeteorEndingRef.current){
+        campingMeteorEndingRef.current=true; setStage("finished");
       }
       if (driverReactionRef.current) {
         const reactionOpacity = impactElapsed >= 0
@@ -6450,6 +6596,7 @@ export function Route40LowPolyOpening() {
       sitRestActionRef.current = null;
       openRestCaseActionRef.current = null;
       smokeActionRef.current = null;
+      standUpActionRef.current = null;
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
@@ -6498,6 +6645,10 @@ export function Route40LowPolyOpening() {
       if (campingFireFlameMesh) gl.deleteBuffer(campingFireFlameMesh.buffer);
       if (campingFireEmberMesh) gl.deleteBuffer(campingFireEmberMesh.buffer);
       if (campingFireSmokeMesh) gl.deleteBuffer(campingFireSmokeMesh.buffer);
+      if (campingMeteoriteMesh) gl.deleteBuffer(campingMeteoriteMesh.buffer);
+      if (campingMeteorTrailMesh) gl.deleteBuffer(campingMeteorTrailMesh.buffer);
+      if (campingMeteorSmokeMesh) gl.deleteBuffer(campingMeteorSmokeMesh.buffer);
+      if (campingMeteorShockwaveMesh) gl.deleteBuffer(campingMeteorShockwaveMesh.buffer);
       if (campingPlacedTentMesh) gl.deleteBuffer(campingPlacedTentMesh.buffer);
       if (destinationSignMesh) gl.deleteBuffer(destinationSignMesh.buffer);
       if (skyMesh) gl.deleteBuffer(skyMesh.buffer);
@@ -6892,6 +7043,11 @@ export function Route40LowPolyOpening() {
           Agghh, creo que fumé demasiado.
         </p>
       </div>
+      <div ref={campingMeteorDialogueRef} className="pointer-events-none absolute inset-x-4 bottom-[19%] z-50 flex justify-center px-3 text-center" style={{opacity:0}} aria-live="polite">
+        <p className="max-w-3xl font-serif text-2xl tracking-[.015em] text-white drop-shadow-[0_3px_18px_rgba(0,0,0,.9)] sm:text-4xl">¡¿Qué carajos es eso?!</p>
+      </div>
+      <div ref={campingMeteorFlashRef} className="pointer-events-none absolute inset-0 z-40" style={{opacity:0,background:"radial-gradient(circle at 63% 55%, rgba(255,250,224,.98), rgba(255,151,72,.62) 28%, rgba(255,102,38,.14) 58%, transparent 78%)"}} />
+      <div ref={campingMeteorFadeRef} className="pointer-events-none absolute inset-0 z-40 bg-[#020407]" style={{opacity:0}} />
       <div
         ref={timeJumpRef}
         className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center px-5 text-center"
@@ -6962,6 +7118,7 @@ export function Route40LowPolyOpening() {
               else if (campingPrompt === "sitRest") sitRestActionRef.current?.();
               else if (campingPrompt === "openRestCase") openRestCaseActionRef.current?.();
               else if (campingPrompt === "smoke") smokeActionRef.current?.();
+              else if (campingPrompt === "standUp") standUpActionRef.current?.();
             }}
             className="pointer-events-auto min-h-12 border border-amber-100/45 bg-[#101820]/90 px-7 py-3 font-mono text-xs font-black tracking-[.2em] text-amber-50 shadow-[0_8px_32px_rgba(0,0,0,.48)] backdrop-blur-md transition hover:border-amber-100/75 hover:bg-[#25333a]/95 active:translate-y-0.5 sm:text-sm"
           >
@@ -6989,7 +7146,7 @@ export function Route40LowPolyOpening() {
                                   ? "E — Sentarse y descansar"
                                   : campingPrompt === "openRestCase"
                                     ? "E — Abrir cajita metálica"
-                                    : "E — Fumar"}
+                                    : campingPrompt === "standUp" ? "Levantarse" : "E — Fumar"}
           </button>
         </div>
       )}
@@ -7091,16 +7248,22 @@ export function Route40LowPolyOpening() {
         </div>
       )}
       {interactionStage === "finished" && (
-        <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-[#06101a]/35 px-5 text-center">
-          <div className="border-y border-amber-100/25 bg-[#101820]/80 px-8 py-8 shadow-[0_0_65px_rgba(243,159,92,.2)] backdrop-blur-md">
-            <p className="font-mono text-[10px] tracking-[.34em] text-amber-100/70">EL CAMINO SIGUE HACIA LA MONTAÑA</p>
-            <p className="mt-4 font-serif text-3xl tracking-[.14em] text-[#f4dfc6] sm:text-5xl">CONTINUARÁ</p>
-          </div>
+        <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-[#020407] px-5 text-center">
+          {campingMeteorEndingRef.current ? (
+            <p className="font-serif text-3xl tracking-[.22em] text-white drop-shadow-[0_0_26px_rgba(255,255,255,.2)] sm:text-5xl">CONTINUARÁ</p>
+          ) : (
+            <div className="border-y border-amber-100/25 bg-[#101820]/80 px-8 py-8 shadow-[0_0_65px_rgba(243,159,92,.2)] backdrop-blur-md">
+              <p className="font-mono text-[10px] tracking-[.34em] text-amber-100/70">EL CAMINO SIGUE HACIA LA MONTAÑA</p>
+              <p className="mt-4 font-serif text-3xl tracking-[.14em] text-[#f4dfc6] sm:text-5xl">CONTINUARÁ</p>
+            </div>
+          )}
         </div>
       )}
-      <div className="pointer-events-none absolute bottom-3 right-4 z-40 font-mono text-[9px] tracking-[.2em] text-white/30">
-        LA SEÑAL EN LA RUTA 40 · PLAY / SP
-      </div>
+      {interactionStage !== "campingCinematic" && !(interactionStage === "finished" && campingMeteorEndingRef.current) && (
+        <div className="pointer-events-none absolute bottom-3 right-4 z-40 font-mono text-[9px] tracking-[.2em] text-white/30">
+          LA SEÑAL EN LA RUTA 40 · PLAY / SP
+        </div>
+      )}
     </div>
   );
 }
