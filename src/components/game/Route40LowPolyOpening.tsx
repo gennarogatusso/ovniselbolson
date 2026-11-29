@@ -4,6 +4,8 @@ import { Route40Opening as CanvasFallback } from "./Route40Opening";
 type V3 = [number, number, number];
 type Mesh = { buffer: WebGLBuffer; count: number };
 type CampingObstacle = { x: number; z: number; radius: number };
+type CampingPrompt = "none" | "openTrunk" | "takeTent" | "assembleTent" | "takeToolbox" | "placeToolbox";
+type CampingObjective = "none" | "assembleTent" | "findToolbox" | "placeToolbox";
 
 const DURATION = 14.4;
 const SIGNAL_Z = -418;
@@ -1560,18 +1562,67 @@ function campingTerrainSlope(x: number, z: number) {
   return Math.hypot(slopeX, slopeZ);
 }
 
-function campingTentSpotIsValid(obstacles: CampingObstacle[]) {
-  const spot = campingTentSpot();
-  const riverCenter = campingRiverCenter(spot.x);
-  const waterHalfWidth = 9.6 + Math.sin(spot.x * 0.023) * 1.25;
-  const bankGap = spot.z - riverCenter - waterHalfWidth;
-  if (bankGap < 3.2 || bankGap > 8.2) return false;
-  if (campingTerrainSlope(spot.x, spot.z) > 0.16) return false;
+function campingHasStableFooting(
+  x: number,
+  z: number,
+  halfWidth: number,
+  halfDepth: number,
+  maxSlope: number,
+  maxHeightDelta: number,
+) {
+  if (campingTerrainSlope(x, z) > maxSlope) return false;
+  const base = campingGroundHeight(x, z);
+  const samples: Array<[number, number]> = [
+    [-halfWidth, -halfDepth], [-halfWidth, halfDepth],
+    [halfWidth, -halfDepth], [halfWidth, halfDepth],
+    [0, -halfDepth], [0, halfDepth], [-halfWidth, 0], [halfWidth, 0],
+  ];
+  return samples.every(([dx, dz]) =>
+    Math.abs(campingGroundHeight(x + dx, z + dz) - base) <= maxHeightDelta,
+  );
+}
+
+// Busca un sitio contiguo y despejado para dejar la caja sin que toque la carpa.
+function campingToolboxSpotNearTent(
+  tentX: number,
+  tentZ: number,
+  obstacles: CampingObstacle[],
+): { x: number; z: number } | null {
+  const offsets: Array<[number, number]> = [
+    [2.25, 0], [-2.25, 0], [0, 2.25], [0, -2.25],
+    [2.05, 1.55], [-2.05, 1.55], [2.05, -1.55], [-2.05, -1.55],
+  ];
+  for (const [dx, dz] of offsets) {
+    const x = tentX + dx, z = tentZ + dz;
+    if (x < -260 || x > 260 || z < -520 || z > 24) continue;
+    const riverGap = Math.abs(z - campingRiverCenter(x)) - (9.6 + Math.sin(x * 0.023) * 1.25);
+    if (riverGap < 1.8) continue;
+    if (!campingHasStableFooting(x, z, 0.29, 0.25, 0.22, 0.24)) continue;
+    let blocked = false;
+    for (const obstacle of obstacles) {
+      const ox = x - obstacle.x, oz = z - obstacle.z;
+      if (ox * ox + oz * oz < (obstacle.radius + 0.43) * (obstacle.radius + 0.43)) {
+        blocked = true;
+        break;
+      }
+    }
+    if (!blocked) return { x, z };
+  }
+  return null;
+}
+
+// La posición se calcula delante del jugador: no depende de un punto fijo del mapa.
+function campingTentLocationIsValid(x: number, z: number, obstacles: CampingObstacle[]) {
+  if (x < -260 || x > 260 || z < -520 || z > 24) return false;
+  const riverGap = Math.abs(z - campingRiverCenter(x)) - (9.6 + Math.sin(x * 0.023) * 1.25);
+  if (riverGap < 3.2 || riverGap > 15.5) return false;
+  if (isCampingBridgeAccess(x, z, 2.8)) return false;
+  if (!campingHasStableFooting(x, z, 1.18, 1.25, 0.16, 0.40)) return false;
   for (const obstacle of obstacles) {
-    const dx = spot.x - obstacle.x, dz = spot.z - obstacle.z;
+    const dx = x - obstacle.x, dz = z - obstacle.z;
     if (dx * dx + dz * dz < (obstacle.radius + 1.7) * (obstacle.radius + 1.7)) return false;
   }
-  return true;
+  return campingToolboxSpotNearTent(x, z, obstacles) !== null;
 }
 
 function addCampingPine(mesh: MeshBuilder, x: number, z: number, baseY: number, height: number, seed: number) {
@@ -2910,8 +2961,11 @@ export function Route40LowPolyOpening() {
   const openTrunkActionRef = useRef<(() => void) | null>(null);
   const takeTentActionRef = useRef<(() => void) | null>(null);
   const assembleTentActionRef = useRef<(() => void) | null>(null);
+  const takeToolboxActionRef = useRef<(() => void) | null>(null);
+  const placeToolboxActionRef = useRef<(() => void) | null>(null);
   const onFootHudRef = useRef<HTMLDivElement | null>(null);
-  const [campingPrompt, setCampingPrompt] = useState<"none" | "openTrunk" | "takeTent" | "assembleTent">("none");
+  const [campingPrompt, setCampingPrompt] = useState<CampingPrompt>("none");
+  const [campingObjective, setCampingObjective] = useState<CampingObjective>("none");
   const mouseSensitivityRef = useRef(0.00235);
   const [mouseSensitivity, setMouseSensitivity] = useState(0.00235);
   const keysRef = useRef<Set<string>>(new Set());
@@ -2963,7 +3017,9 @@ export function Route40LowPolyOpening() {
     let campingPlayerStartX=0,campingPlayerStartZ=0,campingMaxExploreDistance=0,campingNightProgress=0;
     let campingTrunkOpenedAt=0,campingTentAssemblyStartedAt=0;
     let campingTentTaken=false,campingTentCarried=false,campingTentPlaced=false;
-    let activeCampingPrompt: "none" | "openTrunk" | "takeTent" | "assembleTent" = "none";
+    let campingTentX=0,campingTentZ=0;
+    let campingToolboxTaken=false,campingToolboxPlaced=false,campingToolboxX=0,campingToolboxZ=0;
+    let activeCampingPrompt: CampingPrompt = "none";
     const campingObstacles:CampingObstacle[]=[];
     let npcImpactX=0,npcImpactZ=THREAT_Z;
     let impactEffectsPlayed=false;
@@ -3038,14 +3094,23 @@ export function Route40LowPolyOpening() {
         performance.now() - campingTrunkOpenedAt < 680 || campingTentTaken || !isPlayerNearTrunk()) return;
       campingTentTaken = true;
       campingTentCarried = true;
+      setCampingObjective("assembleTent");
       activeCampingPrompt = "none";
       setCampingPrompt("none");
     };
     assembleTentActionRef.current = () => {
-      if (stageRef.current !== "campingOnFoot" || !campingTentCarried ||
-        !campingTentSpotIsValid(campingObstacles)) return;
-      const spot = campingTentSpot();
-      if (Math.hypot(campingPlayerX - spot.x, campingPlayerZ - spot.z) > 4.4) return;
+      if (stageRef.current !== "campingOnFoot" || !campingTentCarried || campingTentPlaced) return;
+      const spot = {
+        x: campingPlayerX + Math.sin(onFootYaw) * 2.35,
+        z: campingPlayerZ - Math.cos(onFootYaw) * 2.35,
+      };
+      if (!campingTentLocationIsValid(spot.x, spot.z, campingObstacles)) return;
+      const toolboxSpot = campingToolboxSpotNearTent(spot.x, spot.z, campingObstacles);
+      if (!toolboxSpot) return;
+      campingTentX = spot.x;
+      campingTentZ = spot.z;
+      campingToolboxX = toolboxSpot.x;
+      campingToolboxZ = toolboxSpot.z;
       campingTentAssemblyStartedAt = performance.now();
       keys.clear();
       if (document.pointerLockElement) document.exitPointerLock();
@@ -3053,6 +3118,28 @@ export function Route40LowPolyOpening() {
       setCampingPrompt("none");
       playCampingAssemblySound();
       setStage("campingAssembly");
+    };
+    takeToolboxActionRef.current = () => {
+      if (stageRef.current !== "campingOnFoot" || !campingTentPlaced ||
+        campingToolboxTaken || campingToolboxPlaced || campingTrunkOpenedAt <= 0 ||
+        performance.now() - campingTrunkOpenedAt < 680 || !isPlayerNearTrunk()) return;
+      campingToolboxTaken = true;
+      setCampingObjective("placeToolbox");
+      activeCampingPrompt = "none";
+      setCampingPrompt("none");
+    };
+    placeToolboxActionRef.current = () => {
+      if (stageRef.current !== "campingOnFoot" || !campingToolboxTaken ||
+        campingToolboxPlaced || !campingTentPlaced) return;
+      if (Math.hypot(campingPlayerX - campingTentX, campingPlayerZ - campingTentZ) > 4.4) return;
+      const toolboxSpot = campingToolboxSpotNearTent(campingTentX, campingTentZ, campingObstacles);
+      if (!toolboxSpot) return;
+      campingToolboxX = toolboxSpot.x;
+      campingToolboxZ = toolboxSpot.z;
+      campingToolboxPlaced = true;
+      setCampingObjective("none");
+      activeCampingPrompt = "none";
+      setCampingPrompt("none");
     };
     // La cinemática entrega el vehículo ya rodando; no necesita que el jugador lo arranque desde cero.
     let driveSpeed = 4.15;
@@ -3075,9 +3162,15 @@ export function Route40LowPolyOpening() {
           requestVehicleExit();
           return;
         }
-        if (stageRef.current === "campingOnFoot" && activeCampingPrompt === "takeTent") {
+        if (stageRef.current === "campingOnFoot" && activeCampingPrompt !== "none") {
           event.preventDefault();
-          takeTentActionRef.current?.();
+          switch (activeCampingPrompt) {
+            case "openTrunk": openTrunkActionRef.current?.(); break;
+            case "takeTent": takeTentActionRef.current?.(); break;
+            case "assembleTent": assembleTentActionRef.current?.(); break;
+            case "takeToolbox": takeToolboxActionRef.current?.(); break;
+            case "placeToolbox": placeToolboxActionRef.current?.(); break;
+          }
           return;
         }
       }
@@ -3479,6 +3572,10 @@ export function Route40LowPolyOpening() {
             campingTentTaken=false;
             campingTentCarried=false;
             campingTentPlaced=false;
+            campingTentX=0;campingTentZ=0;
+            campingToolboxTaken=false;campingToolboxPlaced=false;campingToolboxX=0;campingToolboxZ=0;
+            setCampingPrompt("none");
+            setCampingObjective("none");
             campingPlayerStartX=0;
             campingPlayerStartZ=-48;
             campingMaxExploreDistance=0;
@@ -3517,6 +3614,7 @@ export function Route40LowPolyOpening() {
         if(now-campingTentAssemblyStartedAt>=2000){
           campingTentPlaced=true;
           campingTentCarried=false;
+          setCampingObjective("findToolbox");
           setStage("campingOnFoot");
         }
       }
@@ -3575,20 +3673,31 @@ export function Route40LowPolyOpening() {
         campingMaxExploreDistance = Math.max(campingMaxExploreDistance, distanceFromStart);
         campingNightProgress = smooth(4, 91, campingMaxExploreDistance);
 
-        let nextPrompt: "none" | "openTrunk" | "takeTent" | "assembleTent" = "none";
+        let nextPrompt: CampingPrompt = "none";
+        const nearTrunk = isPlayerNearTrunk();
         if (!campingTentTaken) {
-          if (campingTrunkOpenedAt <= 0 && isPlayerNearTrunk()) {
+          if (campingTrunkOpenedAt <= 0 && nearTrunk) {
             nextPrompt = "openTrunk";
           } else if (campingTrunkOpenedAt > 0 &&
-            now - campingTrunkOpenedAt >= 680 && !campingTentTaken && isPlayerNearTrunk()) {
+            now - campingTrunkOpenedAt >= 680 && nearTrunk) {
             nextPrompt = "takeTent";
           }
+        } else if (campingTentPlaced && !campingToolboxTaken && !campingToolboxPlaced && nearTrunk) {
+          if (campingTrunkOpenedAt <= 0) nextPrompt = "openTrunk";
+          else if (now - campingTrunkOpenedAt >= 680) nextPrompt = "takeToolbox";
         }
-        if (campingTentCarried && !campingTentPlaced && campingTentSpotIsValid(campingObstacles)) {
-          const spot = campingTentSpot();
-          if (Math.hypot(campingPlayerX - spot.x, campingPlayerZ - spot.z) <= 4.4) {
+        if (campingTentCarried && !campingTentPlaced) {
+          const candidate = {
+            x: campingPlayerX + Math.sin(onFootYaw) * 2.35,
+            z: campingPlayerZ - Math.cos(onFootYaw) * 2.35,
+          };
+          if (campingTentLocationIsValid(candidate.x, candidate.z, campingObstacles)) {
             nextPrompt = "assembleTent";
           }
+        }
+        if (campingToolboxTaken && !campingToolboxPlaced && campingTentPlaced &&
+          Math.hypot(campingPlayerX - campingTentX, campingPlayerZ - campingTentZ) <= 4.4) {
+          nextPrompt = "placeToolbox";
         }
         if (nextPrompt !== activeCampingPrompt) {
           activeCampingPrompt = nextPrompt;
@@ -4007,7 +4116,7 @@ export function Route40LowPolyOpening() {
         if (trunkProgress > 0.28 && !campingTentTaken && campingFoldedTentMesh) {
           bindMesh(gl, program, campingFoldedTentMesh, viewProjection, view, carModel);
         }
-        if (trunkProgress > 0.28 && campingToolboxMesh) {
+        if (trunkProgress > 0.28 && !campingToolboxTaken && campingToolboxMesh) {
           bindMesh(gl, program, campingToolboxMesh, viewProjection, view, carModel);
         }
         const hingeY = 0.91, hingeZ = 1.55;
@@ -4021,13 +4130,24 @@ export function Route40LowPolyOpening() {
         bindMesh(gl, program, campingTrunkLidMesh, viewProjection, view, lidModel);
       }
       if (campingStage && campingTentPlaced && campingPlacedTentMesh) {
-        const spot = campingTentSpot();
-        const tentGround = campingGroundHeight(spot.x, spot.z);
+        const tentGround = campingGroundHeight(campingTentX, campingTentZ);
         const tentModel = multiply(
-          translation(campingOriginX + spot.x, campingGroundY + tentGround + 0.035, campingOriginZ + spot.z),
+          translation(campingOriginX + campingTentX, campingGroundY + tentGround - 0.035, campingOriginZ + campingTentZ),
           rotationY(0.06),
         );
         bindMesh(gl, program, campingPlacedTentMesh, viewProjection, view, tentModel);
+      }
+      if (campingStage && campingToolboxPlaced && campingToolboxMesh) {
+        const toolboxGround = campingGroundHeight(campingToolboxX, campingToolboxZ);
+        const toolboxModel = multiply(
+          translation(
+            campingOriginX + campingToolboxX - 0.36,
+            campingGroundY + toolboxGround - 0.855,
+            campingOriginZ + campingToolboxZ - 1.68,
+          ),
+          rotationY(-0.12),
+        );
+        bindMesh(gl, program, campingToolboxMesh, viewProjection, view, toolboxModel);
       }
       const lightVisibility = smooth(4.8, 5.65, elapsed);
       if (stageRef.current !== "crashed" && lightVisibility > 0.01) {
@@ -4166,6 +4286,8 @@ export function Route40LowPolyOpening() {
       openTrunkActionRef.current = null;
       takeTentActionRef.current = null;
       assembleTentActionRef.current = null;
+      takeToolboxActionRef.current = null;
+      placeToolboxActionRef.current = null;
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
@@ -4392,11 +4514,30 @@ export function Route40LowPolyOpening() {
               if (campingPrompt === "openTrunk") openTrunkActionRef.current?.();
               else if (campingPrompt === "takeTent") takeTentActionRef.current?.();
               else if (campingPrompt === "assembleTent") assembleTentActionRef.current?.();
+              else if (campingPrompt === "takeToolbox") takeToolboxActionRef.current?.();
+              else if (campingPrompt === "placeToolbox") placeToolboxActionRef.current?.();
             }}
             className="pointer-events-auto min-h-12 border border-amber-100/45 bg-[#101820]/90 px-7 py-3 font-mono text-xs font-black tracking-[.2em] text-amber-50 shadow-[0_8px_32px_rgba(0,0,0,.48)] backdrop-blur-md transition hover:border-amber-100/75 hover:bg-[#25333a]/95 active:translate-y-0.5 sm:text-sm"
           >
-            {campingPrompt === "openTrunk" ? "Abrir el baúl" : campingPrompt === "takeTent" ? "E — Agarrar carpa" : "Armar carpa"}
+            {campingPrompt === "openTrunk"
+              ? "E — Abrir baúl"
+              : campingPrompt === "takeTent"
+                ? "E — Agarrar carpa"
+                : campingPrompt === "assembleTent"
+                  ? "E — Armar Carpa"
+                  : campingPrompt === "takeToolbox"
+                    ? "E — Agarrar caja de herramientas"
+                    : "E — Colocar caja de herramientas"}
           </button>
+        </div>
+      )}
+      {campingObjective !== "none" && (
+        <div className="pointer-events-none absolute left-5 top-5 z-40 max-w-[min(340px,calc(100vw-40px))] border border-amber-100/20 bg-[#101820]/72 px-4 py-3 font-mono text-[10px] tracking-[.12em] text-amber-50 shadow-[0_5px_22px_rgba(0,0,0,.3)] backdrop-blur-sm sm:left-7 sm:top-7 sm:text-xs">
+          {campingObjective === "assembleTent"
+            ? "Objetivo: Arma la Carpa"
+            : campingObjective === "findToolbox"
+              ? "Objetivo: Buscar caja de herramientas"
+              : "Objetivo: Colocar caja de herramientas"}
         </div>
       )}
       {interactionStage === "campingParked" && (
