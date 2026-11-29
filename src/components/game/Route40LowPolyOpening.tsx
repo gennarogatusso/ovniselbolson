@@ -19,7 +19,7 @@ const NPC_NERVOUS_MS = 3000;
 const NPC_AIM_RAISE_MS = 720;
 const NPC_AIM_HOLD_MS = 1000;
 const NPC_FIRST_WARNING_TEXT = "¡BAJATE DEL AUTO!";
-const NPC_SECOND_WARNING_TEXT = "¡¡ELLOS YA ESTAN ENTRE NOSOTROS, BAJATE!!"
+const NPC_SECOND_WARNING_TEXT = "¡¡ELLOS YA ESTAN ENTRE NOSOTROS, BAJATE!!";
 const DESTINATION_SIGN_Z = -94;
 const DESTINATION_SIGN_TRIGGER_DISTANCE = 7.5;
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
@@ -6694,7 +6694,7 @@ export function Route40LowPolyOpening() {
         aria-live="polite"
       >
         <p className="max-w-3xl font-serif text-xl italic tracking-[.035em] text-white drop-shadow-[0_3px_18px_rgba(0,0,0,.95)] sm:text-3xl">
-          ¡CORRETE O TE ATROPELLO, ENFERMO!
+          ¡CORRETE O TE ATROPELLO ENFERMO!
         </p>
       </div>
       <div
