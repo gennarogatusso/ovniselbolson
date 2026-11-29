@@ -1940,7 +1940,7 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
     plantedTrees.push({ x, z, radius: 1.3 });
     obstacles.push({ x, z, radius: 1.3 });
     shadowData.push({x,z,height});
-    addCampingPine(mesh, x, z, baseY - 0.035, height, Math.floor(landscapeRandom() * 1000));
+    addCampingPine(mesh, canopyMesh, x, z, baseY - 0.035, height, Math.floor(landscapeRandom() * 1000));
     mountainTrees++;
   }
 
