@@ -2330,7 +2330,7 @@ function buildCampingWildflowers(
     sites.push({x,z,radius});
     const count=lupinPlants<21 && random()>0.42?2:1;
     const palette=lupinColors[Math.floor(random()*lupinColors.length)]!;
-    const offsets:Array<[number,number]>=count===2?[[-0.34,0.08],[0.38,-0.12]]:[[0,0]];
+    const offsets: Array<[number,number]> = count === 2 ? [[-0.34,0.08],[0.38,-0.12]] : [[0,0]];
     for(let i=0;i<count;i++){
       const [ox,oz]=offsets[i]!;
       addLupin(x+ox,z+oz,0.72+random()*0.20,palette,random()*Math.PI*2);
