@@ -4122,10 +4122,248 @@ type EngineAudio = {
   context: AudioContext; master: GainNode; oscillator: OscillatorNode; secondOscillator: OscillatorNode;
   filter: BiquadFilterNode; gain: GainNode;
   roadNoise: AudioBufferSourceNode; roadFilter: BiquadFilterNode; roadGain: GainNode;
-  setVolume: (value: number) => void;
-  setThrottle: (value: number) => void; setRoadSpeed: (value: number) => void;
-  stop: () => void; destroy: () => void;
+  setVolume: (value: number) => void; setThrottle: (value: number) => void; setRoadSpeed: (value: number) => void;
+  setRoadWind: (amount: number) => void; setCampingAmbience: (active: boolean) => void;
+  startRadio: (trackIndex: number) => void; nextRadio: () => void; stopRadio: () => void;
+  pauseRadio: () => void; resumeRadio: () => void; getRadioBands: () => number[];
+  playTrunkSound: () => void; playGrassStep: () => void; stop: () => void; destroy: () => void;
 };
+function createEngineAudio(onRadioState: (trackIndex: number | null, playing: boolean) => void = () => {}): EngineAudio {
+  const context = new window.AudioContext();
+  const master = context.createGain();
+  master.gain.value = 1;
+  master.connect(context.destination);
+  const filter = context.createBiquadFilter();
+  filter.type = "lowpass"; filter.frequency.value = 185; filter.Q.value = 0.7;
+  const gain = context.createGain(); gain.gain.value = 0;
+  filter.connect(gain); gain.connect(master);
+  const oscillator = context.createOscillator();
+  oscillator.type = "sawtooth"; oscillator.frequency.value = 52;
+  oscillator.connect(filter); oscillator.start();
+  const secondOscillator = context.createOscillator();
+  secondOscillator.type = "triangle"; secondOscillator.frequency.value = 34;
+  const secondGain = context.createGain(); secondGain.gain.value = 0.24;
+  secondOscillator.connect(secondGain); secondGain.connect(filter); secondOscillator.start();
+
+  const roadFilter = context.createBiquadFilter();
+  roadFilter.type = "lowpass"; roadFilter.frequency.value = 280;
+  const roadGain = context.createGain(); roadGain.gain.value = 0;
+  roadFilter.connect(roadGain); roadGain.connect(master);
+  const noiseBuffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
+  const noiseData = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < noiseData.length; i++) noiseData[i] = (Math.random() * 2 - 1) * 0.22;
+  const roadNoise = context.createBufferSource();
+  roadNoise.buffer = noiseBuffer; roadNoise.loop = true; roadNoise.connect(roadFilter); roadNoise.start();
+
+  const roadWindSource = context.createBufferSource();
+  roadWindSource.buffer = noiseBuffer; roadWindSource.loop = true;
+  const roadWindFilter = context.createBiquadFilter();
+  roadWindFilter.type = "bandpass"; roadWindFilter.frequency.value = 720; roadWindFilter.Q.value = 0.38;
+  const roadWindGain = context.createGain(); roadWindGain.gain.value = 0;
+  roadWindSource.connect(roadWindFilter); roadWindFilter.connect(roadWindGain); roadWindGain.connect(master); roadWindSource.start();
+
+  const campingWindSource = context.createBufferSource();
+  campingWindSource.buffer = noiseBuffer; campingWindSource.loop = true;
+  const campingWindFilter = context.createBiquadFilter();
+  campingWindFilter.type = "lowpass"; campingWindFilter.frequency.value = 680; campingWindFilter.Q.value = 0.42;
+  const campingWindGain = context.createGain(); campingWindGain.gain.value = 0;
+  campingWindSource.connect(campingWindFilter); campingWindFilter.connect(campingWindGain); campingWindGain.connect(master); campingWindSource.start();
+  const windPulse = context.createOscillator();
+  windPulse.type = "sine"; windPulse.frequency.value = 0.095;
+  const windPulseGain = context.createGain(); windPulseGain.gain.value = 0;
+  windPulse.connect(windPulseGain); windPulseGain.connect(campingWindGain.gain); windPulse.start();
+
+  const riverSource = context.createBufferSource();
+  riverSource.buffer = noiseBuffer; riverSource.loop = true;
+  const riverFilter = context.createBiquadFilter();
+  riverFilter.type = "lowpass"; riverFilter.frequency.value = 1480; riverFilter.Q.value = 0.48;
+  const riverGain = context.createGain(); riverGain.gain.value = 0;
+  riverSource.connect(riverFilter); riverFilter.connect(riverGain); riverGain.connect(master); riverSource.start();
+
+  const radioTracks = [
+    { src: "/imagens/Franky%20Style%2C%20C.R.O%20-%20Claro%20Que%20Si.mp3" },
+    { src: "/imagens/Canserbero%20-%20Llov%C3%ADa%20%5BMuerte%5D.mp3" },
+  ];
+  const radioAudio = new Audio();
+  radioAudio.preload = "auto"; radioAudio.loop = false;
+  const radioSource = context.createMediaElementSource(radioAudio);
+  const radioAnalyser = context.createAnalyser();
+  radioAnalyser.fftSize = 128; radioAnalyser.smoothingTimeConstant = 0.78;
+  const radioGain = context.createGain(); radioGain.gain.value = 0;
+  radioSource.connect(radioAnalyser); radioAnalyser.connect(radioGain); radioGain.connect(master);
+  const radioFrequencyData = new Uint8Array(radioAnalyser.frequencyBinCount);
+  let currentRadioTrack: number | null = null;
+  let radioRequestId = 0, radioFadeStarted = false, radioWasPlayingBeforePause = false;
+  let campingAmbienceEnabled = false, roadWindTarget = -1;
+
+  const startRadio = (trackIndex: number) => {
+    const selected = ((trackIndex % radioTracks.length) + radioTracks.length) % radioTracks.length;
+    const requestId = ++radioRequestId;
+    currentRadioTrack = selected; radioFadeStarted = false; radioWasPlayingBeforePause = false;
+    radioAudio.pause();
+    try { radioAudio.currentTime = 0; } catch { /* El recurso todavía puede estar cargando. */ }
+    radioAudio.src = radioTracks[selected]!.src; radioAudio.load();
+    const now = context.currentTime;
+    radioGain.gain.cancelScheduledValues(now); radioGain.gain.setValueAtTime(0, now);
+    onRadioState(selected, false);
+    const playRequest = radioAudio.play();
+    void context.resume();
+    void playRequest.then(() => {
+      if (requestId !== radioRequestId) return;
+      const start = context.currentTime;
+      radioGain.gain.cancelScheduledValues(start); radioGain.gain.setValueAtTime(0, start);
+      radioGain.gain.linearRampToValueAtTime(0.038, start + 0.34);
+      onRadioState(selected, true);
+    }).catch((error) => {
+      if (requestId !== radioRequestId) return;
+      radioGain.gain.setValueAtTime(0, context.currentTime);
+      onRadioState(selected, false);
+      console.warn("No se pudo reproducir la radio del auto", error);
+    });
+  };
+  const nextRadio = () => startRadio(currentRadioTrack === null ? 0 : (currentRadioTrack + 1) % radioTracks.length);
+  const stopRadio = () => {
+    radioRequestId++; radioWasPlayingBeforePause = false; radioFadeStarted = false;
+    radioAudio.pause();
+    try { radioAudio.currentTime = 0; } catch { /* Se limpia aunque el audio aún no haya iniciado. */ }
+    currentRadioTrack = null;
+    const now = context.currentTime;
+    radioGain.gain.cancelScheduledValues(now); radioGain.gain.setValueAtTime(0, now);
+    onRadioState(null, false);
+  };
+  const pauseRadio = () => {
+    radioWasPlayingBeforePause = !radioAudio.paused && currentRadioTrack !== null;
+    if (!radioWasPlayingBeforePause) return;
+    radioAudio.pause(); onRadioState(currentRadioTrack, false);
+  };
+  const resumeRadio = () => {
+    if (!radioWasPlayingBeforePause || currentRadioTrack === null) return;
+    radioWasPlayingBeforePause = false;
+    const requestId = radioRequestId;
+    void context.resume().then(() => radioAudio.play()).then(() => {
+      if (requestId !== radioRequestId) return;
+      const now = context.currentTime;
+      radioGain.gain.cancelScheduledValues(now); radioGain.gain.setTargetAtTime(0.038, now, 0.12);
+      onRadioState(currentRadioTrack, true);
+    }).catch((error) => console.warn("No se pudo reanudar la radio del auto", error));
+  };
+  const onRadioTimeUpdate = () => {
+    if (currentRadioTrack === null || radioAudio.paused) return;
+    const now = context.currentTime;
+    if (radioAudio.currentTime >= 59 && !radioFadeStarted) {
+      radioFadeStarted = true; radioGain.gain.setTargetAtTime(0, now, 0.18);
+    }
+    if (radioAudio.currentTime >= 60) {
+      radioAudio.pause(); radioAudio.currentTime = 60;
+      radioGain.gain.cancelScheduledValues(now); radioGain.gain.setValueAtTime(0, now);
+      onRadioState(currentRadioTrack, false);
+    }
+  };
+  const onRadioEnded = () => {
+    const now = context.currentTime;
+    radioGain.gain.cancelScheduledValues(now); radioGain.gain.setValueAtTime(0, now);
+    radioWasPlayingBeforePause = false;
+    if (currentRadioTrack !== null) onRadioState(currentRadioTrack, false);
+  };
+  radioAudio.addEventListener("timeupdate", onRadioTimeUpdate);
+  radioAudio.addEventListener("ended", onRadioEnded);
+  const getRadioBands = () => {
+    if (radioAudio.paused || currentRadioTrack === null) return [0, 0, 0, 0, 0];
+    radioAnalyser.getByteFrequencyData(radioFrequencyData);
+    const ranges: Array<[number, number]> = [[1, 2], [3, 4], [5, 7], [8, 11], [12, 16]];
+    return ranges.map(([first, last]) => {
+      let total = 0;
+      for (let index = first; index <= last; index++) total += radioFrequencyData[index] ?? 0;
+      return total / ((last - first + 1) * 255);
+    });
+  };
+
+  const setRoadWind = (amount: number) => {
+    const level = clamp(amount, 0, 1);
+    const target = level < 0.025 ? 0.0001 : 0.002 + level * 0.008;
+    if (Math.abs(target - roadWindTarget) < 0.008) return;
+    roadWindTarget = target; roadWindGain.gain.setTargetAtTime(target, context.currentTime, 0.28);
+  };
+  const setCampingAmbience = (active: boolean) => {
+    if (campingAmbienceEnabled === active) return;
+    campingAmbienceEnabled = active;
+    const now = context.currentTime;
+    riverGain.gain.setTargetAtTime(active ? 0.021 : 0.0001, now, active ? 1.2 : 0.65);
+    campingWindGain.gain.setTargetAtTime(active ? 0.011 : 0.0001, now, active ? 1.35 : 0.7);
+    windPulseGain.gain.setTargetAtTime(active ? 0.0045 : 0, now, active ? 1.3 : 0.45);
+  };
+
+  const playNoiseBurst = (duration: number, frequency: number, volume: number, q = 0.8) => {
+    const now = context.currentTime;
+    const source = context.createBufferSource(); source.buffer = noiseBuffer; source.loop = true;
+    const band = context.createBiquadFilter(); band.type = "bandpass"; band.frequency.setValueAtTime(frequency, now); band.Q.value = q;
+    const envelope = context.createGain();
+    envelope.gain.setValueAtTime(0.0001, now);
+    envelope.gain.exponentialRampToValueAtTime(volume, now + 0.018);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    source.connect(band); band.connect(envelope); envelope.connect(master);
+    source.onended = () => { source.disconnect(); band.disconnect(); envelope.disconnect(); };
+    source.start(now); source.stop(now + duration + 0.025);
+  };
+  const playGrassStep = () => {
+    playNoiseBurst(0.14, 1320 + Math.random() * 260, 0.024, 0.72);
+    const now = context.currentTime;
+    const thump = context.createOscillator(); const thumpGain = context.createGain();
+    thump.type = "sine"; thump.frequency.setValueAtTime(112, now); thump.frequency.exponentialRampToValueAtTime(66, now + 0.095);
+    thumpGain.gain.setValueAtTime(0.0001, now); thumpGain.gain.exponentialRampToValueAtTime(0.012, now + 0.012);
+    thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+    thump.connect(thumpGain); thumpGain.connect(master);
+    thump.onended = () => { thump.disconnect(); thumpGain.disconnect(); };
+    thump.start(now); thump.stop(now + 0.12);
+  };
+  const playTrunkSound = () => {
+    playNoiseBurst(0.32, 430, 0.048, 0.62); playNoiseBurst(0.18, 1580, 0.024, 0.9);
+    const now = context.currentTime;
+    const hinge = context.createOscillator(); const hingeGain = context.createGain();
+    hinge.type = "triangle"; hinge.frequency.setValueAtTime(138, now); hinge.frequency.exponentialRampToValueAtTime(78, now + 0.24);
+    hingeGain.gain.setValueAtTime(0.0001, now); hingeGain.gain.exponentialRampToValueAtTime(0.018, now + 0.045);
+    hingeGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.29);
+    hinge.connect(hingeGain); hingeGain.connect(master);
+    hinge.onended = () => { hinge.disconnect(); hingeGain.disconnect(); };
+    hinge.start(now); hinge.stop(now + 0.31);
+  };
+
+  return {
+    context, master, oscillator, secondOscillator, filter, gain, roadNoise, roadFilter, roadGain,
+    setVolume(value: number) { master.gain.setTargetAtTime(clamp(value, 0, 1), context.currentTime, 0.035); },
+    setThrottle(value: number) {
+      const amount = clamp(value, 0, 1.22), now = context.currentTime;
+      oscillator.frequency.setTargetAtTime(48 + amount * 74, now, 0.09);
+      secondOscillator.frequency.setTargetAtTime(31 + amount * 25, now, 0.12);
+      filter.frequency.setTargetAtTime(150 + amount * 620, now, 0.14);
+      gain.gain.setTargetAtTime(amount > 0 ? 0.035 + amount * 0.055 : 0, now, 0.18);
+    },
+    setRoadSpeed(value: number) {
+      const amount = clamp(value, 0, 2), now = context.currentTime;
+      const normalSpeed = Math.min(amount, 1), overdrive = Math.max(0, amount - 1);
+      roadFilter.frequency.setTargetAtTime(220 + normalSpeed * 680 + overdrive * 300, now, 0.2);
+      roadGain.gain.setTargetAtTime(amount > 0.025 ? 0.003 + normalSpeed * 0.014 + overdrive * 0.004 : 0, now, 0.24);
+    },
+    setRoadWind, setCampingAmbience, startRadio, nextRadio, stopRadio, pauseRadio, resumeRadio, getRadioBands, playTrunkSound, playGrassStep,
+    stop() {
+      const now = context.currentTime;
+      gain.gain.setTargetAtTime(0, now, 0.24); roadGain.gain.setTargetAtTime(0, now, 0.24); setRoadWind(0);
+    },
+    destroy() {
+      radioRequestId++; radioAudio.pause();
+      radioAudio.removeEventListener("timeupdate", onRadioTimeUpdate); radioAudio.removeEventListener("ended", onRadioEnded);
+      try { oscillator.stop(); } catch { /* Ya detenido */ }
+      try { secondOscillator.stop(); } catch { /* Ya detenido */ }
+      try { roadNoise.stop(); } catch { /* Ya detenido */ }
+      try { roadWindSource.stop(); } catch { /* Ya detenido */ }
+      try { campingWindSource.stop(); } catch { /* Ya detenido */ }
+      try { riverSource.stop(); } catch { /* Ya detenido */ }
+      try { windPulse.stop(); } catch { /* Ya detenido */ }
+      void context.close();
+    },
+  };
+}
+
 function playNpcImpactSequence(context: AudioContext, destination: AudioNode = context.destination) {
   if (context.state === "suspended") void context.resume();
   const now = context.currentTime;
@@ -4373,6 +4611,10 @@ export function Route40LowPolyOpening() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenNotice, setFullscreenNotice] = useState("");
   const [gameVolume, setGameVolume] = useState(1);
+  const [radioTrackIndex, setRadioTrackIndex] = useState<number | null>(null);
+  const [radioPlaying, setRadioPlaying] = useState(false);
+  const radioPlayingRef = useRef(false);
+  const radioBarsRef = useRef<HTMLDivElement | null>(null);
   const gameStartedRef = useRef(false);
   const gameVolumeRef = useRef(1);
   const keysRef = useRef<Set<string>>(new Set());
@@ -4383,13 +4625,39 @@ export function Route40LowPolyOpening() {
   const setStage = (next: "driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "finished" | "crashed") => {
     stageRef.current = next;
     setInteractionStage(next);
+    const audio = engineAudioRef.current;
+    if (audio) {
+      const inCarSequence = ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(next);
+      const inCampingScene = ["campingArrival", "campingParked", "campingExit", "campingOnFoot", "campingAssembly", "campingResting", "campingCinematic"].includes(next);
+      if (!inCarSequence) audio.stopRadio();
+      audio.setCampingAmbience(inCampingScene);
+      if (!inCarSequence) audio.setRoadWind(0);
+    }
+  };
+  const ensureEngineAudio = () => {
+    if (!engineAudioRef.current) {
+      engineAudioRef.current = createEngineAudio((track, playing) => {
+        radioPlayingRef.current = playing;
+        setRadioTrackIndex(track);
+        setRadioPlaying(playing);
+      });
+    }
+    engineAudioRef.current.setVolume(gameVolumeRef.current);
+    void engineAudioRef.current.context.resume();
+    return engineAudioRef.current;
+  };
+  const startCarRadio = (trackIndex = 0) => {
+    try {
+      const audio = ensureEngineAudio();
+      audio.setRoadWind(0.72);
+      audio.startRadio(trackIndex);
+    } catch (error) {
+      console.warn("La radio del auto no está disponible en este navegador", error);
+    }
   };
   const startEngineAudio = () => {
     try {
-      if (!engineAudioRef.current) engineAudioRef.current = createEngineAudio();
-      engineAudioRef.current.setVolume(gameVolumeRef.current);
-      void engineAudioRef.current.context.resume();
-      engineAudioRef.current.setThrottle(0.32);
+      ensureEngineAudio().setThrottle(0.32);
     } catch (error) {
       console.warn("El sonido del motor no está disponible en este navegador", error);
     }
@@ -4469,6 +4737,7 @@ export function Route40LowPolyOpening() {
     let campingExitStartedAt=0,campingExitFromX=0,campingExitToX=0;
     let campingPlayerX=0,campingPlayerZ=0,onFootYaw=0,onFootPitch=0;
     let onFootRunBlend=0,onFootStepPhase=0,onFootMoving=false,onFootCrouchBlend=0,onFootCameraLean=0;
+    let lastGrassStepIndex=0;
     let campingPlayerStartX=0,campingPlayerStartZ=0,campingMaxExploreDistance=0,campingNightProgress=0;
     let campingTrunkOpenedAt=0,campingTentAssemblyStartedAt=0;
     let campingTentTaken=false,campingTentCarried=false,campingTentPlaced=false;
@@ -4534,6 +4803,7 @@ export function Route40LowPolyOpening() {
       onFootPitch = 0;
       onFootRunBlend = 0;
       onFootStepPhase = 0;
+      lastGrassStepIndex = 0;
       onFootMoving = false;
       onFootCameraLean = 0;
       campingExitStartedAt = performance.now();
@@ -4563,6 +4833,7 @@ export function Route40LowPolyOpening() {
     openTrunkActionRef.current = () => {
       if (stageRef.current !== "campingOnFoot" || campingTrunkOpenedAt > 0 || !isPlayerNearTrunk()) return;
       campingTrunkOpenedAt = performance.now();
+      engineAudioRef.current?.playTrunkSound();
       activeCampingPrompt = "none";
       setCampingPrompt("none");
     };
@@ -4755,6 +5026,7 @@ export function Route40LowPolyOpening() {
       setPauseVisible(false);
       const audioContext = engineAudioRef.current?.context;
       if (audioContext && audioContext.state !== "running" && audioContext.state !== "closed") void audioContext.resume();
+      engineAudioRef.current?.resumeRadio();
     };
     pauseResumeActionRef.current = resumeGame;
     const pauseGame = () => {
@@ -4765,6 +5037,7 @@ export function Route40LowPolyOpening() {
       setPausePanel("main");
       setPauseVisible(true);
       if (document.pointerLockElement) document.exitPointerLock();
+      engineAudioRef.current?.pauseRadio();
       const audioContext = engineAudioRef.current?.context;
       if (audioContext?.state === "running") void audioContext.suspend();
     };
@@ -4780,6 +5053,11 @@ export function Route40LowPolyOpening() {
       }
       if (pausedRef.current) return;
       if(stageRef.current==="campingCinematic"){event.preventDefault();return;}
+      if (key === "t" && !event.repeat && ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(stageRef.current)) {
+        event.preventDefault();
+        engineAudioRef.current?.nextRadio();
+        return;
+      }
       if(keys.has("control")&&["w","a","s","d","r","e"].includes(key))event.preventDefault();
       if (key === "e" && !event.repeat) {
         if (stageRef.current === "campingParked") {
@@ -4833,10 +5111,17 @@ export function Route40LowPolyOpening() {
     const onKeyUp = (event: KeyboardEvent) => { if (!pausedRef.current) keys.delete(event.key.toLowerCase()); };
     const onBlur = () => {
       keys.clear();
+      engineAudioRef.current?.pauseRadio();
+    };
+    const onFocus = () => {
+      if (!pausedRef.current && !["campingFade", "campingArrival", "campingParked", "campingExit", "campingOnFoot", "campingAssembly", "campingResting", "campingCinematic", "finished", "crashed"].includes(stageRef.current)) {
+        engineAudioRef.current?.resumeRadio();
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
 
     let dragging = false;
     let pointerX = 0;
@@ -5414,6 +5699,11 @@ export function Route40LowPolyOpening() {
         onFootCameraLean=mix(onFootCameraLean,-lateralLeanTarget*(0.009+onFootRunBlend*0.016),1-Math.exp(-dt*7.2));
         if(onFootMoving){
           onFootStepPhase+=dt*(7.8+onFootRunBlend*9.3);
+          const grassStepIndex=Math.floor(onFootStepPhase/Math.PI);
+          if(grassStepIndex>lastGrassStepIndex){
+            for(let step=0;step<Math.min(2,grassStepIndex-lastGrassStepIndex);step++)engineAudioRef.current?.playGrassStep();
+            lastGrassStepIndex=grassStepIndex;
+          }
           const fx=Math.sin(onFootYaw),fz=-Math.cos(onFootYaw);
           const rx=Math.cos(onFootYaw),rz=Math.sin(onFootYaw);
           const dirX=(fx*forward+rx*strafe)/magnitude;
@@ -6464,6 +6754,8 @@ export function Route40LowPolyOpening() {
       }
 
       if (engineAudioRef.current) {
+        const vehicleAudioStage = ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(stageRef.current);
+        engineAudioRef.current.setRoadWind(vehicleAudioStage ? driveSpeed / 5.4 : 0);
         if ((stageRef.current === "driving" || stageRef.current === "climbing" || stageRef.current === "escape" || stageRef.current === "campingArrival") &&
           (stageRef.current === "climbing" || stageRef.current === "escape" || stageRef.current === "campingArrival" || elapsed >= DURATION)) {
           const accelerating = keys.has("w") && !keys.has("s");
@@ -6587,6 +6879,13 @@ export function Route40LowPolyOpening() {
           : stageRef.current === "climbing" ? climbElapsed/8.6 : driveElapsed/20;
         progressRef.current.style.width = String(clamp(progress, 0, 1) * 100) + "%";
       }
+      if (radioBarsRef.current) {
+        const bands = engineAudioRef.current?.getRadioBands() ?? [0,0,0,0,0];
+        for (let index = 0; index < radioBarsRef.current.children.length; index++) {
+          const bar = radioBarsRef.current.children[index] as HTMLElement;
+          bar.style.transform = "scaleY(" + String(0.16 + (bands[index] ?? 0) * 0.84) + ")";
+        }
+      }
       if(speedFxRef.current){
         const movingStage=elapsed>=DURATION&&
           ["driving","climbing","escape"].includes(stageRef.current);
@@ -6633,6 +6932,7 @@ export function Route40LowPolyOpening() {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);
@@ -6738,6 +7038,7 @@ export function Route40LowPolyOpening() {
                   <div className="flex flex-col gap-2.5">
                     <button type="button" onClick={() => {
                       gameStartedRef.current = true;
+                      startCarRadio(0);
                       setMenuVisible(false);
                     }} className="w-full border border-amber-100/55 bg-[#9d6945]/75 px-5 py-4 text-left font-mono text-xs font-bold tracking-[.3em] text-[#fff3df] shadow-[0_6px_24px_rgba(0,0,0,.25)] transition hover:border-amber-100 hover:bg-[#b17b51]/90">
                       JUGAR
@@ -7090,6 +7391,37 @@ export function Route40LowPolyOpening() {
           30 minutos más tarde...
         </p>
       </div>
+      {radioTrackIndex !== null && ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(interactionStage) && (
+        <div className="pointer-events-none absolute bottom-5 left-4 z-40 w-[min(265px,calc(100vw-32px))]">
+          <div className="flex items-center gap-3 border border-white/15 bg-[#07111a]/78 px-3 py-2.5 shadow-[0_8px_28px_rgba(0,0,0,.38)] backdrop-blur-md">
+            <div className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-cyan-100/35 bg-[#14242c]">
+              <div className="absolute inset-[5px] rounded-full border border-cyan-100/55" style={{animation:"spin 5s linear infinite",animationPlayState:radioPlaying?"running":"paused"}} />
+              <span className="h-1.5 w-1.5 rounded-full bg-cyan-100 shadow-[0_0_8px_rgba(160,235,255,.8)]" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 font-mono text-[8px] tracking-[.2em] text-cyan-100/75">
+                <span>{radioPlaying ? "RADIO · EN VIVO" : "RADIO DEL AUTO"}</span>
+                <span className="text-white/35">·</span>
+                <span className="text-white/45">{radioPlaying ? "▶" : "Ⅱ"}</span>
+              </div>
+              <p className="truncate font-sans text-[11px] font-semibold leading-tight text-white">
+                {radioTrackIndex === 0 ? "Claro Que Sí" : "Llovía [Muerte]"}
+              </p>
+              <p className="truncate font-sans text-[9px] leading-tight text-slate-300/75">
+                {radioTrackIndex === 0 ? "Franky Style, C.R.O" : "Canserbero"}
+              </p>
+            </div>
+            <div ref={radioBarsRef} className="flex h-7 w-8 shrink-0 items-center justify-center gap-[3px]">
+              {Array.from({length:5},(_,index)=>(
+                <span key={index} className="h-5 w-[3px] origin-center rounded-full bg-cyan-200 shadow-[0_0_6px_rgba(125,220,255,.38)]" style={{transform:"scaleY(.16)",transition:"transform 90ms linear"}} />
+              ))}
+            </div>
+          </div>
+          <p className="mt-1.5 pl-1 font-mono text-[8px] tracking-[.12em] text-white/55">
+            Presiona <span className="text-cyan-100">T</span> para cambiar la canción del auto
+          </p>
+        </div>
+      )}
       <div
         ref={gameHudRef}
         className="pointer-events-none absolute inset-x-0 bottom-5 z-30 flex flex-col items-center gap-2 px-3 text-center transition-opacity duration-300"
