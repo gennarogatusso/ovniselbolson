@@ -1351,8 +1351,6 @@ function buildCockpit() {
   cockpit.box([-0.12, 0.79, -1.08], [0.035, 0.035, 0.015], amber);
   cockpit.box([0, 0.79, -1.08], [0.035, 0.035, 0.015], hex("#a94f42"));
   cockpit.box([0.12, 0.79, -1.08], [0.035, 0.035, 0.015], hex("#7b9b72"));
-  addPixelText(cockpit, "064", 0, 1.0, -1.015, 0.027, hex("#dfc99b"));
-  addPixelText(cockpit, "KM/H", 0, 0.81, -1.014, 0.014, hex("#a9b2a8"));
 
   // Puertas interiores anchas, apoyabrazos, manijas y controles de ventanilla.
   for (const side of [-1, 1]) {
@@ -1873,7 +1871,6 @@ export function Route40LowPolyOpening() {
   const timeJumpRef = useRef<HTMLDivElement | null>(null);
   const gameHudRef = useRef<HTMLDivElement | null>(null);
   const progressRef = useRef<HTMLDivElement | null>(null);
-  const speedRef = useRef<HTMLSpanElement | null>(null);
   const mouseSensitivityRef = useRef(0.00235);
   const [mouseSensitivity, setMouseSensitivity] = useState(0.00235);
   const keysRef = useRef<Set<string>>(new Set());
@@ -2140,7 +2137,7 @@ export function Route40LowPolyOpening() {
         const throttle = keys.has("w") && !braking;
         const downhillAssist = clamp((roadHeightAt(roadZForPhysics + 3) - roadHeightAt(roadZForPhysics - 3)) * 0.12, 0, 0.5);
         if (throttle) {
-          driveSpeed = Math.min(5.4, driveSpeed + dt * (2.55 + downhillAssist));
+          driveSpeed = Math.min(5.4, driveSpeed + dt * ((2.55 + downhillAssist) * 1.3));
         } else if (braking) {
           driveSpeed = Math.max(0, driveSpeed - dt * 8.2);
         } else {
@@ -2170,7 +2167,7 @@ export function Route40LowPolyOpening() {
         const brakingDistance=(driveSpeed*driveSpeed)/(2*2.7)+1.0;
         const automaticBrake=distanceToStop<=brakingDistance;
         if(automaticBrake)driveSpeed=Math.max(0,driveSpeed-dt*2.7);
-        else if(throttle)driveSpeed=Math.min(5.4,driveSpeed+dt*(2.25-uphillPenalty));
+        else if(throttle)driveSpeed=Math.min(5.4,driveSpeed+dt*((2.25-uphillPenalty)*1.3));
         else if(braking)driveSpeed=Math.max(0,driveSpeed-dt*8.2);
         else driveSpeed=Math.min(5.1,driveSpeed+dt*Math.max(.45,1.2-uphillPenalty));
         climbElapsed+=dt*clamp(driveSpeed/5.1,0,1);
@@ -2209,7 +2206,7 @@ export function Route40LowPolyOpening() {
         const braking=keys.has("s");
         const accelerating=keys.has("w")&&!braking;
         if(braking)driveSpeed=Math.max(0,driveSpeed-dt*8.2);
-        else if(accelerating)driveSpeed=Math.min(9.4,driveSpeed+dt*5.1);
+        else if(accelerating)driveSpeed=Math.min(9.4,driveSpeed+dt*6.63);
         else driveSpeed=Math.min(9.4,driveSpeed+dt*4.2);
         if(keys.has("a"))laneOffset=clamp(laneOffset-dt*1.85,-2.35,2.35);
         if(keys.has("d"))laneOffset=clamp(laneOffset+dt*1.85,-2.35,2.35);
@@ -2557,7 +2554,6 @@ export function Route40LowPolyOpening() {
           : stageRef.current === "climbing" ? climbElapsed/8.6 : driveElapsed/20;
         progressRef.current.style.width = String(clamp(progress, 0, 1) * 100) + "%";
       }
-      if (speedRef.current) speedRef.current.textContent = String(Math.round(driveSpeed * 19));
 
       frame = window.requestAnimationFrame(animate);
     };
@@ -2671,7 +2667,6 @@ export function Route40LowPolyOpening() {
           S · FRENAR
           <span className="mx-2 text-amber-100/35">|</span>
           MOVÉ EL MOUSE PARA MIRAR · ESC PARA SOLTAR
-          <span className="ml-3 border-l border-amber-100/20 pl-3 tabular-nums"><span ref={speedRef}>0</span> KM/H</span>
         </div>
         <div className="pointer-events-auto mx-auto hidden items-center gap-2 rounded-sm border border-amber-100/15 bg-[#101820]/65 px-3 py-1 font-mono text-[9px] tracking-[.12em] text-amber-50/80 md:flex">
           <label htmlFor="route40-mouse-sensitivity">SENSIBILIDAD</label>
