@@ -1127,7 +1127,7 @@ function buildWindLeaf(baseColor: V3, highlightColor: V3, veinColor: V3) {
   return leaf;
 }
 
-function buildSkyDressing() {
+function buildSkyDressing(includeDistantMountains = true) {
   const sky=new MeshBuilder(),random=randomSource(9041);
   // Atardecer naranja con sol bajo y halo cálido.
   sky.disc(-45,52,-420,9.0,hex("#b94f3b"),48);sky.disc(-45,52,-419.7,6.8,hex("#e36f49"),48);
@@ -1149,9 +1149,12 @@ function buildSkyDressing() {
     sky.ellipsoid(x,y,z,w*.5,h,d,hex("#655361"),12,6);
     sky.ellipsoid(x-w*.12,y+.35,z+.65,w*.31,h*.72,d*.72,hex("#a36b69"),12,6);
   }
-  // Silueta de montañas al fondo, detrás del extremo de la carretera: nunca cruza la calzada ni la cámara.
-  const peaks=[[-154,-8],[-128,5],[-106,-4],[-82,23],[-61,-6],[-39,13],[-17,42],[8,5],[32,31],[56,-5],[77,20],[101,-5],[126,14],[154,-8]];
-  for(let i=0;i<peaks.length-1;i++){const [x0,y0]=peaks[i]!,[x1,y1]=peaks[i+1]!,px=(x0+x1)*.5,py=Math.max(y0,y1)+11+random()*8,shade=i%3===0?hex("#3b354b"):i%3===1?hex("#514052"):hex("#414057");sky.triangle([x0,-11,-560],[px,py,-566],[x1,-11,-560],shade);sky.triangle([x0,-11,-560.2],[px,Math.max(0,py*.5),-565.9],[x1,-11,-560.2],hex("#6d5360"));}
+  if (includeDistantMountains) {
+    // Silueta de montañas al fondo, detrás del extremo de la carretera: nunca cruza la calzada ni la cámara.
+    const peaks=[[-154,-8],[-128,5],[-106,-4],[-82,23],[-61,-6],[-39,13],[-17,42],[8,5],[32,31],[56,-5],[77,20],[101,-5],[126,14],[154,-8]];
+    for(let i=0;i<peaks.length-1;i++){const [x0,y0]=peaks[i]!,[x1,y1]=peaks[i+1]!,px=(x0+x1)*.5,py=Math.max(y0,y1)+11+random()*8,shade=i%3===0?hex("#3b354b"):i%3===1?hex("#514052"):hex("#414057");sky.triangle([x0,-11,-560],[px,py,-566],[x1,-11,-560],shade);sky.triangle([x0,-11,-560.2],[px,Math.max(0,py*.5),-565.9],[x1,-11,-560.2],hex("#6d5360"));}
+  
+  }
   return sky;
 }
 
@@ -2179,6 +2182,7 @@ export function Route40LowPolyOpening() {
     let windshieldCracksMesh: Mesh | null = null;
     let windLeafMeshes: Mesh[] = [];
     let campingApproachMesh: Mesh | null = null;
+    let campingSkyMesh: Mesh | null = null;
     let windLeaves: Array<{meshIndex:number;phase:number;side:number;speed:number;size:number;lift:number;flutter:number}> = [];
     let pathActors: Array<{mesh:Mesh;baseZ:number;speed:number;lateral:number;reverse:boolean}> = [];
     let trafficActors: Array<{mesh:Mesh;baseZ:number;speed:number}> = [];
@@ -2426,6 +2430,7 @@ export function Route40LowPolyOpening() {
         if(now-campingFadeStartedAt>=820){
           try{
             campingApproachMesh=createMesh(gl,buildCampingApproach());
+            campingSkyMesh=createMesh(gl,buildSkyDressing(false));
             campingProgress=0;
             campingSceneStartedAt=now;
             driveSpeed=0;
@@ -2612,7 +2617,11 @@ export function Route40LowPolyOpening() {
         bindMesh(gl,program,footballBallMesh,viewProjection,view,ballModel);
       }
       }
-      if (skyMesh) bindMesh(gl, program, skyMesh, viewProjection, view, identity);
+      if (campingStage) {
+        if (campingSkyMesh) bindMesh(gl, program, campingSkyMesh, viewProjection, view, identity);
+      } else if (skyMesh) {
+        bindMesh(gl, program, skyMesh, viewProjection, view, identity);
+      }
 
       const carRotation=multiply(rotationY(steeringAngle),rotationX(uphillPitch));
       const carModel=multiply(translation(carX,carY,carZ),carRotation);
@@ -2843,6 +2852,7 @@ export function Route40LowPolyOpening() {
       window.cancelAnimationFrame(frame);
       if (worldMesh) gl.deleteBuffer(worldMesh.buffer);
       if (campingApproachMesh) gl.deleteBuffer(campingApproachMesh.buffer);
+      if (campingSkyMesh) gl.deleteBuffer(campingSkyMesh.buffer);
       if (destinationSignMesh) gl.deleteBuffer(destinationSignMesh.buffer);
       if (skyMesh) gl.deleteBuffer(skyMesh.buffer);
       if (carMesh) gl.deleteBuffer(carMesh.buffer);
