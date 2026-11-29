@@ -2310,6 +2310,10 @@ export function Route40LowPolyOpening() {
   const gameHudRef = useRef<HTMLDivElement | null>(null);
   const progressRef = useRef<HTMLDivElement | null>(null);
   const speedFxRef = useRef<HTMLDivElement | null>(null);
+  const nitroButtonRef = useRef<HTMLButtonElement | null>(null);
+  const nitroMobileStatusRef = useRef<HTMLSpanElement | null>(null);
+  const nitroDesktopStatusRef = useRef<HTMLSpanElement | null>(null);
+  const nitroActivateRef = useRef<(() => void) | null>(null);
   const mouseSensitivityRef = useRef(0.00235);
   const [mouseSensitivity, setMouseSensitivity] = useState(0.00235);
   const keysRef = useRef<Set<string>>(new Set());
@@ -2357,6 +2361,24 @@ export function Route40LowPolyOpening() {
     let campingFadeStartedAt=0,campingSceneStartedAt=0,campingOriginX=0,campingOriginZ=0,campingGroundY=0,campingProgress=0;
     let npcImpactX=0,npcImpactZ=THREAT_Z;
     let impactEffectsPlayed=false;
+    let nitroStartedAt = 0;
+    let nitroCooldownUntil = 0;
+    // El nitro es un impulso temporal sobre la velocidad real, sin duplicar el controlador de conducción.
+    const getNitroPulse = (now: number) => {
+      const age = now - nitroStartedAt;
+      if (nitroStartedAt <= 0 || age < 0 || age >= 2700) return 0;
+      return smooth(0, 260, age) * (1 - smooth(2200, 2700, age));
+    };
+    const canUseNitro = () =>
+      (stageRef.current === "driving" && performance.now() - startedAt >= DURATION * 1000) ||
+      stageRef.current === "climbing";
+    const activateNitro = () => {
+      const at = performance.now();
+      if (!canUseNitro() || at < nitroCooldownUntil) return;
+      nitroStartedAt = at;
+      nitroCooldownUntil = at + 7200;
+    };
+    nitroActivateRef.current = activateNitro;
     // La cinemática entrega el vehículo ya rodando; no necesita que el jugador lo arranque desde cero.
     let driveSpeed = 4.15;
     let laneOffset = 0;
@@ -2372,15 +2394,23 @@ export function Route40LowPolyOpening() {
     setInteractionStage("driving");
     const onKeyDown = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
+      if (key === "r" && !event.repeat) {
+        activateNitro();
+        return;
+      }
       if (["w", "a", "s", "d", "arrowleft", "arrowright", "arrowup", "arrowdown", "q"].includes(key)) {
         if (key.startsWith("arrow")) event.preventDefault();
         keys.add(key);
       }
+      if (key === "s") nitroStartedAt = 0;
       if (key === "w" && (stageRef.current === "driving" || stageRef.current === "climbing") &&
         (stageRef.current === "climbing" || performance.now() - startedAt >= DURATION * 1000)) startEngineAudio();
     };
     const onKeyUp = (event: KeyboardEvent) => keys.delete(event.key.toLowerCase());
-    const onBlur = () => keys.clear();
+    const onBlur = () => {
+      keys.clear();
+      nitroStartedAt = 0;
+    };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
@@ -2591,6 +2621,9 @@ export function Route40LowPolyOpening() {
       const elapsed = Math.max(0, (now - startedAt) / 1000);
       const dt = clamp((now - previousFrame) / 1000, 0, 0.05);
       previousFrame = now;
+      const nitroStage = (stageRef.current === "driving" && elapsed >= DURATION) || stageRef.current === "climbing";
+      let nitroPulse = nitroStage ? getNitroPulse(now) : 0;
+      let nitroMultiplier = 1 + nitroPulse;
       const roadZForPhysics = elapsed < DURATION ? -elapsed * 4.1 : -DURATION * 4.1 - travelled;
       const steeringInput = (keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0);
       steeringTarget = steeringInput * 0.13;
@@ -2600,6 +2633,11 @@ export function Route40LowPolyOpening() {
         const braking = keys.has("s");
         const throttle = keys.has("w") && !braking;
         const downhillAssist = clamp((roadHeightAt(roadZForPhysics + 3) - roadHeightAt(roadZForPhysics - 3)) * 0.12, 0, 0.5);
+        if (braking) {
+          nitroStartedAt = 0;
+          nitroPulse = 0;
+          nitroMultiplier = 1;
+        }
         if (throttle) {
           driveSpeed = Math.min(5.4, driveSpeed + dt * ((2.55 + downhillAssist) * 1.69));
         } else if (braking) {
@@ -2608,7 +2646,8 @@ export function Route40LowPolyOpening() {
           // Crucero automático: mantiene marcha y recupera suavemente velocidad al soltar el freno.
           driveSpeed = Math.min(5.1, driveSpeed + dt * 1.25);
         }
-        driveElapsed += dt * clamp(driveSpeed / 5.1, 0, 1);
+        const actualDriveSpeed = driveSpeed * nitroMultiplier;
+        driveElapsed += dt * clamp(actualDriveSpeed / 5.1, 0, 1);
         if (keys.has("a")) laneOffset = clamp(laneOffset - dt * 2.15, -2.35, 2.35);
         if (keys.has("d")) laneOffset = clamp(laneOffset + dt * 2.15, -2.35, 2.35);
         if (keys.has("arrowleft") || keys.has("q")) lookYawTarget -= dt * 1.15;
@@ -2617,7 +2656,7 @@ export function Route40LowPolyOpening() {
         if (keys.has("arrowdown")) lookPitchTarget = clamp(lookPitchTarget - dt * 0.7, -0.48, 0.48);
         lookYaw = mix(lookYaw, lookYawTarget, 1 - Math.exp(-dt * 18));
         lookPitch = mix(lookPitch, lookPitchTarget, 1 - Math.exp(-dt * 18));
-        travelled += driveSpeed * dt;
+        travelled += actualDriveSpeed * dt;
         if (driveElapsed >= 20) {
           // La YPF queda como paisaje: el auto pasa de largo y sigue hacia la subida.
           climbElapsed = 0;
@@ -2628,20 +2667,27 @@ export function Route40LowPolyOpening() {
         const braking=keys.has("s"),throttle=keys.has("w")&&!braking;
         const uphillPenalty=clamp((roadHeightAt(roadZForPhysics-3)-roadHeightAt(roadZForPhysics+3))*.09,0,.6);
         const distanceToStop=(-DURATION*4.1-travelled)-SIGNAL_STOP_Z;
-        const brakingDistance=(driveSpeed*driveSpeed)/(2*2.7)+1.0;
+        const approachSpeed = driveSpeed * nitroMultiplier;
+        const brakingDistance=(approachSpeed*approachSpeed)/(2*2.7)+1.0;
         const automaticBrake=distanceToStop<=brakingDistance;
+        if(automaticBrake || braking){
+          nitroStartedAt=0;
+          nitroPulse=0;
+          nitroMultiplier=1;
+        }
         if(automaticBrake)driveSpeed=Math.max(0,driveSpeed-dt*2.7);
         else if(throttle)driveSpeed=Math.min(5.4,driveSpeed+dt*((2.25-uphillPenalty)*1.69));
         else if(braking)driveSpeed=Math.max(0,driveSpeed-dt*8.2);
         else driveSpeed=Math.min(5.1,driveSpeed+dt*Math.max(.45,1.2-uphillPenalty));
-        climbElapsed+=dt*clamp(driveSpeed/5.1,0,1);
+        const actualClimbSpeed=driveSpeed*nitroMultiplier;
+        climbElapsed+=dt*clamp(actualClimbSpeed/5.1,0,1);
         if(keys.has("a"))laneOffset=clamp(laneOffset-dt*1.85,-2.35,2.35);
         if(keys.has("d"))laneOffset=clamp(laneOffset+dt*1.85,-2.35,2.35);
         if(keys.has("arrowleft")||keys.has("q"))lookYawTarget-=dt*1.1;
         if(keys.has("arrowright"))lookYawTarget+=dt*1.1;
         lookYaw=mix(lookYaw,lookYawTarget,1-Math.exp(-dt*18));
         lookPitch=mix(lookPitch,lookPitchTarget,1-Math.exp(-dt*18));
-        travelled+=driveSpeed*dt;
+        travelled+=actualClimbSpeed*dt;
         const approachingCarZ=-DURATION*4.1-travelled;
         if((automaticBrake&&driveSpeed<=.05)||approachingCarZ<=SIGNAL_STOP_Z){
           driveSpeed=0;laneOffset=0;signalEncounterStartedAt=now;keys.clear();
@@ -2650,6 +2696,7 @@ export function Route40LowPolyOpening() {
         }
       }
       if(stageRef.current==="signalEncounter"){
+        nitroStartedAt = 0;
         driveSpeed=0;
         if(now-signalEncounterStartedAt>=NPC_NERVOUS_MS){
           signalAimStartedAt=now;
@@ -2667,6 +2714,7 @@ export function Route40LowPolyOpening() {
         }
       }
       if(stageRef.current==="escape"){
+        nitroStartedAt = 0;
         const braking=keys.has("s");
         const accelerating=keys.has("w")&&!braking;
         if(braking)driveSpeed=Math.max(0,driveSpeed-dt*8.2);
@@ -3058,8 +3106,10 @@ export function Route40LowPolyOpening() {
             : accelerating
               ? 0.24 + (driveSpeed / 5.4) * 0.76
               : keys.has("s") ? 0.1 : 0.14 + (driveSpeed / 5.4) * 0.24;
-          engineAudioRef.current.setThrottle(throttle);
-          engineAudioRef.current.setRoadSpeed(driveSpeed / 5.4);
+          const soundBoost = (stageRef.current === "driving" || stageRef.current === "climbing") ? nitroPulse : 0;
+          const soundSpeed = driveSpeed * (1 + soundBoost);
+          engineAudioRef.current.setThrottle(Math.min(1, throttle + soundBoost * 0.22));
+          engineAudioRef.current.setRoadSpeed(Math.min(1.8, soundSpeed / 5.4));
         } else {
           engineAudioRef.current.stop();
         }
@@ -3099,6 +3149,23 @@ export function Route40LowPolyOpening() {
           (stageRef.current === "driving" || stageRef.current === "climbing" || stageRef.current === "escape" ? 1 : 0),
         );
       }
+      const nitroVisible = (stageRef.current === "driving" && elapsed >= DURATION) || stageRef.current === "climbing";
+      const nitroCooling = now < nitroCooldownUntil;
+      const nitroLabel = nitroPulse > 0.12
+        ? "NITRO ACTIVO"
+        : nitroCooling
+          ? `RECARGA ${Math.max(1, Math.ceil((nitroCooldownUntil - now) / 1000))}s`
+          : "R · NITRO";
+      if (nitroDesktopStatusRef.current) {
+        nitroDesktopStatusRef.current.style.display = nitroVisible ? "inline-flex" : "none";
+        nitroDesktopStatusRef.current.textContent = nitroLabel;
+      }
+      if (nitroButtonRef.current) {
+        nitroButtonRef.current.style.display = nitroVisible ? "inline-flex" : "none";
+        nitroButtonRef.current.disabled = !nitroVisible || (nitroCooling && nitroPulse <= 0.12);
+        nitroButtonRef.current.style.opacity = nitroCooling && nitroPulse <= 0.12 ? "0.55" : "1";
+      }
+      if (nitroMobileStatusRef.current) nitroMobileStatusRef.current.textContent = nitroLabel;
       if (progressRef.current) {
         const progress = stageRef.current === "escape"
           ? (npcImpactAt>0?(now-npcImpactAt)/15500:(now-escapeStartedAt)/18500)
@@ -3111,7 +3178,7 @@ export function Route40LowPolyOpening() {
         const speedIntensity=movingStage
           ? clamp((driveSpeed-3)/5.8,0,.68)*(keys.has("w")&&!keys.has("s")?1:.78)
           : 0;
-        speedFxRef.current.style.opacity=String(speedIntensity);
+        speedFxRef.current.style.opacity=String(Math.max(speedIntensity, nitroPulse * 0.24));
       }
 
       frame = window.requestAnimationFrame(animate);
@@ -3123,6 +3190,7 @@ export function Route40LowPolyOpening() {
       keys.clear();
       engineAudioRef.current?.destroy();
       engineAudioRef.current = null;
+      nitroActivateRef.current = null;
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
@@ -3263,6 +3331,7 @@ export function Route40LowPolyOpening() {
           S · FRENAR
           <span className="mx-2 text-amber-100/35">|</span>
           MOVÉ EL MOUSE PARA MIRAR · ESC PARA SOLTAR
+          <span ref={nitroDesktopStatusRef} className="ml-2 inline-flex border border-amber-200/25 px-2 py-0.5 text-amber-100" style={{display:"none"}}>R · NITRO</span>
         </div>
         <div className="pointer-events-auto mx-auto hidden items-center gap-2 rounded-sm border border-amber-100/15 bg-[#101820]/65 px-3 py-1 font-mono text-[9px] tracking-[.12em] text-amber-50/80 md:flex">
           <label htmlFor="route40-mouse-sensitivity">SENSIBILIDAD</label>
@@ -3309,6 +3378,16 @@ export function Route40LowPolyOpening() {
               </button>
             ))}
           </div>
+          <button
+            ref={nitroButtonRef}
+            type="button"
+            onClick={() => nitroActivateRef.current?.()}
+            className="hidden min-h-11 items-center justify-center rounded-lg border border-cyan-200/55 bg-[#12343d]/90 px-6 font-mono text-xs font-black tracking-[.2em] text-cyan-50 shadow-[0_5px_22px_rgba(0,0,0,.42)] backdrop-blur-md active:translate-y-0.5 active:bg-cyan-200/20 disabled:cursor-not-allowed"
+            aria-label="Activar nitro"
+            style={{display:"none"}}
+          >
+            <span ref={nitroMobileStatusRef}>R · NITRO</span>
+          </button>
         </div>
       </div>
       <div
