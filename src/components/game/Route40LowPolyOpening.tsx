@@ -1823,7 +1823,12 @@ function buildCampingApproach(obstacles: CampingObstacle[] = [], shadowData: Arr
   const timberLight = hex("#8a6948");
   const timberShadow = hex("#392e25");
   // Mantiene las normales del suelo hacia arriba para una iluminación correcta.
-  const groundQuad = (a: V3, b: V3, c: V3, d: V3, color: V3) => mesh.quad(a, d, c, b, color);
+  // Etiqueta cromática imperceptible: permite aplicar textura procedural solo a estas superficies,
+  // sin sumar vértices, mallas, texturas GPU ni modificar alturas o colisiones.
+  const groundQuad = (a: V3, b: V3, c: V3, d: V3, color: V3, textured = false) => {
+    const materialColor: V3 = textured ? [color[0], color[1], color[2] + 0.32] : color;
+    mesh.quad(a, d, c, b, materialColor);
+  };
 
 
   const landscapeRandom = randomSource(59381);
@@ -1861,7 +1866,7 @@ function buildCampingApproach(obstacles: CampingObstacle[] = [], shadowData: Arr
             : lowerSlopePalette;
       const shade = 0.91 + landscapeRandom() * 0.16;
       const base = hex(palette[Math.floor(landscapeRandom() * palette.length)]!);
-      groundQuad(a, b, c, d, [base[0] * shade, base[1] * shade, base[2] * shade]);
+      groundQuad(a, b, c, d, [base[0] * shade, base[1] * shade, base[2] * shade], true);
     }
   }
 
@@ -2111,6 +2116,7 @@ function buildCampingApproach(obstacles: CampingObstacle[] = [], shadowData: Arr
       [center1 + half1, right1, nextZ],
       [center0 + half0, right0, z],
       surface,
+      true,
     );
     groundQuad(
       [center0 - half0 - 0.38, left0 - 0.025, z],
@@ -2118,6 +2124,7 @@ function buildCampingApproach(obstacles: CampingObstacle[] = [], shadowData: Arr
       [center1 - half1, left1 - 0.025, nextZ],
       [center0 - half0, left0 - 0.025, z],
       earthDark,
+      true,
     );
     groundQuad(
       [center0 + half0, right0 - 0.025, z],
@@ -2125,6 +2132,7 @@ function buildCampingApproach(obstacles: CampingObstacle[] = [], shadowData: Arr
       [center1 + half1 + 0.38, right1 - 0.025, nextZ],
       [center0 + half0 + 0.38, right0 - 0.025, z],
       earthDark,
+      true,
     );
   }
 
@@ -2177,8 +2185,8 @@ function buildCampingApproach(obstacles: CampingObstacle[] = [], shadowData: Arr
   }
 
   // La explanada se ensancha después de la tranquera para que el auto pueda detenerse sin quedar sobre el camino.
-  groundQuad([-9.5, 0.012, -35], [-9.5, 0.012, -59], [9.5, 0.012, -59], [9.5, 0.012, -35], hex("#625746"));
-  groundQuad([-8.2, 0.025, -38], [-8.2, 0.025, -56], [8.2, 0.025, -56], [8.2, 0.025, -38], hex("#6d5d4a"));
+  groundQuad([-9.5, 0.012, -35], [-9.5, 0.012, -59], [9.5, 0.012, -59], [9.5, 0.012, -35], hex("#625746"), true);
+  groundQuad([-8.2, 0.025, -38], [-8.2, 0.025, -56], [8.2, 0.025, -56], [8.2, 0.025, -38], hex("#6d5d4a"), true);
   return mesh;
 }
 
@@ -3223,6 +3231,16 @@ varying vec3 vWorldPosition;
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
+float valueNoise(vec2 p) {
+  vec2 cell = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash(cell);
+  float b = hash(cell + vec2(1.0, 0.0));
+  float c = hash(cell + vec2(0.0, 1.0));
+  float d = hash(cell + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
 void main() {
   vec3 n = normalize(vNormal);
   float night = clamp(uCampingNightProgress, 0.0, 1.0);
@@ -3236,6 +3254,78 @@ void main() {
   float nightLight = 0.245 + max(n.y, 0.0) * 0.065 + moonDiffuse * 0.25;
   float light = mix(dayLight, nightLight, night);
 
+  // Las superficies marcadas recuperan su color original antes de aplicar el material.
+  // El canal azul lleva una etiqueta interna (+0.32) que no llega a la imagen final.
+  float groundMaterialMask =
+    step(0.49, vColor.b) * (1.0 - step(0.68, vColor.b)) *
+    (1.0 - step(0.56, vColor.r));
+  vec3 surfaceColor = vColor;
+  surfaceColor.b = max(0.0, surfaceColor.b - groundMaterialMask * 0.32);
+  float soilMaterialMask = groundMaterialMask * step(-0.004, surfaceColor.r - surfaceColor.g);
+  float grassMaterialMask = groundMaterialMask * (1.0 - soilMaterialMask);
+
+  if (groundMaterialMask > 0.5) {
+    vec2 groundUV = vWorldPosition.xz;
+    float broadNoise = valueNoise(groundUV * 0.14);
+    float patchNoise = valueNoise(groundUV * 0.58);
+    float fineNoise = valueNoise(groundUV * 2.35);
+    float grainNoise = hash(floor(groundUV * 7.2));
+
+    if (grassMaterialMask > 0.5) {
+      float naturalVariation =
+        (broadNoise - 0.5) * 0.24 +
+        (patchNoise - 0.5) * 0.17 +
+        (fineNoise - 0.5) * 0.085 +
+        (grainNoise - 0.5) * 0.035;
+      surfaceColor.rgb *= 1.0 + naturalVariation;
+      surfaceColor.g += (broadNoise - 0.5) * 0.025;
+      surfaceColor.r += (patchNoise - 0.5) * 0.012;
+
+      // Manchas cálidas muy discretas: hierba seca y zonas menos densas, sin añadir plantas.
+      float dryGrass = smoothstep(0.63, 0.86, broadNoise * 0.58 + patchNoise * 0.42)
+        * (0.62 + fineNoise * 0.38);
+      surfaceColor.rgb = mix(
+        surfaceColor.rgb,
+        surfaceColor.rgb * vec3(1.16, 1.12, 0.79),
+        dryGrass * 0.16
+      );
+
+      // Transición de color de la pradera hacia el ripio, basada en la posición del camino existente.
+      float z = groundUV.y;
+      float entryT = clamp(-z / 18.0, 0.0, 1.0);
+      float entryCurve = (1.0 - smoothstep(0.0, 18.0, abs(z + 9.0))) *
+        3.4 * pow(sin(3.14159265 * entryT), 2.0);
+      float pathCenter = sin(z * 0.045) * 1.15 + sin(z * 0.11) * 0.22 + entryCurve;
+      float pathHalfWidth = 4.25 + smoothstep(27.0, 45.0, -z) * 1.8;
+      float parkingArea = 1.0 - smoothstep(12.0, 17.0, abs(z + 47.0));
+      pathHalfWidth = mix(pathHalfWidth, 9.5, parkingArea);
+      float pathRange = smoothstep(-96.0, -82.0, z) * (1.0 - smoothstep(10.0, 16.0, z));
+      float pathDistance = abs(groundUV.x - pathCenter);
+      float pathFringe = (1.0 - smoothstep(pathHalfWidth - 0.25, pathHalfWidth + 3.6, pathDistance)) * pathRange;
+      vec3 soilBlend = vec3(0.31, 0.265, 0.205) * (0.92 + patchNoise * 0.16);
+      surfaceColor.rgb = mix(surfaceColor.rgb, soilBlend, pathFringe * 0.37);
+
+      // La franja exterior de la ribera mezcla pasto, limo y grava sin tocar el agua.
+      float riverCenter = -142.0 + sin(groundUV.x * 0.018) * 11.0 + sin(groundUV.x * 0.047 + 1.1) * 3.8;
+      float riverWidth = 9.6 + sin(groundUV.x * 0.023) * 1.25;
+      float riverDistance = abs(groundUV.y - riverCenter);
+      float bankEdge = smoothstep(riverWidth - 0.35, riverWidth + 0.8, riverDistance)
+        * (1.0 - smoothstep(riverWidth + 0.8, riverWidth + 9.0, riverDistance));
+      vec3 bankColor = mix(vec3(0.29, 0.30, 0.25), vec3(0.39, 0.35, 0.27), patchNoise);
+      surfaceColor.rgb = mix(surfaceColor.rgb, bankColor, bankEdge * (0.20 + fineNoise * 0.12));
+    }
+
+    if (soilMaterialMask > 0.5) {
+      float soilBroad = valueNoise(groundUV * 0.24);
+      float soilFine = valueNoise(groundUV * 2.8);
+      float gravelGrain = hash(floor(groundUV * 6.4));
+      float soilVariation = (soilBroad - 0.5) * 0.20 + (soilFine - 0.5) * 0.13;
+      surfaceColor.rgb *= 0.89 + soilVariation;
+      surfaceColor.rgb += vec3(0.018, 0.014, 0.009) * (soilBroad - 0.5);
+      surfaceColor.rgb += vec3(0.05, 0.043, 0.031) * step(0.91, gravelGrain) * 0.20;
+    }
+  }
+
   // Haz cálido de los faros: ilumina el asfalto, la vegetación cercana y los bordes del camino.
   vec3 fromHeadlight = vWorldPosition - uHeadlightPosition;
   float ahead = max(0.0, -fromHeadlight.z);
@@ -3248,8 +3338,8 @@ void main() {
 
   vec3 daylightTone = mix(vec3(1.08, 0.95, 0.86), vec3(1.14, 0.84, 0.67), goldenHour * 0.72);
   vec3 moonlightTone = vec3(0.77, 0.86, 1.08);
-  vec3 color = vColor * light * mix(daylightTone, moonlightTone, night);
-  color += vColor * vec3(1.0, 0.38, 0.13) * diffuse * goldenHour * 0.045;
+  vec3 color = surfaceColor * light * mix(daylightTone, moonlightTone, night);
+  color += surfaceColor * vec3(1.0, 0.38, 0.13) * diffuse * goldenHour * 0.045;
   color += vec3(1.0, 0.78, 0.52) * headlight * 0.30;
   vec3 fromCampfire = uCampfirePosition - vWorldPosition;
   float campfireDistance = length(fromCampfire);
@@ -3257,16 +3347,16 @@ void main() {
   float campfireFalloff = 1.0 - smoothstep(1.5, 13.5, campfireDistance);
   float campfireDiffuse = max(dot(n, campfireDirection), 0.0);
   float campfireLight = campfireFalloff * (0.20 + campfireDiffuse * 0.80) * uCampfireStrength;
-  color += vColor * vec3(1.0, 0.46, 0.19) * campfireLight * 0.92;
+  color += surfaceColor * vec3(1.0, 0.46, 0.19) * campfireLight * 0.92;
   color += vec3(1.0, 0.30, 0.075) * campfireFalloff * uCampfireStrength * 0.035;
-  float emissive = smoothstep(0.70, 0.96, max(max(vColor.r, vColor.g), vColor.b));
-  color += vColor * emissive * 0.28;
+  float emissive = smoothstep(0.70, 0.96, max(max(surfaceColor.r, surfaceColor.g), surfaceColor.b));
+  color += surfaceColor * emissive * 0.28;
 
   // Acabado exterior opcional del auto: brillos metálicos y reflejos de cielo solo al explorar a pie.
   vec3 viewDirection = normalize(uCameraPosition - vWorldPosition);
   float viewFacing = max(dot(n, viewDirection), 0.0);
   float moonGlint = pow(max(dot(reflect(-moonDirection, n), viewDirection), 0.0), 18.0) * night;
-  color += vec3(0.14, 0.2, 0.34) * moonGlint * 0.28;
+  color += vec3(0.14, 0.2, 0.34) * moonGlint * 0.28 * (1.0 - groundMaterialMask);
   float paintRim = pow(1.0 - viewFacing, 3.2);
   float sunGlint = pow(max(dot(reflect(-sunsetSun, n), viewDirection), 0.0), 22.0) * (1.0 - night);
   float paintMask = uVehicleFinish
