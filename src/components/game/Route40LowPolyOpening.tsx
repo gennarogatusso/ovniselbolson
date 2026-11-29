@@ -6494,7 +6494,7 @@ export function Route40LowPolyOpening() {
       }
       const impactElapsed = npcImpactAt > 0 ? (now - npcImpactAt) / 1000 : -1;
       if(openingThoughtRef.current){
-        const opacity=smooth(1.05,1.5,elapsed)*(1-smooth(5.3,5.95,elapsed));
+        const opacity=smooth(6.1,6.6,elapsed)*(1-smooth(10.4,11.0,elapsed));
         openingThoughtRef.current.style.opacity=String(opacity);
       }
       if(driverDialogueRef.current){
