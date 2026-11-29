@@ -1441,10 +1441,10 @@ function buildCampingMilkyWayNebulae() {
 
 function buildCampingSun() {
   const sun = new MeshBuilder();
-  sun.disc(0, 0, 0, 23.8, hex("#a84f45"), 64);
-  sun.disc(0, 0, 0.025, 19.2, hex("#d66b50"), 64);
-  sun.disc(0, 0, 0.05, 13.5, hex("#f49a66"), 64);
-  sun.disc(0, 0, 0.075, 8.0, hex("#ffdda5"), 64);
+  sun.disc(0, 0, 0, 23.8, hex("#dfc66f"), 64);
+  sun.disc(0, 0, 0.025, 19.2, hex("#f0dc91"), 64);
+  sun.disc(0, 0, 0.05, 13.5, hex("#fff0b8"), 64);
+  sun.disc(0, 0, 0.075, 8.0, hex("#fffdf1"), 64);
   return sun;
 }
 
@@ -1459,9 +1459,9 @@ function buildCampingSunGlow() {
     const r0=mix(innerRadius,outerRadius,band/bands);
     const r1=mix(innerRadius,outerRadius,(band+1)/bands);
     const color:V3=[
-      mix(1.0,0.16,t),
-      mix(0.68,0.085,t),
-      mix(0.38,0.045,t),
+      mix(1.0,0.52,t),
+      mix(0.99,0.50,t),
+      mix(0.83,0.38,t),
     ];
     for(let i=0;i<segments;i++){
       const a0=i/segments*Math.PI*2;
@@ -1548,8 +1548,10 @@ function campingTerrainHeight(x: number, z: number) {
   const rolling = Math.sin(x * 0.018 + z * 0.009) * 0.26 +
     Math.sin(z * 0.022 - x * 0.031) * 0.18 +
     Math.sin(x * 0.071 + z * 0.043) * 0.055;
-  const channel = 1 - smooth(7, 13, Math.abs(z - campingRiverCenter(x)));
-  let height = -0.19 + rolling - channel * 0.86;
+  // Lecho algo más ancho y profundo que la lámina de agua: evita que los triángulos
+  // grandes del terreno sobresalgan sobre el río en los tramos de curva.
+  const channel = 1 - smooth(11.5, 18.5, Math.abs(z - campingRiverCenter(x)));
+  let height = -0.19 + rolling - channel * 1.24;
   const pathDistance = Math.abs(x - campingPathCenter(z));
   const pathWidthBlend = 1 - smooth(5.5, 10.5, pathDistance);
   // La salida del estacionamiento tenía un desnivel discontinuo de ~0.55 m al terminar
@@ -4109,7 +4111,6 @@ export function Route40LowPolyOpening() {
   const sitRestActionRef = useRef<(() => void) | null>(null);
   const openRestCaseActionRef = useRef<(() => void) | null>(null);
   const smokeActionRef = useRef<(() => void) | null>(null);
-  const onFootHudRef = useRef<HTMLDivElement | null>(null);
   const [campingPrompt, setCampingPrompt] = useState<CampingPrompt>("none");
   const [campingObjective, setCampingObjective] = useState<CampingObjective>("none");
   const [campingObjectiveVisible, setCampingObjectiveVisible] = useState(false);
@@ -5633,18 +5634,26 @@ export function Route40LowPolyOpening() {
         if (campingStarsMesh && starOpacity > 0.002) {
           bindMesh(gl, program, campingStarsMesh, viewProjection, view, skyAnchor, starOpacity, 0, 2);
         }
-        const sunAltitude = mix(0.20, -0.20, campingNightProgress);
-        const sunDirection = norm([
-          -0.82 * Math.sqrt(1 - sunAltitude * sunAltitude),
-          sunAltitude,
-          -0.57 * Math.sqrt(1 - sunAltitude * sunAltitude),
+        // Desde la silla, el sol sigue la línea visual hacia la cumbre central del Piltriquitrón.
+        // El desplazamiento vertical pasa de estar sobre la cresta a quedar detrás de ella.
+        const piltriPeakTarget:V3=[
+          campingOriginX - 22,
+          campingGroundY + 136,
+          campingOriginZ - 424,
+        ];
+        const peakVector=sub(piltriPeakTarget,eye);
+        const sunAbovePeak=mix(55,-115,campingNightProgress);
+        const sunDirection=norm([
+          peakVector[0],
+          peakVector[1]+sunAbovePeak,
+          peakVector[2],
         ]);
         const sunPosition = add(eye, scale(sunDirection, 466));
         const sunModel = multiply(
           translation(sunPosition[0], sunPosition[1], sunPosition[2]),
           multiply(
             rotationY(Math.atan2(-sunDirection[0], -sunDirection[2])),
-            rotationX(Math.asin(clamp(sunAltitude, -1, 1))),
+            rotationX(Math.asin(clamp(sunDirection[1], -1, 1))),
           ),
         );
         const sunGlowOpacity = 0.34 * (1 - smooth(0.90, 1.0, campingNightProgress));
@@ -6094,9 +6103,6 @@ export function Route40LowPolyOpening() {
           smooth(DURATION + 0.1, DURATION + 0.9, elapsed) *
           (stageRef.current === "driving" || stageRef.current === "climbing" || stageRef.current === "escape" ? 1 : 0),
         );
-      }
-      if(onFootHudRef.current){
-        onFootHudRef.current.style.opacity=stageRef.current==="campingOnFoot"?"1":"0";
       }
       const nitroVisible = (stageRef.current === "driving" && elapsed >= DURATION) || stageRef.current === "climbing";
       const nitroCooling = now < nitroCooldownUntil;
@@ -6715,15 +6721,6 @@ export function Route40LowPolyOpening() {
           </button>
         </div>
       )}
-      <div
-        ref={onFootHudRef}
-        className="pointer-events-none absolute inset-x-0 bottom-7 z-40 flex justify-center px-4 text-center transition-opacity duration-300"
-        style={{opacity:0}}
-      >
-        <div className="border border-amber-100/25 bg-[#101820]/78 px-5 py-3 font-mono text-[10px] tracking-[.16em] text-amber-50 shadow-[0_5px_22px_rgba(0,0,0,.4)] backdrop-blur-md sm:text-xs">
-          WASD · CAMINAR <span className="mx-2 text-amber-100/35">|</span> R · CORRER <span className="mx-2 text-amber-100/35">|</span> CTRL · AGACHARSE <span className="mx-2 text-amber-100/35">|</span> RATÓN · MIRAR ALREDEDOR
-        </div>
-      </div>
       {interactionStage==="campingOnFoot"&&(
         <button
           type="button"
