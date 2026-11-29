@@ -5576,8 +5576,18 @@ export function Route40LowPolyOpening() {
       }
       const meteorSequenceAge=campingMeteorSequenceStartedAt>0?now-campingMeteorSequenceStartedAt:-1;
       const meteorImpactAge=meteorSequenceAge-7600;
-      const meteorLightStrength=stageRef.current==="campingCinematic"&&meteorImpactAge>=0?(0.7+1.5*(1-smooth(250,1900,meteorImpactAge)))*(1-smooth(14500,19000,meteorImpactAge)):0;
-      gl.uniform3f(meteorLightPositionLocation,campingOriginX+campingMeteorImpactLocalX,campingGroundY+campingGroundHeight(campingMeteorImpactLocalX,campingMeteorImpactLocalZ)+2.5,campingOriginZ+campingMeteorImpactLocalZ);
+      const meteorImpactWorld:V3=[campingOriginX+campingMeteorImpactLocalX,campingGroundY+campingGroundHeight(campingMeteorImpactLocalX,campingMeteorImpactLocalZ),campingOriginZ+campingMeteorImpactLocalZ];
+      let meteorLightWorldPosition:V3=[meteorImpactWorld[0],meteorImpactWorld[1]+2.5,meteorImpactWorld[2]];
+      let meteorLightStrength=0;
+      if(stageRef.current==="campingCinematic"&&meteorSequenceAge>=2200&&meteorSequenceAge<7600){
+        const lightStart:V3=[meteorImpactWorld[0]-145,meteorImpactWorld[1]+164,meteorImpactWorld[2]+124];
+        const lightControl:V3=[meteorImpactWorld[0]-70,meteorImpactWorld[1]+112,meteorImpactWorld[2]+56];
+        meteorLightWorldPosition=bezierPoint3(lightStart,lightControl,[meteorImpactWorld[0],meteorImpactWorld[1]+2.4,meteorImpactWorld[2]],smooth(0,5400,meteorSequenceAge-2200));
+        meteorLightStrength=0.86+Math.sin(meteorSequenceAge*0.018)*0.10;
+      }else if(stageRef.current==="campingCinematic"&&meteorImpactAge>=0){
+        meteorLightStrength=(0.7+1.5*(1-smooth(250,1900,meteorImpactAge)))*(1-smooth(14500,19000,meteorImpactAge));
+      }
+      gl.uniform3f(meteorLightPositionLocation,meteorLightWorldPosition[0],meteorLightWorldPosition[1],meteorLightWorldPosition[2]);
       gl.uniform1f(meteorLightStrengthLocation,meteorLightStrength);
       const campingWindStrength = campingStage
         ? clamp(
