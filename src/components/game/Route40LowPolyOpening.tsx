@@ -886,7 +886,7 @@ function buildArmedThreatArms(){
     [.035,1.33,.57],
   ];
   for(let i=0;i<magazinePath.length-1;i++){
-    m.beam(magazinePath[i]!,magazinePath[i+1]!,.205,metal,dark);
+    m.beam(magazinePath[i]!,magazinePath[i+1]!,.205,metal);
   }
   m.box([.035,1.52,.975],[.225,.11,.19],metalLight,dark);
   m.box([.035,1.335,.65],[.19,.055,.11],dark);
