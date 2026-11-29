@@ -5275,8 +5275,18 @@ export function Route40LowPolyOpening() {
             style={{ objectPosition: "58% 52%" }}
           />
           <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(4,8,14,.78)_0%,rgba(4,8,14,.52)_30%,rgba(4,8,14,.16)_70%,rgba(4,8,14,.05)_100%),linear-gradient(0deg,rgba(3,7,12,.44),transparent_48%)]" />
-          <div className="relative flex h-full w-full items-center px-6 py-8 sm:px-12 md:px-20">
-            <div className="w-full max-w-[340px] border-l border-amber-100/35 bg-[#080f18]/55 px-6 py-7 shadow-[0_18px_60px_rgba(0,0,0,.36)] backdrop-blur-[3px] sm:px-8">
+          <div className="relative flex h-full w-full items-center px-4 py-5 sm:px-12 sm:py-8 md:px-20">
+            <div className="flex max-h-full w-full max-w-[360px] min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain pr-1">
+              <div
+                role="note"
+                className="relative flex items-center gap-3 overflow-hidden border border-amber-300/45 bg-[linear-gradient(110deg,rgba(57,36,19,.92),rgba(15,18,25,.9))] px-4 py-3 shadow-[0_8px_30px_rgba(0,0,0,.38),0_0_24px_rgba(255,173,74,.10)] backdrop-blur-md"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-amber-200/35 bg-amber-300/10 text-xl" aria-hidden="true">⚠️</span>
+                <p className="font-sans text-[11px] font-medium leading-relaxed tracking-[.015em] text-amber-50 sm:text-xs">
+                  Este juego es una demo en desarrollo. Además contiene <strong className="font-bold text-amber-200">Jumpscares</strong>
+                </p>
+              </div>
+              <div className="w-full max-w-[340px] border-l border-amber-100/35 bg-[#080f18]/55 px-6 py-7 shadow-[0_18px_60px_rgba(0,0,0,.36)] backdrop-blur-[3px] sm:px-8">
               <p className="mb-2 font-mono text-[10px] tracking-[.38em] text-amber-100/75">DEMO · PATAGONIA ARGENTINA</p>
               {menuPanel === "main" ? (
                 <>
@@ -5349,6 +5359,7 @@ export function Route40LowPolyOpening() {
                   </button>
                 </>
               )}
+              </div>
             </div>
           </div>
           <div className="pointer-events-none absolute bottom-4 right-5 font-mono text-[9px] tracking-[.2em] text-white/45">
