@@ -5752,7 +5752,7 @@ export function Route40LowPolyOpening() {
           cinematicTarget=[mix(meteorFocus[0],smokeFocus[0],afterImpact),mix(meteorFocus[1],smokeFocus[1],afterImpact),mix(meteorFocus[2],smokeFocus[2],afterImpact)];
         }
         const impactAge=cinematicAge-7600;
-        const shakeEnvelope=(1-smooth(0,1750,impactAge))*Math.max(0,1-impactAge/2200);
+        const shakeEnvelope=impactAge>=0?(1-smooth(0,1750,impactAge))*(1-smooth(1500,2600,impactAge)):0;
         const shakeX=(Math.sin(now*0.047)*0.62+Math.sin(now*0.083)*0.18)*shakeEnvelope;
         const shakeY=Math.sin(now*0.061)*0.48*shakeEnvelope;
         eye=[mix(campingRestSeatEye[0],standEye[0],lift)+shakeX,mix(campingRestSeatEye[1],standEye[1],lift)+shakeY,standEye[2]];
