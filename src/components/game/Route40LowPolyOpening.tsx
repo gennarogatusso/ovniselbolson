@@ -5301,11 +5301,14 @@ export function Route40LowPolyOpening() {
             lastCampingShadowProgress=0;
             const bridgeFarEdge = campingRiverCenter(CAMPING_BRIDGE_X) - CAMPING_BRIDGE_HALF_LENGTH;
             const impactCandidates = campingTreeShadowData
-              .filter(tree => tree.x > CAMPING_BRIDGE_X + 5 && tree.z < bridgeFarEdge - 5 && tree.z > -265 && tree.z < -168)
-              .sort((a,b) => Math.hypot(a.x - 66, a.z + 198) - Math.hypot(b.x - 66, b.z + 198));
-            const impactAnchor = impactCandidates[0] ?? {x:66,z:-198,height:9};
-            campingMeteorImpactLocalX = clamp(impactAnchor.x + 2.6, CAMPING_BRIDGE_X + 12, 172);
-            campingMeteorImpactLocalZ = clamp(impactAnchor.z - 2.2, -258, bridgeFarEdge - 6);
+              .filter(tree => tree.x > 82 && tree.x < 195 && tree.z < bridgeFarEdge - 5 && tree.z > -278 && tree.z < -210)
+              .sort((a,b) => Math.hypot(a.x - 128, a.z + 242) - Math.hypot(b.x - 128, b.z + 242));
+            const rightForestFallbacks = campingTreeShadowData
+              .filter(tree => tree.x > CAMPING_BRIDGE_X + 8 && tree.z < bridgeFarEdge - 5 && tree.z > -280 && tree.z < -190)
+              .sort((a,b) => Math.hypot(a.x - 128, a.z + 242) - Math.hypot(b.x - 128, b.z + 242));
+            const impactAnchor = impactCandidates[0] ?? rightForestFallbacks[0] ?? {x:128,z:-242,height:9};
+            campingMeteorImpactLocalX = clamp(impactAnchor.x + 4.2, CAMPING_BRIDGE_X + 48, 192);
+            campingMeteorImpactLocalZ = clamp(impactAnchor.z - 3.6, -282, bridgeFarEdge - 6);
             campingMeteorBurnTrees = campingTreeShadowData
               .filter(tree => tree.x > CAMPING_BRIDGE_X + 3 && tree.z < bridgeFarEdge - 3 && Math.hypot(tree.x - campingMeteorImpactLocalX, tree.z - campingMeteorImpactLocalZ) < 26)
               .sort((a,b) => Math.hypot(a.x - campingMeteorImpactLocalX, a.z - campingMeteorImpactLocalZ) - Math.hypot(b.x - campingMeteorImpactLocalX, b.z - campingMeteorImpactLocalZ))
@@ -6018,7 +6021,7 @@ export function Route40LowPolyOpening() {
           const heatAuraModel=multiply(translation(meteorPosition[0],meteorPosition[1],meteorPosition[2]),multiply(rotationAlignY(trailDirection),scaling(0.48*pulse,0.42,0.48*pulse)));
           bindMesh(gl,program,campingMeteorTrailMesh,viewProjection,view,heatAuraModel,0.38);
           gl.depthMask(true);gl.disable(gl.BLEND);
-          const rockModel=multiply(translation(meteorPosition[0],meteorPosition[1],meteorPosition[2]),multiply(rotationY(cinematicAge*0.0014),multiply(rotationZ(0.18),scaling(4.1,3.45,4.5))));
+          const rockModel=multiply(translation(meteorPosition[0],meteorPosition[1],meteorPosition[2]),multiply(rotationY(cinematicAge*0.0014),multiply(rotationZ(0.18),scaling(1.9,1.65,2.1))));
           bindMesh(gl,program,campingMeteoriteMesh,viewProjection,view,rockModel,1);
           if(campingFireEmberMesh){
             gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
@@ -6078,9 +6081,9 @@ export function Route40LowPolyOpening() {
             for(let i=0;i<campingMeteorBurnTrees.length;i++){
               const tree=campingMeteorBurnTrees[i]!, baseY=campingGroundY+campingGroundHeight(tree.x,tree.z), flicker=0.88+Math.sin(now*0.017+i*1.9)*0.12;
               const flameX=campingOriginX+tree.x, flameZ=campingOriginZ+tree.z;
-              const lowerFlame=multiply(translation(flameX,baseY+0.22,flameZ),multiply(rotationY(i*1.7+now*0.00035),scaling(1.65*flicker,3.1*flicker,1.65*flicker)));
+              const lowerFlame=multiply(translation(flameX,baseY+0.18,flameZ),multiply(rotationY(i*1.7+now*0.00035),scaling(1.5*flicker,2.0*flicker,1.5*flicker)));
               bindMesh(gl,program,campingFireFlameMesh,viewProjection,view,lowerFlame,treeIgnition*0.96);
-              const upperFlame=multiply(translation(flameX+0.45,baseY+tree.height*0.28,flameZ-0.34),scaling(1.05*flicker,2.2*flicker,1.05*flicker));
+              const upperFlame=multiply(translation(flameX+0.34,baseY+tree.height*0.15,flameZ-0.28),scaling(0.92*flicker,1.32*flicker,0.92*flicker));
               bindMesh(gl,program,campingFireFlameMesh,viewProjection,view,upperFlame,treeIgnition*0.62);
               if(campingMeteorSmokeMesh&&i<4){
                 gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
