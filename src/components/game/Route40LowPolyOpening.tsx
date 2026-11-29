@@ -4,7 +4,7 @@ import { Route40Opening as CanvasFallback } from "./Route40Opening";
 type V3 = [number, number, number];
 type Mesh = { buffer: WebGLBuffer; count: number };
 type CampingObstacle = { x: number; z: number; radius: number };
-type CampingPrompt = "none" | "openTrunk" | "takeTent" | "assembleTent" | "takeToolbox" | "placeToolbox" | "collectWood" | "lightCampfire" | "openToolbox" | "takeFlashlight" | "takeMetalCase" | "sitRest" | "openRestCase" | "smoke";
+type CampingPrompt = "none" | "openTrunk" | "takeTent" | "assembleTent" | "takeToolbox" | "placeToolbox" | "collectWood" | "lightCampfire" | "openToolbox" | "takeFlashlight" | "takeMetalCase" | "sitRest" | "openRestCase" | "smoke" | "standUp";
 type CampingObjective = "none" | "assembleTent" | "findToolbox" | "placeToolbox" | "collectWood" | "openToolbox" | "sitRest";
 
 const DURATION = 14.4;
@@ -41,6 +41,17 @@ const norm = (a: V3): V3 => {
   const length = Math.hypot(a[0], a[1], a[2]) || 1;
   return [a[0] / length, a[1] / length, a[2] / length];
 };
+const bezierPoint3 = (a: V3, b: V3, c: V3, t: number): V3 => {
+  const u = 1 - t;
+  return [u*u*a[0] + 2*u*t*b[0] + t*t*c[0], u*u*a[1] + 2*u*t*b[1] + t*t*c[1], u*u*a[2] + 2*u*t*b[2] + t*t*c[2]];
+};
+function rotationAlignY(direction: V3) {
+  const y = norm(direction);
+  const reference: V3 = Math.abs(y[1]) > 0.92 ? [0, 0, 1] : [0, 1, 0];
+  const x = norm(cross(y, reference));
+  const z = norm(cross(x, y));
+  return new Float32Array([x[0],x[1],x[2],0, y[0],y[1],y[2],0, z[0],z[1],z[2],0, 0,0,0,1]);
+}
 const hex = (value: string): V3 => {
   const raw = value.replace("#", "");
   return [
@@ -949,6 +960,40 @@ function buildCrashExplosion(){
     m.box([x,y,z],[.16,.18,.16],i%2?hex("#f5a34c"):hex("#a94d36"));
   }
   return m;
+}
+
+function buildCampingMeteorite() {
+  const rock = new MeshBuilder();
+  rock.ellipsoid(0,0,0,0.96,0.78,1.08,hex("#51453d"),8,5);
+  rock.ellipsoid(-0.28,0.22,0.18,0.46,0.40,0.42,hex("#766052"),7,4);
+  rock.ellipsoid(0.34,-0.16,-0.22,0.42,0.36,0.48,hex("#302e2b"),7,4);
+  rock.ellipsoid(-0.08,-0.31,-0.58,0.26,0.21,0.23,hex("#a34b2b"),7,4);
+  rock.ellipsoid(0.36,0.24,0.43,0.23,0.18,0.20,hex("#f28a39"),7,4);
+  rock.beam([-0.52,0.10,0.53],[-0.18,0.37,0.58],0.075,hex("#ffad4b"));
+  rock.beam([0.18,-0.43,-0.45],[0.52,-0.16,-0.48],0.06,hex("#e55c2e"));
+  rock.ellipsoid(0.02,0.02,0.82,0.20,0.17,0.12,hex("#ffc36a"),7,4);
+  return rock;
+}
+function buildCampingMeteorTrail() {
+  const trail = new MeshBuilder();
+  trail.cone(0,0,0,1.72,12.5,8,hex("#b63822"),hex("#ff6b2e"));
+  trail.ellipsoid(0,1.2,0,1.18,3.0,1.16,hex("#f15c25"),8,5);
+  trail.ellipsoid(0,0.58,0,0.78,2.0,0.78,hex("#ffb13f"),8,5);
+  trail.ellipsoid(0.05,0.35,0.02,0.42,1.3,0.43,hex("#fff0a3"),7,5);
+  return trail;
+}
+function buildCampingMeteorSmoke() {
+  const smoke = new MeshBuilder();
+  smoke.ellipsoid(0,0,0,0.88,1.0,0.82,hex("#37383a"),8,5);
+  smoke.ellipsoid(-0.48,0.28,0.12,0.62,0.78,0.58,hex("#555253"),8,5);
+  smoke.ellipsoid(0.42,0.42,-0.18,0.68,0.86,0.62,hex("#68605b"),8,5);
+  smoke.ellipsoid(0.02,0.85,0.08,0.56,0.68,0.56,hex("#77706a"),8,5);
+  return smoke;
+}
+function buildCampingMeteorShockwave() {
+  const wave = new MeshBuilder();
+  wave.torusXZ(0,0,0,1,0.07,hex("#ffc47b"));
+  return wave;
 }
 
 function buildWorld() {
@@ -3665,6 +3710,8 @@ uniform vec3 uHeadlightPosition;
 uniform vec3 uCameraPosition;
 uniform vec3 uCampfirePosition;
 uniform float uCampfireStrength;
+uniform vec3 uMeteorLightPosition;
+uniform float uMeteorLightStrength;
 uniform float uVehicleFinish;
 uniform float uOpacity;
 uniform float uCampingNightProgress;
@@ -3798,6 +3845,12 @@ void main() {
   float campfireLight = campfireFalloff * (0.20 + campfireDiffuse * 0.80) * uCampfireStrength;
   color += surfaceColor * vec3(1.0, 0.46, 0.19) * campfireLight * 0.92;
   color += vec3(1.0, 0.30, 0.075) * campfireFalloff * uCampfireStrength * 0.035;
+  vec3 fromMeteorLight = uMeteorLightPosition - vWorldPosition;
+  float meteorDistance = length(fromMeteorLight);
+  float meteorFalloff = (1.0 - smoothstep(3.5, 68.0, meteorDistance)) * uMeteorLightStrength;
+  float meteorDiffuse = max(dot(n, fromMeteorLight / max(meteorDistance, 0.001)), 0.0);
+  color += surfaceColor * vec3(1.0, 0.38, 0.14) * meteorFalloff * (0.28 + meteorDiffuse * 1.05);
+  color += vec3(1.0, 0.26, 0.075) * meteorFalloff * 0.045;
   float emissive = smoothstep(0.70, 0.96, max(max(surfaceColor.r, surfaceColor.g), surfaceColor.b));
   color += surfaceColor * emissive * 0.28;
 
@@ -4012,6 +4065,59 @@ function bindMesh(
 }
 
 
+function playCampingMeteorSequenceAudio(context: AudioContext, destination: AudioNode) {
+  if (context.state === "closed") return;
+  if (context.state !== "running") void context.resume();
+  const start = context.currentTime + 0.06;
+  const noiseBuffer = context.createBuffer(1, Math.floor(context.sampleRate * 18.8), context.sampleRate);
+  const noiseData = noiseBuffer.getChannelData(0);
+  for (let i=0;i<noiseData.length;i++) noiseData[i]=(Math.random()*2-1)*0.72;
+  const scheduleNoise = (offset:number,duration:number,filterType:BiquadFilterType,from:number,to:number,peak:number,q=0.72) => {
+    const at=start+offset, source=context.createBufferSource(); source.buffer=noiseBuffer;
+    const filter=context.createBiquadFilter(); filter.type=filterType; filter.Q.value=q;
+    filter.frequency.setValueAtTime(Math.max(25,from),at);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(25,to),at+duration*0.82);
+    const gain=context.createGain(); gain.gain.setValueAtTime(0.0001,at);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak),at+Math.min(0.065,duration*0.16));
+    gain.gain.setValueAtTime(Math.max(0.0002,peak*0.62),at+duration*0.34);
+    gain.gain.exponentialRampToValueAtTime(0.0001,at+duration);
+    source.connect(filter); filter.connect(gain); gain.connect(destination);
+    source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};
+    source.start(at); source.stop(at+duration);
+  };
+  const scheduleTone = (offset:number,duration:number,from:number,to:number,peak:number,type:OscillatorType="sine") => {
+    const at=start+offset, oscillator=context.createOscillator(); oscillator.type=type;
+    oscillator.frequency.setValueAtTime(Math.max(18,from),at);
+    oscillator.frequency.exponentialRampToValueAtTime(Math.max(18,to),at+duration*0.86);
+    const filter=context.createBiquadFilter(); filter.type="lowpass"; filter.frequency.value=240;
+    const gain=context.createGain(); gain.gain.setValueAtTime(0.0001,at);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak),at+0.035);
+    gain.gain.exponentialRampToValueAtTime(0.0001,at+duration);
+    oscillator.connect(filter);filter.connect(gain);gain.connect(destination);
+    oscillator.onended=()=>{oscillator.disconnect();filter.disconnect();gain.disconnect();};
+    oscillator.start(at);oscillator.stop(at+duration);
+  };
+  // Estrépito sónico previo a la aparición.
+  scheduleNoise(1.28,1.45,"lowpass",1900,78,0.52,0.62);
+  scheduleTone(1.28,1.55,76,27,0.34);
+  scheduleTone(1.42,1.02,132,42,0.15,"triangle");
+  // Fuego y fricción atmosférica durante el cruce del cielo.
+  scheduleNoise(2.35,5.35,"bandpass",260,1450,0.24,0.58);
+  scheduleNoise(2.48,5.10,"lowpass",620,155,0.18,0.68);
+  scheduleNoise(4.10,3.10,"highpass",2100,620,0.095,0.82);
+  // Golpe grave, crujido de aire, ecos y fragmentos del impacto.
+  scheduleNoise(7.55,2.45,"lowpass",2600,72,0.76,0.58);
+  scheduleNoise(7.57,1.88,"bandpass",1900,230,0.48,0.84);
+  scheduleTone(7.55,2.85,62,21,0.66);
+  scheduleTone(7.72,1.65,112,34,0.24,"triangle");
+  scheduleNoise(7.88,3.35,"highpass",2300,480,0.15,0.9);
+  scheduleNoise(8.02,4.8,"lowpass",360,48,0.16,0.62);
+  scheduleNoise(8.34,4.2,"bandpass",520,110,0.105,0.7);
+  // El incendio permanece audible después del estruendo principal.
+  scheduleNoise(9.08,8.9,"bandpass",1850,680,0.065,1.05);
+  scheduleNoise(9.18,8.4,"lowpass",240,92,0.055,0.8);
+}
+
 type EngineAudio = {
   context: AudioContext; master: GainNode; oscillator: OscillatorNode; secondOscillator: OscillatorNode;
   filter: BiquadFilterNode; gain: GainNode;
@@ -4193,6 +4299,10 @@ export function Route40LowPolyOpening() {
   const driverDialogueRef = useRef<HTMLDivElement | null>(null);
   const campingArrivalThoughtRef = useRef<HTMLDivElement | null>(null);
   const campingAfterSmokeRef = useRef<HTMLDivElement | null>(null);
+  const campingMeteorDialogueRef = useRef<HTMLDivElement | null>(null);
+  const campingMeteorFlashRef = useRef<HTMLDivElement | null>(null);
+  const campingMeteorFadeRef = useRef<HTMLDivElement | null>(null);
+  const campingMeteorEndingRef = useRef(false);
   const driverReactionRef = useRef<HTMLDivElement | null>(null);
   const timeJumpRef = useRef<HTMLDivElement | null>(null);
   const campingFadeRef = useRef<HTMLDivElement | null>(null);
@@ -4217,6 +4327,7 @@ export function Route40LowPolyOpening() {
   const sitRestActionRef = useRef<(() => void) | null>(null);
   const openRestCaseActionRef = useRef<(() => void) | null>(null);
   const smokeActionRef = useRef<(() => void) | null>(null);
+  const standUpActionRef = useRef<(() => void) | null>(null);
   const [campingPrompt, setCampingPrompt] = useState<CampingPrompt>("none");
   const [campingObjective, setCampingObjective] = useState<CampingObjective>("none");
   const [campingObjectiveVisible, setCampingObjectiveVisible] = useState(false);
@@ -4265,11 +4376,11 @@ export function Route40LowPolyOpening() {
   const gameStartedRef = useRef(false);
   const gameVolumeRef = useRef(1);
   const keysRef = useRef<Set<string>>(new Set());
-  const stageRef = useRef<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "finished" | "crashed">("driving");
+  const stageRef = useRef<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "finished" | "crashed">("driving");
   const engineAudioRef = useRef<EngineAudio | null>(null);
-  const [interactionStage, setInteractionStage] = useState<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "finished" | "crashed">("driving");
+  const [interactionStage, setInteractionStage] = useState<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "finished" | "crashed">("driving");
   const [fallback, setFallback] = useState(false);
-  const setStage = (next: "driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "finished" | "crashed") => {
+  const setStage = (next: "driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "finished" | "crashed") => {
     stageRef.current = next;
     setInteractionStage(next);
   };
@@ -4369,6 +4480,8 @@ export function Route40LowPolyOpening() {
     let campingToolboxOpened=false,campingFlashlightTaken=false,campingMetalCaseTaken=false;
     let campingChairPlaced=false,campingChairX=0,campingChairZ=0,campingChairYaw=0;
     let campingRestStartedAt=0,campingSunsetStartedAt=0,campingRestFinishedAt=0,campingRestStartEye:V3=[0,0,0],campingRestSeatEye:V3=[0,0,0];
+    let campingMeteorSequenceStartedAt=0,campingMeteorImpactLocalX=66,campingMeteorImpactLocalZ=-198;
+    let campingMeteorBurnTrees:Array<{x:number;z:number;height:number}> = [];
     let campingRestStartYaw=0,campingRestStartPitch=0,campingRestCameraYaw=0,campingRestTargetYaw=0,campingRestCaseOpened=false,campingRestPrepStartedAt=0;
     let campingPipePrepared=false,campingSmokingCount=0,campingSmokeStartedAt=0,campingSmokeVariation=0,campingRestFinished=false;
     let campingBubbleSoundPlayed=false,campingExhaleSoundPlayed=false,campingCoughSoundPlayed=false;
@@ -4616,6 +4729,7 @@ export function Route40LowPolyOpening() {
       campingCampfireIgnitionStartedAt = shiftTimer(campingCampfireIgnitionStartedAt);
       campingRestStartedAt = shiftTimer(campingRestStartedAt);
       campingRestPrepStartedAt = shiftTimer(campingRestPrepStartedAt);
+      campingMeteorSequenceStartedAt = shiftTimer(campingMeteorSequenceStartedAt);
       campingSmokeStartedAt = shiftTimer(campingSmokeStartedAt);
       campingSunsetStartedAt = shiftTimer(campingSunsetStartedAt);
       campingRestFinishedAt = shiftTimer(campingRestFinishedAt);
@@ -4825,6 +4939,10 @@ export function Route40LowPolyOpening() {
     let campingFireFlameMesh: Mesh | null = null;
     let campingFireEmberMesh: Mesh | null = null;
     let campingFireSmokeMesh: Mesh | null = null;
+    let campingMeteoriteMesh: Mesh | null = null;
+    let campingMeteorTrailMesh: Mesh | null = null;
+    let campingMeteorSmokeMesh: Mesh | null = null;
+    let campingMeteorShockwaveMesh: Mesh | null = null;
     let campingPlacedTentMesh: Mesh | null = null;
     let windLeaves: Array<{meshIndex:number;phase:number;side:number;speed:number;size:number;lift:number;flutter:number}> = [];
     let campingWindLeaves: Array<{meshIndex:number;phase:number;speed:number;size:number;lift:number;flutter:number}> = [];
@@ -4880,6 +4998,10 @@ export function Route40LowPolyOpening() {
       campingFireFlameMesh = createMesh(gl, buildCampingFireFlames());
       campingFireEmberMesh = createMesh(gl, buildCampingFireEmber());
       campingFireSmokeMesh = createMesh(gl, buildCampingFireSmoke());
+      campingMeteoriteMesh = createMesh(gl, buildCampingMeteorite());
+      campingMeteorTrailMesh = createMesh(gl, buildCampingMeteorTrail());
+      campingMeteorSmokeMesh = createMesh(gl, buildCampingMeteorSmoke());
+      campingMeteorShockwaveMesh = createMesh(gl, buildCampingMeteorShockwave());
       campingPlacedTentMesh = createMesh(gl, buildCampingTent());
       cockpitMesh = createMesh(gl, buildCockpit());
       steeringAssemblyMesh = createMesh(gl, buildSteeringAssembly());
@@ -4981,6 +5103,8 @@ export function Route40LowPolyOpening() {
     const cameraPositionLocation = gl.getUniformLocation(program, "uCameraPosition");
     const campfirePositionLocation = gl.getUniformLocation(program, "uCampfirePosition");
     const campfireStrengthLocation = gl.getUniformLocation(program, "uCampfireStrength");
+    const meteorLightPositionLocation = gl.getUniformLocation(program, "uMeteorLightPosition");
+    const meteorLightStrengthLocation = gl.getUniformLocation(program, "uMeteorLightStrength");
     const campingWindLocation = gl.getUniformLocation(program, "uCampingWind");
     const campingWindTimeLocation = gl.getUniformLocation(program, "uCampingWindTime");
 
@@ -5161,6 +5285,17 @@ export function Route40LowPolyOpening() {
             }
             campingTreeShadowMesh=createMesh(gl,buildCampingTreeShadows(campingTreeShadowData,0));
             lastCampingShadowProgress=0;
+            const bridgeFarEdge = campingRiverCenter(CAMPING_BRIDGE_X) - CAMPING_BRIDGE_HALF_LENGTH;
+            const impactCandidates = campingTreeShadowData
+              .filter(tree => tree.x > CAMPING_BRIDGE_X + 5 && tree.z < bridgeFarEdge - 5 && tree.z > -265 && tree.z < -168)
+              .sort((a,b) => Math.hypot(a.x - 66, a.z + 198) - Math.hypot(b.x - 66, b.z + 198));
+            const impactAnchor = impactCandidates[0] ?? {x:66,z:-198,height:9};
+            campingMeteorImpactLocalX = clamp(impactAnchor.x + 2.6, CAMPING_BRIDGE_X + 12, 172);
+            campingMeteorImpactLocalZ = clamp(impactAnchor.z - 2.2, -258, bridgeFarEdge - 6);
+            campingMeteorBurnTrees = campingTreeShadowData
+              .filter(tree => tree.x > CAMPING_BRIDGE_X + 3 && tree.z < bridgeFarEdge - 3 && Math.hypot(tree.x - campingMeteorImpactLocalX, tree.z - campingMeteorImpactLocalZ) < 26)
+              .sort((a,b) => Math.hypot(a.x - campingMeteorImpactLocalX, a.z - campingMeteorImpactLocalZ) - Math.hypot(b.x - campingMeteorImpactLocalX, b.z - campingMeteorImpactLocalZ))
+              .slice(0,5);
             campingRiverGlintsMesh=createMesh(gl,buildCampingRiverGlints());
             campingSkyMesh=createMesh(gl,buildCampingSkyDome());
             campingStarsMesh=createMesh(gl,buildCampingStarfield());
@@ -5184,6 +5319,7 @@ export function Route40LowPolyOpening() {
             campingToolboxOpened=false;campingFlashlightTaken=false;campingMetalCaseTaken=false;
             campingChairPlaced=false;campingChairX=0;campingChairZ=0;campingChairYaw=0;
             campingRestStartedAt=0;campingSunsetStartedAt=0;campingRestFinishedAt=0;campingRestStartEye=[0,0,0];campingRestSeatEye=[0,0,0];
+            campingMeteorSequenceStartedAt=0;campingMeteorEndingRef.current=false;
             campingRestStartYaw=0;campingRestStartPitch=0;campingRestCameraYaw=0;campingRestTargetYaw=0;campingRestCaseOpened=false;campingRestPrepStartedAt=0;
             campingPipePrepared=false;campingSmokingCount=0;campingSmokeStartedAt=0;campingSmokeVariation=0;campingRestFinished=false;
             onFootCrouchBlend=0;
