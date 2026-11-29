@@ -769,10 +769,10 @@ function buildCampingFirstPersonArms(gait:number){
   const lift=Math.abs(Math.cos(gait))*.018;
   for(const side of [-1,1]){
     const offset=side*sway;
-    const shoulder:V3=[side*.86,-.97,-.48];
-    const elbow:V3=[side*(.63+offset),-.76+lift,-.82];
-    const wrist:V3=[side*(.39+offset*.7),-.62+lift*.4,-1.13];
-    const palm:V3=[side*(.34+offset*.55),-.615+lift*.35,-1.22];
+    const shoulder:V3=[side*.86,-.54,-.98];
+    const elbow:V3=[side*(.66+offset),-.48+lift,-1.18];
+    const wrist:V3=[side*(.43+offset*.7),-.36+lift*.4,-1.39];
+    const palm:V3=[side*(.37+offset*.55),-.36+lift*.35,-1.47];
     arms.beam(shoulder,elbow,.215,sleeve);
     arms.ellipsoid(elbow[0],elbow[1],elbow[2],.16,.16,.15,sleeve,8,5);
     arms.beam(elbow,wrist,.145,sleeveLight);
