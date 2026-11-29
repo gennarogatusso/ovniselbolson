@@ -2511,6 +2511,7 @@ export function Route40LowPolyOpening() {
       footballActors = [];
     };
 
+    // La escena de camping se reserva únicamente al llegar a ella; nunca durante el arranque de Ruta 40.
     const ensureCampingAssets = () => {
       if (campingAssetsReady) return true;
       try {
