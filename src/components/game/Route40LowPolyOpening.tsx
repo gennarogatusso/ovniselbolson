@@ -4139,13 +4139,10 @@ export function Route40LowPolyOpening() {
       }
       if (campingStage && campingToolboxPlaced && campingToolboxMesh) {
         const toolboxGround = campingGroundHeight(campingToolboxX, campingToolboxZ);
-        const toolboxModel = multiply(
-          translation(
-            campingOriginX + campingToolboxX - 0.36,
-            campingGroundY + toolboxGround - 0.855,
-            campingOriginZ + campingToolboxZ - 1.68,
-          ),
-          rotationY(-0.12),
+        const toolboxModel = translation(
+          campingOriginX + campingToolboxX - 0.36,
+          campingGroundY + toolboxGround - 0.855,
+          campingOriginZ + campingToolboxZ - 1.68,
         );
         bindMesh(gl, program, campingToolboxMesh, viewProjection, view, toolboxModel);
       }
