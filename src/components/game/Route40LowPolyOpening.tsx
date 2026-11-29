@@ -1441,10 +1441,41 @@ function buildCampingMilkyWayNebulae() {
 
 function buildCampingSun() {
   const sun = new MeshBuilder();
-  sun.disc(0, 0, 0, 8.2, hex("#b95f50"), 56);
-  sun.disc(0, 0, 0.025, 6.4, hex("#e17d5c"), 56);
-  sun.disc(0, 0, 0.05, 4.45, hex("#ffd29a"), 56);
+  sun.disc(0, 0, 0, 12.4, hex("#a84f45"), 64);
+  sun.disc(0, 0, 0.025, 10.2, hex("#d66b50"), 64);
+  sun.disc(0, 0, 0.05, 7.6, hex("#f49a66"), 64);
+  sun.disc(0, 0, 0.075, 4.8, hex("#ffdda5"), 64);
   return sun;
+}
+
+function buildCampingSunGlow() {
+  const glow = new MeshBuilder();
+  const segments = 72;
+  const innerRadius = 12.6;
+  const outerRadius = 38;
+  const bands = 15;
+  for (let band=0;band<bands;band++) {
+    const t=(band+0.5)/bands;
+    const r0=mix(innerRadius,outerRadius,band/bands);
+    const r1=mix(innerRadius,outerRadius,(band+1)/bands);
+    const color:V3=[
+      mix(1.0,0.12,t),
+      mix(0.62,0.075,t),
+      mix(0.30,0.055,t),
+    ];
+    for(let i=0;i<segments;i++){
+      const a0=i/segments*Math.PI*2;
+      const a1=(i+1)/segments*Math.PI*2;
+      glow.quad(
+        [Math.cos(a0)*r0,Math.sin(a0)*r0,0],
+        [Math.cos(a0)*r1,Math.sin(a0)*r1,0],
+        [Math.cos(a1)*r1,Math.sin(a1)*r1,0],
+        [Math.cos(a1)*r0,Math.sin(a1)*r0,0],
+        color,
+      );
+    }
+  }
+  return glow;
 }
 
 function buildCampingMoonGlow() {
@@ -1744,7 +1775,45 @@ function addCampingPine(mesh: MeshBuilder, x: number, z: number, baseY: number, 
   }
 }
 
-function buildCampingApproach(obstacles: CampingObstacle[] = []) {
+
+function buildCampingTreeShadows(
+  trees: Array<{x:number;z:number;height:number}>,
+  nightProgress: number,
+) {
+  const shadows = new MeshBuilder();
+  const direction = norm([0.82,0,0.57]);
+  const side = norm([-direction[2],0,direction[0]]);
+  const bands = [
+    {inner:0, outer:0.48, color:hex("#17231f")},
+    {inner:0.48, outer:0.92, color:hex("#27332b")},
+    {inner:0.92, outer:1.42, color:hex("#3b4438")},
+  ];
+  for (const tree of trees) {
+    const length = clamp(tree.height * (0.72 + nightProgress * 1.72), 3.8, 30);
+    const baseWidth = clamp(tree.height * 0.052, 0.24, 0.72);
+    const point = (t:number, lateral:number):V3 => {
+      const spread = baseWidth * (0.42 + t * 1.48) * lateral;
+      const x = tree.x + direction[0] * length * t + side[0] * spread;
+      const z = tree.z + direction[2] * length * t + side[2] * spread;
+      return [x,campingGroundHeight(x,z)+0.052,z];
+    };
+    for (let segment=0;segment<5;segment++) {
+      const t0=segment/5,t1=(segment+1)/5;
+      for (const band of bands) {
+        for (const sign of [-1,1]) {
+          const a=point(t0,sign*band.inner);
+          const b=point(t1,sign*band.inner);
+          const c=point(t1,sign*band.outer);
+          const d=point(t0,sign*band.outer);
+          shadows.quad(a,b,c,d,band.color);
+        }
+      }
+    }
+  }
+  return shadows;
+}
+
+function buildCampingApproach(obstacles: CampingObstacle[] = [], shadowData: Array<{x:number;z:number;height:number}> = []) {
   const mesh = new MeshBuilder();
   const random = randomSource(4087);
   const earth = hex("#5a5146");
@@ -1818,6 +1887,7 @@ function buildCampingApproach(obstacles: CampingObstacle[] = []) {
     const baseY = campingGroundHeight(x, z);
     plantedTrees.push({ x, z, radius: 1.25 });
     obstacles.push({ x, z, radius: 1.25 });
+    shadowData.push({x,z,height});
     addCampingPine(mesh, x, z, baseY - 0.035, height, seed);
     nearForestCount++;
   };
@@ -1864,6 +1934,7 @@ function buildCampingApproach(obstacles: CampingObstacle[] = []) {
     const height = 4.4 + landscapeRandom() * 9.6;
     plantedTrees.push({ x, z, radius: 1.3 });
     obstacles.push({ x, z, radius: 1.3 });
+    shadowData.push({x,z,height});
     addCampingPine(mesh, x, z, baseY - 0.035, height, Math.floor(landscapeRandom() * 1000));
     mountainTrees++;
   }
@@ -2001,6 +2072,7 @@ function buildCampingApproach(obstacles: CampingObstacle[] = []) {
   for (let i = 0; i < campingTrees.length; i++) {
     const [x, z, height] = campingTrees[i]!;
     obstacles.push({x,z,radius:1.15});
+    shadowData.push({x,z,height});
     const base = -0.17;
     const bark = i % 2 === 0 ? hex("#45392f") : hex("#514034");
     mesh.box([x, base + height * 0.13, z], [height * 0.075, height * 0.27, height * 0.075], bark);
@@ -3042,12 +3114,13 @@ float hash(vec2 p) {
 void main() {
   vec3 n = normalize(vNormal);
   float night = clamp(uCampingNightProgress, 0.0, 1.0);
-  vec3 sunsetSun = normalize(vec3(-0.38, mix(0.52, -0.12, night), 0.74));
+  vec3 sunsetSun = normalize(vec3(-0.82, mix(0.20, -0.20, night), -0.57));
   float diffuse = max(dot(n, sunsetSun), 0.0);
+  float goldenHour = 1.0 - smoothstep(0.42, 0.92, night);
   float ambient = 0.49 + max(n.y, 0.0) * 0.13;
   vec3 moonDirection = normalize(vec3(0.42, 0.36, 0.83));
   float moonDiffuse = max(dot(n, moonDirection), 0.0);
-  float dayLight = ambient + diffuse * 0.31 + floor(diffuse * 4.0) * 0.025;
+  float dayLight = ambient + diffuse * (0.31 + goldenHour * 0.08) + floor(diffuse * 4.0) * 0.025;
   float nightLight = 0.245 + max(n.y, 0.0) * 0.065 + moonDiffuse * 0.25;
   float light = mix(dayLight, nightLight, night);
 
@@ -3061,9 +3134,10 @@ void main() {
   float headlight = beamSide * beamDistance * beamHeight * smoothstep(0.0, 3.0, ahead);
   light += headlight * 0.92;
 
-  vec3 daylightTone = vec3(1.08, 0.95, 0.86);
+  vec3 daylightTone = mix(vec3(1.08, 0.95, 0.86), vec3(1.14, 0.84, 0.67), goldenHour * 0.72);
   vec3 moonlightTone = vec3(0.77, 0.86, 1.08);
   vec3 color = vColor * light * mix(daylightTone, moonlightTone, night);
+  color += vColor * vec3(1.0, 0.38, 0.13) * diffuse * goldenHour * 0.045;
   color += vec3(1.0, 0.78, 0.52) * headlight * 0.30;
   vec3 fromCampfire = uCampfirePosition - vWorldPosition;
   float campfireDistance = length(fromCampfire);
@@ -3119,6 +3193,8 @@ void main() {
     vec3 nightHorizon = vec3(0.022, 0.033, 0.073);
     vec3 nightSky = mix(nightZenith, nightHorizon, horizon);
     color = mix(vColor, nightSky, night);
+    vec3 sunsetHaze = vec3(0.30, 0.085, 0.035) * pow(horizon, 1.7) * (1.0 - night) * 0.42;
+    color += sunsetHaze;
   } else if (uCampingSkyPass > 1.5 && uCampingSkyPass < 2.5) {
     color = vColor;
   } else if (uCampingSkyPass > 2.5 && uCampingSkyPass < 3.5) {
@@ -3975,12 +4051,16 @@ export function Route40LowPolyOpening() {
     let windshieldCracksMesh: Mesh | null = null;
     let windLeafMeshes: Mesh[] = [];
     let campingApproachMesh: Mesh | null = null;
+    let campingTreeShadowMesh: Mesh | null = null;
     let campingRiverGlintsMesh: Mesh | null = null;
     let campingSkyMesh: Mesh | null = null;
     let campingStarsMesh: Mesh | null = null;
     let campingCloudsMesh: Mesh | null = null;
     let campingNebulaMesh: Mesh | null = null;
+    const campingTreeShadowData: Array<{x:number;z:number;height:number}> = [];
+    let lastCampingShadowProgress = -1;
     let campingSunMesh: Mesh | null = null;
+    let campingSunGlowMesh: Mesh | null = null;
     let campingMoonMesh: Mesh | null = null;
     let campingMoonGlowMesh: Mesh | null = null;
     let campingTrunkWellMesh: Mesh | null = null;
@@ -4306,13 +4386,16 @@ export function Route40LowPolyOpening() {
         if(now-campingFadeStartedAt>=820){
           try{
             campingObstacles.length=0;
-            campingApproachMesh=createMesh(gl,buildCampingApproach(campingObstacles));
+            campingApproachMesh=createMesh(gl,buildCampingApproach(campingObstacles,campingTreeShadowData));
+            campingTreeShadowMesh=createMesh(gl,buildCampingTreeShadows(campingTreeShadowData,0));
+            lastCampingShadowProgress=0;
             campingRiverGlintsMesh=createMesh(gl,buildCampingRiverGlints());
             campingSkyMesh=createMesh(gl,buildCampingSkyDome());
             campingStarsMesh=createMesh(gl,buildCampingStarfield());
             campingCloudsMesh=createMesh(gl,buildCampingSunsetClouds());
             campingNebulaMesh=createMesh(gl,buildCampingMilkyWayNebulae());
             campingSunMesh=createMesh(gl,buildCampingSun());
+            campingSunGlowMesh=createMesh(gl,buildCampingSunGlow());
             campingMoonGlowMesh=createMesh(gl,buildCampingMoonGlow());
             campingMoonMesh=createMesh(gl,buildCampingMoon());
             campingProgress=0;
@@ -4550,6 +4633,13 @@ export function Route40LowPolyOpening() {
       gl.useProgram(program);
 
       const campingStage = stageRef.current === "campingArrival" || stageRef.current === "campingParked" || stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAssembly" || stageRef.current === "campingResting";
+      if(campingStage&&campingTreeShadowMesh&&Math.abs(campingNightProgress-lastCampingShadowProgress)>=0.055){
+        const updatedShadows=buildCampingTreeShadows(campingTreeShadowData,campingNightProgress);
+        gl.bindBuffer(gl.ARRAY_BUFFER,campingTreeShadowMesh.buffer);
+        gl.bufferData(gl.ARRAY_BUFFER,updatedShadows.data(),gl.DYNAMIC_DRAW);
+        campingTreeShadowMesh.count=updatedShadows.values.length/9;
+        lastCampingShadowProgress=campingNightProgress;
+      }
       gl.uniform1f(fogFarLocation, campingStage ? 470.0 : 238.0);
       gl.uniform3f(
         fogLocation,
@@ -4707,6 +4797,15 @@ export function Route40LowPolyOpening() {
           gl.depthMask(true);
           bindMesh(gl,program,campingApproachMesh,viewProjection,view,campingModel);
         }
+        if(campingTreeShadowMesh){
+          const shadowOpacity=0.29*(1-smooth(0.72,0.98,campingNightProgress));
+          if(shadowOpacity>0.002){
+            const shadowModel=translation(campingOriginX,campingGroundY,campingOriginZ);
+            gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+            bindMesh(gl,program,campingTreeShadowMesh,viewProjection,view,shadowModel,shadowOpacity);
+            gl.depthMask(true); gl.disable(gl.BLEND);
+          }
+        }
         if(campingRiverGlintsMesh){
           const riverDriftX=Math.sin(now*0.00042)*0.62;
           const riverDriftZ=Math.cos(now*0.00068)*0.11;
@@ -4809,7 +4908,7 @@ export function Route40LowPolyOpening() {
         if (campingStarsMesh && starOpacity > 0.002) {
           bindMesh(gl, program, campingStarsMesh, viewProjection, view, skyAnchor, starOpacity, 0, 2);
         }
-        const sunAltitude = mix(0.18, -0.16, campingNightProgress);
+        const sunAltitude = mix(0.20, -0.20, campingNightProgress);
         const sunDirection = norm([
           -0.82 * Math.sqrt(1 - sunAltitude * sunAltitude),
           sunAltitude,
@@ -4823,9 +4922,15 @@ export function Route40LowPolyOpening() {
             rotationX(Math.asin(clamp(sunAltitude, -1, 1))),
           ),
         );
-        const sunOpacity = 1 - smooth(0.62, 0.95, campingNightProgress);
-        if (campingSunMesh && sunOpacity > 0.002) {
-          bindMesh(gl, program, campingSunMesh, viewProjection, view, sunModel, sunOpacity, 0, 2);
+        const sunGlowOpacity = 0.15 * (1 - smooth(0.74, 0.98, campingNightProgress));
+        if(campingSunGlowMesh&&sunGlowOpacity>0.002){
+          gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+          bindMesh(gl,program,campingSunGlowMesh,viewProjection,view,sunModel,sunGlowOpacity,0,2);
+          gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+        }
+        // El disco no se desvanece: desciende por debajo del horizonte y el relieve lo oculta.
+        if (campingSunMesh) {
+          bindMesh(gl, program, campingSunMesh, viewProjection, view, sunModel, 1, 0, 2);
         }
         const moonDirection = norm([0.42, 0.36, 0.83]);
         const moonPosition = add(eye, scale(moonDirection, 466));
@@ -5341,12 +5446,14 @@ export function Route40LowPolyOpening() {
       window.cancelAnimationFrame(frame);
       if (worldMesh) gl.deleteBuffer(worldMesh.buffer);
       if (campingApproachMesh) gl.deleteBuffer(campingApproachMesh.buffer);
+      if (campingTreeShadowMesh) gl.deleteBuffer(campingTreeShadowMesh.buffer);
       if (campingRiverGlintsMesh) gl.deleteBuffer(campingRiverGlintsMesh.buffer);
       if (campingSkyMesh) gl.deleteBuffer(campingSkyMesh.buffer);
       if (campingStarsMesh) gl.deleteBuffer(campingStarsMesh.buffer);
       if (campingCloudsMesh) gl.deleteBuffer(campingCloudsMesh.buffer);
       if (campingNebulaMesh) gl.deleteBuffer(campingNebulaMesh.buffer);
       if (campingSunMesh) gl.deleteBuffer(campingSunMesh.buffer);
+      if (campingSunGlowMesh) gl.deleteBuffer(campingSunGlowMesh.buffer);
       if (campingMoonMesh) gl.deleteBuffer(campingMoonMesh.buffer);
       if (campingMoonGlowMesh) gl.deleteBuffer(campingMoonGlowMesh.buffer);
       if (campingTrunkWellMesh) gl.deleteBuffer(campingTrunkWellMesh.buffer);
