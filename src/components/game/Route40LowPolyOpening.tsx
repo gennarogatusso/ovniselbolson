@@ -3352,6 +3352,7 @@ function createEngineAudio(): EngineAudio {
 }
 
 export function Route40LowPolyOpening() {
+  const gameRootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const titleRef = useRef<HTMLDivElement | null>(null);
   const npcDialogueRef = useRef<HTMLDivElement | null>(null);
@@ -3420,6 +3421,8 @@ export function Route40LowPolyOpening() {
   const mouseSensitivityRef = useRef(0.00235);
   const [menuVisible, setMenuVisible] = useState(true);
   const [menuPanel, setMenuPanel] = useState<"main" | "controls" | "volume">("main");
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fullscreenNotice, setFullscreenNotice] = useState("");
   const [gameVolume, setGameVolume] = useState(1);
   const gameStartedRef = useRef(false);
   const gameVolumeRef = useRef(1);
@@ -3442,6 +3445,52 @@ export function Route40LowPolyOpening() {
       console.warn("El sonido del motor no está disponible en este navegador", error);
     }
   };
+
+  const toggleGameFullscreen = async () => {
+    const root = gameRootRef.current;
+    if (!root) return;
+    const fullscreenDocument = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    const fullscreenRoot = root as HTMLDivElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    const currentFullscreenElement = fullscreenDocument.fullscreenElement ?? fullscreenDocument.webkitFullscreenElement ?? null;
+
+    try {
+      if (currentFullscreenElement) {
+        if (fullscreenDocument.exitFullscreen) await fullscreenDocument.exitFullscreen();
+        else if (fullscreenDocument.webkitExitFullscreen) await fullscreenDocument.webkitExitFullscreen();
+        else setFullscreenNotice("Este navegador no permite salir del modo de pantalla completa desde el juego.");
+        return;
+      }
+
+      if (root.requestFullscreen) await root.requestFullscreen();
+      else if (fullscreenRoot.webkitRequestFullscreen) await fullscreenRoot.webkitRequestFullscreen();
+      else {
+        setFullscreenNotice("Este navegador no ofrece pantalla completa para juegos web. Probá abrir el juego en un navegador compatible o agregarlo a la pantalla de inicio si tu dispositivo lo permite.");
+        return;
+      }
+      setFullscreenNotice("");
+    } catch {
+      setFullscreenNotice("No se pudo activar la pantalla completa. Revisá los permisos del navegador e intentá nuevamente.");
+    }
+  };
+
+  useEffect(() => {
+    const syncFullscreenState = () => {
+      const fullscreenDocument = document as Document & { webkitFullscreenElement?: Element | null };
+      setIsFullscreen(Boolean(fullscreenDocument.fullscreenElement ?? fullscreenDocument.webkitFullscreenElement));
+    };
+    document.addEventListener("fullscreenchange", syncFullscreenState);
+    document.addEventListener("webkitfullscreenchange", syncFullscreenState);
+    syncFullscreenState();
+    return () => {
+      document.removeEventListener("fullscreenchange", syncFullscreenState);
+      document.removeEventListener("webkitfullscreenchange", syncFullscreenState);
+    };
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -5215,7 +5264,7 @@ export function Route40LowPolyOpening() {
   if (fallback) return <CanvasFallback />;
 
   return (
-    <div className="fixed inset-0 z-[2000] h-[100svh] w-screen overflow-hidden bg-[#17212a] text-white">
+    <div ref={gameRootRef} className="fixed inset-0 z-[2000] h-[100dvh] w-screen overflow-hidden bg-[#17212a] text-white">
       {menuVisible && (
         <div className="absolute inset-0 z-[100] overflow-hidden bg-[#05080d]" role="dialog" aria-modal="true" aria-label="Menú principal de La Señal en la Ruta 40">
           <img
@@ -5245,6 +5294,14 @@ export function Route40LowPolyOpening() {
                     <button type="button" onClick={() => setMenuPanel("volume")} className="w-full border border-white/20 bg-[#101820]/55 px-5 py-3.5 text-left font-mono text-xs tracking-[.26em] text-white/90 transition hover:border-amber-100/60 hover:bg-[#1b2832]/85">
                       VOLUMEN
                     </button>
+                    <button type="button" onClick={toggleGameFullscreen} className="w-full border border-amber-100/40 bg-[#101820]/65 px-5 py-3.5 text-left font-mono text-xs tracking-[.22em] text-amber-50 transition hover:border-amber-100/75 hover:bg-[#1b2832]/90" aria-pressed={isFullscreen}>
+                      {isFullscreen ? "SALIR DE PANTALLA COMPLETA" : "PANTALLA COMPLETA"}
+                    </button>
+                    {fullscreenNotice && (
+                      <p role="status" className="border-l border-amber-100/35 pl-3 pt-1 font-sans text-[11px] leading-relaxed tracking-normal text-amber-50/80">
+                        {fullscreenNotice}
+                      </p>
+                    )}
                   </div>
                 </>
               ) : menuPanel === "controls" ? (
