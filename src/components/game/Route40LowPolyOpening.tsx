@@ -762,37 +762,6 @@ function buildPathPedestrian(kind:"walk"|"run",jacket:string,skin:string,gait=Ma
   m.beam([-.23,1.3,0],[-.36-armSwing,.93,-.11],.105,cloth);m.beam([-.36-armSwing,.93,-.11],[-.42-armSwing,.73,-.16],.07,flesh);
   m.beam([.23,1.3,0],[.36+armSwing,.94,.11],.105,cloth);m.beam([.36+armSwing,.94,.11],[.42+armSwing,.74,.16],.07,flesh);return m;
 }
-function buildCampingFirstPersonArms(gait:number){
-  const arms=new MeshBuilder();
-  const sleeve=hex("#4e5b50"),sleeveLight=hex("#687863"),skin=hex("#c99576"),skinLight=hex("#dfad8d");
-  const sway=Math.sin(gait)*.045;
-  const lift=Math.abs(Math.cos(gait))*.018;
-  for(const side of [-1,1]){
-    const offset=side*sway;
-    const shoulder:V3=[side*.86,-.54,-.98];
-    const elbow:V3=[side*(.66+offset),-.48+lift,-1.18];
-    const wrist:V3=[side*(.43+offset*.7),-.36+lift*.4,-1.39];
-    const palm:V3=[side*(.37+offset*.55),-.36+lift*.35,-1.47];
-    arms.beam(shoulder,elbow,.215,sleeve);
-    arms.ellipsoid(elbow[0],elbow[1],elbow[2],.16,.16,.15,sleeve,8,5);
-    arms.beam(elbow,wrist,.145,sleeveLight);
-    arms.ellipsoid(wrist[0],wrist[1],wrist[2],.115,.105,.12,skin,8,5);
-    arms.ellipsoid(palm[0],palm[1],palm[2],.145,.095,.17,skinLight,9,6);
-    for(let finger=0;finger<4;finger++){
-      const spread=(finger-1.5)*.055;
-      const start:V3=[palm[0]+spread,palm[1]-.018,palm[2]-.075];
-      const end:V3=[palm[0]+spread*1.18,palm[1]-.105,palm[2]-.205-Math.abs(finger-1.5)*.012];
-      arms.beam(start,end,.039,skin);
-      arms.ellipsoid(end[0],end[1],end[2],.034,.035,.041,skinLight,7,4);
-    }
-    const thumbStart:V3=[palm[0]-side*.105,palm[1]+.005,palm[2]-.005];
-    const thumbMid:V3=[palm[0]-side*.17,palm[1]-.045,palm[2]-.09];
-    const thumbEnd:V3=[palm[0]-side*.145,palm[1]-.085,palm[2]-.15];
-    arms.beam(thumbStart,thumbMid,.052,skin);
-    arms.beam(thumbMid,thumbEnd,.045,skinLight);
-  }
-  return arms;
-}
 function buildPathCyclist(jacket:string){
   const m=new MeshBuilder(),frame=hex("#202b31"),rubber=hex("#171d21"),skin=hex("#c99473"),cloth=hex(jacket);
   m.torusYZ(0,.43,-.64,.37,.035,rubber);m.torusYZ(0,.43,.64,.37,.035,rubber);
@@ -1274,6 +1243,23 @@ function campingWalkingHeight(x: number, z: number) {
   return campingGroundHeight(x, z);
 }
 
+function campingTentSpot(): { x: number; z: number } {
+  const x = -18;
+  return { x, z: campingRiverCenter(x) + 15.4 };
+}
+
+function isCampingTentClearing(x: number, z: number, radius = 10.5) {
+  const spot = campingTentSpot();
+  return Math.hypot(x - spot.x, z - spot.z) < radius;
+}
+
+function campingTerrainSlope(x: number, z: number) {
+  const step = 2.0;
+  const slopeX = (campingGroundHeight(x + step, z) - campingGroundHeight(x - step, z)) / (step * 2);
+  const slopeZ = (campingGroundHeight(x, z + step) - campingGroundHeight(x, z - step)) / (step * 2);
+  return Math.hypot(slopeX, slopeZ);
+}
+
 function addCampingPine(mesh: MeshBuilder, x: number, z: number, baseY: number, height: number, seed: number) {
   const bark = seed % 2 < 1 ? hex("#49382d") : hex("#594438");
   mesh.box([x, baseY + height * 0.12, z], [height * 0.065, height * 0.25, height * 0.065], bark);
@@ -1350,31 +1336,72 @@ function buildCampingApproach(obstacles: CampingObstacle[] = []) {
   // Se conserva el avance del generador pseudoaleatorio anterior para mantener la distribución del bosque.
   for (let mountainCell = 0; mountainCell < 48 * 25; mountainCell++) landscapeRandom();
 
-  // Bosque cercano en capas: deja libre el camino, la explanada y el acceso al puente.
-  for (let i = 0; i < 112; i++) {
-    const x = (landscapeRandom() * 2 - 1) * 178;
-    const z = 28 - landscapeRandom() * 272;
-    if (z > -74 && Math.abs(x) < 18) continue;
-    if (Math.abs(z - campingRiverCenter(x)) < 13.5) continue;
+  // Bosque frondoso en agrupaciones irregulares. Se reservan el estacionamiento,
+  // el camino, el puente, la ribera y una pequeña explanada firme para la carpa.
+  const plantedTrees: CampingObstacle[] = [];
+  let nearForestCount = 0;
+  const tryNearForestTree = (x: number, z: number, height: number, seed: number) => {
+    if (x < -238 || x > 238 || z > 25 || z < -286) return;
+    if (z > -74 && Math.abs(x) < 20.5) return;
+    if (Math.abs(z - campingRiverCenter(x)) < 13.8) return;
     const bridgeCenter = campingRiverCenter(32);
-    if (Math.abs(x - 32) < 9 && Math.abs(z - bridgeCenter) < 25) continue;
-    const baseY = campingTerrainHeight(x, z);
-    const height = 5.4 + landscapeRandom() * 8.4;
-    obstacles.push({x,z,radius:1.15});
-    addCampingPine(mesh, x, z, baseY - 0.06, height, Math.floor(landscapeRandom() * 1000));
+    if (Math.abs(x - 32) < 10.5 && Math.abs(z - bridgeCenter) < 27) return;
+    if (isCampingTentClearing(x, z, 11.5)) return;
+    if (campingTerrainSlope(x, z) > 0.62) return;
+    for (const tree of plantedTrees) {
+      const dx = x - tree.x, dz = z - tree.z;
+      if (dx * dx + dz * dz < 14.2) return;
+    }
+    const baseY = campingGroundHeight(x, z);
+    plantedTrees.push({ x, z, radius: 1.25 });
+    obstacles.push({ x, z, radius: 1.25 });
+    addCampingPine(mesh, x, z, baseY - 0.035, height, seed);
+    nearForestCount++;
+  };
+
+  // Grupos de pinos de tamaño variable, con pequeños claros entre conjuntos.
+  for (let cluster = 0; cluster < 34 && nearForestCount < 285; cluster++) {
+    const centerX = (landscapeRandom() * 2 - 1) * 170;
+    const centerZ = 22 - landscapeRandom() * 278;
+    const members = 6 + Math.floor(landscapeRandom() * 4);
+    for (let member = 0; member < members && nearForestCount < 285; member++) {
+      const offsetX = (landscapeRandom() + landscapeRandom() - 1) * 18;
+      const offsetZ = (landscapeRandom() + landscapeRandom() - 1) * 19;
+      const height = 5.2 + landscapeRandom() * 9.2;
+      tryNearForestTree(
+        centerX + offsetX,
+        centerZ + offsetZ,
+        height,
+        Math.floor(landscapeRandom() * 1000),
+      );
+    }
+  }
+  // Pinos dispersos más allá de los grupos para dar continuidad visual al bosque.
+  for (let attempt = 0; attempt < 520 && nearForestCount < 300; attempt++) {
+    const x = (landscapeRandom() * 2 - 1) * 190;
+    const z = 28 - landscapeRandom() * 282;
+    tryNearForestTree(x, z, 4.8 + landscapeRandom() * 10.8, Math.floor(landscapeRandom() * 1000));
   }
 
-  // Pinos sobre las laderas: su base sigue la altura real de cada montaña.
+  // Árboles sobre las laderas: la base usa la altura real del relieve y se descartan
+  // las pendientes demasiado fuertes para evitar troncos suspendidos o enterrados.
   let mountainTrees = 0;
-  for (let i = 0; i < 126 && mountainTrees < 96; i++) {
+  for (let attempt = 0; attempt < 1900 && mountainTrees < 205; attempt++) {
     const x = (landscapeRandom() * 2 - 1) * 255;
-    const z = -300 - landscapeRandom() * 216;
+    const z = -292 - landscapeRandom() * 226;
     const hill = campingMountainHeight(x, z);
-    if (hill < 7) continue;
-    const baseY = campingGroundHeight(x, z) - 0.08;
-    const height = 4.5 + landscapeRandom() * 8.2;
-    obstacles.push({x,z,radius:1.2});
-    addCampingPine(mesh, x, z, baseY, height, Math.floor(landscapeRandom() * 1000));
+    if (hill < 7.5 || campingTerrainSlope(x, z) > 0.68) continue;
+    const baseY = campingGroundHeight(x, z);
+    let crowded = false;
+    for (const tree of plantedTrees) {
+      const dx = x - tree.x, dz = z - tree.z;
+      if (dx * dx + dz * dz < 15.5) { crowded = true; break; }
+    }
+    if (crowded) continue;
+    const height = 4.4 + landscapeRandom() * 9.6;
+    plantedTrees.push({ x, z, radius: 1.3 });
+    obstacles.push({ x, z, radius: 1.3 });
+    addCampingPine(mesh, x, z, baseY - 0.035, height, Math.floor(landscapeRandom() * 1000));
     mountainTrees++;
   }
 
@@ -1422,6 +1449,7 @@ function buildCampingApproach(obstacles: CampingObstacle[] = []) {
     const x = -210 + landscapeRandom() * 420;
     const side = i % 2 === 0 ? -1 : 1;
     const z = campingRiverCenter(x) + side * (12.5 + landscapeRandom() * 6.5);
+    if (isCampingTentClearing(x, z, 9.0)) continue;
     const y = campingTerrainHeight(x, z);
     const radius = 0.85 + landscapeRandom() * 1.0;
     obstacles.push({x,z,radius:radius+0.25});
@@ -1440,6 +1468,7 @@ function buildCampingApproach(obstacles: CampingObstacle[] = []) {
     const x = -225 + landscapeRandom() * 450;
     const side = i % 2 === 0 ? -1 : 1;
     const z = campingRiverCenter(x) + side * (9.2 + landscapeRandom() * 5.7);
+    if (isCampingTentClearing(x, z, 8.5)) continue;
     const y = campingTerrainHeight(x, z);
     const radius = 0.28 + landscapeRandom() * 0.72;
     obstacles.push({x,z,radius:radius+0.42});
@@ -2615,7 +2644,6 @@ export function Route40LowPolyOpening() {
     let windLeafMeshes: Mesh[] = [];
     let campingApproachMesh: Mesh | null = null;
     let campingSkyMesh: Mesh | null = null;
-    let campingArmsMesh: Mesh | null = null;
     let windLeaves: Array<{meshIndex:number;phase:number;side:number;speed:number;size:number;lift:number;flutter:number}> = [];
     let pathActors: Array<{mesh:Mesh;baseZ:number;speed:number;lateral:number;reverse:boolean}> = [];
     let trafficActors: Array<{mesh:Mesh;baseZ:number;speed:number}> = [];
@@ -2646,7 +2674,6 @@ export function Route40LowPolyOpening() {
       destinationSignMesh = createMesh(gl, buildDestinationSign());
       skyMesh = createMesh(gl, buildSkyDressing());
       carMesh = createMesh(gl, buildCar());
-      campingArmsMesh = createMesh(gl, buildCampingFirstPersonArms(Math.PI/2));
       lightMesh = createMesh(gl, buildHeadlights());
       cockpitMesh = createMesh(gl, buildCockpit());
       steeringAssemblyMesh = createMesh(gl, buildSteeringAssembly());
@@ -3278,29 +3305,6 @@ export function Route40LowPolyOpening() {
         const exteriorFinish = stageRef.current === "campingOnFoot" ? 1 : 0;
         bindMesh(gl, program, carMesh, viewProjection, view, carModel, 1, exteriorFinish);
       }
-      if(campingStage && campingArmsMesh && (stageRef.current==="campingExit" || stageRef.current==="campingOnFoot")){
-        const movingPlayer=stageRef.current==="campingExit" || keys.has("w") || keys.has("a") || keys.has("s") || keys.has("d");
-        const gait=movingPlayer?now*.009:Math.PI/2+Math.sin(now*.0018)*.035;
-        const armData=buildCampingFirstPersonArms(gait).data();
-        gl.bindBuffer(gl.ARRAY_BUFFER,campingArmsMesh.buffer);
-        gl.bufferData(gl.ARRAY_BUFFER,armData,gl.DYNAMIC_DRAW);
-        campingArmsMesh.count=armData.length/9;
-        const armModel=multiply(
-          translation(eye[0],eye[1],eye[2]),
-          multiply(rotationY(-onFootYaw),rotationX(onFootPitch)),
-        );
-        const armOpacity=stageRef.current==="campingExit"
-          ? smooth(240,800,now-campingExitStartedAt)
-          : 1;
-        if(armOpacity>.01){
-          gl.enable(gl.BLEND);
-          gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-          gl.depthMask(false);
-          bindMesh(gl,program,campingArmsMesh,viewProjection,view,armModel,armOpacity);
-          gl.depthMask(true);
-          gl.disable(gl.BLEND);
-        }
-      }
       const lightVisibility = smooth(4.8, 5.65, elapsed);
       if (stageRef.current !== "crashed" && lightVisibility > 0.01) {
         bindMesh(gl, program, lightMesh, viewProjection, view, carModel, 0.045);
@@ -3444,7 +3448,6 @@ export function Route40LowPolyOpening() {
       if (document.pointerLockElement === canvas) document.exitPointerLock();
       window.cancelAnimationFrame(frame);
       if (worldMesh) gl.deleteBuffer(worldMesh.buffer);
-      if (campingArmsMesh) gl.deleteBuffer(campingArmsMesh.buffer);
       if (campingApproachMesh) gl.deleteBuffer(campingApproachMesh.buffer);
       if (campingSkyMesh) gl.deleteBuffer(campingSkyMesh.buffer);
       if (destinationSignMesh) gl.deleteBuffer(destinationSignMesh.buffer);
