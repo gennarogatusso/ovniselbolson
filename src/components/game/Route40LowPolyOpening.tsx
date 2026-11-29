@@ -832,25 +832,85 @@ function buildArmedThreatBody(){
 }
 function buildArmedThreatArms(){
   const m=new MeshBuilder();
-  const coat=hex("#34343a"),skin=hex("#c99576"),metal=hex("#444b53"),dark=hex("#171a20");
-  // Ambas manos forman una empuñadura a dos manos; este conjunto rota desde la postura baja hasta apuntar.
-  const leftShoulder:V3=[-.25,1.43,0],leftElbow:V3=[-.42,1.32,.34],leftHand:V3=[-.09,1.76,.75];
-  const rightShoulder:V3=[.25,1.43,0],rightElbow:V3=[.39,1.55,.34],rightHand:V3=[.075,1.78,.73];
-  m.beam(leftShoulder,leftElbow,.22,coat);
-  m.beam(leftElbow,leftHand,.13,skin);
-  m.box(leftHand,[.18,.13,.18],skin);
-  m.beam(rightShoulder,rightElbow,.22,coat);
-  m.beam(rightElbow,rightHand,.14,skin);
-  m.box(rightHand,[.18,.14,.18],skin);
-  m.beam([-.13,1.79,.73],[-.02,1.82,.82],.075,skin);
-  m.beam([.13,1.79,.74],[.08,1.83,.84],.075,skin);
-  // Pistola low-poly con corredera, cañón y empuñadura.
-  m.box([.035,1.86,.87],[.18,.16,.42],metal,dark);
-  m.box([.035,1.87,1.16],[.105,.105,.27],dark);
-  m.box([.035,1.69,.78],[.14,.25,.16],dark);
-  m.beam([-.035,1.77,.82],[.12,1.77,.82],.035,metal);
-  m.box([.035,1.955,.83],[.12,.035,.16],hex("#737b82"));
-  m.box([.035,1.86,1.31],[.07,.07,.035],dark);
+  const coat=hex("#34343a"),skin=hex("#c99576"),skinLight=hex("#d9a786");
+  const metal=hex("#3d444a"),metalLight=hex("#697178"),dark=hex("#171a20");
+  const wood=hex("#754b30"),woodLight=hex("#9a6944"),woodDark=hex("#523522");
+
+  // Brazo izquierdo adelantado para sujetar el guardamanos del AK.
+  const leftShoulder:V3=[-.25,1.43,0];
+  const leftElbow:V3=[-.46,1.34,.56];
+  const leftWrist:V3=[-.115,1.79,1.29];
+  m.beam(leftShoulder,leftElbow,.23,coat);
+  m.ellipsoid(leftElbow[0],leftElbow[1],leftElbow[2],.125,.13,.14,coat,8,5);
+  m.beam(leftElbow,leftWrist,.14,skin);
+  m.ellipsoid(leftWrist[0],leftWrist[1],leftWrist[2],.13,.085,.17,skin,9,6);
+  m.box([-.10,1.79,1.34],[.23,.12,.23],skin,skinLight);
+  for(let finger=0;finger<4;finger++){
+    const x=-.185+finger*.047;
+    m.beam([x,1.755,1.36],[x+.018,1.725,1.49],.035,skinLight);
+  }
+  m.beam([-.205,1.82,1.28],[-.04,1.83,1.38],.045,skin);
+
+  // Brazo derecho colocado sobre la empuñadura y el disparador.
+  const rightShoulder:V3=[.25,1.43,0];
+  const rightElbow:V3=[.39,1.55,.34];
+  const rightWrist:V3=[.105,1.79,.69];
+  m.beam(rightShoulder,rightElbow,.23,coat);
+  m.ellipsoid(rightElbow[0],rightElbow[1],rightElbow[2],.13,.13,.14,coat,8,5);
+  m.beam(rightElbow,rightWrist,.145,skin);
+  m.ellipsoid(rightWrist[0],rightWrist[1],rightWrist[2],.13,.09,.16,skin,9,6);
+  m.box([.09,1.79,.72],[.21,.13,.22],skin,skinLight);
+  for(let finger=0;finger<4;finger++){
+    const x=.005+finger*.048;
+    m.beam([x,1.755,.73],[x+.012,1.715,.83],.034,skinLight);
+  }
+  m.beam([.17,1.82,.62],[.08,1.84,.72],.045,skin);
+
+  // AK-47 low-poly: culata de madera, cajón metálico y cañón largo hacia delante (+Z).
+  m.box([.035,1.86,.34],[.205,.19,.56],wood,woodDark);
+  m.box([.035,1.86,.075],[.22,.205,.11],woodDark);
+  m.box([.035,1.875,.82],[.235,.235,.78],metal,dark);
+  m.box([.035,2.005,.82],[.225,.055,.72],metalLight,dark);
+  m.box([.035,1.925,.43],[.245,.045,.24],metalLight);
+
+  // Empuñadura de pistola separada del cargador y guardamonte.
+  m.beam([.04,1.78,.63],[.07,1.49,.53],.16,wood);
+  m.beam([.07,1.49,.53],[.08,1.45,.61],.14,woodDark);
+  m.beam([.0,1.77,.76],[.13,1.61,.81],.035,metalLight);
+  m.beam([-.025,1.76,.69],[.15,1.76,.69],.035,metalLight);
+
+  // Cargador curvo característico del AK, construido por secciones que forman su arco.
+  const magazinePath:V3[]=[
+    [.035,1.77,.96],[.035,1.65,1.00],[.035,1.53,.98],
+    [.035,1.42,.91],[.035,1.34,.81],[.035,1.31,.69],
+    [.035,1.33,.57],
+  ];
+  for(let i=0;i<magazinePath.length-1;i++){
+    m.beam(magazinePath[i]!,magazinePath[i+1]!,.205,metal,dark);
+  }
+  m.box([.035,1.52,.975],[.225,.11,.19],metalLight,dark);
+  m.box([.035,1.335,.65],[.19,.055,.11],dark);
+
+  // Guardamanos delantero de madera, debajo de la mano de apoyo.
+  m.box([.035,1.88,1.34],[.25,.20,.68],wood,woodDark);
+  m.box([.035,1.988,1.33],[.19,.035,.58],woodLight);
+  m.beam([-.105,1.81,1.08],[-.105,1.81,1.61],.035,woodDark);
+  m.beam([.175,1.81,1.08],[.175,1.81,1.61],.035,woodDark);
+
+  // Tubo de gases, cañón, punto de mira delantero y freno de boca.
+  m.beam([.035,2.015,1.54],[.035,2.015,1.96],.075,metal);
+  m.beam([.035,1.94,1.58],[.035,1.94,2.02],.052,metalLight);
+  m.box([.035,2.09,1.73],[.15,.17,.12],metal,dark);
+  m.beam([.035,2.16,1.73],[.035,2.30,1.73],.035,metalLight);
+  m.box([.035,2.015,1.99],[.105,.10,.12],dark,metalLight);
+  m.box([.035,2.005,2.085],[.13,.085,.075],metalLight,dark);
+
+  // Alza trasera y remaches visibles del cajón.
+  m.box([.035,2.075,.55],[.105,.11,.16],dark,metalLight);
+  for(const x of [-.09,.16]){
+    m.sphere(x,1.89,.60,.025,metalLight,7,5);
+    m.sphere(x,1.89,1.05,.025,metalLight,7,5);
+  }
   return m;
 }
 function buildThreatAngryBrows(){
