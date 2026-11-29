@@ -3350,9 +3350,16 @@ export function Route40LowPolyOpening() {
       let nitroVisualPulse = nitroStage ? getNitroVisualPulse(now) : 0;
       let nitroMultiplier = 1 + nitroPulse;
       const roadZForPhysics = elapsed < DURATION ? -elapsed * 4.1 : -DURATION * 4.1 - travelled;
-      const steeringInput = (keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0);
-      steeringTarget = steeringInput * 0.13;
-      steeringAngle = mix(steeringAngle, steeringTarget, 1 - Math.exp(-dt * 7.5));
+      const vehicleControlsEnabled = ["driving", "climbing", "escape"].includes(stageRef.current);
+      if (vehicleControlsEnabled) {
+        const steeringInput = (keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0);
+        steeringTarget = steeringInput * 0.13;
+        steeringAngle = mix(steeringAngle, steeringTarget, 1 - Math.exp(-dt * 7.5));
+      } else {
+        // A/D pertenecen exclusivamente al personaje cuando ya no está conduciendo.
+        steeringTarget = 0;
+        steeringAngle = 0;
+      }
 
       if (elapsed >= DURATION && stageRef.current === "driving") {
         const braking = keys.has("s");
