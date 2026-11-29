@@ -1173,6 +1173,32 @@ function buildCampingApproach() {
   // Mantiene las normales del suelo hacia arriba para una iluminación correcta.
   const groundQuad = (a: V3, b: V3, c: V3, d: V3, color: V3) => mesh.quad(a, d, c, b, color);
 
+  // Pinos de borde para que la tranquera ya se perciba dentro de un bosque; la densidad completa queda para la etapa 2.
+  const campingTrees: Array<[number, number, number]> = [
+    [-13, -6, 9.2], [13, -5, 8.4],
+    [-14, -28, 10.1], [14, -30, 9.1],
+    [-14, -47, 10.2], [14, -48, 10.6],
+    [-23, -36, 8.7], [23, -39, 8.9],
+    [-24, -65, 10.8], [24, -67, 10.1],
+  ];
+  for (let i = 0; i < campingTrees.length; i++) {
+    const [x, z, height] = campingTrees[i]!;
+    const base = -0.17;
+    const bark = i % 2 === 0 ? hex("#45392f") : hex("#514034");
+    mesh.box([x, base + height * 0.13, z], [height * 0.075, height * 0.27, height * 0.075], bark);
+    for (let layer = 0; layer < 3; layer++) {
+      const fraction = layer / 3;
+      const baseY = base + height * (0.22 + fraction * 0.58);
+      const layerHeight = height * (0.48 - fraction * 0.12);
+      const radius = height * (0.31 - fraction * 0.07);
+      const palette = ["#1b302c", "#263a32", "#304239"];
+      const color = hex(palette[(i + layer) % palette.length]!);
+      const highlight = hex(layer === 0 ? "#405244" : "#435747");
+      mesh.cone(x, baseY, z, radius, layerHeight, 5 + (layer % 2), color, highlight);
+    }
+  }
+
+
   // Explanada de tierra y césped que recibe al vehículo después del salto temporal.
   groundQuad([-34, -0.19, 18], [-34, -0.19, -78], [34, -0.19, -78], [34, -0.19, 18], grass);
   groundQuad([-29, -0.175, 8], [-31, -0.175, -28], [-9, -0.175, -39], [-7, -0.175, 11], hex("#304033"));
