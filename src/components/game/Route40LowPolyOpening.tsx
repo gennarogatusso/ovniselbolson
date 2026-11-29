@@ -1495,9 +1495,14 @@ function campingTerrainHeight(x: number, z: number) {
     Math.sin(x * 0.071 + z * 0.043) * 0.055;
   const channel = 1 - smooth(7, 13, Math.abs(z - campingRiverCenter(x)));
   let height = -0.19 + rolling - channel * 0.86;
-  const pathBlend = (1 - smooth(7, 16, Math.abs(x - campingPathCenter(z)))) *
-    (1 - smooth(-92, -72, z));
-  height = mix(height, -0.19, pathBlend);
+  const pathDistance = Math.abs(x - campingPathCenter(z));
+  const pathWidthBlend = 1 - smooth(5.5, 10.5, pathDistance);
+  // La salida del estacionamiento tenía un desnivel discontinuo de ~0.55 m al terminar
+  // el camino en z=-68. Esta rampa forma parte del terreno real y enlaza el camino con el valle.
+  const accessRampBlend = pathWidthBlend * smooth(-86, -68, z);
+  height = mix(height, 0.018, accessRampBlend);
+  const distantPathBlend = (1 - smooth(7, 16, pathDistance)) * (1 - smooth(-92, -72, z));
+  height = mix(height, -0.19, distantPathBlend);
   return height;
 }
 
@@ -1865,7 +1870,7 @@ function buildCampingApproach(obstacles: CampingObstacle[] = []) {
   // La malla de terreno ampliada reemplaza las antiguas plataformas rectangulares de césped.
 
   // Camino de ripio con bordes irregulares, una curva muy suave y una zona de estacionamiento.
-  for (let z = 12; z > -68; z -= 2.5) {
+  for (let z = 12; z > -86; z -= 2.5) {
     const nextZ = z - 2.5;
     const center0 = campingPathCenter(z);
     const center1 = campingPathCenter(nextZ);
@@ -1874,25 +1879,29 @@ function buildCampingApproach(obstacles: CampingObstacle[] = []) {
     const half0 = 4.25 + widening0;
     const half1 = 4.25 + widening1;
     const surface = Math.floor((z + 68) / 2.5) % 4 === 0 ? earthLight : earth;
+    const left0 = campingGroundHeight(center0 - half0, z) + 0.018;
+    const left1 = campingGroundHeight(center1 - half1, nextZ) + 0.018;
+    const right0 = campingGroundHeight(center0 + half0, z) + 0.018;
+    const right1 = campingGroundHeight(center1 + half1, nextZ) + 0.018;
     groundQuad(
-      [center0 - half0, 0.018, z],
-      [center1 - half1, 0.018, nextZ],
-      [center1 + half1, 0.018, nextZ],
-      [center0 + half0, 0.018, z],
+      [center0 - half0, left0, z],
+      [center1 - half1, left1, nextZ],
+      [center1 + half1, right1, nextZ],
+      [center0 + half0, right0, z],
       surface,
     );
     groundQuad(
-      [center0 - half0 - 0.38, -0.015, z],
-      [center1 - half1 - 0.38, -0.015, nextZ],
-      [center1 - half1, -0.015, nextZ],
-      [center0 - half0, -0.015, z],
+      [center0 - half0 - 0.38, left0 - 0.025, z],
+      [center1 - half1 - 0.38, left1 - 0.025, nextZ],
+      [center1 - half1, left1 - 0.025, nextZ],
+      [center0 - half0, left0 - 0.025, z],
       earthDark,
     );
     groundQuad(
-      [center0 + half0, -0.015, z],
-      [center1 + half1, -0.015, nextZ],
-      [center1 + half1 + 0.38, -0.015, nextZ],
-      [center0 + half0 + 0.38, -0.015, z],
+      [center0 + half0, right0 - 0.025, z],
+      [center1 + half1, right1 - 0.025, nextZ],
+      [center1 + half1 + 0.38, right1 - 0.025, nextZ],
+      [center0 + half0 + 0.38, right0 - 0.025, z],
       earthDark,
     );
   }
@@ -2958,7 +2967,7 @@ export function Route40LowPolyOpening() {
     let signalEncounterStartedAt=0,signalAimStartedAt=0,escapeStartedAt=0,npcImpactAt=0;
     let campingFadeStartedAt=0,campingSceneStartedAt=0,campingOriginX=0,campingOriginZ=0,campingGroundY=0,campingProgress=0;
     let campingExitStartedAt=0,campingExitFromX=0,campingExitToX=0;
-    let campingPlayerX=0,campingPlayerZ=0,onFootYaw=-Math.PI/2,onFootPitch=0;
+    let campingPlayerX=0,campingPlayerZ=0,onFootYaw=0,onFootPitch=0;
     let campingPlayerStartX=0,campingPlayerStartZ=0,campingMaxExploreDistance=0,campingNightProgress=0;
     let campingTrunkOpenedAt=0,campingTentAssemblyStartedAt=0;
     let campingTentTaken=false,campingTentCarried=false,campingTentPlaced=false;
@@ -3007,7 +3016,7 @@ export function Route40LowPolyOpening() {
       campingExitToX = localCarX + 2.35;
       campingPlayerX = campingExitFromX;
       campingPlayerZ = -campingProgress + 0.15;
-      onFootYaw = -Math.PI/2;
+      onFootYaw = 0;
       onFootPitch = 0;
       campingExitStartedAt = performance.now();
       keys.clear();
