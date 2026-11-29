@@ -2023,6 +2023,8 @@ uniform float uTime;
 uniform vec3 uFogColor;
 uniform float uFogFar;
 uniform vec3 uHeadlightPosition;
+uniform vec3 uCameraPosition;
+uniform float uVehicleFinish;
 uniform float uOpacity;
 varying vec3 vColor;
 varying vec3 vNormal;
@@ -2052,6 +2054,29 @@ void main() {
   color += vec3(1.0, 0.78, 0.52) * headlight * 0.30;
   float emissive = smoothstep(0.70, 0.96, max(max(vColor.r, vColor.g), vColor.b));
   color += vColor * emissive * 0.28;
+
+  // Acabado exterior opcional del auto: brillos metálicos y reflejos de cielo solo al explorar a pie.
+  vec3 viewDirection = normalize(uCameraPosition - vWorldPosition);
+  float viewFacing = max(dot(n, viewDirection), 0.0);
+  float paintRim = pow(1.0 - viewFacing, 3.2);
+  float sunGlint = pow(max(dot(reflect(-sunsetSun, n), viewDirection), 0.0), 22.0);
+  float paintMask = uVehicleFinish
+    * step(0.055, vColor.r) * (1.0 - step(0.39, vColor.r))
+    * step(0.065, vColor.g) * (1.0 - step(0.44, vColor.g))
+    * step(0.075, vColor.b) * (1.0 - step(0.47, vColor.b));
+  float glassMask = uVehicleFinish
+    * step(0.27, vColor.r) * step(0.34, vColor.g)
+    * step(0.36, vColor.b) * (1.0 - step(0.48, vColor.b));
+  vec3 paintReflection = color * 0.84
+    + vec3(0.08, 0.13, 0.17) * paintRim * 0.34
+    + vec3(1.0, 0.76, 0.52) * sunGlint * 0.42
+    + vec3(0.12, 0.18, 0.23) * max(n.y, 0.0) * 0.12;
+  color = mix(color, paintReflection, paintMask);
+  vec3 glassReflection = color * 0.58
+    + vec3(0.09, 0.17, 0.23) * 0.58
+    + vec3(0.58, 0.68, 0.76) * paintRim * 0.38
+    + vec3(1.0, 0.78, 0.55) * sunGlint * 0.16;
+  color = mix(color, glassReflection, glassMask);
 
   // Agua azul/turquesa: ondas y reflejos se animan usando el reloj ya existente del shader.
   float waterMask = step(vColor.r, 0.10) * step(0.20, vColor.g) * step(0.30, vColor.b);
@@ -2168,6 +2193,7 @@ function bindMesh(
   view: Float32Array,
   model: Float32Array,
   opacity = 1,
+  vehicleFinish = 0,
 ) {
   gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
   const stride = 9 * Float32Array.BYTES_PER_ELEMENT;
@@ -2184,6 +2210,7 @@ function bindMesh(
   gl.uniformMatrix4fv(gl.getUniformLocation(program, "uView"), false, view);
   gl.uniformMatrix4fv(gl.getUniformLocation(program, "uModel"), false, model);
   gl.uniform1f(gl.getUniformLocation(program, "uOpacity"), opacity);
+  gl.uniform1f(gl.getUniformLocation(program, "uVehicleFinish"), vehicleFinish);
   gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
 }
 
@@ -2702,6 +2729,7 @@ export function Route40LowPolyOpening() {
     const resolutionLocation = gl.getUniformLocation(program, "uResolution");
     const timeLocation = gl.getUniformLocation(program, "uTime");
     const headlightLocation = gl.getUniformLocation(program, "uHeadlightPosition");
+    const cameraPositionLocation = gl.getUniformLocation(program, "uCameraPosition");
 
     setFallback(false);
 
@@ -3035,6 +3063,7 @@ export function Route40LowPolyOpening() {
       ];
       const view = lookAt(eye, target, cameraUp);
       const viewProjection = multiply(projection, view);
+      gl.uniform3f(cameraPositionLocation, eye[0], eye[1], eye[2]);
       const identity = translation(0, 0, 0);
       if(campingStage){
         if(campingApproachMesh){
@@ -3239,7 +3268,8 @@ export function Route40LowPolyOpening() {
         gl.disable(gl.BLEND);
       }
       if (stageRef.current !== "crashed" && carVisibility > 0.01) {
-        bindMesh(gl, program, carMesh, viewProjection, view, carModel);
+        const exteriorFinish = stageRef.current === "campingOnFoot" ? 1 : 0;
+        bindMesh(gl, program, carMesh, viewProjection, view, carModel, 1, exteriorFinish);
       }
       if(campingStage && campingArmsMesh && (stageRef.current==="campingExit" || stageRef.current==="campingOnFoot")){
         const movingPlayer=stageRef.current==="campingExit" || keys.has("w") || keys.has("a") || keys.has("s") || keys.has("d");
