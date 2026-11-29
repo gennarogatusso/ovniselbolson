@@ -3575,6 +3575,10 @@ export function Route40LowPolyOpening() {
   const mouseSensitivityRef = useRef(0.00235);
   const [menuVisible, setMenuVisible] = useState(true);
   const [menuPanel, setMenuPanel] = useState<"main" | "controls" | "volume">("main");
+  const [pauseVisible, setPauseVisible] = useState(false);
+  const [pausePanel, setPausePanel] = useState<"main" | "controls" | "volume">("main");
+  const pausedRef = useRef(false);
+  const pauseResumeActionRef = useRef<(() => void) | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenNotice, setFullscreenNotice] = useState("");
   const [gameVolume, setGameVolume] = useState(1);
@@ -3663,6 +3667,7 @@ export function Route40LowPolyOpening() {
     let active = true;
     let frame = 0;
     let startedAt = 0;
+    let pauseStartedAt = 0;
     let started = false;
     let previousFrame = 0;
     let driveElapsed = 0;
@@ -3913,9 +3918,58 @@ export function Route40LowPolyOpening() {
     keys.clear();
     stageRef.current = "driving";
     setInteractionStage("driving");
+    const resumeGame = () => {
+      if (!pausedRef.current) return;
+      const pauseDuration = Math.max(0, performance.now() - pauseStartedAt);
+      const shiftTimer = (value: number) => value > 0 ? value + pauseDuration : value;
+      startedAt = shiftTimer(startedAt);
+      signalEncounterStartedAt = shiftTimer(signalEncounterStartedAt);
+      signalAimStartedAt = shiftTimer(signalAimStartedAt);
+      escapeStartedAt = shiftTimer(escapeStartedAt);
+      npcImpactAt = shiftTimer(npcImpactAt);
+      campingFadeStartedAt = shiftTimer(campingFadeStartedAt);
+      campingSceneStartedAt = shiftTimer(campingSceneStartedAt);
+      campingExitStartedAt = shiftTimer(campingExitStartedAt);
+      campingTrunkOpenedAt = shiftTimer(campingTrunkOpenedAt);
+      campingTentAssemblyStartedAt = shiftTimer(campingTentAssemblyStartedAt);
+      campingCampfireIgnitionStartedAt = shiftTimer(campingCampfireIgnitionStartedAt);
+      campingRestStartedAt = shiftTimer(campingRestStartedAt);
+      campingRestPrepStartedAt = shiftTimer(campingRestPrepStartedAt);
+      campingSmokeStartedAt = shiftTimer(campingSmokeStartedAt);
+      nitroStartedAt = shiftTimer(nitroStartedAt);
+      nitroCooldownUntil = shiftTimer(nitroCooldownUntil);
+      nitroVisualFadeStartedAt = shiftTimer(nitroVisualFadeStartedAt);
+      crashStartedAt = shiftTimer(crashStartedAt);
+      previousFrame = performance.now();
+      pauseStartedAt = 0;
+      pausedRef.current = false;
+      keys.clear();
+      setPauseVisible(false);
+      const audioContext = engineAudioRef.current?.context;
+      if (audioContext?.state === "suspended") void audioContext.resume();
+    };
+    pauseResumeActionRef.current = resumeGame;
+    const pauseGame = () => {
+      if (pausedRef.current || stageRef.current === "crashed" || stageRef.current === "finished") return;
+      pausedRef.current = true;
+      pauseStartedAt = performance.now();
+      keys.clear();
+      setPausePanel("main");
+      setPauseVisible(true);
+      if (document.pointerLockElement) document.exitPointerLock();
+      const audioContext = engineAudioRef.current?.context;
+      if (audioContext?.state === "running") void audioContext.suspend();
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       if (!gameStartedRef.current) return;
       const key = event.key.toLowerCase();
+      if (key === "escape" && !event.repeat) {
+        event.preventDefault();
+        if (pausedRef.current) resumeGame();
+        else pauseGame();
+        return;
+      }
+      if (pausedRef.current) return;
       if(keys.has("control")&&["w","a","s","d","r","e"].includes(key))event.preventDefault();
       if (key === "e" && !event.repeat) {
         if (stageRef.current === "campingParked") {
@@ -3965,7 +4019,7 @@ export function Route40LowPolyOpening() {
       if (key === "w" && (stageRef.current === "driving" || stageRef.current === "climbing") &&
         (stageRef.current === "climbing" || performance.now() - startedAt >= DURATION * 1000)) startEngineAudio();
     };
-    const onKeyUp = (event: KeyboardEvent) => keys.delete(event.key.toLowerCase());
+    const onKeyUp = (event: KeyboardEvent) => { if (!pausedRef.current) keys.delete(event.key.toLowerCase()); };
     const onBlur = () => {
       keys.clear();
     };
@@ -4236,6 +4290,11 @@ export function Route40LowPolyOpening() {
 
     const animate = (now: number) => {
       if (!active || !program || !worldMesh || !carMesh || !cockpitMesh || !steeringAssemblyMesh || !windshieldMesh) return;
+      if (pausedRef.current) {
+        previousFrame = now;
+        frame = window.requestAnimationFrame(animate);
+        return;
+      }
       if (!started) {
         if (!gameStartedRef.current) {
           frame = window.requestAnimationFrame(animate);
@@ -5418,6 +5477,8 @@ export function Route40LowPolyOpening() {
       keys.clear();
       engineAudioRef.current?.destroy();
       engineAudioRef.current = null;
+      pausedRef.current = false;
+      pauseResumeActionRef.current = null;
       nitroActivateRef.current = null;
       exitVehicleActionRef.current = null;
       openTrunkActionRef.current = null;
@@ -5605,6 +5666,108 @@ export function Route40LowPolyOpening() {
           </div>
           <div className="pointer-events-none absolute bottom-4 right-5 font-mono text-[9px] tracking-[.2em] text-white/45">
             LA SEÑAL EN LA RUTA 40 · DEMO
+          </div>
+        </div>
+      )}
+      {pauseVisible && (
+        <div
+          className="absolute inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-[#03070d]/85 px-4 py-6 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Juego en pausa"
+        >
+          <div className="w-full max-w-md border border-amber-100/30 bg-[#0a111a]/95 p-6 shadow-[0_20px_80px_rgba(0,0,0,.7)] sm:p-8">
+            <p className="mb-3 text-center font-mono text-[10px] tracking-[.34em] text-amber-100/65">LA SEÑAL EN LA RUTA 40</p>
+            {pausePanel === "main" ? (
+              <>
+                <h2 className="mb-7 text-center font-serif text-3xl tracking-[.16em] text-[#f2e5d1]">JUEGO EN PAUSA</h2>
+                <div className="flex flex-col gap-3">
+                  <button
+                    type="button"
+                    autoFocus
+                    onClick={() => pauseResumeActionRef.current?.()}
+                    className="w-full border border-amber-100/55 bg-[#9d6945]/75 px-5 py-4 text-left font-mono text-xs font-bold tracking-[.3em] text-[#fff3df] transition hover:border-amber-100 hover:bg-[#b17b51]/90"
+                  >
+                    REANUDAR
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPausePanel("controls")}
+                    className="w-full border border-white/20 bg-[#101820]/65 px-5 py-3.5 text-left font-mono text-xs tracking-[.26em] text-white/90 transition hover:border-amber-100/60 hover:bg-[#1b2832]/85"
+                  >
+                    VER LOS CONTROLES
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPausePanel("volume")}
+                    className="w-full border border-white/20 bg-[#101820]/65 px-5 py-3.5 text-left font-mono text-xs tracking-[.26em] text-white/90 transition hover:border-amber-100/60 hover:bg-[#1b2832]/85"
+                  >
+                    VOLUMEN
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleGameFullscreen}
+                    className="w-full border border-amber-100/35 bg-[#101820]/65 px-5 py-3.5 text-left font-mono text-xs tracking-[.22em] text-amber-50 transition hover:border-amber-100/65 hover:bg-[#1b2832]/90"
+                    aria-pressed={isFullscreen}
+                  >
+                    {isFullscreen ? "SALIR DE PANTALLA COMPLETA" : "PANTALLA COMPLETA"}
+                  </button>
+                </div>
+                <p className="mt-6 text-center font-mono text-[9px] tracking-[.16em] text-white/40">PRESIONÁ ESC PARA REANUDAR</p>
+              </>
+            ) : pausePanel === "controls" ? (
+              <>
+                <h2 className="mb-6 text-center font-serif text-2xl tracking-[.16em] text-[#f2e5d1]">CONTROLES</h2>
+                <div className="space-y-3 font-mono text-[11px] leading-relaxed tracking-[.08em] text-white/85">
+                  <p><strong className="text-amber-100">W / S</strong> · Acelerar / frenar</p>
+                  <p><strong className="text-amber-100">A / D</strong> · Girar a los lados</p>
+                  <p><strong className="text-amber-100">R</strong> · Nitro / correr en el camping</p>
+                  <p><strong className="text-amber-100">CTRL</strong> · Agacharse durante la exploración</p>
+                  <p><strong className="text-amber-100">RATÓN</strong> · Mirar alrededor</p>
+                  <p><strong className="text-amber-100">CLIC</strong> · Capturar / liberar cámara</p>
+                  <p><strong className="text-amber-100">E</strong> · Interactuar en el camping</p>
+                  <p><strong className="text-amber-100">ESC</strong> · Pausar / reanudar</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPausePanel("main")}
+                  className="mt-7 w-full border border-amber-100/40 bg-[#101820]/75 px-5 py-3 font-mono text-xs tracking-[.26em] text-amber-50 transition hover:bg-[#1b2832]"
+                >
+                  VOLVER
+                </button>
+              </>
+            ) : (
+              <>
+                <h2 className="mb-2 text-center font-serif text-2xl tracking-[.16em] text-[#f2e5d1]">VOLUMEN</h2>
+                <div className="mb-6 flex items-center justify-between font-mono text-[11px] tracking-[.12em] text-white/80">
+                  <label htmlFor="route40-pause-volume">SONIDO DEL JUEGO</label>
+                  <span>{Math.round(gameVolume * 100)}%</span>
+                </div>
+                <input
+                  id="route40-pause-volume"
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={gameVolume}
+                  onChange={(event) => {
+                    const value = Number(event.currentTarget.value);
+                    gameVolumeRef.current = value;
+                    setGameVolume(value);
+                    engineAudioRef.current?.setVolume(value);
+                  }}
+                  className="w-full accent-amber-200"
+                  aria-label="Volumen del juego"
+                />
+                <button
+                  type="button"
+                  onClick={() => setPausePanel("main")}
+                  className="mt-7 w-full border border-amber-100/40 bg-[#101820]/75 px-5 py-3 font-mono text-xs tracking-[.26em] text-amber-50 transition hover:bg-[#1b2832]"
+                >
+                  VOLVER
+                </button>
+              </>
+            )}
           </div>
         </div>
       )}
