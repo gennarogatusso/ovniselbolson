@@ -4613,7 +4613,6 @@ export function Route40LowPolyOpening() {
   const [gameVolume, setGameVolume] = useState(1);
   const [radioTrackIndex, setRadioTrackIndex] = useState<number | null>(null);
   const [radioPlaying, setRadioPlaying] = useState(false);
-  const radioPlayingRef = useRef(false);
   const radioBarsRef = useRef<HTMLDivElement | null>(null);
   const gameStartedRef = useRef(false);
   const gameVolumeRef = useRef(1);
@@ -4637,7 +4636,6 @@ export function Route40LowPolyOpening() {
   const ensureEngineAudio = () => {
     if (!engineAudioRef.current) {
       engineAudioRef.current = createEngineAudio((track, playing) => {
-        radioPlayingRef.current = playing;
         setRadioTrackIndex(track);
         setRadioPlaying(playing);
       });
@@ -7392,7 +7390,7 @@ export function Route40LowPolyOpening() {
         </p>
       </div>
       {radioTrackIndex !== null && ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(interactionStage) && (
-        <div className="pointer-events-none absolute bottom-5 left-4 z-40 w-[min(265px,calc(100vw-32px))]">
+        <div className="pointer-events-none absolute bottom-[8.5rem] left-4 z-40 w-[min(265px,calc(100vw-32px))] md:bottom-5">
           <div className="flex items-center gap-3 border border-white/15 bg-[#07111a]/78 px-3 py-2.5 shadow-[0_8px_28px_rgba(0,0,0,.38)] backdrop-blur-md">
             <div className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-cyan-100/35 bg-[#14242c]">
               <div className="absolute inset-[5px] rounded-full border border-cyan-100/55" style={{animation:"spin 5s linear infinite",animationPlayState:radioPlaying?"running":"paused"}} />
@@ -7413,7 +7411,7 @@ export function Route40LowPolyOpening() {
             </div>
             <div ref={radioBarsRef} className="flex h-7 w-8 shrink-0 items-center justify-center gap-[3px]">
               {Array.from({length:5},(_,index)=>(
-                <span key={index} className="h-5 w-[3px] origin-center rounded-full bg-cyan-200 shadow-[0_0_6px_rgba(125,220,255,.38)]" style={{transform:"scaleY(.16)",transition:"transform 90ms linear"}} />
+                <span key={index} className="h-5 w-[3px] origin-bottom rounded-full bg-cyan-200 shadow-[0_0_6px_rgba(125,220,255,.38)]" style={{transform:"scaleY(.16)",transition:"transform 90ms linear"}} />
               ))}
             </div>
           </div>
