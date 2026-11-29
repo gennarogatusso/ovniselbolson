@@ -4376,9 +4376,9 @@ export function Route40LowPolyOpening() {
         ];
         const seatedPitch=0.025;
         const seatedTarget:V3=[
-          campingRestSeatEye[0]+Math.sin(campingRestCameraYaw)*Math.cos(seatedPitch)*28,
+          campingRestSeatEye[0]+Math.sin(seatedYaw)*Math.cos(seatedPitch)*28,
           campingRestSeatEye[1]+Math.sin(seatedPitch)*28,
-          campingRestSeatEye[2]-Math.cos(campingRestCameraYaw)*Math.cos(seatedPitch)*28,
+          campingRestSeatEye[2]-Math.cos(seatedYaw)*Math.cos(seatedPitch)*28,
         ];
         eye=[
           mix(campingRestStartEye[0],campingRestSeatEye[0],seatedProgress),
