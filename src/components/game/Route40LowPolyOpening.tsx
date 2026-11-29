@@ -2331,9 +2331,9 @@ export function Route40LowPolyOpening() {
   const keysRef = useRef<Set<string>>(new Set());
   const stageRef = useRef<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "finished" | "crashed">("driving");
   const engineAudioRef = useRef<EngineAudio | null>(null);
-  const [interactionStage, setInteractionStage] = useState<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "finished" | "crashed">("driving");
+  const [interactionStage, setInteractionStage] = useState<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "finished" | "crashed">("driving");
   const [fallback, setFallback] = useState(false);
-  const setStage = (next: "driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "finished" | "crashed") => {
+  const setStage = (next: "driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "finished" | "crashed") => {
     stageRef.current = next;
     setInteractionStage(next);
   };
@@ -2468,7 +2468,7 @@ export function Route40LowPolyOpening() {
       pointerY = event.clientY;
       if (event.pointerType === "mouse") {
         if ((stageRef.current === "driving" && performance.now() - startedAt >= DURATION * 1000) || stageRef.current === "climbing" || stageRef.current === "escape" || stageRef.current === "campingArrival" || stageRef.current === "campingParked" || stageRef.current === "campingExit" || stageRef.current === "campingOnFoot") {
-          startEngineAudio();
+          if(stageRef.current==="driving" || stageRef.current==="climbing" || stageRef.current==="escape" || stageRef.current==="campingArrival") startEngineAudio();
           const requestLock = (canvas as HTMLCanvasElement & { requestPointerLock?: () => void | Promise<void> }).requestPointerLock;
           if (requestLock) {
             try {
@@ -2840,6 +2840,8 @@ export function Route40LowPolyOpening() {
           const currentGround=campingGroundHeight(campingPlayerX,campingPlayerZ);
           const canWalkTo=(nextX:number,nextZ:number)=>{
             if(nextX < -266 || nextX > 266 || nextZ > 28 || nextZ < -532)return false;
+            const carLocalX=campingPathCenter(-campingProgress);
+            if(Math.abs(nextX-carLocalX)<1.45 && Math.abs(nextZ+campingProgress)<2.65)return false;
             const nextGround=campingGroundHeight(nextX,nextZ);
             if(campingMountainElevation(nextX,nextZ)>2.8 || Math.abs(nextGround-currentGround)>.42)return false;
             const riverCenter=campingRiverCenter(nextX);
@@ -3225,7 +3227,7 @@ export function Route40LowPolyOpening() {
       }
       const lightVisibility = smooth(4.8, 5.65, elapsed);
       if (stageRef.current !== "crashed" && lightVisibility > 0.01) {
-        bindMesh(gl, program, lightMesh, viewProjection, view, carModel);
+        bindMesh(gl, program, lightMesh, viewProjection, view, carModel, 0.045);
         const showCockpit = stageRef.current !== "campingOnFoot" &&
           (stageRef.current !== "campingExit" || now-campingExitStartedAt < 430);
         if(showCockpit){
