@@ -4,8 +4,8 @@ import { Route40Opening as CanvasFallback } from "./Route40Opening";
 type V3 = [number, number, number];
 type Mesh = { buffer: WebGLBuffer; count: number };
 type CampingObstacle = { x: number; z: number; radius: number };
-type CampingPrompt = "none" | "openTrunk" | "takeTent" | "assembleTent" | "takeToolbox" | "placeToolbox";
-type CampingObjective = "none" | "assembleTent" | "findToolbox" | "placeToolbox";
+type CampingPrompt = "none" | "openTrunk" | "takeTent" | "assembleTent" | "takeToolbox" | "placeToolbox" | "collectWood" | "lightCampfire" | "openToolbox" | "takeFlashlight" | "takeMetalCase";
+type CampingObjective = "none" | "assembleTent" | "findToolbox" | "placeToolbox" | "collectWood" | "openToolbox";
 
 const DURATION = 14.4;
 const SIGNAL_Z = -418;
@@ -1625,6 +1625,33 @@ function campingToolboxSpotNearTent(
   return null;
 }
 
+// Busca automáticamente un espacio firme junto a la carpa, separado de la caja y del río.
+function campingCampfireSpotNearTent(
+  tentX: number, tentZ: number, toolboxX: number, toolboxZ: number, obstacles: CampingObstacle[],
+): { x: number; z: number } | null {
+  const riverSide = Math.sign(tentZ - campingRiverCenter(tentX)) || 1;
+  const offsets: Array<[number, number]> = [
+    [0, riverSide * 3.7], [-3.5, riverSide * 3.0], [3.5, riverSide * 3.0],
+    [-4.1, riverSide * 0.7], [4.1, riverSide * 0.7],
+    [0, riverSide * 5.1], [-3.2, riverSide * 4.2], [3.2, riverSide * 4.2],
+  ];
+  for (const [dx, dz] of offsets) {
+    const x = tentX + dx, z = tentZ + dz;
+    if (x < -260 || x > 260 || z < -520 || z > 24) continue;
+    const riverGap = Math.abs(z - campingRiverCenter(x)) - (9.6 + Math.sin(x * 0.023) * 1.25);
+    if (riverGap < 5.0 || Math.hypot(x - tentX, z - tentZ) < 2.7) continue;
+    if (Math.hypot(x - toolboxX, z - toolboxZ) < 2.45 || isCampingBridgeAccess(x, z, 3.2)) continue;
+    if (!campingHasStableFooting(x, z, 0.82, 0.78, 0.2, 0.3)) continue;
+    let blocked = false;
+    for (const obstacle of obstacles) {
+      const ox = x - obstacle.x, oz = z - obstacle.z;
+      if (ox * ox + oz * oz < (obstacle.radius + 1.05) * (obstacle.radius + 1.05)) { blocked = true; break; }
+    }
+    if (!blocked) return { x, z };
+  }
+  return null;
+}
+
 // La posición se calcula delante del jugador: no depende de un punto fijo del mapa.
 function campingTentLocationIsValid(x: number, z: number, obstacles: CampingObstacle[]) {
   if (x < -260 || x > 260 || z < -520 || z > 24) return false;
@@ -2045,6 +2072,82 @@ function buildCarTrunkLid() {
   return lid;
 }
 
+function buildCampingWoodPile() {
+  const wood = new MeshBuilder();
+  wood.beam([-0.72,0.10,-0.22],[0.48,0.14,0.26],0.16,hex("#624631"));
+  wood.beam([-0.58,0.17,0.25],[0.63,0.11,-0.24],0.145,hex("#79563a"));
+  wood.beam([-0.34,0.24,-0.27],[0.36,0.22,0.28],0.125,hex("#503a2b"));
+  wood.beam([-0.48,0.12,0.02],[0.08,0.31,0.08],0.085,hex("#8a6747"));
+  wood.beam([0.08,0.13,-0.12],[0.65,0.24,0.18],0.075,hex("#9a7650"));
+  wood.beam([-0.63,0.19,0.27],[-0.82,0.34,0.39],0.055,hex("#59402f"));
+  wood.beam([0.41,0.18,-0.22],[0.72,0.34,-0.34],0.052,hex("#735238"));
+  wood.ellipsoid(-0.72,0.10,-0.22,0.075,0.075,0.075,hex("#b08a60"),7,4);
+  wood.ellipsoid(0.48,0.14,0.26,0.075,0.075,0.075,hex("#a98258"),7,4);
+  return wood;
+}
+function buildCampingFirewood() {
+  const wood = new MeshBuilder();
+  wood.beam([-0.54,0.10,-0.28],[0.52,0.12,0.28],0.17,hex("#573e2e"));
+  wood.beam([-0.52,0.11,0.28],[0.52,0.12,-0.28],0.17,hex("#78553a"));
+  wood.beam([-0.36,0.23,0],[0.38,0.22,0],0.135,hex("#634630"));
+  wood.beam([0,0.20,-0.34],[0,0.20,0.34],0.12,hex("#8a6341"));
+  wood.ellipsoid(-0.54,0.10,-0.28,0.08,0.08,0.08,hex("#a07a52"),7,4);
+  wood.ellipsoid(0.52,0.12,0.28,0.08,0.08,0.08,hex("#a07a52"),7,4);
+  return wood;
+}
+function buildCampingFireFlames() {
+  const flame = new MeshBuilder();
+  flame.cone(0,0.13,0,0.34,1.08,8,hex("#d94b1f"));
+  flame.cone(-0.045,0.16,0.015,0.255,0.91,8,hex("#f17a24"));
+  flame.cone(0.035,0.17,-0.025,0.17,0.72,7,hex("#ffc34a"));
+  flame.cone(-0.23,0.10,0.035,0.15,0.58,7,hex("#e85a22"));
+  flame.cone(0.22,0.09,-0.025,0.14,0.62,7,hex("#ed7428"));
+  flame.ellipsoid(0,0.36,0,0.19,0.31,0.16,hex("#ffb33f"),9,6);
+  return flame;
+}
+function buildCampingFireEmber() {
+  const ember = new MeshBuilder();
+  ember.sphere(0,0,0,0.052,hex("#ffc36a"),8,5);
+  return ember;
+}
+function buildCampingFireSmoke() {
+  const smoke = new MeshBuilder();
+  smoke.ellipsoid(0,0,0,0.16,0.21,0.15,hex("#89909a"),8,5);
+  return smoke;
+}
+function buildCampingToolboxOpen() {
+  const box = new MeshBuilder(), steel = hex("#64727b"), bright = hex("#9aa6ad");
+  box.box([0,0.035,0],[0.66,0.07,0.54],hex("#202a30"));
+  box.box([-0.30,0.135,0],[0.055,0.17,0.54],steel);
+  box.box([0.30,0.135,0],[0.055,0.17,0.54],bright);
+  box.box([0,0.135,-0.245],[0.55,0.17,0.05],steel);
+  box.box([0,0.135,0.245],[0.55,0.17,0.05],bright);
+  box.box([0,0.075,0],[0.54,0.018,0.43],hex("#111a20"));
+  box.box([0,0.405,-0.405],[0.66,0.045,0.27],steel,hex("#84929a"));
+  box.box([0,0.432,-0.405],[0.55,0.012,0.18],hex("#344149"));
+  box.beam([-0.24,0.22,-0.245],[-0.24,0.39,-0.29],0.035,bright);
+  box.beam([0.24,0.22,-0.245],[0.24,0.39,-0.29],0.035,bright);
+  box.box([0,0.22,0.273],[0.13,0.045,0.025],hex("#b8a16f"));
+  return box;
+}
+function buildCampingFlashlight() {
+  const light = new MeshBuilder();
+  light.beam([-0.18,0.235,0],[0.10,0.235,0],0.075,hex("#242d33"));
+  light.ellipsoid(-0.06,0.235,0,0.14,0.045,0.045,hex("#46545c"),9,5);
+  light.ellipsoid(0.115,0.235,0,0.075,0.075,0.075,hex("#a6b0b4"),9,5);
+  light.ellipsoid(0.17,0.235,0,0.035,0.048,0.048,hex("#e8dba9"),8,5);
+  light.box([-0.12,0.285,0],[0.085,0.02,0.09],hex("#68747a"));
+  return light;
+}
+function buildCampingMetalCase() {
+  const metalCase = new MeshBuilder();
+  metalCase.box([0,0.22,0],[0.19,0.105,0.20],hex("#4b5962"),hex("#73818a"));
+  metalCase.box([0,0.278,0],[0.195,0.018,0.205],hex("#a5afb3"));
+  metalCase.box([0,0.29,0.105],[0.07,0.032,0.022],hex("#c0a56d"));
+  metalCase.beam([-0.065,0.29,0.09],[0.065,0.29,0.09],0.018,hex("#414a50"));
+  return metalCase;
+}
+
 function buildCampingFoldedTent() {
   const bag = new MeshBuilder();
   const canvas = hex("#77745c");
@@ -2164,6 +2267,44 @@ function playCampingAssemblySound() {
     window.setTimeout(() => { void context.close(); }, 2700);
   } catch (error) {
     console.warn("No se pudo reproducir el sonido de armado de la carpa", error);
+  }
+}
+
+function playCampingLighterSound(existingContext?: AudioContext, destination?: AudioNode) {
+  try {
+    let context: AudioContext;
+    const ownsContext = !existingContext;
+    if (existingContext) context = existingContext;
+    else {
+      const AudioConstructor = window.AudioContext;
+      if (!AudioConstructor) return;
+      context = new AudioConstructor();
+    }
+    const output = destination ?? context.destination;
+    if (context.state === "suspended") void context.resume();
+    const now = context.currentTime;
+    const buffer = context.createBuffer(1, Math.floor(context.sampleRate * 0.48), context.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i=0;i<samples.length;i++) samples[i]=(Math.random()*2-1)*Math.pow(1-i/samples.length,2);
+    const click=context.createBufferSource(), clickFilter=context.createBiquadFilter(), clickGain=context.createGain();
+    click.buffer=buffer; clickFilter.type="highpass"; clickFilter.frequency.setValueAtTime(1450,now);
+    clickGain.gain.setValueAtTime(0.0001,now); clickGain.gain.exponentialRampToValueAtTime(0.19,now+0.006);
+    clickGain.gain.exponentialRampToValueAtTime(0.0001,now+0.075);
+    click.connect(clickFilter); clickFilter.connect(clickGain); clickGain.connect(output); click.start(now); click.stop(now+0.08);
+    const hiss=context.createBufferSource(), hissFilter=context.createBiquadFilter(), hissGain=context.createGain();
+    hiss.buffer=buffer; hissFilter.type="bandpass"; hissFilter.frequency.setValueAtTime(2250,now+0.045);
+    hissFilter.frequency.exponentialRampToValueAtTime(1250,now+0.34); hissFilter.Q.value=0.72;
+    hissGain.gain.setValueAtTime(0.0001,now+0.045); hissGain.gain.exponentialRampToValueAtTime(0.042,now+0.085);
+    hissGain.gain.exponentialRampToValueAtTime(0.0001,now+0.43);
+    hiss.connect(hissFilter); hissFilter.connect(hissGain); hissGain.connect(output); hiss.start(now+0.045); hiss.stop(now+0.46);
+    const tone=context.createOscillator(), toneGain=context.createGain();
+    tone.type="sine"; tone.frequency.setValueAtTime(132,now+0.065); tone.frequency.exponentialRampToValueAtTime(74,now+0.22);
+    toneGain.gain.setValueAtTime(0.0001,now+0.065); toneGain.gain.exponentialRampToValueAtTime(0.055,now+0.085);
+    toneGain.gain.exponentialRampToValueAtTime(0.0001,now+0.26); tone.connect(toneGain); toneGain.connect(output);
+    tone.start(now+0.065); tone.stop(now+0.28);
+    if (ownsContext) window.setTimeout(() => { void context.close(); }, 1050);
+  } catch (error) {
+    console.warn("No se pudo reproducir el sonido del encendedor", error);
   }
 }
 
@@ -2573,6 +2714,8 @@ uniform vec3 uFogColor;
 uniform float uFogFar;
 uniform vec3 uHeadlightPosition;
 uniform vec3 uCameraPosition;
+uniform vec3 uCampfirePosition;
+uniform float uCampfireStrength;
 uniform float uVehicleFinish;
 uniform float uOpacity;
 uniform float uCampingNightProgress;
@@ -2610,6 +2753,14 @@ void main() {
   vec3 moonlightTone = vec3(0.77, 0.86, 1.08);
   vec3 color = vColor * light * mix(daylightTone, moonlightTone, night);
   color += vec3(1.0, 0.78, 0.52) * headlight * 0.30;
+  vec3 fromCampfire = uCampfirePosition - vWorldPosition;
+  float campfireDistance = length(fromCampfire);
+  vec3 campfireDirection = fromCampfire / max(campfireDistance, 0.001);
+  float campfireFalloff = 1.0 - smoothstep(1.5, 13.5, campfireDistance);
+  float campfireDiffuse = max(dot(n, campfireDirection), 0.0);
+  float campfireLight = campfireFalloff * (0.20 + campfireDiffuse * 0.80) * uCampfireStrength;
+  color += vColor * vec3(1.0, 0.46, 0.19) * campfireLight * 0.92;
+  color += vec3(1.0, 0.30, 0.075) * campfireFalloff * uCampfireStrength * 0.035;
   float emissive = smoothstep(0.70, 0.96, max(max(vColor.r, vColor.g), vColor.b));
   color += vColor * emissive * 0.28;
 
@@ -2988,6 +3139,11 @@ export function Route40LowPolyOpening() {
   const assembleTentActionRef = useRef<(() => void) | null>(null);
   const takeToolboxActionRef = useRef<(() => void) | null>(null);
   const placeToolboxActionRef = useRef<(() => void) | null>(null);
+  const collectWoodActionRef = useRef<(() => void) | null>(null);
+  const lightCampfireActionRef = useRef<(() => void) | null>(null);
+  const openToolboxActionRef = useRef<(() => void) | null>(null);
+  const takeFlashlightActionRef = useRef<(() => void) | null>(null);
+  const takeMetalCaseActionRef = useRef<(() => void) | null>(null);
   const onFootHudRef = useRef<HTMLDivElement | null>(null);
   const [campingPrompt, setCampingPrompt] = useState<CampingPrompt>("none");
   const [campingObjective, setCampingObjective] = useState<CampingObjective>("none");
@@ -3049,6 +3205,10 @@ export function Route40LowPolyOpening() {
     let campingTentTaken=false,campingTentCarried=false,campingTentPlaced=false;
     let campingTentX=0,campingTentZ=0;
     let campingToolboxTaken=false,campingToolboxPlaced=false,campingToolboxX=0,campingToolboxZ=0;
+    let campingWoodTaken=false;
+    let campingCampfireLit=false,campingCampfireX=0,campingCampfireZ=0;
+    let campingCampfireIgnitionStartedAt=0,campingCampfireSoundPlayed=false;
+    let campingToolboxOpened=false,campingFlashlightTaken=false,campingMetalCaseTaken=false;
     let activeCampingPrompt: CampingPrompt = "none";
     const campingObstacles:CampingObstacle[]=[];
     let npcImpactX=0,npcImpactZ=THREAT_Z;
@@ -3113,6 +3273,15 @@ export function Route40LowPolyOpening() {
       const trunk = trunkLocalPoint();
       return Math.hypot(campingPlayerX - trunk.x, campingPlayerZ - trunk.z) <= 3.55;
     };
+    const campingWoodLocalPoint = () => ({ x: 36.4, z: campingRiverCenter(32) + 22.8 });
+    const campingFlashlightLocalPoint = () => ({ x: campingToolboxX - 0.18, z: campingToolboxZ });
+    const campingMetalCaseLocalPoint = () => ({ x: campingToolboxX + 0.18, z: campingToolboxZ + 0.015 });
+    const isPlayerNearTent = () => Math.hypot(campingPlayerX - campingTentX, campingPlayerZ - campingTentZ) <= 4.7;
+    const isPlayerNearPlacedToolbox = () => Math.hypot(campingPlayerX - campingToolboxX, campingPlayerZ - campingToolboxZ) <= 3.35;
+    const isPlayerNearWood = () => {
+      const wood = campingWoodLocalPoint();
+      return Math.hypot(campingPlayerX - wood.x, campingPlayerZ - wood.z) <= 3.25;
+    };
     openTrunkActionRef.current = () => {
       if (stageRef.current !== "campingOnFoot" || campingTrunkOpenedAt > 0 || !isPlayerNearTrunk()) return;
       campingTrunkOpenedAt = performance.now();
@@ -3167,9 +3336,44 @@ export function Route40LowPolyOpening() {
       campingToolboxX = toolboxSpot.x;
       campingToolboxZ = toolboxSpot.z;
       campingToolboxPlaced = true;
-      setCampingObjective("none");
+      setCampingObjective("collectWood");
       activeCampingPrompt = "none";
       setCampingPrompt("none");
+    };
+    collectWoodActionRef.current = () => {
+      if (stageRef.current !== "campingOnFoot" || !campingToolboxPlaced || campingWoodTaken || !isPlayerNearWood()) return;
+      campingWoodTaken=true; setCampingObjective("none"); activeCampingPrompt="none"; setCampingPrompt("none");
+    };
+    lightCampfireActionRef.current = () => {
+      if (stageRef.current !== "campingOnFoot" || !campingWoodTaken || campingCampfireLit ||
+        campingCampfireIgnitionStartedAt>0 || !isPlayerNearTent()) return;
+      const spot=campingCampfireSpotNearTent(campingTentX,campingTentZ,campingToolboxX,campingToolboxZ,campingObstacles);
+      if(!spot)return;
+      campingCampfireX=spot.x; campingCampfireZ=spot.z;
+      campingCampfireIgnitionStartedAt=performance.now(); campingCampfireSoundPlayed=false;
+      setCampingObjective("none"); activeCampingPrompt="none"; setCampingPrompt("none");
+      keys.clear(); if(document.pointerLockElement)document.exitPointerLock();
+    };
+    openToolboxActionRef.current = () => {
+      if(stageRef.current!=="campingOnFoot"||!campingCampfireLit||!campingToolboxPlaced||
+        campingToolboxOpened||!isPlayerNearPlacedToolbox())return;
+      campingToolboxOpened=true; setCampingObjective("none"); activeCampingPrompt="none"; setCampingPrompt("none");
+    };
+    takeFlashlightActionRef.current = () => {
+      const flashlight=campingFlashlightLocalPoint(), metalCase=campingMetalCaseLocalPoint();
+      const fd=Math.hypot(campingPlayerX-flashlight.x,campingPlayerZ-flashlight.z);
+      const md=Math.hypot(campingPlayerX-metalCase.x,campingPlayerZ-metalCase.z);
+      if(stageRef.current!=="campingOnFoot"||!campingToolboxOpened||campingFlashlightTaken||
+        activeCampingPrompt!=="takeFlashlight"||fd>2.2||fd>md+0.015)return;
+      campingFlashlightTaken=true; activeCampingPrompt="none"; setCampingPrompt("none");
+    };
+    takeMetalCaseActionRef.current = () => {
+      const flashlight=campingFlashlightLocalPoint(), metalCase=campingMetalCaseLocalPoint();
+      const fd=Math.hypot(campingPlayerX-flashlight.x,campingPlayerZ-flashlight.z);
+      const md=Math.hypot(campingPlayerX-metalCase.x,campingPlayerZ-metalCase.z);
+      if(stageRef.current!=="campingOnFoot"||!campingToolboxOpened||campingMetalCaseTaken||
+        activeCampingPrompt!=="takeMetalCase"||md>2.2||md>=fd)return;
+      campingMetalCaseTaken=true; activeCampingPrompt="none"; setCampingPrompt("none");
     };
     // La cinemática entrega el vehículo ya rodando; no necesita que el jugador lo arranque desde cero.
     let driveSpeed = 4.15;
@@ -3201,6 +3405,11 @@ export function Route40LowPolyOpening() {
             case "assembleTent": assembleTentActionRef.current?.(); break;
             case "takeToolbox": takeToolboxActionRef.current?.(); break;
             case "placeToolbox": placeToolboxActionRef.current?.(); break;
+            case "collectWood": collectWoodActionRef.current?.(); break;
+            case "lightCampfire": lightCampfireActionRef.current?.(); break;
+            case "openToolbox": openToolboxActionRef.current?.(); break;
+            case "takeFlashlight": takeFlashlightActionRef.current?.(); break;
+            case "takeMetalCase": takeMetalCaseActionRef.current?.(); break;
           }
           return;
         }
@@ -3214,6 +3423,7 @@ export function Route40LowPolyOpening() {
         return;
       }
       if (["w", "a", "s", "d", "arrowleft", "arrowright", "arrowup", "arrowdown", "q"].includes(key)) {
+        if (stageRef.current === "campingOnFoot" && campingCampfireIgnitionStartedAt > 0) return;
         if (key.startsWith("arrow")) event.preventDefault();
         keys.add(key);
       }
@@ -3317,6 +3527,14 @@ export function Route40LowPolyOpening() {
     let campingTrunkLidMesh: Mesh | null = null;
     let campingFoldedTentMesh: Mesh | null = null;
     let campingToolboxMesh: Mesh | null = null;
+    let campingToolboxOpenMesh: Mesh | null = null;
+    let campingFlashlightMesh: Mesh | null = null;
+    let campingMetalCaseMesh: Mesh | null = null;
+    let campingWoodPileMesh: Mesh | null = null;
+    let campingFirewoodMesh: Mesh | null = null;
+    let campingFireFlameMesh: Mesh | null = null;
+    let campingFireEmberMesh: Mesh | null = null;
+    let campingFireSmokeMesh: Mesh | null = null;
     let campingPlacedTentMesh: Mesh | null = null;
     let windLeaves: Array<{meshIndex:number;phase:number;side:number;speed:number;size:number;lift:number;flutter:number}> = [];
     let pathActors: Array<{mesh:Mesh;baseZ:number;speed:number;lateral:number;reverse:boolean}> = [];
@@ -3352,6 +3570,14 @@ export function Route40LowPolyOpening() {
       campingTrunkLidMesh = createMesh(gl, buildCarTrunkLid());
       campingFoldedTentMesh = createMesh(gl, buildCampingFoldedTent());
       campingToolboxMesh = createMesh(gl, buildCampingToolbox());
+      campingToolboxOpenMesh = createMesh(gl, buildCampingToolboxOpen());
+      campingFlashlightMesh = createMesh(gl, buildCampingFlashlight());
+      campingMetalCaseMesh = createMesh(gl, buildCampingMetalCase());
+      campingWoodPileMesh = createMesh(gl, buildCampingWoodPile());
+      campingFirewoodMesh = createMesh(gl, buildCampingFirewood());
+      campingFireFlameMesh = createMesh(gl, buildCampingFireFlames());
+      campingFireEmberMesh = createMesh(gl, buildCampingFireEmber());
+      campingFireSmokeMesh = createMesh(gl, buildCampingFireSmoke());
       campingPlacedTentMesh = createMesh(gl, buildCampingTent());
       cockpitMesh = createMesh(gl, buildCockpit());
       steeringAssemblyMesh = createMesh(gl, buildSteeringAssembly());
@@ -3441,6 +3667,8 @@ export function Route40LowPolyOpening() {
     const timeLocation = gl.getUniformLocation(program, "uTime");
     const headlightLocation = gl.getUniformLocation(program, "uHeadlightPosition");
     const cameraPositionLocation = gl.getUniformLocation(program, "uCameraPosition");
+    const campfirePositionLocation = gl.getUniformLocation(program, "uCampfirePosition");
+    const campfireStrengthLocation = gl.getUniformLocation(program, "uCampfireStrength");
 
     setFallback(false);
 
@@ -3611,6 +3839,10 @@ export function Route40LowPolyOpening() {
             campingTentPlaced=false;
             campingTentX=0;campingTentZ=0;
             campingToolboxTaken=false;campingToolboxPlaced=false;campingToolboxX=0;campingToolboxZ=0;
+            campingWoodTaken=false;
+            campingCampfireLit=false;campingCampfireX=0;campingCampfireZ=0;
+            campingCampfireIgnitionStartedAt=0;campingCampfireSoundPlayed=false;
+            campingToolboxOpened=false;campingFlashlightTaken=false;campingMetalCaseTaken=false;
             setCampingPrompt("none");
             setCampingObjective("none");
             campingPlayerStartX=0;
@@ -3655,7 +3887,19 @@ export function Route40LowPolyOpening() {
           setStage("campingOnFoot");
         }
       }
-      if(stageRef.current==="campingOnFoot"){
+      if(campingCampfireIgnitionStartedAt>0){
+        const ignitionAge=now-campingCampfireIgnitionStartedAt;
+        if(ignitionAge>=680&&!campingCampfireSoundPlayed){
+          campingCampfireSoundPlayed=true;
+          playCampingLighterSound(engineAudioRef.current?.context,engineAudioRef.current?.master);
+        }
+        if(ignitionAge>=2760){
+          campingCampfireLit=true;
+          campingCampfireIgnitionStartedAt=0;
+          setCampingObjective("openToolbox");
+        }
+      }
+      if(stageRef.current==="campingOnFoot"&&campingCampfireIgnitionStartedAt<=0){
         const forward=(keys.has("w")?1:0)-(keys.has("s")?1:0);
         const strafe=(keys.has("d")?1:0)-(keys.has("a")?1:0);
         const magnitude=Math.hypot(forward,strafe);
@@ -3736,6 +3980,16 @@ export function Route40LowPolyOpening() {
           Math.hypot(campingPlayerX - campingTentX, campingPlayerZ - campingTentZ) <= 4.4) {
           nextPrompt = "placeToolbox";
         }
+        if (campingToolboxPlaced && !campingWoodTaken && isPlayerNearWood()) nextPrompt = "collectWood";
+        else if (campingToolboxPlaced && campingWoodTaken && !campingCampfireLit && isPlayerNearTent()) nextPrompt = "lightCampfire";
+        else if (campingToolboxPlaced && campingCampfireLit && !campingToolboxOpened && isPlayerNearPlacedToolbox()) nextPrompt = "openToolbox";
+        else if (campingToolboxOpened && (!campingFlashlightTaken || !campingMetalCaseTaken)) {
+          const flashlight=campingFlashlightLocalPoint(), metalCase=campingMetalCaseLocalPoint();
+          const fd=Math.hypot(campingPlayerX-flashlight.x,campingPlayerZ-flashlight.z);
+          const md=Math.hypot(campingPlayerX-metalCase.x,campingPlayerZ-metalCase.z);
+          if(!campingFlashlightTaken&&fd<=2.2&&(campingMetalCaseTaken||fd<=md+0.015)) nextPrompt="takeFlashlight";
+          else if(!campingMetalCaseTaken&&md<=2.2) nextPrompt="takeMetalCase";
+        }
         if (nextPrompt !== activeCampingPrompt) {
           activeCampingPrompt = nextPrompt;
           setCampingPrompt(nextPrompt);
@@ -3778,6 +4032,11 @@ export function Route40LowPolyOpening() {
       const carY = campingStage ? campingGroundY : roadHeightAt(carZ) - 0.18;
       const activeRoadHeight = carY + 0.18;
       gl.uniform3f(headlightLocation, carX, carY + 0.48, carZ - 2.08);
+      const campfireEnabled=campingStage&&campingCampfireLit;
+      const campfireGroundForLight=campfireEnabled?campingGroundHeight(campingCampfireX,campingCampfireZ):0;
+      const campfireFlicker=campfireEnabled?1.28+Math.sin(now*0.014)*0.17+Math.sin(now*0.027+0.8)*0.085:0;
+      gl.uniform3f(campfirePositionLocation,campingOriginX+campingCampfireX,campingGroundY+campfireGroundForLight+0.68,campingOriginZ+campingCampfireZ);
+      gl.uniform1f(campfireStrengthLocation,campfireFlicker);
 
       // Choque por volumen de ambos autos: invadir el carril contrario puede terminar en accidente.
       if (crashStartedAt === 0 && elapsed >= DURATION &&
@@ -4178,13 +4437,49 @@ export function Route40LowPolyOpening() {
         bindMesh(gl, program, campingPlacedTentMesh, viewProjection, view, tentModel);
       }
       if (campingStage && campingToolboxPlaced && campingToolboxMesh) {
-        const toolboxGround = campingGroundHeight(campingToolboxX, campingToolboxZ);
-        const toolboxModel = translation(
-          campingOriginX + campingToolboxX - 0.36,
-          campingGroundY + toolboxGround - 0.855,
-          campingOriginZ + campingToolboxZ - 1.68,
-        );
-        bindMesh(gl, program, campingToolboxMesh, viewProjection, view, toolboxModel);
+        const toolboxGround=campingGroundHeight(campingToolboxX,campingToolboxZ);
+        if(campingToolboxOpened&&campingToolboxOpenMesh){
+          const openBoxModel=translation(campingOriginX+campingToolboxX,campingGroundY+toolboxGround,campingOriginZ+campingToolboxZ);
+          bindMesh(gl,program,campingToolboxOpenMesh,viewProjection,view,openBoxModel);
+          if(!campingFlashlightTaken&&campingFlashlightMesh){
+            const p=campingFlashlightLocalPoint();
+            bindMesh(gl,program,campingFlashlightMesh,viewProjection,view,translation(campingOriginX+p.x,campingGroundY+toolboxGround,campingOriginZ+p.z));
+          }
+          if(!campingMetalCaseTaken&&campingMetalCaseMesh){
+            const p=campingMetalCaseLocalPoint();
+            bindMesh(gl,program,campingMetalCaseMesh,viewProjection,view,translation(campingOriginX+p.x,campingGroundY+toolboxGround,campingOriginZ+p.z));
+          }
+        }else{
+          const toolboxModel=translation(campingOriginX+campingToolboxX-0.36,campingGroundY+toolboxGround-0.855,campingOriginZ+campingToolboxZ-1.68);
+          bindMesh(gl,program,campingToolboxMesh,viewProjection,view,toolboxModel);
+        }
+      }
+      if(campingStage&&!campingWoodTaken&&campingWoodPileMesh){
+        const p=campingWoodLocalPoint();
+        const model=translation(campingOriginX+p.x,campingGroundY+campingGroundHeight(p.x,p.z),campingOriginZ+p.z);
+        bindMesh(gl,program,campingWoodPileMesh,viewProjection,view,model);
+      }
+      if(campingStage&&campingCampfireLit&&campingFirewoodMesh&&campingFireFlameMesh){
+        const ground=campingGroundHeight(campingCampfireX,campingCampfireZ);
+        const fx=campingOriginX+campingCampfireX, fy=campingGroundY+ground, fz=campingOriginZ+campingCampfireZ;
+        bindMesh(gl,program,campingFirewoodMesh,viewProjection,view,translation(fx,fy,fz));
+        const sway=Math.sin(now*0.012)*0.045+Math.sin(now*0.023)*0.022;
+        const flameModel=multiply(translation(fx,fy,fz),multiply(rotationY(sway),scaling(0.94+Math.sin(now*0.017)*0.075,0.96+Math.sin(now*0.021+0.7)*0.11,0.94+Math.cos(now*0.016)*0.055)));
+        gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+        bindMesh(gl,program,campingFireFlameMesh,viewProjection,view,flameModel,0.97);
+        if(campingFireEmberMesh)for(let i=0;i<7;i++){
+          const life=((now*0.00115+i*0.37)%1.55)/1.55, angle=i*2.399+now*0.0014;
+          const x=fx+Math.sin(angle)*(0.10+life*0.25),y=fy+0.52+life*1.42,z=fz+Math.cos(angle)*(0.10+life*0.22);
+          const size=0.72+(1-life)*0.34;
+          bindMesh(gl,program,campingFireEmberMesh,viewProjection,view,multiply(translation(x,y,z),scaling(size,size,size)),1-smooth(0.72,1,life));
+        }
+        if(campingFireSmokeMesh)for(let i=0;i<4;i++){
+          const life=((now*0.00062+i*0.29)%1.8)/1.8, drift=now*0.0008+i*1.7;
+          const x=fx+Math.sin(drift)*(0.12+life*0.24),y=fy+1.02+life*1.52,z=fz+Math.cos(drift*0.83)*(0.10+life*0.18);
+          const size=0.74+life*1.38;
+          bindMesh(gl,program,campingFireSmokeMesh,viewProjection,view,multiply(translation(x,y,z),scaling(size,0.86+life*0.58,size)),(1-life)*0.19);
+        }
+        gl.depthMask(true); gl.disable(gl.BLEND);
       }
       const lightVisibility = smooth(4.8, 5.65, elapsed);
       if (stageRef.current !== "crashed" && lightVisibility > 0.01) {
@@ -4263,7 +4558,9 @@ export function Route40LowPolyOpening() {
         const assemblyFade=stageRef.current==="campingAssembly"
           ? smooth(0,360,assemblyAge)*(1-smooth(1380,1980,assemblyAge))
           : 0;
-        campingFadeRef.current.style.opacity=String(Math.max(fadeIn,fadeOut,assemblyFade));
+        const ignitionAge=campingCampfireIgnitionStartedAt>0?now-campingCampfireIgnitionStartedAt:0;
+        const ignitionFade=campingCampfireIgnitionStartedAt>0?(ignitionAge<650?smooth(0,650,ignitionAge):1-smooth(1650,2760,ignitionAge)):0;
+        campingFadeRef.current.style.opacity=String(Math.max(fadeIn,fadeOut,assemblyFade,ignitionFade));
       }
       if (gameHudRef.current) {
         gameHudRef.current.style.opacity = String(
@@ -4322,6 +4619,11 @@ export function Route40LowPolyOpening() {
       assembleTentActionRef.current = null;
       takeToolboxActionRef.current = null;
       placeToolboxActionRef.current = null;
+      collectWoodActionRef.current = null;
+      lightCampfireActionRef.current = null;
+      openToolboxActionRef.current = null;
+      takeFlashlightActionRef.current = null;
+      takeMetalCaseActionRef.current = null;
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
@@ -4346,6 +4648,14 @@ export function Route40LowPolyOpening() {
       if (campingTrunkLidMesh) gl.deleteBuffer(campingTrunkLidMesh.buffer);
       if (campingFoldedTentMesh) gl.deleteBuffer(campingFoldedTentMesh.buffer);
       if (campingToolboxMesh) gl.deleteBuffer(campingToolboxMesh.buffer);
+      if (campingToolboxOpenMesh) gl.deleteBuffer(campingToolboxOpenMesh.buffer);
+      if (campingFlashlightMesh) gl.deleteBuffer(campingFlashlightMesh.buffer);
+      if (campingMetalCaseMesh) gl.deleteBuffer(campingMetalCaseMesh.buffer);
+      if (campingWoodPileMesh) gl.deleteBuffer(campingWoodPileMesh.buffer);
+      if (campingFirewoodMesh) gl.deleteBuffer(campingFirewoodMesh.buffer);
+      if (campingFireFlameMesh) gl.deleteBuffer(campingFireFlameMesh.buffer);
+      if (campingFireEmberMesh) gl.deleteBuffer(campingFireEmberMesh.buffer);
+      if (campingFireSmokeMesh) gl.deleteBuffer(campingFireSmokeMesh.buffer);
       if (campingPlacedTentMesh) gl.deleteBuffer(campingPlacedTentMesh.buffer);
       if (destinationSignMesh) gl.deleteBuffer(destinationSignMesh.buffer);
       if (skyMesh) gl.deleteBuffer(skyMesh.buffer);
@@ -4604,6 +4914,11 @@ export function Route40LowPolyOpening() {
               else if (campingPrompt === "assembleTent") assembleTentActionRef.current?.();
               else if (campingPrompt === "takeToolbox") takeToolboxActionRef.current?.();
               else if (campingPrompt === "placeToolbox") placeToolboxActionRef.current?.();
+              else if (campingPrompt === "collectWood") collectWoodActionRef.current?.();
+              else if (campingPrompt === "lightCampfire") lightCampfireActionRef.current?.();
+              else if (campingPrompt === "openToolbox") openToolboxActionRef.current?.();
+              else if (campingPrompt === "takeFlashlight") takeFlashlightActionRef.current?.();
+              else if (campingPrompt === "takeMetalCase") takeMetalCaseActionRef.current?.();
             }}
             className="pointer-events-auto min-h-12 border border-amber-100/45 bg-[#101820]/90 px-7 py-3 font-mono text-xs font-black tracking-[.2em] text-amber-50 shadow-[0_8px_32px_rgba(0,0,0,.48)] backdrop-blur-md transition hover:border-amber-100/75 hover:bg-[#25333a]/95 active:translate-y-0.5 sm:text-sm"
           >
@@ -4615,7 +4930,17 @@ export function Route40LowPolyOpening() {
                   ? "E — Armar Carpa"
                   : campingPrompt === "takeToolbox"
                     ? "E — Agarrar caja de herramientas"
-                    : "E — Colocar caja de herramientas"}
+                    : campingPrompt === "placeToolbox"
+                      ? "E — Colocar caja de herramientas"
+                      : campingPrompt === "collectWood"
+                        ? "E — Recoger madera"
+                        : campingPrompt === "lightCampfire"
+                          ? "E — Encender fogata"
+                          : campingPrompt === "openToolbox"
+                            ? "E — Abrir caja de herramientas"
+                            : campingPrompt === "takeFlashlight"
+                              ? "E — Agarrar linterna"
+                              : "E — Agarrar caja metálica"}
           </button>
         </div>
       )}
@@ -4625,7 +4950,11 @@ export function Route40LowPolyOpening() {
             ? "Objetivo: Arma la Carpa"
             : campingObjective === "findToolbox"
               ? "Objetivo: Buscar caja de herramientas"
-              : "Objetivo: Colocar caja de herramientas"}
+              : campingObjective === "placeToolbox"
+                ? "Objetivo: Colocar caja de herramientas"
+                : campingObjective === "collectWood"
+                  ? "Objetivo: Junta madera para hacer una fogata"
+                  : "Objetivo: Abrir caja de herramientas"}
         </div>
       )}
       {interactionStage === "campingParked" && (
