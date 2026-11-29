@@ -3338,7 +3338,7 @@ export function Route40LowPolyOpening() {
     let campingToolboxOpened=false,campingFlashlightTaken=false,campingMetalCaseTaken=false;
     let campingChairPlaced=false,campingChairX=0,campingChairZ=0,campingChairYaw=0;
     let campingRestStartedAt=0,campingRestStartEye:V3=[0,0,0],campingRestSeatEye:V3=[0,0,0];
-    let campingRestStartYaw=0,campingRestCameraYaw=0,campingRestCaseOpened=false,campingRestPrepStartedAt=0;
+    let campingRestStartYaw=0,campingRestStartPitch=0,campingRestCameraYaw=0,campingRestCaseOpened=false,campingRestPrepStartedAt=0;
     let campingPipePrepared=false,campingSmokingCount=0,campingSmokeStartedAt=0,campingSmokeVariation=0,campingRestFinished=false;
     let activeCampingPrompt: CampingPrompt = "none";
     const campingObstacles:CampingObstacle[]=[];
@@ -3512,7 +3512,7 @@ export function Route40LowPolyOpening() {
     sitRestActionRef.current = () => {
       if(stageRef.current!=="campingOnFoot"||!campingCampfireLit||!campingChairPlaced||
         !campingToolboxOpened||!campingFlashlightTaken||!campingMetalCaseTaken||
-        !campingRestFinished===false||!isPlayerNearChair())return;
+        campingRestStartedAt>0||!isPlayerNearChair())return;
       const ground=campingWalkingHeight(campingPlayerX,campingPlayerZ);
       const startGroundY=campingGroundY+ground;
       campingRestStartEye=[
@@ -3520,7 +3520,7 @@ export function Route40LowPolyOpening() {
         startGroundY+1.58-onFootCrouchBlend*0.46,
         campingOriginZ+campingPlayerZ,
       ];
-      campingRestStartYaw=onFootYaw;
+      campingRestStartYaw=onFootYaw; campingRestStartPitch=onFootPitch;
       campingRestSeatEye=[
         campingOriginX+campingChairX,
         campingGroundY+campingGroundHeight(campingChairX,campingChairZ)+1.02,
@@ -3715,6 +3715,13 @@ export function Route40LowPolyOpening() {
     let campingToolboxOpenMesh: Mesh | null = null;
     let campingFlashlightMesh: Mesh | null = null;
     let campingMetalCaseMesh: Mesh | null = null;
+    let campingMetalCaseLidMesh: Mesh | null = null;
+    let campingChairMesh: Mesh | null = null;
+    let campingRestHandsMesh: Mesh | null = null;
+    let campingRestBagMesh: Mesh | null = null;
+    let campingRestHerbMesh: Mesh | null = null;
+    let campingRestPipeMesh: Mesh | null = null;
+    let campingRestLighterMesh: Mesh | null = null;
     let campingWoodPileMesh: Mesh | null = null;
     let campingFirewoodMesh: Mesh | null = null;
     let campingFireFlameMesh: Mesh | null = null;
@@ -3758,6 +3765,13 @@ export function Route40LowPolyOpening() {
       campingToolboxOpenMesh = createMesh(gl, buildCampingToolboxOpen());
       campingFlashlightMesh = createMesh(gl, buildCampingFlashlight());
       campingMetalCaseMesh = createMesh(gl, buildCampingMetalCase());
+      campingMetalCaseLidMesh = createMesh(gl, buildCampingMetalCaseLid());
+      campingChairMesh = createMesh(gl, buildCampingChair());
+      campingRestHandsMesh = createMesh(gl, buildCampingRestHands());
+      campingRestBagMesh = createMesh(gl, buildCampingZiplocBag());
+      campingRestHerbMesh = createMesh(gl, buildCampingHerbPinch());
+      campingRestPipeMesh = createMesh(gl, buildCampingPipe());
+      campingRestLighterMesh = createMesh(gl, buildCampingLighter());
       campingWoodPileMesh = createMesh(gl, buildCampingWoodPile());
       campingFirewoodMesh = createMesh(gl, buildCampingFirewood());
       campingFireFlameMesh = createMesh(gl, buildCampingFireFlames());
@@ -4030,7 +4044,7 @@ export function Route40LowPolyOpening() {
             campingToolboxOpened=false;campingFlashlightTaken=false;campingMetalCaseTaken=false;
             campingChairPlaced=false;campingChairX=0;campingChairZ=0;campingChairYaw=0;
             campingRestStartedAt=0;campingRestStartEye=[0,0,0];campingRestSeatEye=[0,0,0];
-            campingRestStartYaw=0;campingRestCameraYaw=0;campingRestCaseOpened=false;campingRestPrepStartedAt=0;
+            campingRestStartYaw=0;campingRestStartPitch=0;campingRestCameraYaw=0;campingRestCaseOpened=false;campingRestPrepStartedAt=0;
             campingPipePrepared=false;campingSmokingCount=0;campingSmokeStartedAt=0;campingSmokeVariation=0;campingRestFinished=false;
             onFootCrouchBlend=0;
             setCampingPrompt("none");
@@ -4321,7 +4335,7 @@ export function Route40LowPolyOpening() {
         const rightX=Math.cos(onFootYaw),rightZ=Math.sin(onFootYaw);
         const desiredEye:V3=[
           playerWorldX+rightX*sideSway,
-          playerWorldY+1.58+stepBob,
+          playerWorldY+1.58-onFootCrouchBlend*0.48+stepBob,
           playerWorldZ+rightZ*sideSway,
         ];
         const horizontalLook=Math.cos(onFootPitch);
@@ -4348,6 +4362,29 @@ export function Route40LowPolyOpening() {
           target=desiredTarget;
           fov=mix(66,69,onFootRunBlend)*Math.PI/180;
         }
+      }else if(stageRef.current==="campingResting"){
+        const seatedProgress=smooth(0,2200,now-campingRestStartedAt);
+        const yawDelta=Math.atan2(Math.sin(campingRestCameraYaw-campingRestStartYaw),Math.cos(campingRestCameraYaw-campingRestStartYaw));
+        const seatedYaw=campingRestStartYaw+yawDelta*seatedProgress;
+        const startTarget:V3=[
+          campingRestStartEye[0]+Math.sin(campingRestStartYaw)*Math.cos(campingRestStartPitch)*28,
+          campingRestStartEye[1]+Math.sin(campingRestStartPitch)*28,
+          campingRestStartEye[2]-Math.cos(campingRestStartYaw)*Math.cos(campingRestStartPitch)*28,
+        ];
+        const seatedPitch=0.025;
+        const seatedTarget:V3=[
+          campingRestSeatEye[0]+Math.sin(campingRestCameraYaw)*Math.cos(seatedPitch)*28,
+          campingRestSeatEye[1]+Math.sin(seatedPitch)*28,
+          campingRestSeatEye[2]-Math.cos(campingRestCameraYaw)*Math.cos(seatedPitch)*28,
+        ];
+        eye=[
+          mix(campingRestStartEye[0],campingRestSeatEye[0],seatedProgress),
+          mix(campingRestStartEye[1],campingRestSeatEye[1],seatedProgress),
+          mix(campingRestStartEye[2],campingRestSeatEye[2],seatedProgress),
+        ];
+        target=[mix(startTarget[0],seatedTarget[0],seatedProgress),mix(startTarget[1],seatedTarget[1],seatedProgress),mix(startTarget[2],seatedTarget[2],seatedProgress)];
+        campingRestCameraYaw=campingRestStartYaw+yawDelta*seatedProgress;
+        fov=66*Math.PI/180;
       }
       const projection = perspective(fov, width / height, 0.1, 520);
       const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.012*onFootRunBlend:0;
@@ -4505,7 +4542,7 @@ export function Route40LowPolyOpening() {
       const carRotation=multiply(rotationY(steeringAngle + campingHeading),rotationX(uphillPitch));
       const carModel=multiply(translation(carX,carY,carZ),carRotation);
       const aerialVisibility = 1 - smooth(5.1, 5.95, elapsed);
-      const carVisibility = stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAssembly" ? 1 : aerialVisibility;
+      const carVisibility = stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAssembly" || stageRef.current === "campingResting" ? 1 : aerialVisibility;
       const signalZ=SIGNAL_Z,signalX=roadCenter(signalZ)+3.55,signalGround=roadHeightAt(signalZ)-.18;
       const signalActive=["climbing","signalEncounter","signalAim","escape"].includes(stageRef.current);
       if(signalActive&&signalRedMesh){
@@ -4652,6 +4689,14 @@ export function Route40LowPolyOpening() {
         );
         bindMesh(gl, program, campingPlacedTentMesh, viewProjection, view, tentModel);
       }
+      if(campingStage&&campingChairPlaced&&campingChairMesh){
+        const chairGround=campingGroundHeight(campingChairX,campingChairZ);
+        const chairModel=multiply(
+          translation(campingOriginX+campingChairX,campingGroundY+chairGround,campingOriginZ+campingChairZ),
+          rotationY(campingChairYaw),
+        );
+        bindMesh(gl,program,campingChairMesh,viewProjection,view,chairModel);
+      }
       if (campingStage && campingToolboxPlaced && campingToolboxMesh) {
         const toolboxGround=campingGroundHeight(campingToolboxX,campingToolboxZ);
         if(campingToolboxOpened&&campingToolboxOpenMesh){
@@ -4664,7 +4709,9 @@ export function Route40LowPolyOpening() {
           }
           if(!campingMetalCaseTaken&&campingMetalCaseMesh){
             const p=campingMetalCaseLocalPoint();
-            bindMesh(gl,program,campingMetalCaseMesh,viewProjection,view,translation(campingOriginX+p.x,campingGroundY+toolboxGround,campingOriginZ+p.z));
+            const caseModel=translation(campingOriginX+p.x,campingGroundY+toolboxGround,campingOriginZ+p.z);
+            bindMesh(gl,program,campingMetalCaseMesh,viewProjection,view,caseModel);
+            if(campingMetalCaseLidMesh)bindMesh(gl,program,campingMetalCaseLidMesh,viewProjection,view,caseModel);
           }
         }else{
           const toolboxModel=translation(campingOriginX+campingToolboxX-0.36,campingGroundY+toolboxGround-0.855,campingOriginZ+campingToolboxZ-1.68);
@@ -4698,9 +4745,76 @@ export function Route40LowPolyOpening() {
         }
         gl.depthMask(true); gl.disable(gl.BLEND);
       }
+      if(stageRef.current==="campingResting"&&campingRestStartedAt>0&&!campingRestFinished){
+        const restAge=now-campingRestStartedAt;
+        const prepAge=campingRestPrepStartedAt>0?now-campingRestPrepStartedAt:0;
+        const smokeAge=campingSmokeStartedAt>0?now-campingSmokeStartedAt:0;
+        const cameraForward:V3=[Math.sin(campingRestCameraYaw),0,-Math.cos(campingRestCameraYaw)];
+        const cameraRight:V3=[Math.cos(campingRestCameraYaw),0,Math.sin(campingRestCameraYaw)];
+        const cameraProp=(x:number,y:number,depth:number,angle=0):Float32Array=>{
+          const position:V3=[
+            eye[0]+cameraRight[0]*x+cameraForward[0]*depth,
+            eye[1]+y,
+            eye[2]+cameraRight[2]*x+cameraForward[2]*depth,
+          ];
+          return multiply(translation(position[0],position[1],position[2]),rotationY(angle-campingRestCameraYaw));
+        };
+        const seatedFade=smooth(900,1850,restAge);
+        if(campingRestHandsMesh&&seatedFade>0.001){
+          const handsModel=cameraProp(0,-0.10,1.12);
+          bindMesh(gl,program,campingRestHandsMesh,viewProjection,view,handsModel,seatedFade);
+        }
+        if(prepAge>0&&prepAge<3900){
+          const caseRoot=multiply(cameraProp(0,-0.39,0.92),scaling(1.75,1.75,1.75));
+          if(campingMetalCaseMesh)bindMesh(gl,program,campingMetalCaseMesh,viewProjection,view,caseRoot,seatedFade);
+          if(campingMetalCaseLidMesh){
+            const openProgress=smooth(1150,2450,prepAge);
+            const hinge=multiply(
+              translation(0,0.208,-0.087),
+              multiply(rotationX(-1.08*openProgress),translation(0,-0.208,0.087)),
+            );
+            bindMesh(gl,program,campingMetalCaseLidMesh,viewProjection,view,multiply(caseRoot,hinge),seatedFade);
+          }
+        }
+        if(prepAge>0&&prepAge<5550&&campingRestBagMesh){
+          const bagOpacity=seatedFade*(1-smooth(4300,5550,prepAge));
+          const bagLift=smooth(2050,3150,prepAge);
+          const bagModel=multiply(cameraProp(-0.30,-0.39+bagLift*0.06,0.82),scaling(1.28,1.28,1.28));
+          bindMesh(gl,program,campingRestBagMesh,viewProjection,view,bagModel,bagOpacity);
+          if(campingRestHerbMesh&&prepAge<4650){
+            const herbModel=multiply(cameraProp(-0.30,-0.43+bagLift*0.06,0.79),scaling(0.78,0.78,0.78));
+            bindMesh(gl,program,campingRestHerbMesh,viewProjection,view,herbModel,bagOpacity);
+          }
+        }
+        if((campingPipePrepared||prepAge>3300)&&campingRestPipeMesh){
+          const prepPipeProgress=campingPipePrepared?1:smooth(3300,5050,prepAge);
+          const lift=smokeAge>0?smooth(120,500,smokeAge)*(1-smooth(1180,1780,smokeAge)):0;
+          const pipeX=mix(0.39,0.10,lift);
+          const pipeY=mix(-0.39,-0.13,lift);
+          const pipeOpacity=seatedFade*prepPipeProgress;
+          const pipeModel=multiply(cameraProp(pipeX,pipeY,0.78-lift*0.08),scaling(1.42,1.42,1.42));
+          bindMesh(gl,program,campingRestPipeMesh,viewProjection,view,pipeModel,pipeOpacity);
+        }
+        if(smokeAge>0&&campingRestLighterMesh&&smokeAge<1050){
+          const lighterModel=multiply(cameraProp(0.39,-0.34,0.73),scaling(1.12,1.12,1.12));
+          bindMesh(gl,program,campingRestLighterMesh,viewProjection,view,lighterModel,seatedFade);
+        }
+        if(smokeAge>620&&smokeAge<2350&&campingFireSmokeMesh){
+          for(let i=0;i<4;i++){
+            const life=clamp((smokeAge-620-i*190)/1450,0,1);
+            if(life<=0||life>=1)continue;
+            const x=0.08+Math.sin(smokeAge*0.003+i*1.8)*0.11+life*0.13;
+            const y=-0.03+life*0.58;
+            const depth=0.68+life*0.12;
+            const size=0.26+life*0.55;
+            const smokeModel=multiply(cameraProp(x,y,depth),scaling(size,size*1.15,size));
+            bindMesh(gl,program,campingFireSmokeMesh,viewProjection,view,smokeModel,(1-life)*0.24);
+          }
+        }
+      }
       const lightVisibility = smooth(4.8, 5.65, elapsed);
       if (stageRef.current !== "crashed" && lightVisibility > 0.01) {
-        const showCockpit = stageRef.current !== "campingOnFoot" && stageRef.current !== "campingAssembly" &&
+        const showCockpit = stageRef.current !== "campingOnFoot" && stageRef.current !== "campingAssembly" && stageRef.current !== "campingResting" &&
           (stageRef.current !== "campingExit" || now-campingExitStartedAt < 430);
         if(showCockpit){
           bindMesh(gl, program, cockpitMesh, viewProjection, view, carModel);
@@ -4841,6 +4955,9 @@ export function Route40LowPolyOpening() {
       openToolboxActionRef.current = null;
       takeFlashlightActionRef.current = null;
       takeMetalCaseActionRef.current = null;
+      sitRestActionRef.current = null;
+      openRestCaseActionRef.current = null;
+      smokeActionRef.current = null;
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
@@ -4868,6 +4985,13 @@ export function Route40LowPolyOpening() {
       if (campingToolboxOpenMesh) gl.deleteBuffer(campingToolboxOpenMesh.buffer);
       if (campingFlashlightMesh) gl.deleteBuffer(campingFlashlightMesh.buffer);
       if (campingMetalCaseMesh) gl.deleteBuffer(campingMetalCaseMesh.buffer);
+      if (campingMetalCaseLidMesh) gl.deleteBuffer(campingMetalCaseLidMesh.buffer);
+      if (campingChairMesh) gl.deleteBuffer(campingChairMesh.buffer);
+      if (campingRestHandsMesh) gl.deleteBuffer(campingRestHandsMesh.buffer);
+      if (campingRestBagMesh) gl.deleteBuffer(campingRestBagMesh.buffer);
+      if (campingRestHerbMesh) gl.deleteBuffer(campingRestHerbMesh.buffer);
+      if (campingRestPipeMesh) gl.deleteBuffer(campingRestPipeMesh.buffer);
+      if (campingRestLighterMesh) gl.deleteBuffer(campingRestLighterMesh.buffer);
       if (campingWoodPileMesh) gl.deleteBuffer(campingWoodPileMesh.buffer);
       if (campingFirewoodMesh) gl.deleteBuffer(campingFirewoodMesh.buffer);
       if (campingFireFlameMesh) gl.deleteBuffer(campingFireFlameMesh.buffer);
@@ -5136,6 +5260,9 @@ export function Route40LowPolyOpening() {
               else if (campingPrompt === "openToolbox") openToolboxActionRef.current?.();
               else if (campingPrompt === "takeFlashlight") takeFlashlightActionRef.current?.();
               else if (campingPrompt === "takeMetalCase") takeMetalCaseActionRef.current?.();
+              else if (campingPrompt === "sitRest") sitRestActionRef.current?.();
+              else if (campingPrompt === "openRestCase") openRestCaseActionRef.current?.();
+              else if (campingPrompt === "smoke") smokeActionRef.current?.();
             }}
             className="pointer-events-auto min-h-12 border border-amber-100/45 bg-[#101820]/90 px-7 py-3 font-mono text-xs font-black tracking-[.2em] text-amber-50 shadow-[0_8px_32px_rgba(0,0,0,.48)] backdrop-blur-md transition hover:border-amber-100/75 hover:bg-[#25333a]/95 active:translate-y-0.5 sm:text-sm"
           >
@@ -5157,12 +5284,18 @@ export function Route40LowPolyOpening() {
                             ? "E — Abrir caja de herramientas"
                             : campingPrompt === "takeFlashlight"
                               ? "E — Agarrar linterna"
-                              : "E — Agarrar caja metálica"}
+                              : campingPrompt === "takeMetalCase"
+                                ? "E — Agarrar caja metálica"
+                                : campingPrompt === "sitRest"
+                                  ? "E — Sentarse y descansar"
+                                  : campingPrompt === "openRestCase"
+                                    ? "E — Abrir cajita metálica"
+                                    : "E — Fumar"}
           </button>
         </div>
       )}
-      {campingObjective !== "none" && (
-        <div className="pointer-events-none absolute left-5 top-5 z-40 max-w-[min(340px,calc(100vw-40px))] border border-amber-100/20 bg-[#101820]/72 px-4 py-3 font-mono text-[10px] tracking-[.12em] text-amber-50 shadow-[0_5px_22px_rgba(0,0,0,.3)] backdrop-blur-sm sm:left-7 sm:top-7 sm:text-xs">
+      <div className="pointer-events-none absolute inset-x-0 top-[13%] z-40 flex justify-center px-4 transition-all duration-500 ease-out" style={{opacity:campingObjective!=="none"?1:0,transform:campingObjective!=="none"?"translateY(0)":"translateY(-10px)",visibility:campingObjective!=="none"?"visible":"hidden"}}>
+        <div className="max-w-[min(520px,calc(100vw-32px))] border border-amber-100/30 bg-[#08111b]/82 px-6 py-3 text-center font-serif text-sm tracking-[.07em] text-[#fff0dc] shadow-[0_8px_34px_rgba(0,0,0,.48)] backdrop-blur-md sm:px-8 sm:py-3.5 sm:text-lg">
           {campingObjective === "assembleTent"
             ? "Objetivo: Arma la Carpa"
             : campingObjective === "findToolbox"
@@ -5171,9 +5304,11 @@ export function Route40LowPolyOpening() {
                 ? "Objetivo: Colocar caja de herramientas"
                 : campingObjective === "collectWood"
                   ? "Objetivo: Junta madera para hacer una fogata"
-                  : "Objetivo: Abrir caja de herramientas"}
+                  : campingObjective === "openToolbox"
+                    ? "Objetivo: Abrir caja de herramientas"
+                    : "Objetivo: Sentarse y descansar"}
         </div>
-      )}
+      </div>
       {interactionStage === "campingParked" && (
         <div className="pointer-events-none absolute inset-x-0 bottom-[18%] z-50 flex justify-center px-5">
           <button
@@ -5191,9 +5326,21 @@ export function Route40LowPolyOpening() {
         style={{opacity:0}}
       >
         <div className="border border-amber-100/25 bg-[#101820]/78 px-5 py-3 font-mono text-[10px] tracking-[.16em] text-amber-50 shadow-[0_5px_22px_rgba(0,0,0,.4)] backdrop-blur-md sm:text-xs">
-          WASD · CAMINAR <span className="mx-2 text-amber-100/35">|</span> R · CORRER <span className="mx-2 text-amber-100/35">|</span> RATÓN · MIRAR ALREDEDOR <span className="mx-2 text-amber-100/35">|</span> CLIC · CAPTURAR CÁMARA
+          WASD · CAMINAR <span className="mx-2 text-amber-100/35">|</span> R · CORRER <span className="mx-2 text-amber-100/35">|</span> CTRL · AGACHARSE <span className="mx-2 text-amber-100/35">|</span> RATÓN · MIRAR ALREDEDOR
         </div>
       </div>
+      {interactionStage==="campingOnFoot"&&(
+        <button
+          type="button"
+          onContextMenu={(event)=>event.preventDefault()}
+          onPointerDown={(event)=>{event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);keysRef.current.add("control");}}
+          onPointerUp={()=>keysRef.current.delete("control")}
+          onLostPointerCapture={()=>keysRef.current.delete("control")}
+          onPointerCancel={()=>keysRef.current.delete("control")}
+          className="pointer-events-auto absolute bottom-8 right-5 z-40 grid min-h-12 min-w-[112px] touch-none select-none place-items-center border border-slate-200/35 bg-[#101820]/88 px-4 py-3 font-mono text-[10px] font-black tracking-[.16em] text-slate-100 shadow-[0_5px_22px_rgba(0,0,0,.42)] backdrop-blur-md active:bg-slate-200/20 md:hidden"
+          aria-label="Mantener para agacharse"
+        >AGACHARSE</button>
+      )}
       <div
         ref={npcDialogueRef}
         className="pointer-events-none absolute left-0 top-0 z-50 w-[min(320px,calc(100vw-24px))]"
