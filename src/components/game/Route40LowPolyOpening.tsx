@@ -4195,11 +4195,12 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
   let currentRadioTrack: number | null = null;
   let radioRequestId = 0, radioFadeStarted = false, radioWasPlayingBeforePause = false;
   let campingAmbienceEnabled = false, roadWindTarget = -1;
+  let radioLimitReached = false;
 
   const startRadio = (trackIndex: number) => {
     const selected = ((trackIndex % radioTracks.length) + radioTracks.length) % radioTracks.length;
     const requestId = ++radioRequestId;
-    currentRadioTrack = selected; radioFadeStarted = false; radioWasPlayingBeforePause = false;
+    currentRadioTrack = selected; radioFadeStarted = false; radioWasPlayingBeforePause = false; radioLimitReached = false;
     radioAudio.pause();
     try { radioAudio.currentTime = 0; } catch { /* El recurso todavía puede estar cargando. */ }
     radioAudio.src = radioTracks[selected]!.src; radioAudio.load();
@@ -4223,7 +4224,7 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
   };
   const nextRadio = () => startRadio(currentRadioTrack === null ? 0 : (currentRadioTrack + 1) % radioTracks.length);
   const stopRadio = () => {
-    radioRequestId++; radioWasPlayingBeforePause = false; radioFadeStarted = false;
+    radioRequestId++; radioWasPlayingBeforePause = false; radioFadeStarted = false; radioLimitReached = false;
     radioAudio.pause();
     try { radioAudio.currentTime = 0; } catch { /* Se limpia aunque el audio aún no haya iniciado. */ }
     currentRadioTrack = null;
@@ -4253,9 +4254,11 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
     if (radioAudio.currentTime >= 59 && !radioFadeStarted) {
       radioFadeStarted = true; radioGain.gain.setTargetAtTime(0, now, 0.18);
     }
-    if (radioAudio.currentTime >= 60) {
+    if (radioAudio.currentTime >= 60 && !radioLimitReached) {
+      radioLimitReached = true;
       radioAudio.pause(); radioAudio.currentTime = 60;
       radioGain.gain.cancelScheduledValues(now); radioGain.gain.setValueAtTime(0, now);
+      radioWasPlayingBeforePause = false;
       onRadioState(currentRadioTrack, false);
     }
   };
@@ -4268,6 +4271,18 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
   radioAudio.addEventListener("timeupdate", onRadioTimeUpdate);
   radioAudio.addEventListener("ended", onRadioEnded);
   const getRadioBands = () => {
+    // El límite se comprueba también desde el render para no depender del intervalo de "timeupdate" del navegador.
+    if (currentRadioTrack !== null && !radioLimitReached && radioAudio.currentTime >= 60) {
+      radioLimitReached = true;
+      radioAudio.pause();
+      radioAudio.currentTime = 60;
+      const now = context.currentTime;
+      radioGain.gain.cancelScheduledValues(now);
+      radioGain.gain.setValueAtTime(0, now);
+      radioWasPlayingBeforePause = false;
+      onRadioState(currentRadioTrack, false);
+      return [0, 0, 0, 0, 0];
+    }
     if (radioAudio.paused || currentRadioTrack === null) return [0, 0, 0, 0, 0];
     radioAnalyser.getByteFrequencyData(radioFrequencyData);
     const ranges: Array<[number, number]> = [[1, 2], [3, 4], [5, 7], [8, 11], [12, 16]];
@@ -4284,6 +4299,7 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
     if (Math.abs(target - roadWindTarget) < 0.008) return;
     roadWindTarget = target; roadWindGain.gain.setTargetAtTime(target, context.currentTime, 0.28);
   };
+  // Sonidos ambientales compartidos: el contexto se crea una sola vez y se reutiliza en cada escena.
   const setCampingAmbience = (active: boolean) => {
     if (campingAmbienceEnabled === active) return;
     campingAmbienceEnabled = active;
