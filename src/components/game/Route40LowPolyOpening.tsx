@@ -4679,7 +4679,7 @@ export function Route40LowPolyOpening() {
   const [supportsTouchControls, setSupportsTouchControls] = useState(false);
   useEffect(() => {
     setSupportsTouchControls(
-      navigator.maxTouchPoints > 0 || window.matchMedia("(pointer: coarse)").matches,
+      navigator.maxTouchPoints > 0 && window.matchMedia("(pointer: coarse)").matches,
     );
   }, []);
   const resetMobileTouchControls = () => {
@@ -7664,6 +7664,7 @@ export function Route40LowPolyOpening() {
           </div>
         </div>
       </div>
+      {supportsTouchControls && (
       <button
         ref={nitroButtonRef}
         type="button"
@@ -7674,6 +7675,7 @@ export function Route40LowPolyOpening() {
       >
         <span ref={nitroMobileStatusRef}>NITRO · R</span>
       </button>
+      )}
       {campingPrompt !== "none" && (
         <div className="pointer-events-none absolute inset-x-0 bottom-[18%] z-50 flex justify-center px-5">
           <button
@@ -7779,7 +7781,7 @@ export function Route40LowPolyOpening() {
           </button>
         </div>
       )}
-      {!menuVisible && !pauseVisible && (interactionStage==="campingOnFoot" || interactionStage==="campingAfterMeteor") && (
+      {supportsTouchControls && !menuVisible && !pauseVisible && (interactionStage==="campingOnFoot" || interactionStage==="campingAfterMeteor") && (
         <div className="pointer-events-none absolute inset-0 z-[80]">
           <div className="pointer-events-auto absolute bottom-6 left-5">
             <div role="group" aria-label="Joystick virtual para caminar por el camping" onContextMenu={(event) => event.preventDefault()}
