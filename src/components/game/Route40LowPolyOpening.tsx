@@ -4422,7 +4422,7 @@ type EngineAudio = {
   roadNoise: AudioBufferSourceNode; roadFilter: BiquadFilterNode; roadGain: GainNode;
   setVolume: (value: number) => void; setThrottle: (value: number) => void; setRoadSpeed: (value: number) => void;
   setRoadWind: (amount: number) => void; setCampingAmbience: (active: boolean) => void;
-  setCampingMusic: (active: boolean) => void;
+  setCampingMusic: (active: boolean) => void; setAfterMeteorMusic: (active: boolean) => void;
   startRadio: (trackIndex: number) => void; nextRadio: () => void; stopRadio: () => void;
   pauseRadio: () => void; resumeRadio: () => void; getRadioBands: () => number[];
   playTrunkSound: () => void; playGrassStep: () => void; stop: () => void; destroy: () => void;
@@ -4488,6 +4488,39 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
   campingMusicGain.gain.value = 0;
   campingMusicSource.connect(campingMusicGain);
   campingMusicGain.connect(master);
+  const createMusicReverbSend = (source: MediaElementAudioSourceNode, wetLevel: number) => {
+    const convolver = context.createConvolver();
+    const impulseLength = Math.floor(context.sampleRate * 2.15);
+    const impulse = context.createBuffer(2, impulseLength, context.sampleRate);
+    for (let channel = 0; channel < 2; channel++) {
+      const data = impulse.getChannelData(channel);
+      for (let i = 0; i < impulseLength; i++) {
+        const progress = i / impulseLength;
+        const stereoSpread = channel === 0 ? 0.92 : 1.0;
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - progress, 3.15) * stereoSpread * 0.42;
+      }
+    }
+    convolver.buffer = impulse;
+    const wet = context.createGain();
+    wet.gain.value = 0;
+    source.connect(convolver);
+    convolver.connect(wet);
+    wet.connect(master);
+    return { wet, wetLevel };
+  };
+  const campingMusicReverb = createMusicReverbSend(campingMusicSource, 0.018);
+  const shadowedAudio = new Audio("/imagens/Shadowed.mp3");
+  shadowedAudio.preload = "auto";
+  shadowedAudio.loop = true;
+  const shadowedSource = context.createMediaElementSource(shadowedAudio);
+  const shadowedGain = context.createGain();
+  shadowedGain.gain.value = 0;
+  shadowedSource.connect(shadowedGain);
+  shadowedGain.connect(master);
+  const shadowedReverb = createMusicReverbSend(shadowedSource, 0.026);
+  let afterMeteorMusicEnabled = false;
+  let afterMeteorMusicRequestId = 0;
+  let afterMeteorMusicStopTimer: number | null = null;
   let campingMusicEnabled = false;
   let campingMusicRequestId = 0;
   let campingMusicStopTimer: number | null = null;
@@ -4512,7 +4545,10 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
         const start = context.currentTime;
         campingMusicGain.gain.cancelScheduledValues(start);
         campingMusicGain.gain.setValueAtTime(0, start);
-        campingMusicGain.gain.linearRampToValueAtTime(0.052, start + 1.8);
+        campingMusicGain.gain.linearRampToValueAtTime(0.064, start + 1.8);
+        campingMusicReverb.wet.gain.cancelScheduledValues(start);
+        campingMusicReverb.wet.gain.setValueAtTime(0, start);
+        campingMusicReverb.wet.gain.linearRampToValueAtTime(campingMusicReverb.wetLevel, start + 2.0);
       }).catch((error) => {
         if (requestId === campingMusicRequestId) {
           campingMusicGain.gain.setValueAtTime(0, context.currentTime);
@@ -4521,12 +4557,59 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
       });
     } else {
       campingMusicGain.gain.setTargetAtTime(0, now, 0.22);
+      campingMusicReverb.wet.gain.setTargetAtTime(0, now, 0.24);
       campingMusicStopTimer = window.setTimeout(() => {
         campingMusicStopTimer = null;
         if (campingMusicEnabled || requestId !== campingMusicRequestId) return;
         campingMusicAudio.pause();
         try { campingMusicAudio.currentTime = 0; } catch { /* Se reinicia en la próxima llegada. */ }
       }, 900);
+    }
+  };
+
+  const setAfterMeteorMusic = (active: boolean) => {
+    if (afterMeteorMusicEnabled === active) return;
+    afterMeteorMusicEnabled = active;
+    const requestId = ++afterMeteorMusicRequestId;
+    if (afterMeteorMusicStopTimer !== null) {
+      window.clearTimeout(afterMeteorMusicStopTimer);
+      afterMeteorMusicStopTimer = null;
+    }
+    const now = context.currentTime;
+    shadowedGain.gain.cancelScheduledValues(now);
+    shadowedReverb.wet.gain.cancelScheduledValues(now);
+    if (active) {
+      if (shadowedAudio.ended) {
+        try { shadowedAudio.currentTime = 0; } catch { /* Se reinicia cuando el recurso esté listo. */ }
+      }
+      shadowedGain.gain.setValueAtTime(0, now);
+      shadowedReverb.wet.gain.setValueAtTime(0, now);
+      void context.resume();
+      void shadowedAudio.play().then(() => {
+        if (!afterMeteorMusicEnabled || requestId !== afterMeteorMusicRequestId) return;
+        const start = context.currentTime;
+        shadowedGain.gain.cancelScheduledValues(start);
+        shadowedGain.gain.setValueAtTime(0, start);
+        shadowedGain.gain.linearRampToValueAtTime(0.078, start + 2.1);
+        shadowedReverb.wet.gain.cancelScheduledValues(start);
+        shadowedReverb.wet.gain.setValueAtTime(0, start);
+        shadowedReverb.wet.gain.linearRampToValueAtTime(shadowedReverb.wetLevel, start + 2.4);
+      }).catch((error) => {
+        if (requestId === afterMeteorMusicRequestId) {
+          shadowedGain.gain.setValueAtTime(0, context.currentTime);
+          shadowedReverb.wet.gain.setValueAtTime(0, context.currentTime);
+          console.warn("No se pudo reproducir Shadowed.mp3 después del impacto", error);
+        }
+      });
+    } else {
+      shadowedGain.gain.setTargetAtTime(0, now, 0.22);
+      shadowedReverb.wet.gain.setTargetAtTime(0, now, 0.25);
+      afterMeteorMusicStopTimer = window.setTimeout(() => {
+        afterMeteorMusicStopTimer = null;
+        if (afterMeteorMusicEnabled || requestId !== afterMeteorMusicRequestId) return;
+        shadowedAudio.pause();
+        try { shadowedAudio.currentTime = 0; } catch { /* Se reinicia en la siguiente activación. */ }
+      }, 1000);
     }
   };
 
@@ -4710,7 +4793,7 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
       roadFilter.frequency.setTargetAtTime(220 + normalSpeed * 680 + overdrive * 300, now, 0.2);
       roadGain.gain.setTargetAtTime(amount > 0.025 ? 0.003 + normalSpeed * 0.014 + overdrive * 0.004 : 0, now, 0.24);
     },
-    setRoadWind, setCampingAmbience, setCampingMusic, startRadio, nextRadio, stopRadio, pauseRadio, resumeRadio, getRadioBands, playTrunkSound, playGrassStep,
+    setRoadWind, setCampingAmbience, setCampingMusic, setAfterMeteorMusic, startRadio, nextRadio, stopRadio, pauseRadio, resumeRadio, getRadioBands, playTrunkSound, playGrassStep,
     stop() {
       const now = context.currentTime;
       gain.gain.setTargetAtTime(0, now, 0.24); roadGain.gain.setTargetAtTime(0, now, 0.24); setRoadWind(0);
@@ -4720,6 +4803,9 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
       campingMusicRequestId++; campingMusicEnabled = false; campingMusicAudio.pause();
       if (campingMusicStopTimer !== null) window.clearTimeout(campingMusicStopTimer);
       campingMusicStopTimer = null;
+      afterMeteorMusicRequestId++; afterMeteorMusicEnabled = false; shadowedAudio.pause();
+      if (afterMeteorMusicStopTimer !== null) window.clearTimeout(afterMeteorMusicStopTimer);
+      afterMeteorMusicStopTimer = null;
       radioAudio.removeEventListener("timeupdate", onRadioTimeUpdate); radioAudio.removeEventListener("ended", onRadioEnded);
       try { oscillator.stop(); } catch { /* Ya detenido */ }
       try { secondOscillator.stop(); } catch { /* Ya detenido */ }
@@ -4976,9 +5062,11 @@ export function Route40LowPolyOpening() {
       const inCarSequence = ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(next);
       const inCampingScene = ["campingArrival", "campingParked", "campingExit", "campingOnFoot", "campingAssembly", "campingResting", "campingCinematic", "campingAfterMeteor"].includes(next);
       const inCampingMusic = ["campingArrival", "campingParked", "campingExit", "campingOnFoot", "campingAssembly", "campingResting"].includes(next);
+      const inAfterMeteorMusic = next === "campingAfterMeteor";
       if (!inCarSequence) audio.stopRadio();
       audio.setCampingAmbience(inCampingScene);
       audio.setCampingMusic(inCampingMusic);
+      audio.setAfterMeteorMusic(inAfterMeteorMusic);
       if (!inCarSequence) audio.setRoadWind(0);
     }
   };
