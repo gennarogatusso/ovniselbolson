@@ -3019,7 +3019,7 @@ function buildCampingToolboxOpen() {
 }
 function buildCampingFlashlight() {
   const light = new MeshBuilder();
-  light.beam([-0.18,0.155,0],[0.10,0.155,0],0.075,hex("#242d33));
+  light.beam([-0.18,0.155,0],[0.10,0.155,0],0.075,hex("#242d33"));
   light.ellipsoid(-0.06,0.155,0,0.14,0.045,0.045,hex("#46545c"),9,5);
   light.ellipsoid(0.115,0.155,0,0.075,0.075,0.075,hex("#a6b0b4"),9,5);
   light.ellipsoid(0.17,0.155,0,0.035,0.048,0.048,hex("#e8dba9"),8,5);
