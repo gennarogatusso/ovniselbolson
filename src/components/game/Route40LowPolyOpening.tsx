@@ -7670,10 +7670,10 @@ export function Route40LowPolyOpening() {
       }
       if(campingAlienEndingStartedAt>0){
         const endingAge=now-campingAlienEndingStartedAt;
-        if(campingAlienEndingFadeRef.current)campingAlienEndingFadeRef.current.style.opacity=String(smooth(0,2150,endingAge));
+        if(campingAlienEndingFadeRef.current){campingAlienEndingFadeRef.current.style.opacity=String(smooth(0,2150,endingAge));campingAlienEndingFadeRef.current.style.pointerEvents="auto";}
         if(campingAlienContinueRef.current)campingAlienContinueRef.current.style.opacity=String(smooth(1850,2650,endingAge));
       }else{
-        if(campingAlienEndingFadeRef.current)campingAlienEndingFadeRef.current.style.opacity="0";
+        if(campingAlienEndingFadeRef.current){campingAlienEndingFadeRef.current.style.opacity="0";campingAlienEndingFadeRef.current.style.pointerEvents="none";}
         if(campingAlienContinueRef.current)campingAlienContinueRef.current.style.opacity="0";
       }
       if(stageRef.current==="campingAfterMeteor" && flashlightHandMesh){
