@@ -2198,6 +2198,128 @@ function buildCampingAlienCrashDebris() {
   }
   return mesh;
 }
+function buildCampingDeadHuemul() {
+  const mesh=new MeshBuilder();
+  const coat=hex("#55483a"),coatDark=hex("#3e3932"),coatLight=hex("#77634d");
+  const coatWarm=hex("#66513e"),undercoat=hex("#393631"),hoof=hex("#292923");
+  const antler=hex("#76634e"),antlerLight=hex("#9a8160");
+  const skin=hex("#443a31"),wound=hex("#392326"),driedBlood=hex("#4a2928");
+  mesh.ellipsoid(0.02,0.64,0.0,1.18,0.48,0.58,coat,22,14);
+  mesh.ellipsoid(0.77,0.63,-0.015,0.64,0.40,0.55,coatWarm,18,12);
+  mesh.ellipsoid(-0.70,0.60,0.025,0.57,0.43,0.53,coatDark,18,12);
+  mesh.ellipsoid(0.04,0.34,0.015,0.92,0.22,0.48,undercoat,18,10);
+  mesh.ellipsoid(-0.49,0.88,0.0,0.50,0.20,0.47,coatLight,15,9);
+  mesh.ellipsoid(0.66,0.88,0.0,0.42,0.18,0.43,coat,14,8);
+
+  mesh.beam([-0.80,0.63,0.02],[-1.27,0.36,0.10],0.43,coatDark);
+  mesh.ellipsoid(-1.29,0.34,0.10,0.38,0.29,0.34,coat,17,11);
+  mesh.ellipsoid(-1.53,0.245,0.135,0.28,0.16,0.25,coatWarm,14,9);
+  mesh.ellipsoid(-1.70,0.20,0.15,0.12,0.085,0.14,skin,11,7);
+  mesh.ellipsoid(-1.75,0.225,0.155,0.055,0.045,0.060,hoof,8,5);
+  mesh.ellipsoid(-1.43,0.435,0.365,0.052,0.050,0.025,hoof,8,5);
+  mesh.ellipsoid(-1.435,0.435,0.384,0.018,0.018,0.008,coatLight,7,4);
+  mesh.ellipsoid(-1.21,0.45,0.19,0.20,0.12,0.08,coatDark,10,7);
+  mesh.triangle([-1.22,0.43,0.29],[-1.02,0.49,0.52],[-1.38,0.34,0.48],coatDark);
+  mesh.triangle([-1.29,0.43,-0.10],[-1.08,0.49,-0.35],[-1.43,0.31,-0.29],coatWarm);
+
+  // Cuernos cortos y bifurcados característicos del macho de huemul.
+  for(const side of [-1,1]){
+    const z=side*0.17;
+    const base:V3=[-1.40,0.53,z],fork:V3=[-1.43,0.91,z+side*0.055];
+    const tip:V3=[-1.55,1.16,z+side*0.12];
+    mesh.beam(base,fork,0.064,antler);
+    mesh.beam(fork,tip,0.048,antlerLight);
+    mesh.beam(fork,[-1.19,1.02,z+side*0.19],0.042,antler);
+    mesh.beam([-1.19,1.02,z+side*0.19],[-1.12,1.14,z+side*0.22],0.031,antlerLight);
+    mesh.ellipsoid(base[0],base[1],base[2],0.068,0.052,0.064,antler,8,5);
+  }
+
+  const legs=[
+    {a:[-0.73,0.46,0.34] as V3,b:[-0.98,0.22,0.58] as V3,c:[-0.58,0.13,0.73] as V3},
+    {a:[-0.58,0.43,-0.32] as V3,b:[-0.87,0.19,-0.58] as V3,c:[-0.44,0.115,-0.73] as V3},
+    {a:[0.76,0.46,0.33] as V3,b:[1.12,0.22,0.53] as V3,c:[0.82,0.12,0.72] as V3},
+    {a:[0.78,0.43,-0.31] as V3,b:[1.02,0.20,-0.57] as V3,c:[0.54,0.11,-0.70] as V3},
+  ];
+  for(let i=0;i<legs.length;i++){
+    const leg=legs[i]!;
+    mesh.ellipsoid(leg.a[0],leg.a[1],leg.a[2],0.19,0.18,0.18,i<2?coat:coatWarm,10,7);
+    mesh.beam(leg.a,leg.b,0.145,coatDark);
+    mesh.ellipsoid(leg.b[0],leg.b[1],leg.b[2],0.105,0.105,0.105,coat,9,6);
+    mesh.beam(leg.b,leg.c,0.095,coatLight);
+    mesh.ellipsoid(leg.c[0]-0.045,leg.c[1],leg.c[2],0.15,0.095,0.13,hoof,9,6);
+    mesh.beam(leg.c,[leg.c[0]-0.11,leg.c[1]-0.015,leg.c[2]+(i%2?0.035:-0.035)],0.055,hoof);
+  }
+  for(let i=0;i<34;i++){
+    const x=-0.88+(i%9)*0.205;
+    const z=((Math.floor(i/9)%2)*2-1)*(0.20+(i%3)*0.065);
+    const y=0.91+0.035*Math.sin(i*1.73);
+    const size=0.075+(i%4)*0.012;
+    mesh.ellipsoid(x,y,z,size*1.45,size*0.34,size*0.58,i%4===0?coatLight:i%3===0?coatWarm:coatDark,7,4);
+  }
+  for(let i=0;i<12;i++){
+    const x=-0.78+i*0.13;
+    mesh.beam([x,0.97,0.31],[x+0.10,0.91,0.34],0.018,i%3===0?coatLight:coatDark);
+  }
+  mesh.ellipsoid(0.48,0.72,0.505,0.23,0.105,0.026,wound,10,6);
+  mesh.ellipsoid(0.39,0.69,0.523,0.085,0.038,0.014,driedBlood,8,5);
+  mesh.ellipsoid(-1.04,0.36,0.39,0.12,0.075,0.025,wound,9,5);
+  mesh.ellipsoid(0.91,0.45,-0.23,0.17,0.08,0.025,coatDark,9,5);
+  return mesh;
+}
+
+function buildCampingHuemulWorms(timeSeconds:number) {
+  const mesh=new MeshBuilder();
+  const black=hex("#111412"),charcoal=hex("#252a27"),darkGrey=hex("#343a35");
+  const paths=[
+    {a:[-0.92,1.025,0.27] as V3,b:[0.72,1.055,0.29] as V3,phase:0.07,speed:0.105,wave:0.035},
+    {a:[-0.48,1.04,-0.22] as V3,b:[1.02,0.99,-0.20] as V3,phase:0.49,speed:0.083,wave:0.028},
+    {a:[-1.49,0.55,0.29] as V3,b:[-1.11,0.53,0.38] as V3,phase:0.26,speed:0.14,wave:0.025},
+    {a:[-1.18,0.50,-0.19] as V3,b:[-0.61,0.79,-0.39] as V3,phase:0.72,speed:0.12,wave:0.032},
+    {a:[-0.72,0.35,0.49] as V3,b:[-0.96,0.15,0.62] as V3,phase:0.33,speed:0.095,wave:0.023},
+    {a:[0.73,0.37,-0.44] as V3,b:[1.12,0.15,-0.53] as V3,phase:0.81,speed:0.11,wave:0.024},
+    {a:[-0.22,0.17,-0.52] as V3,b:[0.57,0.18,-0.47] as V3,phase:0.15,speed:0.075,wave:0.020},
+    {a:[0.40,0.93,0.42] as V3,b:[1.03,0.88,0.18] as V3,phase:0.61,speed:0.13,wave:0.029},
+    {a:[-0.60,1.055,0.48] as V3,b:[0.32,1.09,0.52] as V3,phase:0.92,speed:0.09,wave:0.024},
+    {a:[-1.34,0.29,0.34] as V3,b:[-0.98,0.22,0.45] as V3,phase:0.41,speed:0.16,wave:0.025},
+    {a:[0.54,0.23,0.35] as V3,b:[1.00,0.15,0.43] as V3,phase:0.20,speed:0.115,wave:0.021},
+    {a:[0.82,0.95,0.02] as V3,b:[1.08,0.62,0.20] as V3,phase:0.56,speed:0.10,wave:0.026},
+  ];
+  for(let wormIndex=0;wormIndex<paths.length;wormIndex++){
+    const path=paths[wormIndex]!;
+    const phase=(timeSeconds*path.speed+path.phase)%1;
+    const points:V3[]=[];
+    const steps=7;
+    for(let step=0;step<=steps;step++){
+      const u=step/steps,t=(phase+u*0.34)%1;
+      const wave=Math.sin((u*2.3+phase)*Math.PI*2)*path.wave;
+      points.push([
+        mix(path.a[0],path.b[0],t)+wave*0.42,
+        mix(path.a[1],path.b[1],t)+Math.sin(u*Math.PI*2+phase*7)*path.wave+0.012,
+        mix(path.a[2],path.b[2],t)+wave,
+      ]);
+    }
+    for(let step=0;step<steps;step++){
+      const previous=points[Math.max(0,step-1)]!,next=points[Math.min(steps,step+1)]!;
+      const tangent=norm(sub(next,previous));
+      const reference:V3=Math.abs(tangent[1])>0.9?[0,0,1]:[0,1,0];
+      const side=norm(cross(tangent,reference)),up=norm(cross(side,tangent));
+      const radius0=0.022+Math.sin(step/steps*Math.PI)*0.012;
+      const radius1=0.022+Math.sin((step+1)/steps*Math.PI)*0.012;
+      const ring=(center:V3,radius:number,index:number):V3=>{
+        const angle=index/5*Math.PI*2;
+        return add(center,add(scale(side,Math.cos(angle)*radius),scale(up,Math.sin(angle)*radius)));
+      };
+      for(let around=0;around<5;around++){
+        const nextAround=(around+1)%5;
+        mesh.quad(ring(points[step]!,radius0,around),ring(points[step]!,radius0,nextAround),
+          ring(points[step+1]!,radius1,nextAround),ring(points[step+1]!,radius1,around),
+          step%3===0?charcoal:wormIndex%3===0?darkGrey:black);
+      }
+    }
+  }
+  return mesh;
+}
+
 function buildCampingAlienVapor() {
   const mesh=new MeshBuilder();
   const smokeA=hex("#626d73"),smokeB=hex("#839096"),smokeC=hex("#465158");
@@ -5481,6 +5603,12 @@ export function Route40LowPolyOpening() {
   };
   const stageRef = useRef<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed">("driving");
   const engineAudioRef = useRef<EngineAudio | null>(null);
+  const huemulVoiceAudioRef = useRef<HTMLAudioElement | null>(null);
+  const huemulVoicePannerRef = useRef<PannerNode | null>(null);
+  const huemulVoiceGraphRef = useRef<{source:MediaElementAudioSourceNode|null;gain:GainNode|null}|null>(null);
+  const forestFootstepsAudioRef = useRef<HTMLAudioElement | null>(null);
+  const forestFootstepsPannerRef = useRef<PannerNode | null>(null);
+  const forestFootstepsGraphRef = useRef<{source:MediaElementAudioSourceNode|null;gain:GainNode|null}|null>(null);
   const [interactionStage, setInteractionStage] = useState<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed">("driving");
   const [fallback, setFallback] = useState(false);
   const setStage = (next: "driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed") => {
@@ -5500,6 +5628,44 @@ export function Route40LowPolyOpening() {
       if (!inCarSequence) audio.setRoadWind(0);
     }
   };
+  const initializeCampingEncounterAudio = (audioEngine:EngineAudio) => {
+    const createSpatialMedia=(src:string,volume:number)=>{
+      const element=new Audio(src);
+      element.preload="auto";
+      element.loop=false;
+      let panner:PannerNode|null=null,source:MediaElementAudioSourceNode|null=null,gain:GainNode|null=null;
+      try{
+        source=audioEngine.context.createMediaElementSource(element);
+        panner=audioEngine.context.createPanner();
+        panner.panningModel="HRTF";panner.distanceModel="inverse";
+        panner.refDistance=5;panner.maxDistance=42;panner.rolloffFactor=0.82;
+        gain=audioEngine.context.createGain();gain.gain.value=volume;
+        source.connect(panner);panner.connect(gain);gain.connect(audioEngine.master);
+      }catch(error){
+        console.warn("El audio espacial del encuentro no está disponible; se usará volumen normal",error);
+        try{source?.disconnect();panner?.disconnect();gain?.disconnect();}catch{}
+        source=null;panner=null;gain=null;element.volume=volume;
+      }
+      return {element,panner,source,gain};
+    };
+    if(!huemulVoiceAudioRef.current){
+      const graph=createSpatialMedia("/imagens/alien%20sonido.mp3",0.34);
+      huemulVoiceAudioRef.current=graph.element;huemulVoicePannerRef.current=graph.panner;
+      huemulVoiceGraphRef.current={source:graph.source,gain:graph.gain};
+    }
+    if(!forestFootstepsAudioRef.current){
+      const graph=createSpatialMedia("/imagens/pisadas.mp3",0.23);
+      forestFootstepsAudioRef.current=graph.element;forestFootstepsPannerRef.current=graph.panner;
+      forestFootstepsGraphRef.current={source:graph.source,gain:graph.gain};
+    }
+  };
+  const setSpatialAudioPosition=(panner:PannerNode|null,position:V3,context:AudioContext)=>{
+    if(!panner)return;
+    const now=context.currentTime;
+    panner.positionX.setTargetAtTime(position[0],now,0.075);
+    panner.positionY.setTargetAtTime(position[1],now,0.075);
+    panner.positionZ.setTargetAtTime(position[2],now,0.075);
+  };
   const ensureEngineAudio = () => {
     if (!engineAudioRef.current) {
       engineAudioRef.current = createEngineAudio((track, playing) => {
@@ -5507,6 +5673,7 @@ export function Route40LowPolyOpening() {
         setRadioPlaying(playing);
       });
     }
+    initializeCampingEncounterAudio(engineAudioRef.current);
     engineAudioRef.current.setVolume(gameVolumeRef.current);
     void engineAudioRef.current.context.resume();
     return engineAudioRef.current;
@@ -5620,6 +5787,11 @@ export function Route40LowPolyOpening() {
     let campingMeteorBurnTrees:Array<{x:number;z:number;height:number}> = [];
     let campingAlienShipX=0,campingAlienShipZ=0,campingAlienShipYaw=0.34;
     let campingAlienX=0,campingAlienZ=0,campingAlienYaw=-Math.PI/2;
+    let campingHuemulX=0,campingHuemulZ=0,campingHuemulYaw=0.48;
+    let campingHuemulVoiceTriggered=false,campingHuemulVoicePlaysRemaining=0;
+    let campingHuemulVoiceStopAt=0,campingHuemulVoiceNextAt=0;
+    let campingFootstepsNextAt=0,campingFootstepsStopAt=0,campingFootstepsSampleStart=0;
+    let campingFootstepsPlaying=false,campingFootstepsPanSide=0,campingFootstepsPanBack=5.2;
     let campingAlienPickupStartedAt=0,campingAlienCarried=false,campingAlienEndingStartedAt=0;
     let campingAlienSoundNextAt=0;
     let campingRestStartYaw=0,campingRestStartPitch=0,campingRestCameraYaw=0,campingRestTargetYaw=0,campingRestCaseOpened=false,campingRestPrepStartedAt=0;
@@ -6155,6 +6327,8 @@ export function Route40LowPolyOpening() {
     let campingMeteorScorchedTreesMesh: Mesh | null = null;
     let campingMeteorAshGroundMesh: Mesh | null = null;
     let campingAlienShipMesh: Mesh | null = null;
+    let campingHuemulMesh: Mesh | null = null;
+    let campingHuemulWormMesh: Mesh | null = null;
     let campingAlienShipGlowMesh: Mesh | null = null;
     let campingAlienShipSparksMesh: Mesh | null = null;
     let campingAlienShipDebrisMesh: Mesh | null = null;
@@ -6567,6 +6741,39 @@ export function Route40LowPolyOpening() {
               campingAlienObstacles.push({x:campingAlienShipX-axisX*3.5,z:campingAlienShipZ-axisZ*3.5,radius:2.7});
               campingAlienObstacles.push({x:campingAlienShipX+axisX*3.5,z:campingAlienShipZ+axisZ*3.5,radius:2.7});
               campingAlienObstacles.push({x:campingAlienX,z:campingAlienZ,radius:0.48});
+              const bridgeFarBankZ=campingRiverCenter(CAMPING_BRIDGE_X)-CAMPING_BRIDGE_HALF_LENGTH;
+              const huemulBaseX=CAMPING_BRIDGE_X+11,huemulBaseZ=bridgeFarBankZ-12;
+              let bestHuemul={x:huemulBaseX,z:huemulBaseZ},bestHuemulClearance=-Infinity;
+              for(const dx of [-4,-2,0,2,4])for(const dz of [-4,-2,0,2,4]){
+                const x=huemulBaseX+dx,z=huemulBaseZ+dz;
+                const bridgeDistance=Math.hypot(x-CAMPING_BRIDGE_X,z-bridgeFarBankZ);
+                const craftDistance=Math.hypot(x-campingAlienShipX,z-campingAlienShipZ);
+                const alienDistance=Math.hypot(x-campingAlienX,z-campingAlienZ);
+                const riverClearance=Math.abs(z-campingRiverCenter(x))-(9.6+Math.sin(x*.023)*1.25);
+                if(bridgeDistance<9||craftDistance<22||alienDistance<5.5||riverClearance<3.2||campingTerrainSlope(x,z)>0.92)continue;
+                let treeClearance=100;
+                for(const tree of campingTreeShadowData)
+                  treeClearance=Math.min(treeClearance,Math.hypot(x-tree.x,z-tree.z)-(tree.height>8?4.15:2.65));
+                const score=treeClearance-Math.hypot(dx,dz)*0.10;
+                if(score>bestHuemulClearance){bestHuemulClearance=score;bestHuemul={x,z};}
+              }
+              campingHuemulX=bestHuemul.x;campingHuemulZ=bestHuemul.z;
+              campingAlienObstacles.push({x:campingHuemulX,z:campingHuemulZ,radius:0.72});
+              try{
+                campingHuemulMesh=createMesh(gl,buildCampingDeadHuemul());
+                const wormData=buildCampingHuemulWorms(0).data();
+                const wormBuffer=gl.createBuffer();
+                if(wormBuffer){
+                  gl.bindBuffer(gl.ARRAY_BUFFER,wormBuffer);
+                  gl.bufferData(gl.ARRAY_BUFFER,wormData,gl.DYNAMIC_DRAW);
+                  campingHuemulWormMesh={buffer:wormBuffer,count:wormData.length/9};
+                }
+              }catch(huemulError){
+                console.warn("No se pudo preparar el cadáver del huemul; el resto de la escena extraterrestre sigue disponible",huemulError);
+                campingHuemulMesh=null;
+                if(campingHuemulWormMesh)gl.deleteBuffer(campingHuemulWormMesh.buffer);
+                campingHuemulWormMesh=null;
+              }
               campingAlienShipMesh=createMesh(gl,buildCampingAlienCraft());
               campingAlienShipGlowMesh=createMesh(gl,buildCampingAlienCraftGlow());
               campingAlienShipDebrisMesh=createMesh(gl,buildCampingAlienCrashDebris());
@@ -7109,6 +7316,19 @@ export function Route40LowPolyOpening() {
       const flashlightForward = norm(sub(target, eye));
       const flashlightRight = norm(cross(flashlightForward, [0,1,0]));
       const flashlightUp = norm(cross(flashlightRight, flashlightForward));
+      const spatialAudioEngine=engineAudioRef.current;
+      if(spatialAudioEngine&&spatialAudioEngine.context.state==="running"){
+        const listener=spatialAudioEngine.context.listener,audioNow=spatialAudioEngine.context.currentTime;
+        listener.positionX.setTargetAtTime(eye[0],audioNow,0.08);
+        listener.positionY.setTargetAtTime(eye[1],audioNow,0.08);
+        listener.positionZ.setTargetAtTime(eye[2],audioNow,0.08);
+        listener.forwardX.setTargetAtTime(flashlightForward[0],audioNow,0.08);
+        listener.forwardY.setTargetAtTime(flashlightForward[1],audioNow,0.08);
+        listener.forwardZ.setTargetAtTime(flashlightForward[2],audioNow,0.08);
+        listener.upX.setTargetAtTime(0,audioNow,0.08);
+        listener.upY.setTargetAtTime(1,audioNow,0.08);
+        listener.upZ.setTargetAtTime(0,audioNow,0.08);
+      }
       const flashlightBasis = new Float32Array([
         flashlightRight[0],flashlightRight[1],flashlightRight[2],0,
         flashlightUp[0],flashlightUp[1],flashlightUp[2],0,
@@ -7903,6 +8123,22 @@ export function Route40LowPolyOpening() {
           }
         }
       }
+      if(stageRef.current==="campingAfterMeteor"&&campingHuemulMesh){
+        const huemulWorldX=campingOriginX+campingHuemulX;
+        const huemulWorldY=campingGroundY+campingGroundHeight(campingHuemulX,campingHuemulZ)+0.025;
+        const huemulWorldZ=campingOriginZ+campingHuemulZ;
+        const huemulModel=multiply(translation(huemulWorldX,huemulWorldY,huemulWorldZ),rotationY(campingHuemulYaw));
+        bindMesh(gl,program,campingHuemulMesh,viewProjection,view,huemulModel,1);
+        const huemulDistance=Math.hypot(campingPlayerX-campingHuemulX,campingPlayerZ-campingHuemulZ);
+        if(campingHuemulWormMesh&&huemulDistance<25){
+          const wormData=buildCampingHuemulWorms(now*0.001).data();
+          if(wormData.length/9===campingHuemulWormMesh.count){
+            gl.bindBuffer(gl.ARRAY_BUFFER,campingHuemulWormMesh.buffer);
+            gl.bufferSubData(gl.ARRAY_BUFFER,0,wormData);
+            bindMesh(gl,program,campingHuemulWormMesh,viewProjection,view,huemulModel,1);
+          }
+        }
+      }
       if(stageRef.current==="campingAfterMeteor"&&campingGreyAlienMesh){
         const alienGroundX=campingOriginX+campingAlienX;
         const alienGroundY=campingGroundY+campingGroundHeight(campingAlienX,campingAlienZ)+0.18;
@@ -7946,6 +8182,85 @@ export function Route40LowPolyOpening() {
           const weakReaction=0.10*(1-smooth(2.6,5.2,distanceToPlayer))*Math.sin(now*0.0013);
           const alienModel=multiply(translation(alienGroundX,alienGroundY,alienGroundZ),multiply(rotationY(campingAlienYaw+headTremor+weakReaction),multiply(rotationX(-Math.PI/2),scaling(0.72,0.72*breath,0.72))));
           bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,alienModel,1);
+        }
+      }
+      if(stageRef.current==="campingAfterMeteor"&&campingAlienEndingStartedAt<=0){
+        const huemulDistanceToPlayer=Math.hypot(campingPlayerX-campingHuemulX,campingPlayerZ-campingHuemulZ);
+        const voiceAudio=huemulVoiceAudioRef.current,audioContext=engineAudioRef.current?.context;
+        if(!campingHuemulVoiceTriggered&&voiceAudio&&huemulDistanceToPlayer<8.2){
+          campingHuemulVoiceTriggered=true;campingHuemulVoicePlaysRemaining=2;campingHuemulVoiceNextAt=now;
+          const voicePosition:V3=[
+            campingOriginX+campingHuemulX+6.2,
+            campingGroundY+campingGroundHeight(campingHuemulX,campingHuemulZ)+1.5,
+            campingOriginZ+campingHuemulZ+3.8,
+          ];
+          if(audioContext)setSpatialAudioPosition(huemulVoicePannerRef.current,voicePosition,audioContext);
+        }
+        if(voiceAudio){
+          if(campingHuemulVoiceStopAt>0&&
+            (voiceAudio.currentTime>=5||voiceAudio.ended||now>=campingHuemulVoiceStopAt)){
+            voiceAudio.pause();voiceAudio.currentTime=0;campingHuemulVoiceStopAt=0;
+            if(campingHuemulVoicePlaysRemaining>0)campingHuemulVoiceNextAt=now+720;
+          }
+          if(campingHuemulVoiceNextAt>0&&now>=campingHuemulVoiceNextAt&&campingHuemulVoicePlaysRemaining>0){
+            voiceAudio.pause();try{voiceAudio.currentTime=0;}catch{}
+            campingHuemulVoicePlaysRemaining--;campingHuemulVoiceNextAt=0;campingHuemulVoiceStopAt=now+7200;
+            void voiceAudio.play().catch(error=>{
+              console.warn("No se pudo reproducir la vocalización del huemul",error);
+              campingHuemulVoiceStopAt=0;campingHuemulVoicePlaysRemaining=0;
+            });
+          }
+        }
+
+        const footstepsAudio=forestFootstepsAudioRef.current;
+        if(footstepsAudio&&audioContext){
+          if(campingFootstepsPlaying&&
+            (footstepsAudio.currentTime-campingFootstepsSampleStart>=5||footstepsAudio.ended||now>=campingFootstepsStopAt)){
+            footstepsAudio.pause();footstepsAudio.currentTime=0;campingFootstepsPlaying=false;
+            campingFootstepsStopAt=0;campingFootstepsNextAt=now+9500+Math.random()*11500;
+          }
+          if(onFootMoving&&!campingFootstepsPlaying&&campingFootstepsNextAt<=0){
+            campingFootstepsNextAt=now+6500+Math.random()*10500;
+          }
+          if(onFootMoving&&!campingFootstepsPlaying&&campingFootstepsNextAt>0&&now>=campingFootstepsNextAt&&
+            Number.isFinite(footstepsAudio.duration)&&footstepsAudio.duration>0){
+            const maxStart=Math.max(0,footstepsAudio.duration-5);
+            campingFootstepsSampleStart=Math.random()*maxStart;
+            campingFootstepsPanSide=(Math.random()-0.5)*5.4;campingFootstepsPanBack=4.2+Math.random()*3;
+            try{footstepsAudio.pause();footstepsAudio.currentTime=campingFootstepsSampleStart;}
+            catch{campingFootstepsNextAt=now+1800;}
+            const behindX=-Math.sin(onFootYaw),behindZ=Math.cos(onFootYaw);
+            const rightX=Math.cos(onFootYaw),rightZ=Math.sin(onFootYaw);
+            setSpatialAudioPosition(forestFootstepsPannerRef.current,[
+              campingOriginX+campingPlayerX+behindX*campingFootstepsPanBack+rightX*campingFootstepsPanSide,
+              campingGroundY+campingWalkingHeight(campingPlayerX,campingPlayerZ)+0.65,
+              campingOriginZ+campingPlayerZ+behindZ*campingFootstepsPanBack+rightZ*campingFootstepsPanSide,
+            ],audioContext);
+            campingFootstepsNextAt=0;campingFootstepsStopAt=now+7000;campingFootstepsPlaying=true;
+            void footstepsAudio.play().catch(error=>{
+              console.warn("No se pudieron reproducir las pisadas lejanas",error);
+              campingFootstepsPlaying=false;campingFootstepsStopAt=0;
+              campingFootstepsNextAt=now+9000+Math.random()*10000;
+            });
+          }
+          if(campingFootstepsPlaying){
+            const behindX=-Math.sin(onFootYaw),behindZ=Math.cos(onFootYaw);
+            const rightX=Math.cos(onFootYaw),rightZ=Math.sin(onFootYaw);
+            setSpatialAudioPosition(forestFootstepsPannerRef.current,[
+              campingOriginX+campingPlayerX+behindX*campingFootstepsPanBack+rightX*campingFootstepsPanSide,
+              campingGroundY+campingWalkingHeight(campingPlayerX,campingPlayerZ)+0.65,
+              campingOriginZ+campingPlayerZ+behindZ*campingFootstepsPanBack+rightZ*campingFootstepsPanSide,
+            ],audioContext);
+          }
+        }
+      }else{
+        if(huemulVoiceAudioRef.current&&campingHuemulVoiceStopAt>0){
+          huemulVoiceAudioRef.current.pause();huemulVoiceAudioRef.current.currentTime=0;
+          campingHuemulVoiceStopAt=0;campingHuemulVoiceNextAt=0;
+        }
+        if(forestFootstepsAudioRef.current&&campingFootstepsPlaying){
+          forestFootstepsAudioRef.current.pause();forestFootstepsAudioRef.current.currentTime=0;
+          campingFootstepsPlaying=false;campingFootstepsStopAt=0;
         }
       }
       if(campingAlienEndingStartedAt>0){
@@ -8193,6 +8508,16 @@ export function Route40LowPolyOpening() {
         objectiveTransitionTimeoutRef.current = null;
       }
       keys.clear();
+      for(const media of [huemulVoiceAudioRef.current,forestFootstepsAudioRef.current]){
+        if(media){media.pause();media.removeAttribute("src");media.load();}
+      }
+      for(const graph of [huemulVoiceGraphRef.current,forestFootstepsGraphRef.current]){
+        try{graph?.source?.disconnect();graph?.gain?.disconnect();}catch{}
+      }
+      try{huemulVoicePannerRef.current?.disconnect();forestFootstepsPannerRef.current?.disconnect();}catch{}
+      huemulVoiceAudioRef.current=null;forestFootstepsAudioRef.current=null;
+      huemulVoicePannerRef.current=null;forestFootstepsPannerRef.current=null;
+      huemulVoiceGraphRef.current=null;forestFootstepsGraphRef.current=null;
       engineAudioRef.current?.destroy();
       engineAudioRef.current = null;
       pausedRef.current = false;
@@ -8273,6 +8598,8 @@ export function Route40LowPolyOpening() {
       if (campingMeteorScorchedTreesMesh) gl.deleteBuffer(campingMeteorScorchedTreesMesh.buffer);
       if (campingMeteorAshGroundMesh) gl.deleteBuffer(campingMeteorAshGroundMesh.buffer);
       if (campingAlienShipMesh) gl.deleteBuffer(campingAlienShipMesh.buffer);
+      if (campingHuemulMesh) gl.deleteBuffer(campingHuemulMesh.buffer);
+      if (campingHuemulWormMesh) gl.deleteBuffer(campingHuemulWormMesh.buffer);
       if (campingAlienShipGlowMesh) gl.deleteBuffer(campingAlienShipGlowMesh.buffer);
       if (campingAlienShipSparksMesh) gl.deleteBuffer(campingAlienShipSparksMesh.buffer);
       if (campingAlienShipDebrisMesh) gl.deleteBuffer(campingAlienShipDebrisMesh.buffer);
