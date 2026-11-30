@@ -7601,19 +7601,19 @@ export function Route40LowPolyOpening() {
           </button>
         </div>
       )}
-      {supportsTouchControls && !menuVisible && !pauseVisible && interactionStage==="campingOnFoot" && (
-        <div className="pointer-events-none absolute inset-0 z-40 md:hidden">
-          <div className="pointer-events-auto absolute bottom-5 left-4">
+      {!menuVisible && !pauseVisible && interactionStage==="campingOnFoot" && (
+        <div className="pointer-events-none absolute inset-0 z-[80]">
+          <div className="pointer-events-auto absolute bottom-6 left-5">
             <div role="group" aria-label="Joystick virtual para caminar por el camping" onContextMenu={(event) => event.preventDefault()}
               onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); if (mobileWalkPointerRef.current !== null) return; mobileWalkPointerRef.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); updateTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual); }}
               onPointerMove={(event) => updateTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual)}
               onPointerUp={(event) => releaseTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual)}
               onLostPointerCapture={(event) => releaseTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual)}
               onPointerCancel={(event) => releaseTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual)}
-              className="relative grid h-28 w-28 touch-none select-none place-items-center rounded-full border border-amber-100/45 bg-[#09131c]/55 shadow-[0_6px_24px_rgba(0,0,0,.42)] backdrop-blur-sm sm:h-32 sm:w-32" style={{ touchAction: "none" }}>
-              <span className="pointer-events-none absolute inset-[9px] rounded-full border border-white/15" />
-              <span className="pointer-events-none select-none font-mono text-[9px] font-bold tracking-[.2em] text-white/45">MOVER</span>
-              <span className="pointer-events-none absolute left-1/2 top-1/2 h-11 w-11 rounded-full border border-amber-50/70 bg-[radial-gradient(circle_at_35%_28%,rgba(255,255,255,.34),rgba(190,145,94,.48)_45%,rgba(16,24,32,.9))] shadow-[0_2px_10px_rgba(0,0,0,.55)]"
+              className="relative grid h-32 w-32 touch-none select-none place-items-center rounded-full border-2 border-amber-100/75 bg-[#09131c]/80 shadow-[0_8px_30px_rgba(0,0,0,.68),0_0_20px_rgba(245,190,125,.16)] backdrop-blur-md" style={{ touchAction: "none" }}>
+              <span className="pointer-events-none absolute inset-[10px] rounded-full border border-white/25" />
+              <span className="pointer-events-none select-none font-mono text-[10px] font-black tracking-[.2em] text-amber-50/80">MOVER</span>
+              <span className="pointer-events-none absolute left-1/2 top-1/2 h-12 w-12 rounded-full border-2 border-amber-50/85 bg-[radial-gradient(circle_at_35%_28%,rgba(255,255,255,.52),rgba(190,145,94,.72)_45%,rgba(16,24,32,.96))] shadow-[0_3px_14px_rgba(0,0,0,.7)]"
                 style={{ transform: `translate(calc(-50% + ${walkStickVisual.x * 28}px), calc(-50% + ${walkStickVisual.y * 28}px))` }} />
             </div>
           </div>
@@ -7623,7 +7623,7 @@ export function Route40LowPolyOpening() {
               onPointerUp={(event) => { if (mobileRunPointerRef.current !== event.pointerId) return; mobileRunPointerRef.current = null; mobileRunRef.current = false; setMobileRunActive(false); }}
               onLostPointerCapture={(event) => { if (mobileRunPointerRef.current !== event.pointerId) return; mobileRunPointerRef.current = null; mobileRunRef.current = false; setMobileRunActive(false); }}
               onPointerCancel={(event) => { if (mobileRunPointerRef.current !== event.pointerId) return; mobileRunPointerRef.current = null; mobileRunRef.current = false; setMobileRunActive(false); }}
-              className={`grid h-[78px] w-[78px] touch-none select-none place-items-center rounded-full border font-mono text-[10px] font-black tracking-[.12em] text-white shadow-[0_5px_22px_rgba(0,0,0,.45)] backdrop-blur-sm transition ${mobileRunActive ? "scale-95 border-amber-100 bg-amber-200/35" : "border-amber-100/55 bg-[#8c5b36]/85"}`}
+              className={`grid h-[78px] w-[78px] touch-none select-none place-items-center rounded-full border font-mono text-[10px] font-black tracking-[.12em] text-white shadow-[0_5px_22px_rgba(0,0,0,.45)] backdrop-blur-sm transition ${mobileRunActive ? "scale-95 border-amber-100 bg-amber-200/35" : "border-amber-100/75 bg-[#8c5b36]/95"}`}
               style={{ touchAction: "none" }} aria-label="Mantener presionado para correr" aria-pressed={mobileRunActive}>
               <span className="text-2xl leading-none">↟</span><span>CORRER</span>
             </button>
