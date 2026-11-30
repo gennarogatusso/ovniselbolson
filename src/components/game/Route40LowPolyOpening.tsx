@@ -1964,6 +1964,99 @@ function addCampingFarBankPine(mesh: MeshBuilder, canopyMesh: MeshBuilder, x: nu
 }
 
 
+/** Árboles carbonizados visibles exclusivamente en el pequeño radio del impacto. */
+function addCampingScorchedPine(mesh: MeshBuilder, x: number, z: number, baseY: number, height: number, seed: number) {
+  const variant=Math.abs(Math.floor(seed));
+  const bark=[hex("#211f1c"),hex("#30251f"),hex("#292a27")][variant%3]!;
+  const barkEdge=[hex("#514137"),hex("#624334"),hex("#48433c")][variant%3]!;
+  const trunkWidth=height*0.071;
+  mesh.box([x,baseY+height*0.18,z],[trunkWidth,height*0.36,trunkWidth],bark,barkEdge);
+  for(let root=0;root<3;root++){
+    const angle=variant*0.13+root*Math.PI*2/3;
+    mesh.beam([x,baseY+height*0.055,z],[x+Math.cos(angle)*height*0.12,baseY+height*0.012,z+Math.sin(angle)*height*0.12],height*0.032,bark);
+  }
+  // Ramas ennegrecidas con extremos rotos que sobresalen de la copa.
+  for(let branch=0;branch<7;branch++){
+    const angle=variant*0.17+branch*Math.PI*2/7;
+    const level=0.31+(branch%3)*0.105;
+    const length=height*(0.17+(branch%2)*0.045);
+    const start:V3=[x,baseY+height*level,z];
+    const end:V3=[x+Math.cos(angle)*length,baseY+height*(level+0.035),z+Math.sin(angle)*length];
+    mesh.beam(start,end,height*0.026,branch%3===0?barkEdge:bark);
+    if(branch%2===0){
+      const split:V3=[end[0]+Math.cos(angle+0.62)*length*0.34,end[1]+height*0.045,end[2]+Math.sin(angle+0.62)*length*0.34];
+      mesh.beam(end,split,height*0.014,barkEdge);
+    }
+  }
+  const charPalettes=[
+    [hex("#262724"),hex("#414039"),hex("#5a5145")],
+    [hex("#302723"),hex("#4a3b30"),hex("#625347")],
+    [hex("#252b29"),hex("#3b433a"),hex("#586052")],
+  ];
+  const palette=charPalettes[variant%charPalettes.length]!;
+  // Capas ahumadas superpuestas cubren la copa verde original y dejan una silueta quemada.
+  for(let layer=0;layer<4;layer++){
+    const level=0.18+layer*0.105;
+    const tierHeight=height*(0.55-layer*0.065);
+    const radius=height*(0.375-layer*0.068);
+    const offsetX=Math.sin(variant*0.12+layer*1.9)*height*0.016;
+    const offsetZ=Math.cos(variant*0.15+layer*1.5)*height*0.016;
+    mesh.cone(x+offsetX,baseY+height*level,z+offsetZ,radius,tierHeight,6,palette[layer%palette.length]!,palette[(layer+1)%palette.length]!);
+    // Agujas y fragmentos de follaje chamuscado sobre los bordes de cada nivel.
+    for(let fragment=0;fragment<4;fragment++){
+      const angle=variant*0.11+fragment*Math.PI*0.5+layer*0.43;
+      const distance=radius*(0.72+0.12*(fragment%2));
+      const fy=baseY+height*(level+0.12+(fragment%2)*0.055);
+      const root:V3=[x+offsetX+Math.cos(angle)*distance*0.78,fy,z+offsetZ+Math.sin(angle)*distance*0.78];
+      const tip:V3=[x+offsetX+Math.cos(angle)*distance,fy+height*0.018,z+offsetZ+Math.sin(angle)*distance];
+      const side=height*0.028;
+      const left:V3=[root[0]-Math.sin(angle)*side,fy+height*0.008,root[2]+Math.cos(angle)*side];
+      const right:V3=[root[0]+Math.sin(angle)*side,fy+height*0.008,root[2]-Math.cos(angle)*side];
+      mesh.triangle(root,left,tip,fragment%2===0?hex("#171a18"):hex("#655747"));
+      mesh.triangle(root,tip,right,hex("#34312b"));
+    }
+  }
+}
+
+/** Hojas chamuscadas y ceniza depositada sobre el suelo junto al cráter. */
+function buildCampingImpactAshGround(impactX:number,impactZ:number) {
+  const mesh=new MeshBuilder();
+  const random=randomSource(48291);
+  const ashPalette=[hex("#252522"),hex("#393630"),hex("#51483e"),hex("#6b6257"),hex("#343a36")];
+  for(let i=0;i<150;i++){
+    const angle=random()*Math.PI*2;
+    const distance=Math.sqrt(random())*19.5;
+    const x=impactX+Math.cos(angle)*distance;
+    const z=impactZ+Math.sin(angle)*distance;
+    const y=campingGroundHeight(x,z)+0.045+random()*0.018;
+    const size=0.10+random()*0.34;
+    const leafAngle=random()*Math.PI*2;
+    const dx=Math.cos(leafAngle),dz=Math.sin(leafAngle);
+    const sideX=-dz*size*0.28,sideZ=dx*size*0.28;
+    const root:V3=[x-dx*size*0.38,y,z-dz*size*0.38];
+    const tip:V3=[x+dx*size,y+0.012,z+dz*size];
+    const left:V3=[x+sideX,y+0.025,z+sideZ];
+    const right:V3=[x-sideX,y+0.025,z-sideZ];
+    const color=ashPalette[Math.floor(random()*ashPalette.length)]!;
+    mesh.triangle(root,left,tip,color);
+    mesh.triangle(root,tip,right,i%4===0?hex("#79634b"):color);
+    if(i%3===0){
+      const mote=0.025+random()*0.045;
+      mesh.ellipsoid(x+Math.cos(angle+1.1)*0.28,y+0.008,z+Math.sin(angle+1.1)*0.28,mote,0.012,mote*0.72,ashPalette[(i+2)%ashPalette.length]!,5,3);
+    }
+  }
+  return mesh;
+}
+
+function buildCampingAshFlake() {
+  const mesh=new MeshBuilder();
+  mesh.triangle([-0.12,0,-0.035],[0.015,0.035,0.055],[0.15,0,-0.02],hex("#8b877d"));
+  mesh.triangle([-0.065,0.012,0.035],[0.035,0.055,-0.035],[0.12,0.005,0.045],hex("#c0aa88"));
+  mesh.triangle([-0.035,0,0],[0.02,0.025,0.045],[0.075,0,-0.012],hex("#4c514d"));
+  return mesh;
+}
+
+
 function buildCampingTreeShadows(
   trees: Array<{x:number;z:number;height:number}>,
   nightProgress: number,
@@ -5464,6 +5557,9 @@ export function Route40LowPolyOpening() {
     let campingMeteoriteMesh: Mesh | null = null;
     let campingMeteorTrailMesh: Mesh | null = null;
     let campingMeteorSmokeMesh: Mesh | null = null;
+    let campingMeteorScorchedTreesMesh: Mesh | null = null;
+    let campingMeteorAshGroundMesh: Mesh | null = null;
+    let campingAshFlakeMesh: Mesh | null = null;
     let campingMeteorShockwaveMesh: Mesh | null = null;
     let campingPlacedTentMesh: Mesh | null = null;
     let windLeaves: Array<{meshIndex:number;phase:number;side:number;speed:number;size:number;lift:number;flutter:number}> = [];
@@ -5525,6 +5621,7 @@ export function Route40LowPolyOpening() {
       campingMeteoriteMesh = createMesh(gl, buildCampingMeteorite());
       campingMeteorTrailMesh = createMesh(gl, buildCampingMeteorTrail());
       campingMeteorSmokeMesh = createMesh(gl, buildCampingMeteorSmoke());
+      campingAshFlakeMesh = createMesh(gl, buildCampingAshFlake());
       campingMeteorShockwaveMesh = createMesh(gl, buildCampingMeteorShockwave());
       campingPlacedTentMesh = createMesh(gl, buildCampingTent());
       cockpitMesh = createMesh(gl, buildCockpit());
@@ -5826,7 +5923,13 @@ export function Route40LowPolyOpening() {
             campingMeteorBurnTrees = campingTreeShadowData
               .filter(tree => tree.x > CAMPING_BRIDGE_X + 3 && tree.z < bridgeFarEdge - 3 && Math.hypot(tree.x - campingMeteorImpactLocalX, tree.z - campingMeteorImpactLocalZ) < 26)
               .sort((a,b) => Math.hypot(a.x - campingMeteorImpactLocalX, a.z - campingMeteorImpactLocalZ) - Math.hypot(b.x - campingMeteorImpactLocalX, b.z - campingMeteorImpactLocalZ))
-              .slice(0,5);
+              .slice(0,8);
+            const scorchedTreeBuilder=new MeshBuilder();
+            for(const tree of campingMeteorBurnTrees){
+              addCampingScorchedPine(scorchedTreeBuilder,tree.x,tree.z,campingGroundHeight(tree.x,tree.z)-0.035,tree.height,Math.floor(tree.x*31+tree.z*17));
+            }
+            campingMeteorScorchedTreesMesh=scorchedTreeBuilder.values.length>0?createMesh(gl,scorchedTreeBuilder):null;
+            campingMeteorAshGroundMesh=createMesh(gl,buildCampingImpactAshGround(campingMeteorImpactLocalX,campingMeteorImpactLocalZ));
             campingRiverGlintsMesh=createMesh(gl,buildCampingRiverGlints());
             campingSkyMesh=createMesh(gl,buildCampingSkyDome());
             campingStarsMesh=createMesh(gl,buildCampingStarfield());
@@ -6631,6 +6734,14 @@ export function Route40LowPolyOpening() {
               bindMesh(gl,program,campingMeteorSmokeMesh,viewProjection,view,smokeModel,smokeOpacity);
             }
           }
+          const burnScarOpacity=smooth(240,1500,impactAge);
+          const burnScarModel=translation(campingOriginX,campingGroundY,campingOriginZ);
+          if(campingMeteorScorchedTreesMesh&&burnScarOpacity>0.001){
+            bindMesh(gl,program,campingMeteorScorchedTreesMesh,viewProjection,view,burnScarModel,burnScarOpacity);
+          }
+          if(campingMeteorAshGroundMesh&&burnScarOpacity>0.001){
+            bindMesh(gl,program,campingMeteorAshGroundMesh,viewProjection,view,burnScarModel,burnScarOpacity*0.96);
+          }
           gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
           if(campingFireFlameMesh){
             const treeIgnition=smooth(120,1250,impactAge);
@@ -6678,6 +6789,54 @@ export function Route40LowPolyOpening() {
             const smokeY=iy+4+layer*columnHeight, smokeSize=4.6+layer*5.8+columnGrowth*1.8;
             const smokeModel=multiply(translation(smokeX,smokeY,smokeZ),scaling(smokeSize,smokeSize*(1.1+layer*0.1),smokeSize*0.88));
             bindMesh(gl,program,campingMeteorSmokeMesh,viewProjection,view,smokeModel,0.42-layer*0.045);
+          }
+          gl.depthMask(true);gl.disable(gl.BLEND);
+        }
+        const afterImpactAge=Math.max(0,now-campingAfterMeteorStartedAt);
+        const burnPulse=0.82+Math.sin(now*0.012)*0.10+Math.sin(now*0.021+1.4)*0.06;
+        const localBurnModel=translation(campingOriginX,campingGroundY,campingOriginZ);
+        if(campingMeteorScorchedTreesMesh){
+          bindMesh(gl,program,campingMeteorScorchedTreesMesh,viewProjection,view,localBurnModel,1);
+        }
+        if(campingMeteorAshGroundMesh){
+          bindMesh(gl,program,campingMeteorAshGroundMesh,viewProjection,view,localBurnModel,0.96);
+        }
+        // Pinos próximos continuam ardiendo con fuego localizado; no hay propagación al resto del bosque.
+        if(campingFireFlameMesh&&campingMeteorBurnTrees.length){
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+          for(let i=0;i<campingMeteorBurnTrees.length;i++){
+            const tree=campingMeteorBurnTrees[i]!;
+            const baseY=campingGroundY+campingGroundHeight(tree.x,tree.z);
+            const flameX=campingOriginX+tree.x,flameZ=campingOriginZ+tree.z;
+            const flicker=burnPulse+Math.sin(now*0.017+i*2.2)*0.07;
+            const trunkFire=multiply(translation(flameX,baseY+0.42,flameZ),multiply(rotationY(now*0.00045+i*1.6),scaling(1.05*flicker,1.8*flicker,1.05*flicker)));
+            bindMesh(gl,program,campingFireFlameMesh,viewProjection,view,trunkFire,0.76);
+            const crownFire=multiply(translation(flameX+Math.sin(now*0.001+i)*0.34,baseY+tree.height*0.20,flameZ-0.24),scaling(0.72*flicker,1.18*flicker,0.72*flicker));
+            bindMesh(gl,program,campingFireFlameMesh,viewProjection,view,crownFire,0.47);
+            if(campingMeteorSmokeMesh&&i<4){
+              gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+              const drift=now*0.00036+i*1.53;
+              const treeSmoke=multiply(translation(flameX+Math.sin(drift)*0.8,baseY+tree.height*0.42,flameZ+Math.cos(drift)*0.7),scaling(1.55,2.65,1.45));
+              bindMesh(gl,program,campingMeteorSmokeMesh,viewProjection,view,treeSmoke,0.20);
+              gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+            }
+          }
+          gl.depthMask(true);gl.disable(gl.BLEND);
+        }
+        // Cenizas que ascienden y derivan con el viento, solo dentro del área del impacto.
+        if(campingAshFlakeMesh){
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+          const ashWind=afterImpactAge*0.00042;
+          for(let i=0;i<18;i++){
+            const phase=i*2.399+ashWind*(0.72+(i%4)*0.12);
+            const rise=((afterImpactAge*0.00135+i*1.71)%11.5);
+            const radius=2.5+(i%6)*1.65;
+            const ashX=ix+Math.sin(phase)*radius+Math.sin(ashWind*0.48+i)*1.6;
+            const ashZ=iz+Math.cos(phase*0.83)*radius*0.78;
+            const ashY=iy+0.65+rise;
+            const size=0.34+(i%4)*0.13;
+            const ashModel=multiply(translation(ashX,ashY,ashZ),multiply(rotationY(phase*1.7),multiply(rotationX(Math.sin(phase)*0.7),scaling(size,size,size))));
+            bindMesh(gl,program,campingAshFlakeMesh,viewProjection,view,ashModel,0.36+(i%3)*0.06);
           }
           gl.depthMask(true);gl.disable(gl.BLEND);
         }
@@ -7291,6 +7450,9 @@ export function Route40LowPolyOpening() {
       if (campingMeteoriteMesh) gl.deleteBuffer(campingMeteoriteMesh.buffer);
       if (campingMeteorTrailMesh) gl.deleteBuffer(campingMeteorTrailMesh.buffer);
       if (campingMeteorSmokeMesh) gl.deleteBuffer(campingMeteorSmokeMesh.buffer);
+      if (campingMeteorScorchedTreesMesh) gl.deleteBuffer(campingMeteorScorchedTreesMesh.buffer);
+      if (campingMeteorAshGroundMesh) gl.deleteBuffer(campingMeteorAshGroundMesh.buffer);
+      if (campingAshFlakeMesh) gl.deleteBuffer(campingAshFlakeMesh.buffer);
       if (campingMeteorShockwaveMesh) gl.deleteBuffer(campingMeteorShockwaveMesh.buffer);
       if (campingPlacedTentMesh) gl.deleteBuffer(campingPlacedTentMesh.buffer);
       if (destinationSignMesh) gl.deleteBuffer(destinationSignMesh.buffer);
