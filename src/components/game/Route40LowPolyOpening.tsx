@@ -2135,48 +2135,169 @@ function buildCampingAlienVapor() {
 
 function buildCampingGreyAlien() {
   const mesh=new MeshBuilder();
-  const skin=hex("#8d9698"),skinLight=hex("#aab4b4"),skinShadow=hex("#59666b");
-  const eyeSocket=hex("#27343a"),eyeBlack=hex("#03070c"),mouth=hex("#211b22");
-  const bruise=hex("#51404c"),darkBlood=hex("#351c29"),wound=hex("#6b303d");
-  // Cráneo grande, torso diminuto y extremidades finas: anatomía claramente no humana.
-  mesh.ellipsoid(0,0.78,0,0.34,0.56,0.27,skin,13,9);
-  mesh.ellipsoid(0,1.20,0.015,0.20,0.22,0.19,skinShadow,10,7);
-  mesh.ellipsoid(0,1.54,0.04,0.69,0.75,0.62,skinLight,18,12);
-  mesh.ellipsoid(-0.02,1.36,0.48,0.43,0.33,0.18,skin,12,8);
+  const skin=hex("#a5afb2"),skinLight=hex("#bcc5c6"),skinMid=hex("#879498");
+  const skinShadow=hex("#68777c"),skinBlue=hex("#91a2a8"),skinWarm=hex("#9a9898");
+  const socket=hex("#26343a"),eyeBlack=hex("#03070b"),eyeGlint=hex("#91aab2");
+  const mouth=hex("#211c22"),darkBlood=hex("#3b202b"),wound=hex("#72515a");
+  const bruise=hex("#77848a");
+
+  // Segmentos orgánicos afinados: cilindros cónicos de sección octogonal, no bloques rígidos.
+  const tube=(a:V3,b:V3,radiusA:number,radiusB:number,color:V3,segments=9)=>{
+    const axis=norm(sub(b,a));
+    const reference:V3=Math.abs(axis[1])>0.88?[1,0,0]:[0,1,0];
+    const side=norm(cross(axis,reference));
+    const up=norm(cross(axis,side));
+    const ring=(center:V3,radius:number,index:number):V3=>{
+      const angle=index/segments*Math.PI*2;
+      return add(center,add(scale(side,Math.cos(angle)*radius),scale(up,Math.sin(angle)*radius)));
+    };
+    for(let i=0;i<segments;i++){
+      const next=(i+1)%segments;
+      mesh.quad(ring(a,radiusA,i),ring(a,radiusA,next),ring(b,radiusB,next),ring(b,radiusB,i),color);
+    }
+  };
+
+  // Silueta de cráneo macrocefálico: largo, ovalado y dominante respecto del torso.
+  mesh.ellipsoid(0.018,1.145,0.005,0.465,0.535,0.425,skin,22,15);
+  mesh.ellipsoid(-0.018,1.365,-0.015,0.405,0.315,0.375,skinLight,18,12);
+  mesh.ellipsoid(0,0.855,0.035,0.265,0.205,0.305,skinMid,15,10);
+  mesh.ellipsoid(0,0.935,0.255,0.225,0.155,0.155,skin,14,9);
+  // Pómulos muy discretos y mandíbula estrecha, sin orejas ni rasgos humanos prominentes.
   for(const side of [-1,1]){
-    mesh.ellipsoid(side*0.315,1.61,0.575,0.285,0.405,0.085,eyeSocket,12,8);
-    mesh.ellipsoid(side*0.315,1.62,0.637,0.235,0.355,0.064,eyeBlack,14,9);
-    mesh.ellipsoid(side*0.38,1.79,0.692,0.052,0.082,0.018,hex("#a9bdc1"),8,5);
+    mesh.ellipsoid(side*0.285,0.985,0.315,0.125,0.185,0.105,skinMid,12,8);
+    mesh.ellipsoid(side*0.19,0.795,0.245,0.075,0.105,0.07,skinShadow,10,7);
   }
-  mesh.ellipsoid(0,1.40,0.645,0.075,0.12,0.052,skinShadow,9,6);
-  mesh.ellipsoid(0,1.16,0.637,0.145,0.052,0.045,mouth,10,6);
-  mesh.ellipsoid(0.04,1.10,0.665,0.13,0.035,0.024,darkBlood,9,5);
-  mesh.ellipsoid(-0.39,1.98,0.37,0.16,0.075,0.06,wound,9,5);
-  mesh.ellipsoid(-0.42,1.94,0.405,0.085,0.034,0.025,darkBlood,8,5);
-  mesh.ellipsoid(0.33,1.08,0.30,0.12,0.16,0.07,bruise,8,5);
-  mesh.ellipsoid(-0.22,0.92,0.23,0.12,0.10,0.06,wound,8,5);
-  mesh.ellipsoid(-0.43,0.91,0.015,0.15,0.16,0.36,skin,10,7);
-  mesh.ellipsoid(0.43,0.91,0.015,0.15,0.16,0.36,skin,10,7);
-  mesh.ellipsoid(-0.53,0.63,0.32,0.12,0.12,0.28,skinShadow,9,6);
-  mesh.ellipsoid(0.54,0.61,0.32,0.12,0.12,0.28,skin,9,6);
-  mesh.ellipsoid(-0.58,0.51,0.55,0.13,0.10,0.14,skinLight,9,6);
-  mesh.ellipsoid(0.57,0.49,0.55,0.13,0.10,0.14,skinLight,9,6);
-  for(let i=0;i<3;i++){
-    mesh.ellipsoid(-0.65+i*0.055,0.47,0.68,0.035,0.045,0.12,skin,7,5);
-    mesh.ellipsoid(0.50+i*0.055,0.45,0.68,0.035,0.045,0.12,skin,7,5);
+
+  // Cuencas profundas y ojos negros almendrados; los bordes imitan párpados finos.
+  for(const side of [-1,1]){
+    const eyeX=side*0.198;
+    mesh.ellipsoid(eyeX,1.235,0.374,0.184,0.267,0.083,skinShadow,16,11);
+    mesh.ellipsoid(eyeX,1.245,0.424,0.158,0.235,0.065,socket,17,12);
+    mesh.ellipsoid(eyeX,1.252,0.472,0.145,0.218,0.052,eyeBlack,18,12);
+    // Extremos afilados de cada ojo y párpado superior apenas marcado.
+    mesh.triangle([eyeX-side*0.142,1.255,0.475],[eyeX,1.475,0.476],[eyeX+side*0.142,1.255,0.475],eyeBlack);
+    mesh.triangle([eyeX-side*0.13,1.245,0.476],[eyeX,1.035,0.474],[eyeX+side*0.13,1.245,0.476],eyeBlack);
+    mesh.ellipsoid(eyeX-side*0.035,1.362,0.518,0.025,0.042,0.012,eyeGlint,8,5);
+    mesh.beam([eyeX-side*0.17,1.285,0.455],[eyeX,1.495,0.425],0.026,skinMid);
+    mesh.beam([eyeX,1.495,0.425],[eyeX+side*0.17,1.285,0.455],0.026,skinLight);
   }
-  mesh.ellipsoid(-0.18,0.35,-0.02,0.145,0.31,0.15,skin,10,7);
-  mesh.ellipsoid(0.18,0.35,-0.02,0.145,0.31,0.15,skin,10,7);
-  mesh.ellipsoid(-0.18,0.11,-0.25,0.105,0.22,0.11,skinShadow,9,6);
-  mesh.ellipsoid(0.18,0.11,-0.25,0.105,0.22,0.11,skin,9,6);
-  mesh.ellipsoid(-0.19,0.055,-0.48,0.13,0.085,0.22,skinLight,9,6);
-  mesh.ellipsoid(0.19,0.055,-0.48,0.13,0.085,0.22,skin,9,6);
-  mesh.ellipsoid(0.22,0.84,0.255,0.12,0.15,0.045,wound,8,5);
-  mesh.ellipsoid(0.24,0.80,0.292,0.055,0.075,0.022,darkBlood,8,5);
-  mesh.ellipsoid(-0.28,0.70,0.20,0.13,0.10,0.04,bruise,8,5);
+
+  // Nariz casi inexistente y boca pequeña, ligeramente abierta.
+  mesh.ellipsoid(0,1.105,0.407,0.045,0.105,0.047,skinMid,10,7);
+  mesh.ellipsoid(0,1.045,0.448,0.046,0.035,0.027,skinShadow,9,6);
+  mesh.ellipsoid(-0.032,1.035,0.466,0.015,0.012,0.012,hex("#4d575a"),7,4);
+  mesh.ellipsoid(0.032,1.035,0.466,0.015,0.012,0.012,hex("#4d575a"),7,4);
+  mesh.ellipsoid(0,0.895,0.414,0.112,0.042,0.039,skinShadow,11,7);
+  mesh.ellipsoid(0.006,0.895,0.45,0.087,0.027,0.019,mouth,12,7);
+  mesh.ellipsoid(0.045,0.869,0.463,0.055,0.015,0.012,darkBlood,9,5);
+  mesh.ellipsoid(-0.075,0.904,0.457,0.026,0.012,0.009,hex("#7d4a55"),8,5);
+
+  // Heridas discretas: sangre seca en la comisura y pequeñas marcas en sien y frente.
+  mesh.ellipsoid(0.315,1.055,0.342,0.052,0.11,0.024,bruise,9,6);
+  mesh.ellipsoid(0.334,0.99,0.363,0.018,0.077,0.012,darkBlood,8,5);
+  mesh.ellipsoid(-0.315,1.515,0.265,0.075,0.045,0.018,wound,9,5);
+  mesh.ellipsoid(-0.327,1.514,0.282,0.036,0.022,0.009,darkBlood,8,5);
+  mesh.beam([0.07,0.878,0.464],[0.12,0.82,0.414],0.018,darkBlood);
+
+  // Cuello largo y fino, con tendones y clavículas apenas visibles.
+  mesh.ellipsoid(0,0.565,0.005,0.105,0.285,0.11,skin,13,9);
+  tube([-0.062,0.72,0.085],[-0.085,0.39,0.12],0.023,0.018,skinMid,7);
+  tube([0.062,0.72,0.085],[0.085,0.39,0.12],0.023,0.018,skinMid,7);
+  mesh.ellipsoid(0,0.365,0.015,0.205,0.115,0.145,skinMid,13,8);
+  tube([0,0.375,0.14],[-0.255,0.30,0.075],0.027,0.018,skinLight,8);
+  tube([0,0.375,0.14],[0.255,0.30,0.075],0.027,0.018,skinLight,8);
+
+  // Caja torácica estrecha; abdomen hundido y pelvis pequeña.
+  mesh.ellipsoid(0,0.105,0.005,0.225,0.355,0.155,skin,17,11);
+  mesh.ellipsoid(0,-0.245,0.004,0.155,0.255,0.12,skinMid,15,10);
+  mesh.ellipsoid(0,-0.505,-0.005,0.185,0.175,0.135,skin,14,9);
+  // Sombras suaves entre las costillas y una línea abdominal discreta.
+  for(let i=0;i<4;i++){
+    const y=0.24-i*0.115;
+    for(const side of [-1,1]){
+      mesh.ellipsoid(side*(0.15-i*0.012),y,0.095,0.052,0.027,0.018,i%2?skinBlue:skinShadow,8,5);
+    }
+  }
+  mesh.beam([0,-0.02,0.126],[0,-0.39,0.102],0.018,skinShadow);
+  mesh.ellipsoid(0,-0.32,0.116,0.024,0.09,0.012,skinLight,8,5);
+
+  // Brazos largos, muy delgados y descansando a ambos lados del cuerpo.
+  for(const side of [-1,1]){
+    const shoulder:V3=[side*0.235,0.315,0.005];
+    const elbow:V3=[side*0.505,-0.025,-0.008];
+    const wrist:V3=[side*0.665,-0.365,0.018];
+    const palm:V3=[side*0.715,-0.465,0.03];
+    mesh.ellipsoid(shoulder[0],shoulder[1],shoulder[2],0.092,0.132,0.105,skin,11,7);
+    tube(shoulder,elbow,0.071,0.052,skin,10);
+    mesh.ellipsoid(elbow[0],elbow[1],elbow[2],0.061,0.065,0.062,skinMid,9,6);
+    tube(elbow,wrist,0.052,0.034,skin,10);
+    mesh.ellipsoid(wrist[0],wrist[1],wrist[2],0.043,0.058,0.043,skinBlue,9,6);
+    mesh.ellipsoid(palm[0],palm[1],palm[2],0.075,0.105,0.043,skinLight,10,7);
+    // Cuatro dedos largos y finos, apenas curvados hacia los pies.
+    for(let finger=0;finger<4;finger++){
+      const spread=(finger-1.5)*0.041;
+      const start:V3=[side*(0.70+finger*0.012),-0.51+Math.abs(spread)*0.10,0.052];
+      const middle:V3=[side*(0.73+finger*0.016)+spread,-0.615,0.055];
+      const tip:V3=[side*(0.735+finger*0.018)+spread*1.18,-0.715-(finger===1||finger===2?0.035:0),0.045];
+      tube(start,middle,0.021,0.015,skin,7);
+      mesh.ellipsoid(middle[0],middle[1],middle[2],0.018,0.025,0.018,skinMid,7,5);
+      tube(middle,tip,0.015,0.009,skinLight,7);
+    }
+    // Pulgar separado del resto de los dedos.
+    const thumbA:V3=[side*0.76,-0.43,0.07],thumbB:V3=[side*0.865,-0.49,0.065],thumbC:V3=[side*0.895,-0.585,0.045];
+    tube(thumbA,thumbB,0.022,0.016,skin,7);
+    tube(thumbB,thumbC,0.016,0.010,skinLight,7);
+    // Pliegues muy sutiles en muñeca y codo.
+    mesh.ellipsoid(side*0.665,-0.39,0.053,0.045,0.018,0.009,skinMid,8,5);
+    mesh.ellipsoid(side*0.51,-0.025,0.047,0.050,0.018,0.012,skinBlue,8,5);
+  }
+
+  // Piernas largas, huesudas y ligeramente separadas, sin volumen muscular.
+  for(const side of [-1,1]){
+    const hip:V3=[side*0.105,-0.575,-0.005];
+    const knee:V3=[side*0.145,-1.00,-0.01];
+    const ankle:V3=[side*0.17,-1.405,0.006];
+    mesh.ellipsoid(hip[0],hip[1],hip[2],0.105,0.155,0.105,skin,11,7);
+    tube(hip,knee,0.078,0.052,skin,10);
+    mesh.ellipsoid(knee[0],knee[1],knee[2],0.057,0.075,0.060,skinMid,9,6);
+    tube(knee,ankle,0.052,0.031,skin,10);
+    mesh.ellipsoid(ankle[0],ankle[1],ankle[2],0.039,0.06,0.04,skinBlue,8,5);
+    mesh.ellipsoid(side*0.17,-1.535,0.025,0.066,0.145,0.057,skinLight,10,7);
+    mesh.ellipsoid(side*0.17,-1.645,0.055,0.055,0.075,0.046,skin,9,6);
+    // Dedos de los pies apenas diferenciados.
+    for(let toe=0;toe<3;toe++){
+      const x=side*0.17+(toe-1)*0.031;
+      tube([x,-1.60,0.083],[x+(toe-1)*0.012,-1.70,0.078],0.018,0.010,skinMid,7);
+    }
+    mesh.ellipsoid(side*0.15,-1.03,0.045,0.045,0.035,0.014,skinBlue,8,5);
+  }
+
+  // Variación de pigmento y micro-marcas de piel; tonos mates, azul grisáceos y de bajo contraste.
+  const mottles:Array<{x:number;y:number;z:number;rx:number;ry:number;rz:number;color:V3}>=[
+    {x:-0.28,y:1.58,z:0.20,rx:0.045,ry:0.065,rz:0.015,color:skinBlue},
+    {x:0.31,y:1.42,z:0.26,rx:0.035,ry:0.055,rz:0.014,color:skinMid},
+    {x:-0.34,y:1.03,z:0.28,rx:0.035,ry:0.075,rz:0.014,color:skinLight},
+    {x:0.08,y:0.55,z:0.095,rx:0.035,ry:0.09,rz:0.012,color:skinBlue},
+    {x:-0.16,y:0.18,z:0.142,rx:0.025,ry:0.10,rz:0.012,color:skinLight},
+    {x:0.14,y:-0.22,z:0.112,rx:0.023,ry:0.09,rz:0.010,color:skinShadow},
+    {x:-0.24,y:-0.46,z:0.095,rx:0.035,ry:0.055,rz:0.012,color:skinBlue},
+    {x:-0.30,y:0.20,z:0.07,rx:0.025,ry:0.08,rz:0.012,color:skinShadow},
+    {x:0.34,y:0.16,z:0.05,rx:0.022,ry:0.07,rz:0.010,color:skinLight},
+    {x:-0.53,y:-0.08,z:0.02,rx:0.020,ry:0.06,rz:0.012,color:skinBlue},
+    {x:0.63,y:-0.29,z:0.03,rx:0.015,ry:0.05,rz:0.010,color:skinMid},
+    {x:-0.15,y:-1.20,z:0.025,rx:0.022,ry:0.075,rz:0.012,color:skinBlue},
+    {x:0.17,y:-1.48,z:0.068,rx:0.018,ry:0.055,rz:0.010,color:skinShadow},
+  ];
+  for(const mark of mottles){
+    mesh.ellipsoid(mark.x,mark.y,mark.z,mark.rx,mark.ry,mark.rz,mark.color,8,5);
+  }
+
+  // Pequeños reflejos orgánicos húmedos, sin acabado plástico.
+  mesh.ellipsoid(-0.095,1.56,0.365,0.055,0.032,0.012,skinLight,8,5);
+  mesh.ellipsoid(0.275,0.295,0.108,0.030,0.060,0.012,skinLight,8,5);
+  mesh.ellipsoid(-0.31,-0.02,0.065,0.025,0.055,0.010,skinBlue,8,5);
   return mesh;
 }
-
 function buildCampingAlienCarryArms() {
   const mesh=new MeshBuilder(),skin=hex("#a77f69"),skinLight=hex("#c3987e");
   for(const side of [-1,1]){
