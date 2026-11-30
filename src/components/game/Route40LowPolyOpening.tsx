@@ -2211,10 +2211,8 @@ function buildCampingAlienVapor() {
 function buildCampingGreyAlien() {
   const mesh=new MeshBuilder();
   const skin=hex("#a5afb2"),skinLight=hex("#bcc5c6"),skinMid=hex("#879498");
-  const skinShadow=hex("#68777c"),skinBlue=hex("#91a2a8"),skinWarm=hex("#9a9898");
-  const socket=hex("#26343a"),eyeBlack=hex("#03070b"),eyeGlint=hex("#91aab2");
-  const mouth=hex("#211c22"),darkBlood=hex("#3b202b"),wound=hex("#72515a");
-  const bruise=hex("#77848a");
+  const skinShadow=hex("#68777c"),skinBlue=hex("#91a2a8");
+  const eyeBlack=hex("#03070b"),eyeGlint=hex("#91aab2"),mouth=hex("#211c22");
 
   // Segmentos orgánicos afinados: cilindros cónicos de sección octogonal, no bloques rígidos.
   const tube=(a:V3,b:V3,radiusA:number,radiusB:number,color:V3,segments=9)=>{
@@ -2232,49 +2230,26 @@ function buildCampingGreyAlien() {
     }
   };
 
-  // Silueta de cráneo macrocefálico: largo, ovalado y dominante respecto del torso.
+  // Cráneo Grey clásico: una silueta ovalada limpia, frente amplia y mentón estrecho.
   const headGeometryStart=mesh.values.length;
-  mesh.ellipsoid(0.018,1.145,0.005,0.465,0.535,0.425,skin,22,15);
-  mesh.ellipsoid(-0.018,1.365,-0.015,0.405,0.315,0.375,skinLight,18,12);
-  mesh.ellipsoid(0,0.855,0.035,0.265,0.205,0.305,skinMid,15,10);
-  mesh.ellipsoid(0,0.935,0.255,0.225,0.155,0.155,skin,14,9);
-  // Pómulos muy discretos y mandíbula estrecha, sin orejas ni rasgos humanos prominentes.
+  mesh.ellipsoid(0.0,1.19,0.0,0.465,0.66,0.425,skin,26,18);
+
+  // Ojos negros grandes y almendrados; apenas sobresalen de la superficie de la cara.
   for(const side of [-1,1]){
-    mesh.ellipsoid(side*0.285,0.985,0.315,0.125,0.185,0.105,skinMid,12,8);
-    mesh.ellipsoid(side*0.19,0.795,0.245,0.075,0.105,0.07,skinShadow,10,7);
+    const eyeX=side*0.19;
+    mesh.ellipsoid(eyeX,1.265,0.378,0.178,0.228,0.032,skinShadow,17,11);
+    mesh.ellipsoid(eyeX,1.275,0.402,0.162,0.211,0.026,eyeBlack,19,13);
+    // Un reflejo mínimo y estrecho mantiene el acabado húmedo sin convertirlos en ojos RGB.
+    mesh.ellipsoid(eyeX-side*0.026,1.405,0.425,0.016,0.033,0.008,eyeGlint,8,5);
   }
 
-  // Cuencas profundas y ojos negros almendrados; los bordes imitan párpados finos.
-  for(const side of [-1,1]){
-    const eyeX=side*0.198;
-    mesh.ellipsoid(eyeX,1.235,0.374,0.184,0.267,0.083,skinShadow,16,11);
-    mesh.ellipsoid(eyeX,1.245,0.424,0.158,0.235,0.065,socket,17,12);
-    mesh.ellipsoid(eyeX,1.252,0.472,0.145,0.218,0.052,eyeBlack,18,12);
-    // Extremos afilados de cada ojo y párpado superior apenas marcado.
-    mesh.triangle([eyeX-side*0.142,1.255,0.475],[eyeX,1.475,0.476],[eyeX+side*0.142,1.255,0.475],eyeBlack);
-    mesh.triangle([eyeX-side*0.13,1.245,0.476],[eyeX,1.035,0.474],[eyeX+side*0.13,1.245,0.476],eyeBlack);
-    mesh.ellipsoid(eyeX-side*0.035,1.362,0.518,0.025,0.042,0.012,eyeGlint,8,5);
-    mesh.beam([eyeX-side*0.17,1.285,0.455],[eyeX,1.495,0.425],0.026,skinMid);
-    mesh.beam([eyeX,1.495,0.425],[eyeX+side*0.17,1.285,0.455],0.026,skinLight);
-  }
+  // Nariz casi plana: únicamente dos pequeñas marcas nasales.
+  mesh.ellipsoid(-0.022,1.055,0.414,0.012,0.020,0.008,skinShadow,7,5);
+  mesh.ellipsoid(0.022,1.055,0.414,0.012,0.020,0.008,skinShadow,7,5);
+  // Boca muy pequeña, sin labios voluminosos ni mandíbula marcada.
+  mesh.ellipsoid(0.0,0.916,0.391,0.057,0.015,0.009,mouth,10,6);
 
-  // Nariz casi inexistente y boca pequeña, ligeramente abierta.
-  mesh.ellipsoid(0,1.105,0.407,0.045,0.105,0.047,skinMid,10,7);
-  mesh.ellipsoid(0,1.045,0.448,0.046,0.035,0.027,skinShadow,9,6);
-  mesh.ellipsoid(-0.032,1.035,0.466,0.015,0.012,0.012,hex("#4d575a"),7,4);
-  mesh.ellipsoid(0.032,1.035,0.466,0.015,0.012,0.012,hex("#4d575a"),7,4);
-  mesh.ellipsoid(0,0.895,0.414,0.112,0.042,0.039,skinShadow,11,7);
-  mesh.ellipsoid(0.006,0.895,0.45,0.087,0.027,0.019,mouth,12,7);
-  mesh.ellipsoid(0.045,0.869,0.463,0.055,0.015,0.012,darkBlood,9,5);
-  mesh.ellipsoid(-0.075,0.904,0.457,0.026,0.012,0.009,hex("#7d4a55"),8,5);
-
-  // Heridas discretas: sangre seca en la comisura y pequeñas marcas en sien y frente.
-  mesh.ellipsoid(0.315,1.055,0.342,0.052,0.11,0.024,bruise,9,6);
-  mesh.ellipsoid(0.334,0.99,0.363,0.018,0.077,0.012,darkBlood,8,5);
-  mesh.ellipsoid(-0.315,1.515,0.265,0.075,0.045,0.018,wound,9,5);
-  mesh.ellipsoid(-0.327,1.514,0.282,0.036,0.022,0.009,darkBlood,8,5);
-  mesh.beam([0.07,0.878,0.464],[0.12,0.82,0.414],0.018,darkBlood);
-  // El cráneo queda apenas elevado respecto al dorso para apoyar naturalmente la espalda sobre el suelo.
+  // Se conserva la separación del rostro respecto al suelo del modelo acostado.
   for(let i=headGeometryStart;i<mesh.values.length;i+=9)mesh.values[i+2]=mesh.values[i+2]!+0.36;
 
   // Cuello largo y fino, con tendones y clavículas apenas visibles.
@@ -2352,9 +2327,6 @@ function buildCampingGreyAlien() {
 
   // Variación de pigmento y micro-marcas de piel; tonos mates, azul grisáceos y de bajo contraste.
   const mottles:Array<{x:number;y:number;z:number;rx:number;ry:number;rz:number;color:V3}>=[
-    {x:-0.28,y:1.58,z:0.20,rx:0.045,ry:0.065,rz:0.015,color:skinBlue},
-    {x:0.31,y:1.42,z:0.26,rx:0.035,ry:0.055,rz:0.014,color:skinMid},
-    {x:-0.34,y:1.03,z:0.28,rx:0.035,ry:0.075,rz:0.014,color:skinLight},
     {x:0.08,y:0.55,z:0.095,rx:0.035,ry:0.09,rz:0.012,color:skinBlue},
     {x:-0.16,y:0.18,z:0.142,rx:0.025,ry:0.10,rz:0.012,color:skinLight},
     {x:0.14,y:-0.22,z:0.112,rx:0.023,ry:0.09,rz:0.010,color:skinShadow},
@@ -2379,12 +2351,7 @@ function buildCampingGreyAlien() {
   return mesh;
 }
 
-function buildCampingAlienShipDistortion() {
-  const mesh=new MeshBuilder();
-  mesh.torusXZ(0,0.92,0,6.18,0.48,hex("#a8c7d2"));
-  mesh.torusXZ(0,1.28,0,7.02,0.22,hex("#6e8993"));
-  return mesh;
-}
+
 
 function buildCampingAlienShipSparks() {
   const mesh=new MeshBuilder();
@@ -4392,11 +4359,6 @@ uniform vec3 uMeteorLightPosition;
 uniform float uMeteorLightStrength;
 uniform float uVehicleFinish;
 uniform float uAlienDiscMaterial;
-uniform float uSpatialRefraction;
-uniform sampler2D uSpatialSceneTexture;
-uniform vec2 uSpatialRegionOrigin;
-uniform float uSpatialRegionSize;
-uniform float uSpatialStrength;
 uniform float uOpacity;
 uniform float uCampingNightProgress;
 uniform float uCampingSkyPass;
@@ -4419,24 +4381,6 @@ float valueNoise(vec2 p) {
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 void main() {
-  if(uSpatialRefraction>0.5){
-    vec2 screenOffset=gl_FragCoord.xy-uSpatialRegionOrigin;
-    vec2 regionUV=screenOffset/384.0;
-    vec2 radial=screenOffset/max(uSpatialRegionSize,1.0)-vec2(0.5);
-    float radius=length(radial);
-    float waveA=sin(vWorldPosition.x*1.65+vWorldPosition.y*2.1+uTime*2.35);
-    float waveB=cos(vWorldPosition.z*1.42-vWorldPosition.y*1.7-uTime*1.85);
-    float ripple=sin(radius*47.0-uTime*3.2+waveA*0.65);
-    vec2 direction=normalize(radial+vec2(0.0001,0.0001));
-    vec2 warp=(vec2(waveA,waveB)*0.52+direction*ripple*0.48)*(0.0032*uSpatialStrength);
-    vec2 uv=clamp(regionUV+warp,vec2(0.002),vec2(0.998));
-    vec3 centerSample=texture2D(uSpatialSceneTexture,uv).rgb;
-    vec3 redSample=texture2D(uSpatialSceneTexture,clamp(uv+warp*0.42,vec2(0.002),vec2(0.998))).rgb;
-    vec3 blueSample=texture2D(uSpatialSceneTexture,clamp(uv-warp*0.42,vec2(0.002),vec2(0.998))).rgb;
-    float shimmer=0.012*uSpatialStrength*(0.5+0.5*sin(uTime*5.0+vWorldPosition.x*2.2));
-    gl_FragColor=vec4(redSample.r,centerSample.g+shimmer,blueSample.b,1.0);
-    return;
-  }
   vec3 n = normalize(vNormal);
   float night = clamp(uCampingNightProgress, 0.0, 1.0);
   vec3 sunsetSun = normalize(vec3(-0.82, mix(0.20, -0.20, night), -0.57));
@@ -5396,6 +5340,8 @@ export function Route40LowPolyOpening() {
   const gameHudRef = useRef<HTMLDivElement | null>(null);
   const progressRef = useRef<HTMLDivElement | null>(null);
   const speedFxRef = useRef<HTMLDivElement | null>(null);
+  const magneticInterferenceRef = useRef<HTMLDivElement | null>(null);
+  const magneticInterferenceBandRef = useRef<HTMLDivElement | null>(null);
   const nitroEdgeFxRef = useRef<HTMLDivElement | null>(null);
   const nitroButtonRef = useRef<HTMLButtonElement | null>(null);
   const nitroMobileStatusRef = useRef<HTMLSpanElement | null>(null);
@@ -6184,9 +6130,7 @@ export function Route40LowPolyOpening() {
     let campingMeteorAshGroundMesh: Mesh | null = null;
     let campingAlienShipMesh: Mesh | null = null;
     let campingAlienShipGlowMesh: Mesh | null = null;
-    let campingAlienShipDistortionMesh: Mesh | null = null;
     let campingAlienShipSparksMesh: Mesh | null = null;
-    let campingAlienShipRefractionTexture: WebGLTexture | null = null;
     let campingAlienShipDebrisMesh: Mesh | null = null;
     let campingAlienVaporMesh: Mesh | null = null;
     let campingGreyAlienMesh: Mesh | null = null;
@@ -6221,17 +6165,6 @@ export function Route40LowPolyOpening() {
         throw new Error(gl.getProgramInfoLog(program) || "No se pudo enlazar el renderizador 3D");
       }
 
-      campingAlienShipRefractionTexture=gl.createTexture();
-      if(campingAlienShipRefractionTexture){
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D,campingAlienShipRefractionTexture);
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,384,384,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
-        gl.bindTexture(gl.TEXTURE_2D,null);
-      }
       worldMesh = createMesh(gl, buildWorld());
       destinationSignMesh = createMesh(gl, buildDestinationSign());
       skyMesh = createMesh(gl, buildSkyDressing());
@@ -6375,15 +6308,8 @@ export function Route40LowPolyOpening() {
     const campingWindLocation = gl.getUniformLocation(program, "uCampingWind");
     const campingWindTimeLocation = gl.getUniformLocation(program, "uCampingWindTime");
     const alienDiscMaterialLocation=gl.getUniformLocation(program,"uAlienDiscMaterial");
-    const spatialRefractionLocation=gl.getUniformLocation(program,"uSpatialRefraction");
-    const spatialSceneTextureLocation=gl.getUniformLocation(program,"uSpatialSceneTexture");
-    const spatialRegionOriginLocation=gl.getUniformLocation(program,"uSpatialRegionOrigin");
-    const spatialRegionSizeLocation=gl.getUniformLocation(program,"uSpatialRegionSize");
-    const spatialStrengthLocation=gl.getUniformLocation(program,"uSpatialStrength");
     gl.useProgram(program);
-    gl.uniform1i(spatialSceneTextureLocation,0);
     gl.uniform1f(alienDiscMaterialLocation,0);
-    gl.uniform1f(spatialRefractionLocation,0);
 
     setFallback(false);
 
@@ -6618,7 +6544,6 @@ export function Route40LowPolyOpening() {
               campingAlienShipMesh=createMesh(gl,buildCampingAlienCraft());
               campingAlienShipGlowMesh=createMesh(gl,buildCampingAlienCraftGlow());
               campingAlienShipDebrisMesh=createMesh(gl,buildCampingAlienCrashDebris());
-              campingAlienShipDistortionMesh=createMesh(gl,buildCampingAlienShipDistortion());
               campingAlienShipSparksMesh=createMesh(gl,buildCampingAlienShipSparks());
               campingAlienVaporMesh=createMesh(gl,buildCampingAlienVapor());
               campingGreyAlienMesh=createMesh(gl,buildCampingGreyAlien());
@@ -6626,7 +6551,7 @@ export function Route40LowPolyOpening() {
             }catch(alienSceneError){
               console.warn("No se pudo preparar la escena extraterrestre; se conserva el escenario del impacto",alienSceneError);
               campingAlienShipMesh=null;campingAlienShipGlowMesh=null;campingAlienShipDebrisMesh=null;
-              campingAlienShipDistortionMesh=null;campingAlienShipSparksMesh=null;
+              campingAlienShipSparksMesh=null;
               campingAlienVaporMesh=null;campingGreyAlienMesh=null;campingAlienCarryArmsMesh=null;
             }
             campingRiverGlintsMesh=createMesh(gl,buildCampingRiverGlints());
@@ -7951,29 +7876,6 @@ export function Route40LowPolyOpening() {
             gl.depthMask(true);gl.disable(gl.BLEND);
           }
         }
-        // Refracción espacial localizada en una corona alrededor del platillo.
-        if(campingAlienShipDistortionMesh&&campingAlienShipRefractionTexture&&shipDistanceToPlayer<31){
-          const projected=projectToViewport([shipWorldX,shipWorldY+0.9,shipWorldZ],viewProjection,pixelWidth,pixelHeight);
-          if(projected){
-            const regionSize=Math.min(384,pixelWidth,pixelHeight);
-            const copyX=Math.max(0,Math.min(pixelWidth-regionSize,Math.floor(projected.x-regionSize*0.5)));
-            const centerBottom=pixelHeight-projected.y;
-            const copyY=Math.max(0,Math.min(pixelHeight-regionSize,Math.floor(centerBottom-regionSize*0.5)));
-            gl.activeTexture(gl.TEXTURE0);
-            gl.bindTexture(gl.TEXTURE_2D,campingAlienShipRefractionTexture);
-            gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,copyX,copyY,regionSize,regionSize);
-            gl.uniform2f(spatialRegionOriginLocation,copyX,copyY);
-            gl.uniform1f(spatialRegionSizeLocation,regionSize);
-            gl.uniform1f(spatialStrengthLocation,smooth(31,5,shipDistanceToPlayer));
-            gl.uniform1f(spatialRefractionLocation,1);
-            gl.depthMask(false);
-            const distortionModel=multiply(translation(shipWorldX,shipWorldY+0.92,shipWorldZ),multiply(rotationY(campingAlienShipYaw),rotationZ(0.075)));
-            bindMesh(gl,program,campingAlienShipDistortionMesh,viewProjection,view,distortionModel,1);
-            gl.depthMask(true);
-            gl.uniform1f(spatialRefractionLocation,0);
-            gl.bindTexture(gl.TEXTURE_2D,null);
-          }
-        }
       }
       if(stageRef.current==="campingAfterMeteor"&&campingGreyAlienMesh){
         const alienGroundX=campingOriginX+campingAlienX;
@@ -7982,22 +7884,31 @@ export function Route40LowPolyOpening() {
         const breath=1+Math.sin(now*0.0021)*0.012;
         const headTremor=Math.sin(now*0.00115)*0.018;
         if(campingAlienPickupStartedAt>0){
-          const pickupProgress=smooth(0,2650,now-campingAlienPickupStartedAt);
-          const carryAnchor=add(eye,add(scale(flashlightForward,1.52),add(scale(flashlightUp,-0.78),scale(flashlightRight,-0.035))));
-          const alienX=mix(alienGroundX,carryAnchor[0],pickupProgress);
-          const alienY=mix(alienGroundY,carryAnchor[1],pickupProgress);
-          const alienZ=mix(alienGroundZ,carryAnchor[2],pickupProgress);
-          const alienYaw=mix(campingAlienYaw,-onFootYaw,pickupProgress);
-          const layAngle=mix(-Math.PI/2,0,pickupProgress);
-          const alienScale=mix(0.72,0.54,pickupProgress);
-          const alienModel=multiply(translation(alienX,alienY,alienZ),multiply(rotationY(alienYaw),multiply(rotationX(layAngle),multiply(rotationZ(headTremor),scaling(alienScale,alienScale*breath,alienScale)))));
+          const pickupAge=now-campingAlienPickupStartedAt;
+          const pickupProgress=smooth(0,2650,pickupAge);
+          const liftProgress=smooth(360,2650,pickupAge);
+          const carryPoseProgress=smooth(520,2280,pickupAge);
+          const bodyBob=onFootMoving?Math.sin(onFootStepPhase*2)*0.014:Math.sin(now*0.0018)*0.004;
+          const carryAnchor=add(eye,add(scale(flashlightForward,0.94),add(scale(flashlightUp,-0.72+bodyBob),scale(flashlightRight,0))));
+          const alienX=mix(alienGroundX,carryAnchor[0],liftProgress);
+          const alienY=mix(alienGroundY,carryAnchor[1],liftProgress);
+          const alienZ=mix(alienGroundZ,carryAnchor[2],liftProgress);
+          // El eje largo permanece horizontal: la cabeza se orienta hacia el costado del jugador.
+          const carriedYaw=Math.atan2(-flashlightRight[0],-flashlightRight[2]);
+          const alienYaw=mix(campingAlienYaw,carriedYaw,carryPoseProgress);
+          const layAngle=-Math.PI/2;
+          const headTilt=headTremor*(1-carryPoseProgress)+Math.sin(carryPoseProgress*Math.PI)*0.045;
+          const alienScale=mix(0.72,0.54,liftProgress);
+          const alienModel=multiply(translation(alienX,alienY,alienZ),multiply(rotationY(alienYaw),multiply(rotationX(layAngle),multiply(rotationZ(headTilt),scaling(alienScale,alienScale*breath,alienScale)))));
           if(campingAlienCarryArmsMesh){
-            const handsAnchor=add(eye,add(scale(flashlightForward,0.76+pickupProgress*0.26),scale(flashlightUp,-0.60+pickupProgress*0.10)));
-            const carryArmSway=Math.sin(now*0.0024)*0.012;
-            const handsModel=multiply(translation(handsAnchor[0],handsAnchor[1],handsAnchor[2]),multiply(flashlightBasis,multiply(rotationZ(carryArmSway),scaling(0.92,0.92,0.92))));
+            // Los antebrazos aparecen al iniciar el levantamiento y quedan por delante del torso.
+            const armProgress=smooth(0.24,0.78,pickupProgress);
+            const handsAnchor=add(eye,add(scale(flashlightForward,0.24+liftProgress*0.04),scale(flashlightUp,-0.54-liftProgress*0.10)));
+            const carryArmSway=Math.sin(now*0.0024)*0.008+(onFootMoving?Math.sin(onFootStepPhase)*0.012:0);
+            const handsModel=multiply(translation(handsAnchor[0],handsAnchor[1],handsAnchor[2]),multiply(flashlightBasis,multiply(rotationZ(carryArmSway),scaling(0.88,0.88,0.88))));
             gl.disable(gl.DEPTH_TEST);
-            bindMesh(gl,program,campingAlienCarryArmsMesh,viewProjection,view,handsModel,1);
             bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,alienModel,1);
+            bindMesh(gl,program,campingAlienCarryArmsMesh,viewProjection,view,handsModel,armProgress);
             gl.enable(gl.DEPTH_TEST);
           }else{
             gl.disable(gl.DEPTH_TEST);bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,alienModel,1);gl.enable(gl.DEPTH_TEST);
@@ -8219,6 +8130,30 @@ export function Route40LowPolyOpening() {
         nitroEdgeFxRef.current.style.opacity=String(nitroVisualPulse*0.78);
       }
 
+      // Interferencia electrónica de pantalla: se activa por proximidad y desaparece al alejarse.
+      const magneticDistance=stageRef.current==="campingAfterMeteor"
+        ? Math.hypot(campingPlayerX-campingAlienShipX,campingPlayerZ-campingAlienShipZ)
+        : Infinity;
+      const magneticStrength=stageRef.current==="campingAfterMeteor"?smooth(34,3,magneticDistance):0;
+      const magneticWave=Math.max(0,Math.sin(now*0.0061+Math.sin(now*0.0017)*2.1));
+      const magneticBurst=Math.pow(magneticWave,13);
+      if(magneticInterferenceRef.current){
+        magneticInterferenceRef.current.style.opacity=String(magneticStrength*(0.038+magneticBurst*0.125));
+      }
+      if(magneticInterferenceBandRef.current){
+        magneticInterferenceBandRef.current.style.opacity=String(magneticStrength*magneticBurst*0.68);
+        magneticInterferenceBandRef.current.style.top=String((now*0.018+29)%100)+"%";
+        magneticInterferenceBandRef.current.style.transform=
+          "translate3d("+String(Math.sin(now*0.047)*magneticStrength*1.8)+"px,0,0)";
+      }
+      // Cortes muy breves de señal: un desplazamiento de imagen inferior a 1,2 píxeles.
+      if(canvas){
+        const signalShift=magneticStrength>0.08&&magneticBurst>0.76
+          ? Math.sign(Math.sin(now*0.038))*magneticStrength*1.15
+          : 0;
+        canvas.style.transform="translate3d("+String(signalShift)+"px,0,0)";
+      }
+
       frame = window.requestAnimationFrame(animate);
     };
 
@@ -8311,9 +8246,7 @@ export function Route40LowPolyOpening() {
       if (campingMeteorAshGroundMesh) gl.deleteBuffer(campingMeteorAshGroundMesh.buffer);
       if (campingAlienShipMesh) gl.deleteBuffer(campingAlienShipMesh.buffer);
       if (campingAlienShipGlowMesh) gl.deleteBuffer(campingAlienShipGlowMesh.buffer);
-      if (campingAlienShipDistortionMesh) gl.deleteBuffer(campingAlienShipDistortionMesh.buffer);
       if (campingAlienShipSparksMesh) gl.deleteBuffer(campingAlienShipSparksMesh.buffer);
-      if (campingAlienShipRefractionTexture) gl.deleteTexture(campingAlienShipRefractionTexture);
       if (campingAlienShipDebrisMesh) gl.deleteBuffer(campingAlienShipDebrisMesh.buffer);
       if (campingAlienVaporMesh) gl.deleteBuffer(campingAlienVaporMesh.buffer);
       if (campingGreyAlienMesh) gl.deleteBuffer(campingGreyAlienMesh.buffer);
@@ -8566,6 +8499,30 @@ export function Route40LowPolyOpening() {
         role="img"
         aria-label="Cinemática 3D low poly de La Señal en la Ruta 40: un auto atraviesa una carretera patagónica con pinos geométricos y el Piltriquitrón reconstruido como una montaña de polígonos."
       />
+      <div
+        ref={magneticInterferenceRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[22] overflow-hidden"
+        style={{
+          opacity:0,
+          transition:"opacity 70ms linear",
+          mixBlendMode:"screen",
+          backgroundImage:"repeating-linear-gradient(0deg,rgba(185,220,232,.13) 0px,rgba(185,220,232,.13) 1px,transparent 1px,transparent 6px)",
+        }}
+      >
+        <div
+          ref={magneticInterferenceBandRef}
+          className="absolute left-0 h-[2px] w-full"
+          style={{
+            top:"38%",
+            opacity:0,
+            background:"linear-gradient(90deg,transparent 0%,rgba(198,230,239,.08) 12%,rgba(198,230,239,.62) 47%,rgba(198,230,239,.18) 79%,transparent 100%)",
+            boxShadow:"0 0 12px rgba(160,210,225,.22)",
+          }}
+        />
+        <div className="absolute inset-x-0 top-[17%] h-px bg-slate-100/10" />
+        <div className="absolute inset-x-0 top-[73%] h-px bg-slate-100/10" />
+      </div>
       <style>{`
         @keyframes route40-speed-rays {
           from { transform: scale(1.02) rotate(-0.15deg); }
