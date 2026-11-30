@@ -7922,7 +7922,7 @@ export function Route40LowPolyOpening() {
           // El eje largo permanece horizontal: la cabeza se orienta hacia el costado del jugador.
           const carriedYaw=Math.atan2(-flashlightRight[0],-flashlightRight[2]);
           const alienYaw=mix(campingAlienYaw,carriedYaw,carryPoseProgress);
-          const layAngle=-Math.PI/2;
+          const layAngle=-Math.PI/2-0.065*carryPoseProgress;
           const headTilt=headTremor*(1-carryPoseProgress)+Math.sin(carryPoseProgress*Math.PI)*0.045;
           const alienScale=mix(0.72,0.54,liftProgress);
           const alienModel=multiply(translation(alienX,alienY,alienZ),multiply(rotationY(alienYaw),multiply(rotationX(layAngle),multiply(rotationZ(headTilt),scaling(alienScale,alienScale*breath,alienScale)))));
