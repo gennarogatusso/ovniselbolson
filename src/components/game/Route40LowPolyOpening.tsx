@@ -2198,122 +2198,233 @@ function buildCampingAlienCrashDebris() {
   }
   return mesh;
 }
-function buildCampingDeadHuemul() {
+function buildCampingDeadCow() {
   const mesh=new MeshBuilder();
-  const coat=hex("#55483a"),coatDark=hex("#3e3932"),coatLight=hex("#77634d");
-  const coatWarm=hex("#66513e"),undercoat=hex("#393631"),hoof=hex("#292923");
-  const antler=hex("#76634e"),antlerLight=hex("#9a8160");
-  const skin=hex("#443a31"),wound=hex("#392326"),driedBlood=hex("#4a2928");
-  mesh.ellipsoid(0.02,0.64,0.0,1.18,0.48,0.58,coat,22,14);
-  mesh.ellipsoid(0.77,0.63,-0.015,0.64,0.40,0.55,coatWarm,18,12);
-  mesh.ellipsoid(-0.70,0.60,0.025,0.57,0.43,0.53,coatDark,18,12);
-  mesh.ellipsoid(0.04,0.34,0.015,0.92,0.22,0.48,undercoat,18,10);
-  mesh.ellipsoid(-0.49,0.88,0.0,0.50,0.20,0.47,coatLight,15,9);
-  mesh.ellipsoid(0.66,0.88,0.0,0.42,0.18,0.43,coat,14,8);
-
-  mesh.beam([-0.80,0.63,0.02],[-1.27,0.36,0.10],0.43,coatDark);
-  mesh.ellipsoid(-1.29,0.34,0.10,0.38,0.29,0.34,coat,17,11);
-  mesh.ellipsoid(-1.53,0.245,0.135,0.28,0.16,0.25,coatWarm,14,9);
-  mesh.ellipsoid(-1.70,0.20,0.15,0.12,0.085,0.14,skin,11,7);
-  mesh.ellipsoid(-1.75,0.225,0.155,0.055,0.045,0.060,hoof,8,5);
-  mesh.ellipsoid(-1.43,0.435,0.365,0.052,0.050,0.025,hoof,8,5);
-  mesh.ellipsoid(-1.435,0.435,0.384,0.018,0.018,0.008,coatLight,7,4);
-  mesh.ellipsoid(-1.21,0.45,0.19,0.20,0.12,0.08,coatDark,10,7);
-  mesh.triangle([-1.22,0.43,0.29],[-1.02,0.49,0.52],[-1.38,0.34,0.48],coatDark);
-  mesh.triangle([-1.29,0.43,-0.10],[-1.08,0.49,-0.35],[-1.43,0.31,-0.29],coatWarm);
-
-  // Cuernos cortos y bifurcados característicos del macho de huemul.
-  for(const side of [-1,1]){
-    const z=side*0.17;
-    const base:V3=[-1.40,0.53,z],fork:V3=[-1.43,0.91,z+side*0.055];
-    const tip:V3=[-1.55,1.16,z+side*0.12];
-    mesh.beam(base,fork,0.064,antler);
-    mesh.beam(fork,tip,0.048,antlerLight);
-    mesh.beam(fork,[-1.19,1.02,z+side*0.19],0.042,antler);
-    mesh.beam([-1.19,1.02,z+side*0.19],[-1.12,1.14,z+side*0.22],0.031,antlerLight);
-    mesh.ellipsoid(base[0],base[1],base[2],0.068,0.052,0.064,antler,8,5);
-  }
-
-  const legs=[
-    {a:[-0.73,0.46,0.34] as V3,b:[-0.98,0.22,0.58] as V3,c:[-0.58,0.13,0.73] as V3},
-    {a:[-0.58,0.43,-0.32] as V3,b:[-0.87,0.19,-0.58] as V3,c:[-0.44,0.115,-0.73] as V3},
-    {a:[0.76,0.46,0.33] as V3,b:[1.12,0.22,0.53] as V3,c:[0.82,0.12,0.72] as V3},
-    {a:[0.78,0.43,-0.31] as V3,b:[1.02,0.20,-0.57] as V3,c:[0.54,0.11,-0.70] as V3},
+  const skinWhite=hex("#d1cbbd"),skinBlack=hex("#14191a"),skinWarm=hex("#b8ad9e");
+  const hoof=hex("#252727"),muzzle=hex("#65534e"),eye=hex("#070909");
+  type CowForm =
+    | {center:V3;radii:V3;blend:number}
+    | {a:V3;b:V3;radiusA:number;radiusB:number;blend:number};
+  const forms:CowForm[]=[
+    {center:[0.02,0.59,0],radii:[1.02,0.43,0.55],blend:0.16},
+    {center:[-0.63,0.59,0.0],radii:[0.60,0.43,0.54],blend:0.20},
+    {center:[0.70,0.58,0.0],radii:[0.61,0.43,0.54],blend:0.20},
+    {a:[-0.83,0.66,0.0],b:[-1.39,0.37,0.045],radiusA:0.30,radiusB:0.235,blend:0.20},
+    {center:[-1.56,0.30,0.075],radii:[0.39,0.265,0.305],blend:0.17},
+    {a:[-1.72,0.175,0.12],b:[-2.035,0.135,0.145],radiusA:0.19,radiusB:0.15,blend:0.14},
+    {a:[-1.48,0.47,0.255],b:[-1.82,0.415,0.525],radiusA:0.088,radiusB:0.052,blend:0.075},
+    {a:[-1.49,0.46,-0.20],b:[-1.79,0.405,-0.49],radiusA:0.082,radiusB:0.048,blend:0.075},
+    {a:[-0.65,0.46,0.37],b:[-0.98,0.235,0.67],radiusA:0.175,radiusB:0.125,blend:0.10},
+    {a:[-0.98,0.235,0.67],b:[-0.67,0.105,0.83],radiusA:0.125,radiusB:0.092,blend:0.09},
+    {a:[-0.64,0.44,-0.36],b:[-0.91,0.225,-0.65],radiusA:0.16,radiusB:0.115,blend:0.10},
+    {a:[-0.91,0.225,-0.65],b:[-1.22,0.105,-0.78],radiusA:0.115,radiusB:0.085,blend:0.085},
+    {a:[0.72,0.44,0.36],b:[1.04,0.225,0.64],radiusA:0.18,radiusB:0.13,blend:0.11},
+    {a:[1.04,0.225,0.64],b:[0.76,0.105,0.82],radiusA:0.13,radiusB:0.092,blend:0.09},
+    {a:[0.74,0.42,-0.35],b:[1.02,0.22,-0.62],radiusA:0.16,radiusB:0.115,blend:0.10},
+    {a:[1.02,0.22,-0.62],b:[0.54,0.095,-0.78],radiusA:0.115,radiusB:0.085,blend:0.085},
+    {center:[0.66,0.245,0.02],radii:[0.285,0.145,0.25],blend:0.13},
+    {a:[1.13,0.60,0.0],b:[1.39,0.43,0.025],radiusA:0.072,radiusB:0.049,blend:0.09},
+    {a:[1.39,0.43,0.025],b:[1.49,0.235,0.10],radiusA:0.05,radiusB:0.023,blend:0.07},
   ];
-  for(let i=0;i<legs.length;i++){
-    const leg=legs[i]!;
-    mesh.ellipsoid(leg.a[0],leg.a[1],leg.a[2],0.19,0.18,0.18,i<2?coat:coatWarm,10,7);
-    mesh.beam(leg.a,leg.b,0.145,coatDark);
-    mesh.ellipsoid(leg.b[0],leg.b[1],leg.b[2],0.105,0.105,0.105,coat,9,6);
-    mesh.beam(leg.b,leg.c,0.095,coatLight);
-    mesh.ellipsoid(leg.c[0]-0.045,leg.c[1],leg.c[2],0.15,0.095,0.13,hoof,9,6);
-    mesh.beam(leg.c,[leg.c[0]-0.11,leg.c[1]-0.015,leg.c[2]+(i%2?0.035:-0.035)],0.055,hoof);
+  const ellipsoidDistance=(p:V3,center:V3,radii:V3)=>{
+    const x=(p[0]-center[0])/radii[0],y=(p[1]-center[1])/radii[1],z=(p[2]-center[2])/radii[2];
+    const k0=Math.hypot(x,y,z);
+    if(k0<0.00001)return -Math.min(radii[0],radii[1],radii[2]);
+    const k1=Math.hypot((p[0]-center[0])/(radii[0]*radii[0]),
+      (p[1]-center[1])/(radii[1]*radii[1]),(p[2]-center[2])/(radii[2]*radii[2]));
+    return k0*(k0-1)/Math.max(k1,0.00001);
+  };
+  const capsuleDistance=(p:V3,a:V3,b:V3,radiusA:number,radiusB:number)=>{
+    const axis=sub(b,a),lengthSquared=Math.max(dot(axis,axis),0.00001);
+    const t=clamp(dot(sub(p,a),axis)/lengthSquared,0,1);
+    const center=add(a,scale(axis,t));
+    return Math.hypot(p[0]-center[0],p[1]-center[1],p[2]-center[2])-mix(radiusA,radiusB,t);
+  };
+  const smoothUnion=(a:number,b:number,k:number)=>{
+    const h=Math.max(k-Math.abs(a-b),0)/k;
+    return Math.min(a,b)-h*h*k*0.25;
+  };
+  const sampleForm=(p:V3,form:CowForm)=>{
+    if("center" in form)return ellipsoidDistance(p,form.center,form.radii);
+    return capsuleDistance(p,form.a,form.b,form.radiusA,form.radiusB);
+  };
+  const cowDistance=(p:V3)=>{
+    let distance=sampleForm(p,forms[0]!);
+    for(let i=1;i<forms.length;i++){
+      const form=forms[i]!;
+      distance=smoothUnion(distance,sampleForm(p,form),form.blend);
+    }
+    return distance;
+  };
+  const smoothRange=(low:number,high:number,value:number)=>{
+    const t=clamp((value-low)/(high-low),0,1);
+    return t*t*(3-2*t);
+  };
+  const metric=(p:V3,c:V3,r:V3)=>Math.hypot((p[0]-c[0])/r[0],(p[1]-c[1])/r[1],(p[2]-c[2])/r[2]);
+  const cowColor=(p:V3):V3=>{
+    const spots=[
+      {c:[-0.70,0.70,0.445] as V3,r:[0.40,0.30,0.22] as V3},
+      {c:[0.05,0.94,0.27] as V3,r:[0.39,0.19,0.28] as V3},
+      {c:[0.91,0.70,0.43] as V3,r:[0.43,0.30,0.20] as V3},
+      {c:[0.48,0.77,-0.445] as V3,r:[0.44,0.29,0.20] as V3},
+      {c:[-1.24,0.51,0.225] as V3,r:[0.24,0.19,0.14] as V3},
+    ];
+    let blackMask=0;
+    for(const spot of spots)blackMask=Math.max(blackMask,1-smoothRange(0.78,1.14,metric(p,spot.c,spot.r)));
+    const grain=Math.sin(p[0]*17.3+p[1]*28.1+p[2]*19.7)*0.012+
+      Math.sin(p[0]*7.1-p[1]*13.8+p[2]*11.2)*0.009;
+    let color:V3=[
+      skinWhite[0]*(1-blackMask)+skinBlack[0]*blackMask+grain,
+      skinWhite[1]*(1-blackMask)+skinBlack[1]*blackMask+grain,
+      skinWhite[2]*(1-blackMask)+skinBlack[2]*blackMask+grain,
+    ];
+    const noseMask=1-smoothRange(0.13,0.40,Math.hypot((p[0]+2.01)*1.15,(p[1]-0.145)*1.55,(p[2]-0.145)*1.3));
+    const udderMask=1-smoothRange(0.62,1.16,metric(p,[0.66,0.245,0.02],[0.31,0.16,0.275]));
+    const hoofCenters:V3[]=[[-0.67,0.105,0.83],[-1.22,0.105,-0.78],[0.76,0.105,0.82],[0.54,0.095,-0.78]];
+    let hoofMask=0;
+    for(const center of hoofCenters)hoofMask=Math.max(hoofMask,1-smoothRange(0.35,0.78,Math.hypot((p[0]-center[0])*5,(p[1]-center[1])*4,(p[2]-center[2])*5)));
+    const warmMix=Math.max(noseMask,udderMask*0.72);
+    const warmColor:V3=[muzzle[0]*0.78+skinWarm[0]*0.22,muzzle[1]*0.78+skinWarm[1]*0.22,muzzle[2]*0.78+skinWarm[2]*0.22];
+    color=[color[0]*(1-warmMix)+warmColor[0]*warmMix,color[1]*(1-warmMix)+warmColor[1]*warmMix,color[2]*(1-warmMix)+warmColor[2]*warmMix];
+    color=[color[0]*(1-hoofMask)+hoof[0]*hoofMask,color[1]*(1-hoofMask)+hoof[1]*hoofMask,color[2]*(1-hoofMask)+hoof[2]*hoofMask];
+    const underside=1-smoothRange(0.08,0.35,p[1]);
+    return [color[0]*(1-underside*0.10),color[1]*(1-underside*0.095),color[2]*(1-underside*0.085)] as V3;
+  };
+  const gradientAt=(p:V3):V3=>{
+    const e=0.024;
+    return norm([
+      cowDistance([p[0]+e,p[1],p[2]])-cowDistance([p[0]-e,p[1],p[2]]),
+      cowDistance([p[0],p[1]+e,p[2]])-cowDistance([p[0],p[1]-e,p[2]]),
+      cowDistance([p[0],p[1],p[2]+e])-cowDistance([p[0],p[1],p[2]-e]),
+    ]);
+  };
+  const smoothTriangle=(a:V3,b:V3,c:V3)=>{
+    let points:[V3,V3,V3]=[a,b,c];
+    let normals:[V3,V3,V3]=[gradientAt(a),gradientAt(b),gradientAt(c)];
+    const face=cross(sub(b,a),sub(c,a));
+    if(dot(face,add(add(normals[0],normals[1]),normals[2]))<0){
+      points=[a,c,b];normals=[normals[0],normals[2],normals[1]];
+    }
+    for(let i=0;i<3;i++){
+      const point=points[i]!,normal=normals[i]!,color=cowColor(point);
+      mesh.values.push(point[0],point[1],point[2],normal[0],normal[1],normal[2],color[0],color[1],color[2]);
+    }
+  };
+  // Marching tetrahedra genera una piel única y orgánica para el cuerpo y las extremidades.
+  const min:V3=[-2.24,-0.075,-1.02],max:V3=[1.67,1.22,1.02],step=0.10;
+  const nx=Math.ceil((max[0]-min[0])/step),ny=Math.ceil((max[1]-min[1])/step),nz=Math.ceil((max[2]-min[2])/step);
+  const field=new Float32Array((nx+1)*(ny+1)*(nz+1));
+  const gridIndex=(x:number,y:number,z:number)=>(x*(ny+1)+y)*(nz+1)+z;
+  for(let x=0;x<=nx;x++)for(let y=0;y<=ny;y++)for(let z=0;z<=nz;z++){
+    field[gridIndex(x,y,z)]=cowDistance([min[0]+x*step,min[1]+y*step,min[2]+z*step]);
   }
-  for(let i=0;i<34;i++){
-    const x=-0.88+(i%9)*0.205;
-    const z=((Math.floor(i/9)%2)*2-1)*(0.20+(i%3)*0.065);
-    const y=0.91+0.035*Math.sin(i*1.73);
-    const size=0.075+(i%4)*0.012;
-    mesh.ellipsoid(x,y,z,size*1.45,size*0.34,size*0.58,i%4===0?coatLight:i%3===0?coatWarm:coatDark,7,4);
+  const cornerOffsets:V3[]=[[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]];
+  const tetrahedra:number[][]=[[0,5,1,6],[0,1,2,6],[0,2,3,6],[0,3,7,6],[0,7,4,6],[0,4,5,6]];
+  const interpolate=(a:V3,b:V3,da:number,db:number):V3=>{
+    const t=clamp(da/(da-db||1),0,1);
+    return [mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)];
+  };
+  for(let x=0;x<nx;x++)for(let y=0;y<ny;y++)for(let z=0;z<nz;z++){
+    const corners=cornerOffsets.map(offset=>[
+      min[0]+(x+offset[0])*step,min[1]+(y+offset[1])*step,min[2]+(z+offset[2])*step,
+    ] as V3);
+    const values=cornerOffsets.map(offset=>field[gridIndex(x+offset[0],y+offset[1],z+offset[2])]!);
+    for(const tetra of tetrahedra){
+      const inside:number[]=[],outside:number[]=[];
+      for(const index of tetra)(values[index]!<0?inside:outside).push(index);
+      if(inside.length===0||inside.length===4)continue;
+      const edge=(a:number,b:number)=>interpolate(corners[a]!,corners[b]!,values[a]!,values[b]!);
+      if(inside.length===1||inside.length===3){
+        const pivot=inside.length===1?inside[0]!:outside[0]!;
+        const others=inside.length===1?outside:inside;
+        smoothTriangle(edge(pivot,others[0]!),edge(pivot,others[1]!),edge(pivot,others[2]!));
+      }else{
+        const p0=edge(inside[0]!,outside[0]!),p1=edge(inside[0]!,outside[1]!);
+        const p2=edge(inside[1]!,outside[1]!),p3=edge(inside[1]!,outside[0]!);
+        smoothTriangle(p0,p1,p2);smoothTriangle(p0,p2,p3);
+      }
+    }
   }
-  for(let i=0;i<12;i++){
-    const x=-0.78+i*0.13;
-    mesh.beam([x,0.97,0.31],[x+0.10,0.91,0.34],0.018,i%3===0?coatLight:coatDark);
-  }
-  mesh.ellipsoid(0.48,0.72,0.505,0.23,0.105,0.026,wound,10,6);
-  mesh.ellipsoid(0.39,0.69,0.523,0.085,0.038,0.014,driedBlood,8,5);
-  mesh.ellipsoid(-1.04,0.36,0.39,0.12,0.075,0.025,wound,9,5);
-  mesh.ellipsoid(0.91,0.45,-0.23,0.17,0.08,0.025,coatDark,9,5);
+  const details=new MeshBuilder();
+  details.ellipsoid(-1.665,0.385,0.352,0.047,0.032,0.018,eye,12,8);
+  details.ellipsoid(-1.665,0.385,-0.205,0.043,0.030,0.016,eye,12,8);
+  details.ellipsoid(-2.075,0.153,0.255,0.038,0.020,0.012,hex("#302525"),9,6);
+  details.ellipsoid(-2.075,0.153,0.035,0.034,0.018,0.012,hex("#302525"),9,6);
+  mesh.append(details);
   return mesh;
 }
 
-function buildCampingHuemulWorms(timeSeconds:number) {
+function buildCampingCowWorms(timeSeconds:number,centerX:number,centerZ:number,centerGround:number) {
   const mesh=new MeshBuilder();
-  const black=hex("#111412"),charcoal=hex("#252a27"),darkGrey=hex("#343a35");
-  const paths=[
-    {a:[-0.92,1.025,0.27] as V3,b:[0.72,1.055,0.29] as V3,phase:0.07,speed:0.105,wave:0.035},
-    {a:[-0.48,1.04,-0.22] as V3,b:[1.02,0.99,-0.20] as V3,phase:0.49,speed:0.083,wave:0.028},
-    {a:[-1.49,0.55,0.29] as V3,b:[-1.11,0.53,0.38] as V3,phase:0.26,speed:0.14,wave:0.025},
-    {a:[-1.18,0.50,-0.19] as V3,b:[-0.61,0.79,-0.39] as V3,phase:0.72,speed:0.12,wave:0.032},
-    {a:[-0.72,0.35,0.49] as V3,b:[-0.96,0.15,0.62] as V3,phase:0.33,speed:0.095,wave:0.023},
-    {a:[0.73,0.37,-0.44] as V3,b:[1.12,0.15,-0.53] as V3,phase:0.81,speed:0.11,wave:0.024},
-    {a:[-0.22,0.17,-0.52] as V3,b:[0.57,0.18,-0.47] as V3,phase:0.15,speed:0.075,wave:0.020},
-    {a:[0.40,0.93,0.42] as V3,b:[1.03,0.88,0.18] as V3,phase:0.61,speed:0.13,wave:0.029},
-    {a:[-0.60,1.055,0.48] as V3,b:[0.32,1.09,0.52] as V3,phase:0.92,speed:0.09,wave:0.024},
-    {a:[-1.34,0.29,0.34] as V3,b:[-0.98,0.22,0.45] as V3,phase:0.41,speed:0.16,wave:0.025},
-    {a:[0.54,0.23,0.35] as V3,b:[1.00,0.15,0.43] as V3,phase:0.20,speed:0.115,wave:0.021},
-    {a:[0.82,0.95,0.02] as V3,b:[1.08,0.62,0.20] as V3,phase:0.56,speed:0.10,wave:0.026},
+  const black=hex("#05080a"),deep=hex("#10171b"),wet=hex("#1b2a30"),glint=hex("#31545e");
+  const paths:Array<{a:V3;b:V3;phase:number;speed:number;wave:number;radius:number;span:number;ground?:boolean}>=[
+    {a:[-0.42,1.025,0.22],b:[0.94,1.015,0.18],phase:0.13,speed:0.42,wave:0.025,radius:0.027,span:0.47},
+    {a:[-0.82,0.72,0.505],b:[0.34,0.77,0.525],phase:1.21,speed:0.31,wave:0.030,radius:0.028,span:0.43},
+    {a:[0.16,0.82,-0.49],b:[1.10,0.70,-0.47],phase:2.05,speed:0.36,wave:0.026,radius:0.025,span:0.44},
+    {a:[0.86,0.97,0.05],b:[1.27,0.70,0.26],phase:2.73,speed:0.29,wave:0.023,radius:0.026,span:0.38},
+    {a:[-0.98,0.76,0.27],b:[-1.49,0.49,0.285],phase:0.82,speed:0.39,wave:0.030,radius:0.026,span:0.43},
+    {a:[-1.43,0.47,0.32],b:[-1.98,0.205,0.255],phase:1.86,speed:0.34,wave:0.025,radius:0.024,span:0.40},
+    {a:[-1.56,0.555,-0.04],b:[-1.94,0.34,-0.12],phase:2.64,speed:0.46,wave:0.022,radius:0.023,span:0.39},
+    {a:[-0.72,0.40,0.57],b:[-0.63,0.12,0.835],phase:0.49,speed:0.32,wave:0.021,radius:0.025,span:0.40},
+    {a:[-0.75,0.40,-0.55],b:[-1.17,0.12,-0.77],phase:1.52,speed:0.41,wave:0.020,radius:0.024,span:0.40},
+    {a:[0.73,0.40,0.57],b:[0.75,0.12,0.83],phase:2.36,speed:0.35,wave:0.022,radius:0.026,span:0.42},
+    {a:[0.76,0.39,-0.54],b:[0.56,0.105,-0.76],phase:3.04,speed:0.30,wave:0.021,radius:0.024,span:0.39},
+    {a:[-0.28,0.33,0.52],b:[0.56,0.25,0.48],phase:0.97,speed:0.27,wave:0.018,radius:0.023,span:0.45},
+    {a:[0.28,1.015,-0.11],b:[1.12,0.89,-0.18],phase:2.19,speed:0.33,wave:0.020,radius:0.025,span:0.43},
+    {a:[1.10,0.55,0.10],b:[1.43,0.29,0.12],phase:1.08,speed:0.47,wave:0.021,radius:0.022,span:0.37},
+    {a:[-0.42,0.69,-0.50],b:[-1.02,0.59,-0.43],phase:2.87,speed:0.38,wave:0.024,radius:0.025,span:0.42},
+    {a:[0.45,0.23,-0.39],b:[0.94,0.18,-0.34],phase:0.34,speed:0.29,wave:0.019,radius:0.022,span:0.42},
+    {a:[-2.12,0.02,0.46],b:[-2.62,0.02,0.76],phase:0.64,speed:0.31,wave:0.018,radius:0.025,span:0.42,ground:true},
+    {a:[-2.04,0.02,-0.43],b:[-2.47,0.02,-0.79],phase:1.73,speed:0.36,wave:0.016,radius:0.023,span:0.43,ground:true},
+    {a:[-1.18,0.02,0.91],b:[-0.48,0.02,1.06],phase:2.41,speed:0.28,wave:0.017,radius:0.025,span:0.44,ground:true},
+    {a:[0.52,0.02,1.04],b:[1.28,0.02,0.98],phase:0.91,speed:0.33,wave:0.016,radius:0.026,span:0.45,ground:true},
+    {a:[1.40,0.02,0.48],b:[1.69,0.02,-0.22],phase:2.92,speed:0.30,wave:0.018,radius:0.023,span:0.43,ground:true},
+    {a:[1.30,0.02,-0.94],b:[0.62,0.02,-1.08],phase:1.35,speed:0.37,wave:0.015,radius:0.024,span:0.42,ground:true},
+    {a:[-0.48,0.02,-1.06],b:[-1.20,0.02,-0.94],phase:2.16,speed:0.32,wave:0.017,radius:0.024,span:0.44,ground:true},
+    {a:[-1.18,0.02,0.54],b:[-1.63,0.02,0.94],phase:3.37,speed:0.41,wave:0.016,radius:0.025,span:0.40,ground:true},
   ];
+  const sections=9,aroundCount=6;
   for(let wormIndex=0;wormIndex<paths.length;wormIndex++){
     const path=paths[wormIndex]!;
-    const phase=(timeSeconds*path.speed+path.phase)%1;
+    const center=0.5+0.285*Math.sin(timeSeconds*path.speed+path.phase);
     const points:V3[]=[];
-    const steps=7;
-    for(let step=0;step<=steps;step++){
-      const u=step/steps,t=(phase+u*0.34)%1;
-      const wave=Math.sin((u*2.3+phase)*Math.PI*2)*path.wave;
-      points.push([
-        mix(path.a[0],path.b[0],t)+wave*0.42,
-        mix(path.a[1],path.b[1],t)+Math.sin(u*Math.PI*2+phase*7)*path.wave+0.012,
-        mix(path.a[2],path.b[2],t)+wave,
-      ]);
+    for(let step=0;step<=sections;step++){
+      const along=step/sections,u=clamp(center+(along-0.5)*path.span,0.015,0.985);
+      const wavePhase=timeSeconds*path.speed*2.8+path.phase+along*Math.PI*3.4;
+      const wave=Math.sin(wavePhase)*path.wave;
+      const x=mix(path.a[0],path.b[0],u)+Math.sin(wavePhase*0.73)*wave*0.52;
+      const z=mix(path.a[2],path.b[2],u)+Math.cos(wavePhase*0.81)*wave;
+      let y=mix(path.a[1],path.b[1],u)+Math.sin(wavePhase*0.91)*wave*0.46;
+      if(path.ground){
+        const terrain=campingGroundHeight(centerX+x,centerZ+z)-centerGround;
+        y=terrain+0.018+Math.sin(wavePhase*1.2)*0.006;
+      }
+      points.push([x,y,z]);
     }
-    for(let step=0;step<steps;step++){
-      const previous=points[Math.max(0,step-1)]!,next=points[Math.min(steps,step+1)]!;
+    for(let step=0;step<sections;step++){
+      const previous=points[Math.max(0,step-1)]!,next=points[Math.min(sections,step+1)]!;
       const tangent=norm(sub(next,previous));
-      const reference:V3=Math.abs(tangent[1])>0.9?[0,0,1]:[0,1,0];
+      const reference:V3=Math.abs(tangent[1])>0.88?[0,0,1]:[0,1,0];
       const side=norm(cross(tangent,reference)),up=norm(cross(side,tangent));
-      const radius0=0.022+Math.sin(step/steps*Math.PI)*0.012;
-      const radius1=0.022+Math.sin((step+1)/steps*Math.PI)*0.012;
-      const ring=(center:V3,radius:number,index:number):V3=>{
-        const angle=index/5*Math.PI*2;
-        return add(center,add(scale(side,Math.cos(angle)*radius),scale(up,Math.sin(angle)*radius)));
+      const pulse=1+0.13*Math.sin(timeSeconds*path.speed*3.1+path.phase+step*0.72);
+      const taper0=Math.pow(Math.max(0.10,Math.sin((step/sections*0.82+0.09)*Math.PI)),0.42);
+      const taper1=Math.pow(Math.max(0.10,Math.sin(((step+1)/sections*0.82+0.09)*Math.PI)),0.42);
+      const radius0=path.radius*pulse*taper0;
+      const radius1=path.radius*(1+0.13*Math.sin(timeSeconds*path.speed*3.1+path.phase+(step+1)*0.72))*taper1;
+      const ring=(centerPoint:V3,radius:number,index:number):V3=>{
+        const angle=index/aroundCount*Math.PI*2;
+        return add(centerPoint,add(scale(side,Math.cos(angle)*radius),scale(up,Math.sin(angle)*radius)));
       };
-      for(let around=0;around<5;around++){
-        const nextAround=(around+1)%5;
-        mesh.quad(ring(points[step]!,radius0,around),ring(points[step]!,radius0,nextAround),
-          ring(points[step+1]!,radius1,nextAround),ring(points[step+1]!,radius1,around),
-          step%3===0?charcoal:wormIndex%3===0?darkGrey:black);
+      for(let around=0;around<aroundCount;around++){
+        const nextAround=(around+1)%aroundCount;
+        const pulseGlint=0.78+0.22*Math.sin(timeSeconds*1.7+path.phase+step*0.8);
+        const color=around===0?[
+          glint[0]*pulseGlint,glint[1]*pulseGlint,glint[2]*pulseGlint,
+        ] as V3:around===1?wet:step%3===0?deep:black;
+        mesh.quad(
+          ring(points[step]!,radius0,around),ring(points[step]!,radius0,nextAround),
+          ring(points[step+1]!,radius1,nextAround),ring(points[step+1]!,radius1,around),color,
+        );
       }
     }
   }
@@ -4508,6 +4619,8 @@ uniform float uMeteorLightStrength;
 uniform float uVehicleFinish;
 uniform float uAlienDiscMaterial;
 uniform float uOpacity;
+uniform float uAlienWormMaterial;
+uniform float uCowMaterial;
 uniform float uCampingNightProgress;
 uniform float uCampingSkyPass;
 varying vec3 vColor;
@@ -4641,6 +4754,20 @@ void main() {
   color += surfaceColor * vec3(1.0, 0.38, 0.13) * diffuse * goldenHour * 0.045;
   color += vec3(1.0, 0.78, 0.52) * headlight * 0.30;
   color += vec3(1.0, 0.91, 0.73) * flashlightLight * 0.075;
+  if (uCowMaterial > 0.5) {
+    float coatGrain = valueNoise(vWorldPosition.xz * 12.0);
+    float fineGrain = valueNoise(vWorldPosition.xy * 27.0);
+    float furStrand = sin(dot(vWorldPosition, vec3(17.3, 31.7, 23.1))) * 0.5 + 0.5;
+    color *= 1.0 + (coatGrain - 0.5) * 0.075 + (fineGrain - 0.5) * 0.045 + (furStrand - 0.5) * 0.018;
+  }
+  if (uAlienWormMaterial > 0.5) {
+    vec3 eyeDirection = normalize(uCameraPosition - vWorldPosition);
+    vec3 halfDirection = normalize(eyeDirection - flashlightRay);
+    float wetSpecular = pow(max(dot(n, halfDirection), 0.0), 42.0);
+    float subtleRim = pow(1.0 - max(dot(n, eyeDirection), 0.0), 3.2);
+    color += vec3(0.27, 0.62, 0.72) * wetSpecular * flashlightLight * 2.15;
+    color += vec3(0.025, 0.095, 0.12) * subtleRim * (0.025 + flashlightLight * 0.12);
+  }
   vec3 fromCampfire = uCampfirePosition - vWorldPosition;
   float campfireDistance = length(fromCampfire);
   vec3 campfireDirection = fromCampfire / max(campfireDistance, 0.001);
@@ -4863,6 +4990,8 @@ function bindMesh(
   opacity = 1,
   vehicleFinish = 0,
   skyPass = 0,
+  alienWormMaterial = 0,
+  cowMaterial = 0,
 ) {
   gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
   const stride = 9 * Float32Array.BYTES_PER_ELEMENT;
@@ -4881,6 +5010,8 @@ function bindMesh(
   gl.uniform1f(gl.getUniformLocation(program, "uOpacity"), opacity);
   gl.uniform1f(gl.getUniformLocation(program, "uVehicleFinish"), vehicleFinish);
   gl.uniform1f(gl.getUniformLocation(program, "uCampingSkyPass"), skyPass);
+  gl.uniform1f(gl.getUniformLocation(program, "uAlienWormMaterial"), alienWormMaterial);
+  gl.uniform1f(gl.getUniformLocation(program, "uCowMaterial"), cowMaterial);
   gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
 }
 
@@ -5603,9 +5734,9 @@ export function Route40LowPolyOpening() {
   };
   const stageRef = useRef<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed">("driving");
   const engineAudioRef = useRef<EngineAudio | null>(null);
-  const huemulVoiceAudioRef = useRef<HTMLAudioElement | null>(null);
-  const huemulVoicePannerRef = useRef<PannerNode | null>(null);
-  const huemulVoiceGraphRef = useRef<{source:MediaElementAudioSourceNode|null;gain:GainNode|null}|null>(null);
+  const cowVoiceAudioRef = useRef<HTMLAudioElement | null>(null);
+  const cowVoicePannerRef = useRef<PannerNode | null>(null);
+  const cowVoiceGraphRef = useRef<{source:MediaElementAudioSourceNode|null;gain:GainNode|null}|null>(null);
   const forestFootstepsAudioRef = useRef<HTMLAudioElement | null>(null);
   const forestFootstepsPannerRef = useRef<PannerNode | null>(null);
   const forestFootstepsGraphRef = useRef<{source:MediaElementAudioSourceNode|null;gain:GainNode|null}|null>(null);
@@ -5648,10 +5779,10 @@ export function Route40LowPolyOpening() {
       }
       return {element,panner,source,gain};
     };
-    if(!huemulVoiceAudioRef.current){
+    if(!cowVoiceAudioRef.current){
       const graph=createSpatialMedia("/imagens/alien%20sonido.mp3",0.34);
-      huemulVoiceAudioRef.current=graph.element;huemulVoicePannerRef.current=graph.panner;
-      huemulVoiceGraphRef.current={source:graph.source,gain:graph.gain};
+      cowVoiceAudioRef.current=graph.element;cowVoicePannerRef.current=graph.panner;
+      cowVoiceGraphRef.current={source:graph.source,gain:graph.gain};
     }
     if(!forestFootstepsAudioRef.current){
       const graph=createSpatialMedia("/imagens/pisadas.mp3",0.23);
@@ -5787,9 +5918,10 @@ export function Route40LowPolyOpening() {
     let campingMeteorBurnTrees:Array<{x:number;z:number;height:number}> = [];
     let campingAlienShipX=0,campingAlienShipZ=0,campingAlienShipYaw=0.34;
     let campingAlienX=0,campingAlienZ=0,campingAlienYaw=-Math.PI/2;
-    let campingHuemulX=0,campingHuemulZ=0,campingHuemulYaw=0.48;
-    let campingHuemulVoiceTriggered=false,campingHuemulVoicePlaysRemaining=0;
-    let campingHuemulVoiceStopAt=0,campingHuemulVoiceNextAt=0;
+    let campingCowX=0,campingCowZ=0,campingCowYaw=0.48;
+    let campingCowWormsLastUpdatedAt=0;
+    let campingCowVoiceTriggered=false,campingCowVoicePlaysRemaining=0;
+    let campingCowVoiceStopAt=0,campingCowVoiceNextAt=0;
     let campingFootstepsNextAt=0,campingFootstepsStopAt=0,campingFootstepsSampleStart=0;
     let campingFootstepsPlaying=false,campingFootstepsPanSide=0,campingFootstepsPanBack=5.2;
     let campingAlienPickupStartedAt=0,campingAlienCarried=false,campingAlienEndingStartedAt=0;
@@ -6327,8 +6459,8 @@ export function Route40LowPolyOpening() {
     let campingMeteorScorchedTreesMesh: Mesh | null = null;
     let campingMeteorAshGroundMesh: Mesh | null = null;
     let campingAlienShipMesh: Mesh | null = null;
-    let campingHuemulMesh: Mesh | null = null;
-    let campingHuemulWormMesh: Mesh | null = null;
+    let campingCowMesh: Mesh | null = null;
+    let campingCowWormMesh: Mesh | null = null;
     let campingAlienShipGlowMesh: Mesh | null = null;
     let campingAlienShipSparksMesh: Mesh | null = null;
     let campingAlienShipDebrisMesh: Mesh | null = null;
@@ -6742,37 +6874,43 @@ export function Route40LowPolyOpening() {
               campingAlienObstacles.push({x:campingAlienShipX+axisX*3.5,z:campingAlienShipZ+axisZ*3.5,radius:2.7});
               campingAlienObstacles.push({x:campingAlienX,z:campingAlienZ,radius:0.48});
               const bridgeFarBankZ=campingRiverCenter(CAMPING_BRIDGE_X)-CAMPING_BRIDGE_HALF_LENGTH;
-              const huemulBaseX=CAMPING_BRIDGE_X+10,huemulBaseZ=bridgeFarBankZ-9;
-              let bestHuemul={x:huemulBaseX,z:huemulBaseZ},bestHuemulClearance=-Infinity;
+              // El claro se busca entre 15 y 25 m después del extremo de salida de la pasarela.
+              const cowBaseX=CAMPING_BRIDGE_X+11,cowBaseZ=bridgeFarBankZ-19.5;
+              let bestCow={x:cowBaseX,z:cowBaseZ},bestCowClearance=-Infinity;
               for(const dx of [-4,-2,0,2,4])for(const dz of [-4,-2,0,2,4]){
-                const x=huemulBaseX+dx,z=huemulBaseZ+dz;
+                const x=cowBaseX+dx,z=cowBaseZ+dz;
+                const depthAfterBridge=bridgeFarBankZ-z;
                 const bridgeDistance=Math.hypot(x-CAMPING_BRIDGE_X,z-bridgeFarBankZ);
                 const craftDistance=Math.hypot(x-campingAlienShipX,z-campingAlienShipZ);
                 const alienDistance=Math.hypot(x-campingAlienX,z-campingAlienZ);
                 const riverClearance=Math.abs(z-campingRiverCenter(x))-(9.6+Math.sin(x*.023)*1.25);
-                if(bridgeDistance<9||craftDistance<22||alienDistance<5.5||riverClearance<3.2||campingTerrainSlope(x,z)>0.92)continue;
+                if(depthAfterBridge<15||depthAfterBridge>25||bridgeDistance<15||craftDistance<18||alienDistance<5.5||
+                  riverClearance<3.2||campingTerrainSlope(x,z)>0.92)continue;
                 let treeClearance=100;
                 for(const tree of campingTreeShadowData)
-                  treeClearance=Math.min(treeClearance,Math.hypot(x-tree.x,z-tree.z)-(tree.height>8?4.15:2.65));
+                  treeClearance=Math.min(treeClearance,Math.hypot(x-tree.x,z-tree.z)-(tree.height>8?4.5:3.0));
                 const score=treeClearance-Math.hypot(dx,dz)*0.10;
-                if(score>bestHuemulClearance){bestHuemulClearance=score;bestHuemul={x,z};}
+                if(score>bestCowClearance){bestCowClearance=score;bestCow={x,z};}
               }
-              campingHuemulX=bestHuemul.x;campingHuemulZ=bestHuemul.z;
-              campingAlienObstacles.push({x:campingHuemulX,z:campingHuemulZ,radius:0.72});
+              campingCowX=bestCow.x;campingCowZ=bestCow.z;
+              campingAlienObstacles.push({x:campingCowX-0.94,z:campingCowZ,radius:0.58});
+              campingAlienObstacles.push({x:campingCowX,z:campingCowZ,radius:0.72});
+              campingAlienObstacles.push({x:campingCowX+0.94,z:campingCowZ,radius:0.58});
+              campingCowWormsLastUpdatedAt=0;
               try{
-                campingHuemulMesh=createMesh(gl,buildCampingDeadHuemul());
-                const wormData=buildCampingHuemulWorms(0).data();
+                campingCowMesh=createMesh(gl,buildCampingDeadCow());
+                const wormData=buildCampingCowWorms(0,campingCowX,campingCowZ,campingGroundHeight(campingCowX,campingCowZ)).data();
                 const wormBuffer=gl.createBuffer();
                 if(wormBuffer){
                   gl.bindBuffer(gl.ARRAY_BUFFER,wormBuffer);
                   gl.bufferData(gl.ARRAY_BUFFER,wormData,gl.DYNAMIC_DRAW);
-                  campingHuemulWormMesh={buffer:wormBuffer,count:wormData.length/9};
+                  campingCowWormMesh={buffer:wormBuffer,count:wormData.length/9};
                 }
-              }catch(huemulError){
-                console.warn("No se pudo preparar el cadáver del huemul; el resto de la escena extraterrestre sigue disponible",huemulError);
-                campingHuemulMesh=null;
-                if(campingHuemulWormMesh)gl.deleteBuffer(campingHuemulWormMesh.buffer);
-                campingHuemulWormMesh=null;
+              }catch(cowError){
+                console.warn("No se pudo preparar el cadáver de la vaca; el resto de la escena extraterrestre sigue disponible",cowError);
+                campingCowMesh=null;
+                if(campingCowWormMesh)gl.deleteBuffer(campingCowWormMesh.buffer);
+                campingCowWormMesh=null;
               }
               campingAlienShipMesh=createMesh(gl,buildCampingAlienCraft());
               campingAlienShipGlowMesh=createMesh(gl,buildCampingAlienCraftGlow());
@@ -8123,20 +8261,25 @@ export function Route40LowPolyOpening() {
           }
         }
       }
-      if(stageRef.current==="campingAfterMeteor"&&campingHuemulMesh){
-        const huemulWorldX=campingOriginX+campingHuemulX;
-        const huemulWorldY=campingGroundY+campingGroundHeight(campingHuemulX,campingHuemulZ)+0.025;
-        const huemulWorldZ=campingOriginZ+campingHuemulZ;
-        const huemulModel=multiply(translation(huemulWorldX,huemulWorldY,huemulWorldZ),rotationY(campingHuemulYaw));
-        bindMesh(gl,program,campingHuemulMesh,viewProjection,view,huemulModel,1);
-        const huemulDistance=Math.hypot(campingPlayerX-campingHuemulX,campingPlayerZ-campingHuemulZ);
-        if(campingHuemulWormMesh&&huemulDistance<18){
-          const wormData=buildCampingHuemulWorms(now*0.001).data();
-          if(wormData.length/9===campingHuemulWormMesh.count){
-            gl.bindBuffer(gl.ARRAY_BUFFER,campingHuemulWormMesh.buffer);
-            gl.bufferSubData(gl.ARRAY_BUFFER,0,wormData);
-            bindMesh(gl,program,campingHuemulWormMesh,viewProjection,view,huemulModel,1);
+      if(stageRef.current==="campingAfterMeteor"&&campingCowMesh){
+        const cowGround=campingGroundHeight(campingCowX,campingCowZ);
+        const cowWorldX=campingOriginX+campingCowX;
+        const cowWorldY=campingGroundY+cowGround;
+        const cowWorldZ=campingOriginZ+campingCowZ;
+        const cowModel=multiply(translation(cowWorldX,cowWorldY,cowWorldZ),
+          multiply(rotationY(campingCowYaw),rotationX(0.035)));
+        bindMesh(gl,program,campingCowMesh,viewProjection,view,cowModel,1,0,0,0,1);
+        const cowDistance=Math.hypot(campingPlayerX-campingCowX,campingPlayerZ-campingCowZ);
+        if(campingCowWormMesh&&cowDistance<22){
+          if(now-campingCowWormsLastUpdatedAt>=75){
+            const wormData=buildCampingCowWorms(now*0.001,campingCowX,campingCowZ,cowGround).data();
+            if(wormData.length/9===campingCowWormMesh.count){
+              gl.bindBuffer(gl.ARRAY_BUFFER,campingCowWormMesh.buffer);
+              gl.bufferSubData(gl.ARRAY_BUFFER,0,wormData);
+              campingCowWormsLastUpdatedAt=now;
+            }
           }
+          bindMesh(gl,program,campingCowWormMesh,viewProjection,view,cowModel,1,0,0,1,0);
         }
       }
       if(stageRef.current==="campingAfterMeteor"&&campingGreyAlienMesh){
@@ -8185,29 +8328,29 @@ export function Route40LowPolyOpening() {
         }
       }
       if(stageRef.current==="campingAfterMeteor"&&campingAlienEndingStartedAt<=0){
-        const huemulDistanceToPlayer=Math.hypot(campingPlayerX-campingHuemulX,campingPlayerZ-campingHuemulZ);
-        const voiceAudio=huemulVoiceAudioRef.current,audioContext=engineAudioRef.current?.context;
-        if(!campingHuemulVoiceTriggered&&voiceAudio&&huemulDistanceToPlayer<8.2){
-          campingHuemulVoiceTriggered=true;campingHuemulVoicePlaysRemaining=2;campingHuemulVoiceNextAt=now;
+        const cowDistanceToPlayer=Math.hypot(campingPlayerX-campingCowX,campingPlayerZ-campingCowZ);
+        const voiceAudio=cowVoiceAudioRef.current,audioContext=engineAudioRef.current?.context;
+        if(!campingCowVoiceTriggered&&voiceAudio&&cowDistanceToPlayer<8.2){
+          campingCowVoiceTriggered=true;campingCowVoicePlaysRemaining=2;campingCowVoiceNextAt=now;
           const voicePosition:V3=[
-            campingOriginX+campingHuemulX+6.2,
-            campingGroundY+campingGroundHeight(campingHuemulX,campingHuemulZ)+1.5,
-            campingOriginZ+campingHuemulZ+3.8,
+            campingOriginX+campingCowX+6.2,
+            campingGroundY+campingGroundHeight(campingCowX,campingCowZ)+1.5,
+            campingOriginZ+campingCowZ+3.8,
           ];
-          if(audioContext)setSpatialAudioPosition(huemulVoicePannerRef.current,voicePosition,audioContext);
+          if(audioContext)setSpatialAudioPosition(cowVoicePannerRef.current,voicePosition,audioContext);
         }
         if(voiceAudio){
-          if(campingHuemulVoiceStopAt>0&&
-            (voiceAudio.currentTime>=5||voiceAudio.ended||now>=campingHuemulVoiceStopAt)){
-            voiceAudio.pause();voiceAudio.currentTime=0;campingHuemulVoiceStopAt=0;
-            if(campingHuemulVoicePlaysRemaining>0)campingHuemulVoiceNextAt=now+720;
+          if(campingCowVoiceStopAt>0&&
+            (voiceAudio.currentTime>=5||voiceAudio.ended||now>=campingCowVoiceStopAt)){
+            voiceAudio.pause();voiceAudio.currentTime=0;campingCowVoiceStopAt=0;
+            if(campingCowVoicePlaysRemaining>0)campingCowVoiceNextAt=now+720;
           }
-          if(campingHuemulVoiceNextAt>0&&now>=campingHuemulVoiceNextAt&&campingHuemulVoicePlaysRemaining>0){
+          if(campingCowVoiceNextAt>0&&now>=campingCowVoiceNextAt&&campingCowVoicePlaysRemaining>0){
             voiceAudio.pause();try{voiceAudio.currentTime=0;}catch{}
-            campingHuemulVoicePlaysRemaining--;campingHuemulVoiceNextAt=0;campingHuemulVoiceStopAt=now+7200;
+            campingCowVoicePlaysRemaining--;campingCowVoiceNextAt=0;campingCowVoiceStopAt=now+7200;
             void voiceAudio.play().catch(error=>{
-              console.warn("No se pudo reproducir la vocalización del huemul",error);
-              campingHuemulVoiceStopAt=0;campingHuemulVoicePlaysRemaining=0;
+              console.warn("No se pudo reproducir la vocalización del cow",error);
+              campingCowVoiceStopAt=0;campingCowVoicePlaysRemaining=0;
             });
           }
         }
@@ -8254,9 +8397,9 @@ export function Route40LowPolyOpening() {
           }
         }
       }else{
-        if(huemulVoiceAudioRef.current&&campingHuemulVoiceStopAt>0){
-          huemulVoiceAudioRef.current.pause();huemulVoiceAudioRef.current.currentTime=0;
-          campingHuemulVoiceStopAt=0;campingHuemulVoiceNextAt=0;
+        if(cowVoiceAudioRef.current&&campingCowVoiceStopAt>0){
+          cowVoiceAudioRef.current.pause();cowVoiceAudioRef.current.currentTime=0;
+          campingCowVoiceStopAt=0;campingCowVoiceNextAt=0;
         }
         if(forestFootstepsAudioRef.current&&campingFootstepsPlaying){
           forestFootstepsAudioRef.current.pause();forestFootstepsAudioRef.current.currentTime=0;
@@ -8508,16 +8651,16 @@ export function Route40LowPolyOpening() {
         objectiveTransitionTimeoutRef.current = null;
       }
       keys.clear();
-      for(const media of [huemulVoiceAudioRef.current,forestFootstepsAudioRef.current]){
+      for(const media of [cowVoiceAudioRef.current,forestFootstepsAudioRef.current]){
         if(media){media.pause();media.removeAttribute("src");media.load();}
       }
-      for(const graph of [huemulVoiceGraphRef.current,forestFootstepsGraphRef.current]){
+      for(const graph of [cowVoiceGraphRef.current,forestFootstepsGraphRef.current]){
         try{graph?.source?.disconnect();graph?.gain?.disconnect();}catch{}
       }
-      try{huemulVoicePannerRef.current?.disconnect();forestFootstepsPannerRef.current?.disconnect();}catch{}
-      huemulVoiceAudioRef.current=null;forestFootstepsAudioRef.current=null;
-      huemulVoicePannerRef.current=null;forestFootstepsPannerRef.current=null;
-      huemulVoiceGraphRef.current=null;forestFootstepsGraphRef.current=null;
+      try{cowVoicePannerRef.current?.disconnect();forestFootstepsPannerRef.current?.disconnect();}catch{}
+      cowVoiceAudioRef.current=null;forestFootstepsAudioRef.current=null;
+      cowVoicePannerRef.current=null;forestFootstepsPannerRef.current=null;
+      cowVoiceGraphRef.current=null;forestFootstepsGraphRef.current=null;
       engineAudioRef.current?.destroy();
       engineAudioRef.current = null;
       pausedRef.current = false;
@@ -8598,8 +8741,8 @@ export function Route40LowPolyOpening() {
       if (campingMeteorScorchedTreesMesh) gl.deleteBuffer(campingMeteorScorchedTreesMesh.buffer);
       if (campingMeteorAshGroundMesh) gl.deleteBuffer(campingMeteorAshGroundMesh.buffer);
       if (campingAlienShipMesh) gl.deleteBuffer(campingAlienShipMesh.buffer);
-      if (campingHuemulMesh) gl.deleteBuffer(campingHuemulMesh.buffer);
-      if (campingHuemulWormMesh) gl.deleteBuffer(campingHuemulWormMesh.buffer);
+      if (campingCowMesh) gl.deleteBuffer(campingCowMesh.buffer);
+      if (campingCowWormMesh) gl.deleteBuffer(campingCowWormMesh.buffer);
       if (campingAlienShipGlowMesh) gl.deleteBuffer(campingAlienShipGlowMesh.buffer);
       if (campingAlienShipSparksMesh) gl.deleteBuffer(campingAlienShipSparksMesh.buffer);
       if (campingAlienShipDebrisMesh) gl.deleteBuffer(campingAlienShipDebrisMesh.buffer);
