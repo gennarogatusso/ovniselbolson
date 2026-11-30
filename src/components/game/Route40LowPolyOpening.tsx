@@ -6876,10 +6876,10 @@ export function Route40LowPolyOpening() {
         campingFadeRef.current.style.opacity=String(Math.max(fadeIn,fadeOut,assemblyFade,ignitionFade));
       }
       if (gameHudRef.current) {
-        gameHudRef.current.style.opacity = String(
-          smooth(DURATION + 0.1, DURATION + 0.9, elapsed) *
-          (stageRef.current === "driving" || stageRef.current === "climbing" || stageRef.current === "escape" ? 1 : 0),
-        );
+        const vehicleHudOpacity = smooth(DURATION + 0.1, DURATION + 0.9, elapsed) *
+          (stageRef.current === "driving" || stageRef.current === "climbing" || stageRef.current === "escape" ? 1 : 0);
+        gameHudRef.current.style.opacity = String(vehicleHudOpacity);
+        gameHudRef.current.style.visibility = vehicleHudOpacity > 0.001 ? "visible" : "hidden";
       }
       const nitroVisible = (stageRef.current === "driving" && elapsed >= DURATION) || stageRef.current === "climbing";
       const nitroCooling = now < nitroCooldownUntil;
