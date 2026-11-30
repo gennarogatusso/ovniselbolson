@@ -6547,12 +6547,16 @@ export function Route40LowPolyOpening() {
         const iy=campingGroundY+campingGroundHeight(campingMeteorImpactLocalX,campingMeteorImpactLocalZ);
         if(campingMeteoriteMesh) bindMesh(gl,program,campingMeteoriteMesh,viewProjection,view,multiply(translation(ix,iy+0.55,iz),multiply(rotationY(0.38),scaling(1.45,1.18,1.42))));
         if(campingMeteorSmokeMesh){
+          // La columna conserva la misma forma y evolución del impacto y permanece visible durante la exploración.
           gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-          for(let layer=0;layer<4;layer++){
-            const drift=now*0.00022+layer*1.35, size=1.7+layer*0.92;
-            const sx=ix+Math.sin(drift)*(0.8+layer*0.72), sz=iz+Math.cos(drift*0.82)*(0.6+layer*0.55);
-            const sy=iy+1.8+layer*2.45+Math.sin(now*0.001+layer)*0.24;
-            bindMesh(gl,program,campingMeteorSmokeMesh,viewProjection,view,multiply(translation(sx,sy,sz),scaling(size,size*1.12,size*0.88)),0.13-layer*0.018);
+          const afterImpactAge=Math.max(0,now-campingAfterMeteorStartedAt);
+          const columnGrowth=smooth(0,6800,afterImpactAge), columnHeight=12+columnGrowth*30;
+          for(let i=0;i<6;i++){
+            const layer=i/5, drift=afterImpactAge*0.00034+i*1.18;
+            const smokeX=ix+Math.sin(drift)*(1.4+layer*4.6), smokeZ=iz+Math.cos(drift*0.82)*(1.3+layer*3.2);
+            const smokeY=iy+4+layer*columnHeight, smokeSize=4.6+layer*5.8+columnGrowth*1.8;
+            const smokeModel=multiply(translation(smokeX,smokeY,smokeZ),scaling(smokeSize,smokeSize*(1.1+layer*0.1),smokeSize*0.88));
+            bindMesh(gl,program,campingMeteorSmokeMesh,viewProjection,view,smokeModel,0.42-layer*0.045);
           }
           gl.depthMask(true);gl.disable(gl.BLEND);
         }
@@ -6996,7 +7000,7 @@ export function Route40LowPolyOpening() {
         // La transición continúa en el mismo camping: no se coloca una capa negra al terminar.
         campingMeteorFadeRef.current.style.opacity="0";
       }
-      if(stageRef.current==="campingCinematic"&&cinematicAge>=19800&&!campingMeteorEndingRef.current){
+      if(stageRef.current==="campingCinematic"&&cinematicAge>=7600&&!campingMeteorEndingRef.current){
         campingMeteorEndingRef.current=true; campingAfterMeteorStartedAt=now;
         // La cámara cinematográfica termina en la posición sentada; se usa como inicio del levantamiento.
         campingAfterMeteorCameraStartEye=[eye[0],eye[1],eye[2]];
@@ -7847,11 +7851,6 @@ export function Route40LowPolyOpening() {
           </div>
         </div>
       </div>
-      {interactionStage==="campingAfterMeteor" && (
-        <div className="pointer-events-none absolute inset-0 z-[55] flex items-center justify-center">
-          <p className="font-serif text-3xl tracking-[.22em] text-white drop-shadow-[0_0_26px_rgba(255,255,255,.2)] sm:text-5xl" style={{ animation: "route40-after-meteor-message 1700ms ease-out both" }}>CONTINUARÁ</p>
-        </div>
-      )}
       {interactionStage === "crashed" && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#160b0b]/75 px-5 text-center backdrop-blur-sm">
           <div className="w-full max-w-lg border border-orange-200/30 bg-[#170f10]/95 px-8 py-10 shadow-[0_0_80px_rgba(244,89,43,.32)]">
@@ -7862,18 +7861,6 @@ export function Route40LowPolyOpening() {
               VOLVER A INTENTAR
             </button>
           </div>
-        </div>
-      )}
-      {interactionStage === "finished" && (
-        <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-[#020407] px-5 text-center">
-          {campingMeteorEndingRef.current ? (
-            <p className="font-serif text-3xl tracking-[.22em] text-white drop-shadow-[0_0_26px_rgba(255,255,255,.2)] sm:text-5xl">CONTINUARÁ</p>
-          ) : (
-            <div className="border-y border-amber-100/25 bg-[#101820]/80 px-8 py-8 shadow-[0_0_65px_rgba(243,159,92,.2)] backdrop-blur-md">
-              <p className="font-mono text-[10px] tracking-[.34em] text-amber-100/70">EL CAMINO SIGUE HACIA LA MONTAÑA</p>
-              <p className="mt-4 font-serif text-3xl tracking-[.14em] text-[#f4dfc6] sm:text-5xl">CONTINUARÁ</p>
-            </div>
-          )}
         </div>
       )}
       {interactionStage !== "campingCinematic" && !(interactionStage === "finished" && campingMeteorEndingRef.current) && (
