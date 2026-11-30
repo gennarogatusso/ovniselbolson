@@ -5644,6 +5644,7 @@ export function Route40LowPolyOpening() {
   const campingFadeRef = useRef<HTMLDivElement | null>(null);
   const gameHudRef = useRef<HTMLDivElement | null>(null);
   const progressRef = useRef<HTMLDivElement | null>(null);
+  const radioPanelRef = useRef<HTMLDivElement | null>(null);
   const vehicleSpeedValueRef = useRef<HTMLSpanElement | null>(null);
   const vehicleSpeedArcRef = useRef<SVGPathElement | null>(null);
   const nitroGaugeRef = useRef<HTMLDivElement | null>(null);
@@ -8613,6 +8614,15 @@ export function Route40LowPolyOpening() {
         gameHudRef.current.style.opacity = String(vehicleHudOpacity);
         gameHudRef.current.style.visibility = vehicleHudOpacity > 0.001 ? "visible" : "hidden";
       }
+      // La radio se revela al acabar la toma aérea inicial y solo durante las fases dentro del auto.
+      if (radioPanelRef.current) {
+        const radioCarStage = ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(stageRef.current);
+        const radioReveal = radioCarStage && elapsed >= DURATION + 0.1;
+        const radioOpacity = radioReveal ? smooth(DURATION + 0.1, DURATION + 0.85, elapsed) : 0;
+        radioPanelRef.current.style.opacity = String(radioOpacity);
+        radioPanelRef.current.style.visibility = radioOpacity > 0.001 ? "visible" : "hidden";
+        radioPanelRef.current.style.transform = radioOpacity > 0.001 ? "translate3d(0,0,0)" : "translate3d(12px,0,0)";
+      }
       const nitroVisible = (stageRef.current === "driving" && elapsed >= DURATION) || stageRef.current === "climbing";
       const nitroCooling = now < nitroCooldownUntil;
       const nitroActive = nitroStartedAt > 0;
@@ -8640,13 +8650,13 @@ export function Route40LowPolyOpening() {
           bar.style.transform = "scaleY(" + String(0.16 + (bands[index] ?? 0) * 0.84) + ")";
         }
       }
-      // El tablero lee la velocidad que ya mueve físicamente el vehículo: driveSpeed × nitro.
-      // La escala visual usa 20 km/h por unidad de desplazamiento del mundo del juego.
+      // Solo se calibra la lectura visual: el vehículo conserva intactos driveSpeed y nitroMultiplier.
+      // La cifra del tablero ahora marca exactamente la mitad de la escala numérica anterior.
       const speedStage = ["driving", "climbing", "escape"].includes(stageRef.current);
       const measuredWorldSpeed = speedStage
         ? driveSpeed * (stageRef.current === "driving" || stageRef.current === "climbing" ? nitroMultiplier : 1)
         : 0;
-      const targetSpeedKmh = clamp(measuredWorldSpeed * 20, 0, 220);
+      const targetSpeedKmh = clamp(measuredWorldSpeed * 10, 0, 110);
       hudSmoothedSpeed = targetSpeedKmh < 0.5
         ? 0
         : mix(hudSmoothedSpeed, targetSpeedKmh, 1 - Math.exp(-dt * 9.5));
@@ -8655,7 +8665,7 @@ export function Route40LowPolyOpening() {
         vehicleSpeedValueRef.current.textContent = String(speedKmh).padStart(3, "0");
       }
       if (vehicleSpeedArcRef.current) {
-        vehicleSpeedArcRef.current.style.strokeDashoffset = String(252 * (1 - clamp(hudSmoothedSpeed / 220, 0, 1)));
+        vehicleSpeedArcRef.current.style.strokeDashoffset = String(252 * (1 - clamp(hudSmoothedSpeed / 110, 0, 1)));
       }
       const nitroMeterText = !nitroVisible
         ? "STANDBY"
@@ -8687,20 +8697,24 @@ export function Route40LowPolyOpening() {
             ? "rgba(167,139,250,.38)"
             : "rgba(103,232,249,.28)";
         const burstAge = nitroBurstStartedAt > 0 ? now - nitroBurstStartedAt : Infinity;
-        const burstGlow = burstAge >= 0 && burstAge < 520 ? 1 - smooth(185, 520, burstAge) : 0;
+        const burstGlow = burstAge >= 0 && burstAge < 760 ? 1 - smooth(310, 760, burstAge) : 0;
         nitroGaugeRef.current.style.boxShadow = burstGlow > 0
-          ? "0 0 30px rgba(56,189,248," + String(0.48 * burstGlow) + "), inset 0 0 22px rgba(103,232,249," + String(0.13 * burstGlow) + "), 0 14px 44px rgba(0,0,0,.44)"
+          ? "0 0 42px rgba(56,189,248," + String(0.78 * burstGlow) + "), 0 0 74px rgba(34,211,238," + String(0.34 * burstGlow) + "), inset 0 0 30px rgba(103,232,249," + String(0.23 * burstGlow) + "), 0 14px 44px rgba(0,0,0,.44)"
           : nitroActive
             ? "0 0 18px rgba(34,211,238,.14), inset 0 1px 0 rgba(255,255,255,.08), 0 14px 44px rgba(0,0,0,.44)"
             : "inset 0 1px 0 rgba(255,255,255,.08), 0 14px 44px rgba(0,0,0,.44)";
       }
       if (nitroLightningRef.current) {
         const burstAge = nitroBurstStartedAt > 0 ? now - nitroBurstStartedAt : Infinity;
-        const flash = burstAge >= 0 && burstAge < 520
-          ? (burstAge < 55 ? 1 : 1 - smooth(105, 520, burstAge))
-          : 0;
+        const dischargeLife = burstAge >= 0 && burstAge < 760 ? 1 - smooth(560, 760, burstAge) : 0;
+        const electricFlicker = burstAge < 0 || burstAge >= 760
+          ? 0
+          : (burstAge < 90 ? 1 : 0.72 + 0.28 * Math.abs(Math.sin(burstAge * 0.052)));
+        const flash = dischargeLife * electricFlicker;
         nitroLightningRef.current.style.opacity = String(flash);
-        nitroLightningRef.current.style.transform = "translateY(" + String(-Math.min(5, Math.max(0, burstAge) * 0.012)) + "px)";
+        nitroLightningRef.current.style.transform =
+          "translate3d(0," + String(-Math.min(8, Math.max(0, burstAge) * 0.014)) + "px,0) scale(" +
+          String(1 + Math.max(0, 1 - burstAge / 260) * 0.035) + ")";
       }
       if(speedFxRef.current){
         const movingStage=elapsed>=DURATION&&
@@ -9303,14 +9317,16 @@ export function Route40LowPolyOpening() {
           30 minutos más tarde...
         </p>
       </div>
+      {radioTrackIndex !== null && ["driving","climbing","signalEncounter","signalAim","escape"].includes(interactionStage) && (
       <div
-        className="pointer-events-none absolute right-[clamp(12px,4vw,56px)] top-[16%] z-40 w-[min(252px,64vw)]"
+        ref={radioPanelRef}
+        className="pointer-events-none absolute right-[clamp(12px,4vw,56px)] top-[37%] z-40 w-[min(252px,64vw)]"
         style={{
-          opacity:radioTrackIndex !== null && ["driving","climbing","signalEncounter","signalAim","escape"].includes(interactionStage) ? 1 : 0,
-          transform:radioTrackIndex !== null && ["driving","climbing","signalEncounter","signalAim","escape"].includes(interactionStage) ? "translate3d(0,0,0)" : "translate3d(12px,0,0)",
-          transition:"opacity 460ms ease, transform 460ms cubic-bezier(.2,.75,.25,1)",
+          opacity:0,
+          visibility:"hidden",
+          transform:"translate3d(12px,0,0)",
+          transition:"opacity 520ms ease, transform 520ms cubic-bezier(.2,.75,.25,1)",
         }}
-        aria-hidden={radioTrackIndex === null || !["driving","climbing","signalEncounter","signalAim","escape"].includes(interactionStage)}
       >
         <div className="relative rounded-[5px] border border-slate-400/35 bg-[linear-gradient(145deg,rgba(38,48,57,.94),rgba(8,15,23,.97)_48%,rgba(21,28,43,.96))] p-2 shadow-[0_12px_34px_rgba(0,0,0,.52),inset_0_1px_0_rgba(255,255,255,.13)]">
           <div className="flex items-center justify-between px-0.5 font-mono text-[7px] font-bold tracking-[.2em] text-slate-300/65">
@@ -9347,8 +9363,12 @@ export function Route40LowPolyOpening() {
           </div>
         </div>
       </div>
+      )}
       <div ref={gameHudRef} className="pointer-events-none absolute inset-0 z-30 transition-opacity duration-300" style={{ opacity: 0 }}>
-        <div className="pointer-events-none absolute right-[clamp(12px,5vw,74px)] top-[47%] z-30 w-[min(224px,43vw)] -translate-y-1/2">
+        <div
+          className="pointer-events-none absolute bottom-6 right-[clamp(12px,5vw,74px)] z-30 w-[min(224px,43vw)]"
+          style={{bottom:supportsTouchControls?"clamp(116px,15vh,168px)":"24px"}}
+        >
           <div
             ref={nitroGaugeRef}
             className="relative overflow-hidden rounded-[13px] border border-cyan-200/30 bg-[linear-gradient(145deg,rgba(5,16,29,.91),rgba(8,13,28,.83)_56%,rgba(17,15,43,.88))] px-3 pb-3 pt-2.5 backdrop-blur-xl"
@@ -9375,11 +9395,30 @@ export function Route40LowPolyOpening() {
                 <span ref={vehicleSpeedValueRef} className="font-mono text-[31px] font-semibold leading-none tracking-[-.075em] text-white drop-shadow-[0_0_13px_rgba(103,232,249,.35)]">000</span>
                 <span className="mt-1 font-mono text-[7px] font-bold tracking-[.34em] text-cyan-100/65">KM/H</span>
               </div>
-              <div ref={nitroLightningRef} className="pointer-events-none absolute inset-x-0 top-0 h-[91px]" style={{opacity:0,transition:"opacity 45ms linear",filter:"drop-shadow(0 0 4px rgba(56,189,248,.95)) drop-shadow(0 0 10px rgba(34,211,238,.72))"}}>
-                <svg viewBox="0 0 200 100" className="h-full w-full overflow-visible" aria-hidden="true">
-                  <path d="M 48 36 L 66 24 L 62 37 L 83 17 L 77 33 L 100 12 L 91 34 L 116 25 L 106 42 L 130 34" fill="none" stroke="#e0fbff" strokeWidth="2.7" strokeLinecap="round" strokeLinejoin="round" />
-                  <path d="M 48 36 L 66 24 L 62 37 L 83 17 L 77 33 L 100 12 L 91 34 L 116 25 L 106 42 L 130 34" fill="none" stroke="#38bdf8" strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" opacity=".48" />
-                  <circle cx="48" cy="36" r="2.2" fill="#dffaff" /><circle cx="130" cy="34" r="2.2" fill="#dffaff" />
+              <div
+                ref={nitroLightningRef}
+                className="pointer-events-none absolute inset-0 overflow-visible"
+                style={{
+                  opacity:0,
+                  transition:"opacity 35ms linear",
+                  filter:"drop-shadow(0 0 5px rgba(224,251,255,1)) drop-shadow(0 0 13px rgba(56,189,248,1)) drop-shadow(0 0 28px rgba(34,211,238,.95))",
+                  mixBlendMode:"screen",
+                }}
+              >
+                <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_37%,rgba(56,189,248,.28),rgba(34,211,238,.10)_33%,transparent_68%)]" />
+                <svg viewBox="0 0 224 180" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
+                  <path d="M 18 78 L 39 61 L 35 48 L 61 43 L 55 27 L 82 39 L 99 12 L 107 37 L 135 17 L 128 42 L 157 34 L 150 54 L 179 47 L 194 64" fill="none" stroke="#168bdc" strokeWidth="13" strokeLinecap="round" strokeLinejoin="round" opacity=".48" />
+                  <path d="M 18 78 L 39 61 L 35 48 L 61 43 L 55 27 L 82 39 L 99 12 L 107 37 L 135 17 L 128 42 L 157 34 L 150 54 L 179 47 L 194 64" fill="none" stroke="#38bdf8" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M 18 78 L 39 61 L 35 48 L 61 43 L 55 27 L 82 39 L 99 12 L 107 37 L 135 17 L 128 42 L 157 34 L 150 54 L 179 47 L 194 64" fill="none" stroke="#f0fdff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M 61 43 L 48 31 L 50 19 M 99 12 L 89 29 L 95 38 M 128 42 L 145 58 L 142 72 M 157 34 L 170 22 L 183 25 M 39 61 L 26 58 L 21 47" fill="none" stroke="#a5f3fc" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M 61 43 L 48 31 L 50 19 M 99 12 L 89 29 L 95 38 M 128 42 L 145 58 L 142 72 M 157 34 L 170 22 L 183 25 M 39 61 L 26 58 L 21 47" fill="none" stroke="#e0fbff" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M 76 49 L 69 62 L 76 68 M 151 54 L 164 68 L 162 79" fill="none" stroke="#67e8f9" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                  <circle cx="18" cy="78" r="4" fill="#f0fdff" />
+                  <circle cx="99" cy="12" r="4" fill="#ffffff" />
+                  <circle cx="194" cy="64" r="4" fill="#f0fdff" />
+                  <circle cx="50" cy="19" r="2.6" fill="#a5f3fc" />
+                  <circle cx="183" cy="25" r="2.8" fill="#a5f3fc" />
+                  <circle cx="142" cy="72" r="2.6" fill="#e0fbff" />
                 </svg>
               </div>
             </div>
