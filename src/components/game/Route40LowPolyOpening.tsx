@@ -2508,8 +2508,29 @@ function buildCampingGreyAlien() {
   // Boca muy pequeña y casi plana, sin labios voluminosos ni mandíbula marcada.
   mesh.ellipsoid(0.0,0.916,0.377,0.057,0.015,0.006,mouth,10,6);
 
-  // Se conserva la separación del rostro respecto al suelo del modelo acostado.
+  // Brillo superior del cráneo: pertenece al mismo bloque que se escala con la cabeza.
+  mesh.ellipsoid(-0.095,1.56,0.365,0.055,0.032,0.012,skinLight,8,5);
+
+  // Se conserva la orientación original del rostro y se reduce solo la cabeza un 9%.
+  // Se recalculan las normales por triángulo para que la iluminación siga siendo correcta.
   for(let i=headGeometryStart;i<mesh.values.length;i+=9)mesh.values[i+2]=mesh.values[i+2]!+0.36;
+  const headScale=0.91;
+  const transformHeadVertex=(offset:number):V3=>{
+    const point:V3=[
+      mesh.values[offset]!*headScale,
+      1.19+(mesh.values[offset+1]!-1.19)*headScale,
+      0.36+(mesh.values[offset+2]!-0.36)*headScale,
+    ];
+    mesh.values[offset]=point[0];mesh.values[offset+1]=point[1];mesh.values[offset+2]=point[2];
+    return point;
+  };
+  for(let i=headGeometryStart;i<mesh.values.length;i+=27){
+    const a=transformHeadVertex(i),b=transformHeadVertex(i+9),c=transformHeadVertex(i+18);
+    const normal=norm(cross(sub(b,a),sub(c,a)));
+    for(const offset of [i,i+9,i+18]){
+      mesh.values[offset+3]=normal[0];mesh.values[offset+4]=normal[1];mesh.values[offset+5]=normal[2];
+    }
+  }
 
   // Cuello largo y fino, con tendones y clavículas apenas visibles.
   mesh.ellipsoid(0,0.565,0.005,0.105,0.285,0.11,skin,13,9);
@@ -2602,7 +2623,6 @@ function buildCampingGreyAlien() {
   }
 
   // Pequeños reflejos orgánicos húmedos, sin acabado plástico.
-  mesh.ellipsoid(-0.095,1.56,0.365,0.055,0.032,0.012,skinLight,8,5);
   mesh.ellipsoid(0.275,0.295,0.108,0.030,0.060,0.012,skinLight,8,5);
   mesh.ellipsoid(-0.31,-0.02,0.065,0.025,0.055,0.010,skinBlue,8,5);
   // Desplaza todo el dorso hacia el plano del suelo; conserva intacta la orientación y el origen de anclaje.
@@ -5624,6 +5644,12 @@ export function Route40LowPolyOpening() {
   const campingFadeRef = useRef<HTMLDivElement | null>(null);
   const gameHudRef = useRef<HTMLDivElement | null>(null);
   const progressRef = useRef<HTMLDivElement | null>(null);
+  const vehicleSpeedValueRef = useRef<HTMLSpanElement | null>(null);
+  const vehicleSpeedArcRef = useRef<SVGPathElement | null>(null);
+  const nitroGaugeRef = useRef<HTMLDivElement | null>(null);
+  const nitroHudStatusRef = useRef<HTMLSpanElement | null>(null);
+  const nitroHudProgressRef = useRef<HTMLDivElement | null>(null);
+  const nitroLightningRef = useRef<HTMLDivElement | null>(null);
   const speedFxRef = useRef<HTMLDivElement | null>(null);
   const magneticInterferenceRef = useRef<HTMLDivElement | null>(null);
   const magneticInterferenceBandRef = useRef<HTMLDivElement | null>(null);
@@ -5943,6 +5969,8 @@ export function Route40LowPolyOpening() {
     let nitroStartedAt = 0;
     let nitroCooldownUntil = 0;
     let nitroVisualFadeStartedAt = 0;
+    let nitroBurstStartedAt = 0;
+    let hudSmoothedSpeed = 0;
     const NITRO_DURATION_MS = 12000;
     const NITRO_VISUAL_FADE_MS = 420;
     const NITRO_COOLDOWN_MS = 5000;
@@ -5972,6 +6000,7 @@ export function Route40LowPolyOpening() {
       nitroStartedAt = at;
       nitroCooldownUntil = 0;
       nitroVisualFadeStartedAt = 0;
+      nitroBurstStartedAt = at;
     };
     nitroActivateRef.current = activateNitro;
     const requestVehicleExit = () => {
@@ -6225,6 +6254,7 @@ export function Route40LowPolyOpening() {
       nitroStartedAt = shiftTimer(nitroStartedAt);
       nitroCooldownUntil = shiftTimer(nitroCooldownUntil);
       nitroVisualFadeStartedAt = shiftTimer(nitroVisualFadeStartedAt);
+      nitroBurstStartedAt = shiftTimer(nitroBurstStartedAt);
       crashStartedAt = shiftTimer(crashStartedAt);
       previousFrame = performance.now();
       pauseStartedAt = 0;
@@ -8610,6 +8640,68 @@ export function Route40LowPolyOpening() {
           bar.style.transform = "scaleY(" + String(0.16 + (bands[index] ?? 0) * 0.84) + ")";
         }
       }
+      // El tablero lee la velocidad que ya mueve físicamente el vehículo: driveSpeed × nitro.
+      // La escala visual usa 20 km/h por unidad de desplazamiento del mundo del juego.
+      const speedStage = ["driving", "climbing", "escape"].includes(stageRef.current);
+      const measuredWorldSpeed = speedStage
+        ? driveSpeed * (stageRef.current === "driving" || stageRef.current === "climbing" ? nitroMultiplier : 1)
+        : 0;
+      const targetSpeedKmh = clamp(measuredWorldSpeed * 20, 0, 220);
+      hudSmoothedSpeed = targetSpeedKmh < 0.5
+        ? 0
+        : mix(hudSmoothedSpeed, targetSpeedKmh, 1 - Math.exp(-dt * 9.5));
+      const speedKmh = Math.round(hudSmoothedSpeed);
+      if (vehicleSpeedValueRef.current) {
+        vehicleSpeedValueRef.current.textContent = String(speedKmh).padStart(3, "0");
+      }
+      if (vehicleSpeedArcRef.current) {
+        vehicleSpeedArcRef.current.style.strokeDashoffset = String(252 * (1 - clamp(hudSmoothedSpeed / 220, 0, 1)));
+      }
+      const nitroMeterText = !nitroVisible
+        ? "STANDBY"
+        : nitroActive
+          ? "BOOST " + Math.max(0, (NITRO_DURATION_MS - (now - nitroStartedAt)) / 1000).toFixed(1) + "s"
+          : nitroCooling
+            ? "RECHARGE " + Math.max(0, (nitroCooldownUntil - now) / 1000).toFixed(1) + "s"
+            : "READY";
+      const nitroMeterProgress = !nitroVisible
+        ? 0
+        : nitroActive
+          ? clamp((NITRO_DURATION_MS - (now - nitroStartedAt)) / NITRO_DURATION_MS, 0, 1)
+          : nitroCooling
+            ? clamp((now - nitroVisualFadeStartedAt) / NITRO_COOLDOWN_MS, 0, 1)
+            : 1;
+      if (nitroHudStatusRef.current) nitroHudStatusRef.current.textContent = nitroMeterText;
+      if (nitroHudProgressRef.current) {
+        nitroHudProgressRef.current.style.width = String(nitroMeterProgress * 100) + "%";
+        nitroHudProgressRef.current.style.background = nitroActive
+          ? "linear-gradient(90deg,#38bdf8,#a5f3fc)"
+          : nitroCooling
+            ? "linear-gradient(90deg,#6756c8,#a78bfa)"
+            : "linear-gradient(90deg,#0891b2,#67e8f9)";
+      }
+      if (nitroGaugeRef.current) {
+        nitroGaugeRef.current.style.borderColor = nitroActive
+          ? "rgba(125,232,255,.78)"
+          : nitroCooling
+            ? "rgba(167,139,250,.38)"
+            : "rgba(103,232,249,.28)";
+        const burstAge = nitroBurstStartedAt > 0 ? now - nitroBurstStartedAt : Infinity;
+        const burstGlow = burstAge >= 0 && burstAge < 520 ? 1 - smooth(185, 520, burstAge) : 0;
+        nitroGaugeRef.current.style.boxShadow = burstGlow > 0
+          ? "0 0 30px rgba(56,189,248," + String(0.48 * burstGlow) + "), inset 0 0 22px rgba(103,232,249," + String(0.13 * burstGlow) + "), 0 14px 44px rgba(0,0,0,.44)"
+          : nitroActive
+            ? "0 0 18px rgba(34,211,238,.14), inset 0 1px 0 rgba(255,255,255,.08), 0 14px 44px rgba(0,0,0,.44)"
+            : "inset 0 1px 0 rgba(255,255,255,.08), 0 14px 44px rgba(0,0,0,.44)";
+      }
+      if (nitroLightningRef.current) {
+        const burstAge = nitroBurstStartedAt > 0 ? now - nitroBurstStartedAt : Infinity;
+        const flash = burstAge >= 0 && burstAge < 520
+          ? (burstAge < 55 ? 1 : 1 - smooth(105, 520, burstAge))
+          : 0;
+        nitroLightningRef.current.style.opacity = String(flash);
+        nitroLightningRef.current.style.transform = "translateY(" + String(-Math.min(5, Math.max(0, burstAge) * 0.012)) + "px)";
+      }
       if(speedFxRef.current){
         const movingStage=elapsed>=DURATION&&
           ["driving","climbing","escape"].includes(stageRef.current);
@@ -9211,38 +9303,98 @@ export function Route40LowPolyOpening() {
           30 minutos más tarde...
         </p>
       </div>
-      {radioTrackIndex !== null && ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(interactionStage) && (
-        <div className="pointer-events-none absolute bottom-[8.5rem] left-4 z-40 w-[min(265px,calc(100vw-32px))] md:bottom-5">
-          <div className="flex items-center gap-3 border border-white/15 bg-[#07111a]/78 px-3 py-2.5 shadow-[0_8px_28px_rgba(0,0,0,.38)] backdrop-blur-md">
-            <div className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-cyan-100/35 bg-[#14242c]">
-              <div className="absolute inset-[5px] rounded-full border border-cyan-100/55" style={{animation:"spin 5s linear infinite",animationPlayState:radioPlaying?"running":"paused"}} />
+      <div
+        className="pointer-events-none absolute right-[clamp(12px,4vw,56px)] top-[16%] z-40 w-[min(252px,64vw)]"
+        style={{
+          opacity:radioTrackIndex !== null && ["driving","climbing","signalEncounter","signalAim","escape"].includes(interactionStage) ? 1 : 0,
+          transform:radioTrackIndex !== null && ["driving","climbing","signalEncounter","signalAim","escape"].includes(interactionStage) ? "translate3d(0,0,0)" : "translate3d(12px,0,0)",
+          transition:"opacity 460ms ease, transform 460ms cubic-bezier(.2,.75,.25,1)",
+        }}
+        aria-hidden={radioTrackIndex === null || !["driving","climbing","signalEncounter","signalAim","escape"].includes(interactionStage)}
+      >
+        <div className="relative rounded-[5px] border border-slate-400/35 bg-[linear-gradient(145deg,rgba(38,48,57,.94),rgba(8,15,23,.97)_48%,rgba(21,28,43,.96))] p-2 shadow-[0_12px_34px_rgba(0,0,0,.52),inset_0_1px_0_rgba(255,255,255,.13)]">
+          <div className="flex items-center justify-between px-0.5 font-mono text-[7px] font-bold tracking-[.2em] text-slate-300/65">
+            <span>PATAGONIA · STEREO</span>
+            <span className="flex items-center gap-1.5 text-cyan-100/65"><i className="h-1 w-1 rounded-full bg-cyan-300 shadow-[0_0_6px_rgba(103,232,249,.9)]" /> PWR</span>
+          </div>
+          <div className="mt-1.5 flex items-center gap-2 border border-cyan-100/15 bg-[linear-gradient(110deg,rgba(2,10,17,.98),rgba(7,20,30,.96))] px-2 py-2 shadow-[inset_0_0_16px_rgba(56,189,248,.07)]">
+            <div className="relative grid h-8 w-8 shrink-0 place-items-center rounded-full border border-cyan-100/30 bg-[#101c26]">
+              <div className="absolute inset-[4px] rounded-full border border-cyan-100/55" style={{animation:"spin 5s linear infinite",animationPlayState:radioPlaying?"running":"paused"}} />
               <span className="h-1.5 w-1.5 rounded-full bg-cyan-100 shadow-[0_0_8px_rgba(160,235,255,.8)]" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 font-mono text-[8px] tracking-[.2em] text-cyan-100/75">
-                <span>{radioPlaying ? "RADIO · EN VIVO" : "RADIO DEL AUTO"}</span>
+              <div className="mb-0.5 flex items-center gap-1.5 font-mono text-[7px] tracking-[.18em] text-cyan-100/75">
+                <span>{radioPlaying ? "PLAYING" : "PAUSED"}</span>
                 <span className="text-white/35">·</span>
                 <span className="text-white/45">{radioPlaying ? "▶" : "Ⅱ"}</span>
               </div>
-              <p className="truncate font-sans text-[11px] font-semibold leading-tight text-white">
+              <p className="truncate font-sans text-[10px] font-semibold leading-tight text-white">
                 {radioTrackIndex === 0 ? "Claro Que Sí" : "Llovía [Muerte]"}
               </p>
-              <p className="truncate font-sans text-[9px] leading-tight text-slate-300/75">
+              <p className="truncate font-sans text-[8px] leading-tight text-slate-300/75">
                 {radioTrackIndex === 0 ? "Franky Style, C.R.O" : "Canserbero"}
               </p>
             </div>
-            <div ref={radioBarsRef} className="flex h-7 w-8 shrink-0 items-center justify-center gap-[3px]">
+            <div ref={radioBarsRef} className="flex h-7 w-7 shrink-0 items-center justify-center gap-[2px]">
               {Array.from({length:5},(_,index)=>(
-                <span key={index} className="h-5 w-[3px] origin-bottom rounded-full bg-cyan-200 shadow-[0_0_6px_rgba(125,220,255,.38)]" style={{transform:"scaleY(.16)",transition:"transform 90ms linear"}} />
+                <span key={index} className="h-5 w-[2.5px] origin-bottom rounded-full bg-cyan-200 shadow-[0_0_6px_rgba(125,220,255,.38)]" style={{transform:"scaleY(.16)",transition:"transform 90ms linear"}} />
               ))}
             </div>
           </div>
-          <p className="mt-1.5 pl-1 font-mono text-[8px] tracking-[.12em] text-white/55">
-            Presiona <span className="text-cyan-100">T</span> para cambiar la canción del auto
-          </p>
+          <div className="mt-1.5 flex items-center justify-between px-0.5 font-mono text-[7px] tracking-[.15em] text-slate-400/65">
+            <span>CH 0{(radioTrackIndex ?? 0) + 1} / 02</span>
+            <span> T · NEXT TRACK </span>
+          </div>
         </div>
-      )}
+      </div>
       <div ref={gameHudRef} className="pointer-events-none absolute inset-0 z-30 transition-opacity duration-300" style={{ opacity: 0 }}>
+        <div className="pointer-events-none absolute right-[clamp(12px,5vw,74px)] top-[47%] z-30 w-[min(224px,43vw)] -translate-y-1/2">
+          <div
+            ref={nitroGaugeRef}
+            className="relative overflow-hidden rounded-[13px] border border-cyan-200/30 bg-[linear-gradient(145deg,rgba(5,16,29,.91),rgba(8,13,28,.83)_56%,rgba(17,15,43,.88))] px-3 pb-3 pt-2.5 backdrop-blur-xl"
+            style={{ boxShadow:"inset 0 1px 0 rgba(255,255,255,.08), 0 14px 44px rgba(0,0,0,.44)", transition:"border-color 180ms ease, box-shadow 180ms ease" }}
+          >
+            <div className="flex items-center justify-between gap-2 font-mono text-[7px] font-bold tracking-[.22em] text-cyan-100/65">
+              <span>VEHICLE TELEMETRY</span>
+              <span className="flex items-center gap-1.5 text-[7px] tracking-[.14em] text-slate-300/55"><i className="h-1 w-1 rounded-full bg-cyan-300 shadow-[0_0_7px_rgba(103,232,249,.95)]" /> LIVE</span>
+            </div>
+            <div className="relative mt-1 h-[94px]">
+              <svg viewBox="0 0 200 100" className="absolute inset-x-0 top-0 h-[94px] w-full overflow-visible" aria-hidden="true">
+                <defs>
+                  <linearGradient id="route40-vehicle-speed-gradient" x1="0" y1="1" x2="1" y2="0">
+                    <stop offset="0%" stopColor="#1675a5" />
+                    <stop offset="55%" stopColor="#38bdf8" />
+                    <stop offset="100%" stopColor="#a5f3fc" />
+                  </linearGradient>
+                </defs>
+                <path d="M 20 86 A 80 80 0 0 1 180 86" fill="none" stroke="rgba(148,163,184,.16)" strokeWidth="6" strokeLinecap="round" />
+                <path ref={vehicleSpeedArcRef} d="M 20 86 A 80 80 0 0 1 180 86" fill="none" stroke="url(#route40-vehicle-speed-gradient)" strokeWidth="6" strokeLinecap="round" strokeDasharray="252" strokeDashoffset="252" style={{filter:"drop-shadow(0 0 5px rgba(56,189,248,.78))",transition:"stroke-dashoffset 90ms linear"}} />
+                <path d="M 28 66 L 34 69 M 43 38 L 49 42 M 72 17 L 75 24 M 128 17 L 125 24 M 157 38 L 151 42 M 172 66 L 166 69" stroke="rgba(148,211,231,.34)" strokeWidth="1.4" strokeLinecap="round" fill="none" />
+              </svg>
+              <div className="absolute inset-x-0 top-[37px] flex flex-col items-center">
+                <span ref={vehicleSpeedValueRef} className="font-mono text-[31px] font-semibold leading-none tracking-[-.075em] text-white drop-shadow-[0_0_13px_rgba(103,232,249,.35)]">000</span>
+                <span className="mt-1 font-mono text-[7px] font-bold tracking-[.34em] text-cyan-100/65">KM/H</span>
+              </div>
+              <div ref={nitroLightningRef} className="pointer-events-none absolute inset-x-0 top-0 h-[91px]" style={{opacity:0,transition:"opacity 45ms linear",filter:"drop-shadow(0 0 4px rgba(56,189,248,.95)) drop-shadow(0 0 10px rgba(34,211,238,.72))"}}>
+                <svg viewBox="0 0 200 100" className="h-full w-full overflow-visible" aria-hidden="true">
+                  <path d="M 48 36 L 66 24 L 62 37 L 83 17 L 77 33 L 100 12 L 91 34 L 116 25 L 106 42 L 130 34" fill="none" stroke="#e0fbff" strokeWidth="2.7" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M 48 36 L 66 24 L 62 37 L 83 17 L 77 33 L 100 12 L 91 34 L 116 25 L 106 42 L 130 34" fill="none" stroke="#38bdf8" strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" opacity=".48" />
+                  <circle cx="48" cy="36" r="2.2" fill="#dffaff" /><circle cx="130" cy="34" r="2.2" fill="#dffaff" />
+                </svg>
+              </div>
+            </div>
+            <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-white/10 pt-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="font-mono text-[8px] font-bold tracking-[.2em] text-cyan-100/75">N₂O</span>
+                <span ref={nitroHudStatusRef} className="truncate font-mono text-[8px] font-bold tracking-[.12em] text-cyan-50">STANDBY</span>
+              </div>
+              <span className="shrink-0 font-mono text-[7px] tracking-[.12em] text-slate-400/65">R / BOOST</span>
+            </div>
+            <div className="mt-1.5 h-[3px] overflow-hidden rounded-full bg-white/10">
+              <div ref={nitroHudProgressRef} className="h-full w-0 rounded-full" style={{width:"0%",background:"linear-gradient(90deg,#0891b2,#67e8f9)",boxShadow:"0 0 8px rgba(56,189,248,.65)",transition:"width 90ms linear, background 180ms ease"}} />
+            </div>
+          </div>
+        </div>
         <div className="pointer-events-none absolute bottom-5 left-1/2 w-44 -translate-x-1/2">
           <div className="h-1 overflow-hidden rounded-full bg-white/15">
             <div ref={progressRef} className="h-full w-0 bg-amber-200 shadow-[0_0_12px_rgba(255,206,137,.9)] transition-[width] duration-100" />
