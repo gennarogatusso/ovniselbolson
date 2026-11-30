@@ -4826,6 +4826,7 @@ export function Route40LowPolyOpening() {
     let campingRestStartedAt=0,campingSunsetStartedAt=0,campingRestFinishedAt=0,campingRestStartEye:V3=[0,0,0],campingRestSeatEye:V3=[0,0,0];
     let campingMeteorSequenceStartedAt=0,campingMeteorImpactLocalX=66,campingMeteorImpactLocalZ=-198;
     let campingAfterMeteorStartedAt=0;
+    let campingAfterMeteorCameraStartEye:V3=[0,0,0],campingAfterMeteorCameraStartTarget:V3=[0,0,0];
     let campingMeteorBurnTrees:Array<{x:number;z:number;height:number}> = [];
     let campingRestStartYaw=0,campingRestStartPitch=0,campingRestCameraYaw=0,campingRestTargetYaw=0,campingRestCaseOpened=false,campingRestPrepStartedAt=0;
     let campingPipePrepared=false,campingSmokingCount=0,campingSmokeStartedAt=0,campingSmokeVariation=0,campingRestFinished=false;
@@ -6085,7 +6086,7 @@ export function Route40LowPolyOpening() {
       let eye:V3=cockpitEye;
       let target:V3=cockpitTarget;
       let fov = mix(49, 66, transition) * Math.PI / 180;
-      if(stageRef.current==="campingExit" || stageRef.current==="campingOnFoot" || stageRef.current==="campingAssembly"){
+      if(stageRef.current==="campingExit" || stageRef.current==="campingOnFoot" || stageRef.current==="campingAssembly" || stageRef.current==="campingAfterMeteor"){
         const playerGround=campingWalkingHeight(campingPlayerX,campingPlayerZ);
         const playerWorldX=campingOriginX+campingPlayerX;
         const playerWorldY=campingGroundY+playerGround;
@@ -6118,6 +6119,20 @@ export function Route40LowPolyOpening() {
             mix(cockpitTarget[2],desiredTarget[2],blend),
           ];
           fov=mix(fov,66*Math.PI/180,blend);
+        }else if(stageRef.current==="campingAfterMeteor"){
+          const riseProgress=smooth(0,1550,now-campingAfterMeteorStartedAt);
+          eye=[
+            mix(campingAfterMeteorCameraStartEye[0],desiredEye[0],riseProgress),
+            mix(campingAfterMeteorCameraStartEye[1],desiredEye[1],riseProgress),
+            mix(campingAfterMeteorCameraStartEye[2],desiredEye[2],riseProgress),
+          ];
+          target=[
+            mix(campingAfterMeteorCameraStartTarget[0],desiredTarget[0],riseProgress),
+            mix(campingAfterMeteorCameraStartTarget[1],desiredTarget[1],riseProgress),
+            mix(campingAfterMeteorCameraStartTarget[2],desiredTarget[2],riseProgress),
+          ];
+          const standingFov=mix(66,70,onFootMoving?onFootRunBlend:0);
+          fov=mix(62,standingFov,riseProgress)*Math.PI/180;
         }else{
           eye=desiredEye;
           target=desiredTarget;
@@ -6148,7 +6163,7 @@ export function Route40LowPolyOpening() {
         fov=66*Math.PI/180;
       }else if(stageRef.current==="campingCinematic"){
         const cinematicAge=now-campingMeteorSequenceStartedAt;
-        const lift=smooth(0,1450,cinematicAge);
+        const lift=0;
         const standEye:V3=[campingRestSeatEye[0],campingRestSeatEye[1]+0.58,campingRestSeatEye[2]];
         const impactWorld:V3=[campingOriginX+campingMeteorImpactLocalX,campingGroundY+campingGroundHeight(campingMeteorImpactLocalX,campingMeteorImpactLocalZ),campingOriginZ+campingMeteorImpactLocalZ];
         const meteorStart:V3=[impactWorld[0]-145,impactWorld[1]+164,impactWorld[2]+124];
@@ -6978,12 +6993,16 @@ export function Route40LowPolyOpening() {
         campingMeteorFlashRef.current.style.opacity=String(clamp(opacity,0,0.96));
       }
       if(campingMeteorFadeRef.current){
-        const opacity=stageRef.current==="campingAfterMeteor" ? 1-smooth(0,1550,now-campingAfterMeteorStartedAt) : campingMeteorEndingRef.current?1:stageRef.current==="campingCinematic"&&cinematicAge>=0?smooth(16600,19500,cinematicAge):0;
-        campingMeteorFadeRef.current.style.opacity=String(opacity);
+        // La transición continúa en el mismo camping: no se coloca una capa negra al terminar.
+        campingMeteorFadeRef.current.style.opacity="0";
       }
       if(stageRef.current==="campingCinematic"&&cinematicAge>=19800&&!campingMeteorEndingRef.current){
         campingMeteorEndingRef.current=true; campingAfterMeteorStartedAt=now;
-        campingPlayerX=campingChairX; campingPlayerZ=campingChairZ+0.85;
+        // La cámara cinematográfica termina en la posición sentada; se usa como inicio del levantamiento.
+        campingAfterMeteorCameraStartEye=[eye[0],eye[1],eye[2]];
+        campingAfterMeteorCameraStartTarget=[target[0],target[1],target[2]];
+        // El personaje se incorpora desde el mismo punto en el que estaba sentado.
+        campingPlayerX=campingChairX; campingPlayerZ=campingChairZ;
         onFootYaw=Math.atan2(campingMeteorImpactLocalX-campingPlayerX,-(campingMeteorImpactLocalZ-campingPlayerZ));
         onFootPitch=-0.025; onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
         flashlightEnabledRef.current=false;flashlightObjectiveRevealedRef.current=false;
