@@ -2051,7 +2051,10 @@ function buildCampingAlienCraft() {
   mesh.ellipsoid(0,-0.47,0,0.46,0.12,0.46,steel,18,9);
 
   // Segmentación radial del casco: paneles curvos, juntas y pequeños cierres metálicos.
-  const topY=(radius:number)=>0.48+0.37*Math.sqrt(Math.max(0.02,1-(radius/5.72)*(radius/5.72)));
+  const topY=(radius:number)=>Math.max(
+    0.48+0.37*Math.sqrt(Math.max(0.02,1-(radius/5.72)*(radius/5.72))),
+    radius<4.92?0.68+0.23*Math.sqrt(Math.max(0.02,1-(radius/4.92)*(radius/4.92))):-1,
+  )+0.018;
   const panelPalette=[graphite,steel,shadowSteel,polished,ceramic,hex("#39444c")];
   for(let i=0;i<28;i++){
     const a0=i/28*Math.PI*2+0.016,a1=(i+1)/28*Math.PI*2-0.016;
@@ -4572,7 +4575,6 @@ void main() {
   float sunGlint = pow(max(dot(reflect(-sunsetSun, n), viewDirection), 0.0), 22.0) * (1.0 - night);
   if(uAlienDiscMaterial>0.5){
     float microRoughness=0.20+valueNoise(vLocalPosition.xz*17.0)*0.13;
-    vec3 flashlightDirectionToSource=normalize(-fromFlashlight);
     float flashlightSpecular=pow(max(dot(reflect(flashlightRay,n),viewDirection),0.0),mix(68.0,24.0,microRoughness))*flashlightLight;
     float moonSpecular=pow(max(dot(reflect(-moonDirection,n),viewDirection),0.0),mix(34.0,15.0,microRoughness))*night;
     float sunSpecular=pow(max(dot(reflect(-sunsetSun,n),viewDirection),0.0),mix(46.0,20.0,microRoughness))*(1.0-night);
@@ -7928,11 +7930,13 @@ export function Route40LowPolyOpening() {
             const drift=now*0.00024+i*1.83;
             const sourceX=plume===0?3.86:2.85;
             const sourceZ=plume===0?2.55:3.04;
-            const vaporX=shipWorldX+sourceX+Math.sin(drift)*(0.32+layer*0.20);
-            const vaporY=shipWorldY+0.83+layer*0.62+Math.sin(drift*1.25)*0.12;
-            const vaporZ=shipWorldZ+sourceZ+Math.cos(drift*0.76)*(0.25+layer*0.14);
+            const yawCos=Math.cos(campingAlienShipYaw),yawSin=Math.sin(campingAlienShipYaw);
+            const riseCycle=(now*0.00016+i*0.19)%1;
+            const vaporX=shipWorldX+yawCos*sourceX+yawSin*sourceZ+Math.sin(drift)*(0.32+layer*0.20);
+            const vaporY=shipWorldY+0.83+layer*0.62+riseCycle*0.42+Math.sin(drift*1.25)*0.12;
+            const vaporZ=shipWorldZ-yawSin*sourceX+yawCos*sourceZ+Math.cos(drift*0.76)*(0.25+layer*0.14);
             const vaporSize=0.52+layer*0.23+(i===4?0.12:0);
-            const opacity=(0.105-layer*0.014)*(0.82+0.18*Math.sin(drift*0.6));
+            const opacity=(0.105-layer*0.014)*(0.82+0.18*Math.sin(drift*0.6))*(1.0-riseCycle*0.38);
             const vaporModel=multiply(translation(vaporX,vaporY,vaporZ),scaling(vaporSize,vaporSize*1.52,vaporSize*0.88));
             bindMesh(gl,program,campingAlienVaporMesh,viewProjection,view,vaporModel,opacity);
           }
