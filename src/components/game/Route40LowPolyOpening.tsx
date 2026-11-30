@@ -4417,8 +4417,9 @@ float valueNoise(vec2 p) {
 }
 void main() {
   if(uSpatialRefraction>0.5){
-    vec2 regionUV=(gl_FragCoord.xy-uSpatialRegionOrigin)/max(uSpatialRegionSize,1.0);
-    vec2 radial=regionUV-vec2(0.5);
+    vec2 screenOffset=gl_FragCoord.xy-uSpatialRegionOrigin;
+    vec2 regionUV=screenOffset/384.0;
+    vec2 radial=screenOffset/max(uSpatialRegionSize,1.0)-vec2(0.5);
     float radius=length(radial);
     float waveA=sin(vWorldPosition.x*1.65+vWorldPosition.y*2.1+uTime*2.35);
     float waveB=cos(vWorldPosition.z*1.42-vWorldPosition.y*1.7-uTime*1.85);
@@ -7962,7 +7963,7 @@ export function Route40LowPolyOpening() {
             gl.uniform1f(spatialStrengthLocation,smooth(31,5,shipDistanceToPlayer));
             gl.uniform1f(spatialRefractionLocation,1);
             gl.depthMask(false);
-            const distortionModel=multiply(translation(shipWorldX,shipWorldY+0.92,shipWorldZ),rotationY(campingAlienShipYaw));
+            const distortionModel=multiply(translation(shipWorldX,shipWorldY+0.92,shipWorldZ),multiply(rotationY(campingAlienShipYaw),rotationZ(0.075)));
             bindMesh(gl,program,campingAlienShipDistortionMesh,viewProjection,view,distortionModel,1);
             gl.depthMask(true);
             gl.uniform1f(spatialRefractionLocation,0);
