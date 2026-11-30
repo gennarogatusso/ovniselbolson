@@ -1,5 +1,30 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Route40Opening as CanvasFallback } from "./Route40Opening";
+
+type MobileStick = { x: number; y: number };
+type TouchPointerRef = { current: number | null };
+type TouchStickRef = { current: MobileStick };
+type MobileStickSetter = (value: MobileStick) => void;
+
+function updateTouchStick(event: ReactPointerEvent<HTMLDivElement>, pointerRef: TouchPointerRef, valueRef: TouchStickRef, setVisual: MobileStickSetter, horizontalOnly = false) {
+  if (pointerRef.current !== event.pointerId) return;
+  const bounds = event.currentTarget.getBoundingClientRect();
+  const radius = Math.max(1, Math.min(bounds.width, bounds.height) * 0.34);
+  const rawX = (event.clientX - bounds.left - bounds.width / 2) / radius;
+  const rawY = horizontalOnly ? 0 : (event.clientY - bounds.top - bounds.height / 2) / radius;
+  const distance = Math.hypot(rawX, rawY);
+  const factor = distance > 1 ? 1 / distance : 1;
+  const next = { x: clamp(rawX * factor, -1, 1), y: horizontalOnly ? 0 : clamp(rawY * factor, -1, 1) };
+  valueRef.current = next;
+  setVisual(next);
+}
+function releaseTouchStick(event: ReactPointerEvent<HTMLDivElement>, pointerRef: TouchPointerRef, valueRef: TouchStickRef, setVisual: MobileStickSetter) {
+  if (pointerRef.current !== event.pointerId) return;
+  pointerRef.current = null;
+  const neutral = { x: 0, y: 0 };
+  valueRef.current = neutral;
+  setVisual(neutral);
+}
 
 type V3 = [number, number, number];
 type Mesh = { buffer: WebGLBuffer; count: number };
@@ -4569,11 +4594,41 @@ export function Route40LowPolyOpening() {
   const gameStartedRef = useRef(false);
   const gameVolumeRef = useRef(1);
   const keysRef = useRef<Set<string>>(new Set());
+  const mobileWalkStickRef = useRef<MobileStick>({ x: 0, y: 0 });
+  const mobileDriveStickRef = useRef<MobileStick>({ x: 0, y: 0 });
+  const mobileWalkPointerRef = useRef<number | null>(null);
+  const mobileDrivePointerRef = useRef<number | null>(null);
+  const mobileRunPointerRef = useRef<number | null>(null);
+  const mobileCrouchPointerRef = useRef<number | null>(null);
+  const mobileThrottlePointerRef = useRef<number | null>(null);
+  const mobileBrakePointerRef = useRef<number | null>(null);
+  const mobileRunRef = useRef(false);
+  const mobileCrouchRef = useRef(false);
+  const mobileDriveThrottleRef = useRef(false);
+  const mobileDriveBrakeRef = useRef(false);
+  const [walkStickVisual, setWalkStickVisual] = useState<MobileStick>({ x: 0, y: 0 });
+  const [driveStickVisual, setDriveStickVisual] = useState<MobileStick>({ x: 0, y: 0 });
+  const [mobileRunActive, setMobileRunActive] = useState(false);
+  const [mobileCrouchActive, setMobileCrouchActive] = useState(false);
+  const [mobileThrottleActive, setMobileThrottleActive] = useState(false);
+  const [mobileBrakeActive, setMobileBrakeActive] = useState(false);
+  const resetMobileTouchControls = () => {
+    mobileWalkPointerRef.current = null; mobileDrivePointerRef.current = null;
+    mobileRunPointerRef.current = null; mobileCrouchPointerRef.current = null;
+    mobileThrottlePointerRef.current = null; mobileBrakePointerRef.current = null;
+    mobileWalkStickRef.current = { x: 0, y: 0 }; mobileDriveStickRef.current = { x: 0, y: 0 };
+    mobileRunRef.current = false; mobileCrouchRef.current = false;
+    mobileDriveThrottleRef.current = false; mobileDriveBrakeRef.current = false;
+    setWalkStickVisual({ x: 0, y: 0 }); setDriveStickVisual({ x: 0, y: 0 });
+    setMobileRunActive(false); setMobileCrouchActive(false);
+    setMobileThrottleActive(false); setMobileBrakeActive(false);
+  };
   const stageRef = useRef<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "finished" | "crashed">("driving");
   const engineAudioRef = useRef<EngineAudio | null>(null);
   const [interactionStage, setInteractionStage] = useState<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "finished" | "crashed">("driving");
   const [fallback, setFallback] = useState(false);
   const setStage = (next: "driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "finished" | "crashed") => {
+    resetMobileTouchControls();
     stageRef.current = next;
     setInteractionStage(next);
     const audio = engineAudioRef.current;
@@ -4973,6 +5028,7 @@ export function Route40LowPolyOpening() {
       pauseStartedAt = 0;
       pausedRef.current = false;
       keys.clear();
+      resetMobileTouchControls();
       setPauseVisible(false);
       const audioContext = engineAudioRef.current?.context;
       if (audioContext && audioContext.state !== "running" && audioContext.state !== "closed") void audioContext.resume();
@@ -4984,6 +5040,7 @@ export function Route40LowPolyOpening() {
       pausedRef.current = true;
       pauseStartedAt = performance.now();
       keys.clear();
+      resetMobileTouchControls();
       setPausePanel("main");
       setPauseVisible(true);
       if (document.pointerLockElement) document.exitPointerLock();
@@ -5061,8 +5118,10 @@ export function Route40LowPolyOpening() {
     const onKeyUp = (event: KeyboardEvent) => { if (!pausedRef.current) keys.delete(event.key.toLowerCase()); };
     const onBlur = () => {
       keys.clear();
+      resetMobileTouchControls();
       engineAudioRef.current?.pauseRadio();
     };
+    const onVisibilityChange = () => { if (document.hidden) onBlur(); };
     const onFocus = () => {
       if (!pausedRef.current && !["campingFade", "campingArrival", "campingParked", "campingExit", "campingOnFoot", "campingAssembly", "campingResting", "campingCinematic", "finished", "crashed"].includes(stageRef.current)) {
         engineAudioRef.current?.resumeRadio();
@@ -5071,6 +5130,8 @@ export function Route40LowPolyOpening() {
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
+    window.addEventListener("pagehide", onBlur);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("focus", onFocus);
 
     let dragging = false;
@@ -5390,7 +5451,7 @@ export function Route40LowPolyOpening() {
       const roadZForPhysics = elapsed < DURATION ? -elapsed * 4.1 : -DURATION * 4.1 - travelled;
       const vehicleControlsEnabled = ["driving", "climbing", "escape"].includes(stageRef.current);
       if (vehicleControlsEnabled) {
-        const steeringInput = (keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0);
+        const steeringInput = clamp((keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0) + mobileDriveStickRef.current.x,-1,1);
         steeringTarget = steeringInput * 0.13;
         steeringAngle = mix(steeringAngle, steeringTarget, 1 - Math.exp(-dt * 7.5));
       } else {
@@ -5400,8 +5461,8 @@ export function Route40LowPolyOpening() {
       }
 
       if (elapsed >= DURATION && stageRef.current === "driving") {
-        const braking = keys.has("s");
-        const throttle = keys.has("w") && !braking;
+        const braking = keys.has("s") || mobileDriveBrakeRef.current;
+        const throttle = (keys.has("w") || mobileDriveThrottleRef.current) && !braking;
         const downhillAssist = clamp((roadHeightAt(roadZForPhysics + 3) - roadHeightAt(roadZForPhysics - 3)) * 0.12, 0, 0.5);
         if (throttle) {
           driveSpeed = Math.min(5.4, driveSpeed + dt * ((2.55 + downhillAssist) * 1.69));
@@ -5413,8 +5474,8 @@ export function Route40LowPolyOpening() {
         }
         const actualDriveSpeed = driveSpeed * nitroMultiplier;
         driveElapsed += dt * clamp(actualDriveSpeed / 5.1, 0, 1);
-        if (keys.has("a")) laneOffset = clamp(laneOffset - dt * 2.15, -2.35, 2.35);
-        if (keys.has("d")) laneOffset = clamp(laneOffset + dt * 2.15, -2.35, 2.35);
+        const steeringInput = clamp((keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0) + mobileDriveStickRef.current.x,-1,1);
+        laneOffset = clamp(laneOffset + steeringInput * dt * 2.15, -2.35, 2.35);
         if (keys.has("arrowleft") || keys.has("q")) lookYawTarget -= dt * 1.15;
         if (keys.has("arrowright")) lookYawTarget += dt * 1.15;
         if (keys.has("arrowup")) lookPitchTarget = clamp(lookPitchTarget + dt * 0.7, -0.48, 0.48);
@@ -5429,7 +5490,8 @@ export function Route40LowPolyOpening() {
         }
       }
       if(stageRef.current==="climbing"){
-        const braking=keys.has("s"),throttle=keys.has("w")&&!braking;
+        const braking=keys.has("s")||mobileDriveBrakeRef.current;
+        const throttle=(keys.has("w")||mobileDriveThrottleRef.current)&&!braking;
         const uphillPenalty=clamp((roadHeightAt(roadZForPhysics-3)-roadHeightAt(roadZForPhysics+3))*.09,0,.6);
         const distanceToStop=(-DURATION*4.1-travelled)-SIGNAL_STOP_Z;
         const approachSpeed = driveSpeed * nitroMultiplier;
@@ -5441,8 +5503,8 @@ export function Route40LowPolyOpening() {
         else driveSpeed=Math.min(5.1,driveSpeed+dt*Math.max(.45,1.2-uphillPenalty));
         const actualClimbSpeed=driveSpeed*nitroMultiplier;
         climbElapsed+=dt*clamp(actualClimbSpeed/5.1,0,1);
-        if(keys.has("a"))laneOffset=clamp(laneOffset-dt*1.85,-2.35,2.35);
-        if(keys.has("d"))laneOffset=clamp(laneOffset+dt*1.85,-2.35,2.35);
+        const steeringInput=clamp((keys.has("d")?1:0)-(keys.has("a")?1:0)+mobileDriveStickRef.current.x,-1,1);
+        laneOffset=clamp(laneOffset+steeringInput*dt*1.85,-2.35,2.35);
         if(keys.has("arrowleft")||keys.has("q"))lookYawTarget-=dt*1.1;
         if(keys.has("arrowright"))lookYawTarget+=dt*1.1;
         lookYaw=mix(lookYaw,lookYawTarget,1-Math.exp(-dt*18));
@@ -5473,13 +5535,13 @@ export function Route40LowPolyOpening() {
         }
       }
       if(stageRef.current==="escape"){
-        const braking=keys.has("s");
-        const accelerating=keys.has("w")&&!braking;
+        const braking=keys.has("s")||mobileDriveBrakeRef.current;
+        const accelerating=(keys.has("w")||mobileDriveThrottleRef.current)&&!braking;
         if(braking)driveSpeed=Math.max(0,driveSpeed-dt*8.2);
         else if(accelerating)driveSpeed=Math.min(9.4,driveSpeed+dt*8.619);
         else driveSpeed=Math.min(9.4,driveSpeed+dt*4.2);
-        if(keys.has("a"))laneOffset=clamp(laneOffset-dt*1.85,-2.35,2.35);
-        if(keys.has("d"))laneOffset=clamp(laneOffset+dt*1.85,-2.35,2.35);
+        const steeringInput=clamp((keys.has("d")?1:0)-(keys.has("a")?1:0)+mobileDriveStickRef.current.x,-1,1);
+        laneOffset=clamp(laneOffset+steeringInput*dt*1.85,-2.35,2.35);
         if(keys.has("arrowleft")||keys.has("q"))lookYawTarget-=dt*1.1;
         if(keys.has("arrowright"))lookYawTarget+=dt*1.1;
         if(keys.has("arrowup"))lookPitchTarget=clamp(lookPitchTarget+dt*.7,-.48,.48);
@@ -5639,13 +5701,13 @@ export function Route40LowPolyOpening() {
         }
       }
       if(stageRef.current==="campingOnFoot"&&campingCampfireIgnitionStartedAt<=0){
-        const forward=(keys.has("w")?1:0)-(keys.has("s")?1:0);
-        const strafe=(keys.has("d")?1:0)-(keys.has("a")?1:0);
+        const forward=clamp((keys.has("w")?1:0)-(keys.has("s")?1:0)-mobileWalkStickRef.current.y,-1,1);
+        const strafe=clamp((keys.has("d")?1:0)-(keys.has("a")?1:0)+mobileWalkStickRef.current.x,-1,1);
         const magnitude=Math.hypot(forward,strafe);
-        onFootRunBlend=mix(onFootRunBlend,keys.has("r")?1:0,1-Math.exp(-dt*8.5));
-        onFootCrouchBlend=mix(onFootCrouchBlend,keys.has("control")?1:0,1-Math.exp(-dt*11));
+        onFootRunBlend=mix(onFootRunBlend,(keys.has("r")||mobileRunRef.current)?1:0,1-Math.exp(-dt*8.5));
+        onFootCrouchBlend=mix(onFootCrouchBlend,(keys.has("control")||mobileCrouchRef.current)?1:0,1-Math.exp(-dt*11));
         onFootMoving=magnitude>.001;
-        const lateralLeanTarget=(keys.has("a")?-1:0)+(keys.has("d")?1:0);
+        const lateralLeanTarget=clamp((keys.has("a")?-1:0)+(keys.has("d")?1:0)+mobileWalkStickRef.current.x,-1,1);
         onFootCameraLean=mix(onFootCameraLean,-lateralLeanTarget*(0.009+onFootRunBlend*0.016),1-Math.exp(-dt*7.2));
         if(onFootMoving){
           onFootStepPhase+=dt*(7.8+onFootRunBlend*9.3);
@@ -6708,12 +6770,13 @@ export function Route40LowPolyOpening() {
         engineAudioRef.current.setRoadWind(vehicleAudioStage ? driveSpeed / 5.4 : 0);
         if ((stageRef.current === "driving" || stageRef.current === "climbing" || stageRef.current === "escape" || stageRef.current === "campingArrival") &&
           (stageRef.current === "climbing" || stageRef.current === "escape" || stageRef.current === "campingArrival" || elapsed >= DURATION)) {
-          const accelerating = keys.has("w") && !keys.has("s");
+          const brakingInput = keys.has("s") || mobileDriveBrakeRef.current;
+          const accelerating = (keys.has("w") || mobileDriveThrottleRef.current) && !brakingInput;
           const throttle = stageRef.current === "escape" ? 0.98 : stageRef.current === "campingArrival"
             ? 0.22 + (driveSpeed / 4.1) * 0.34
             : accelerating
               ? 0.24 + (driveSpeed / 5.4) * 0.76
-              : keys.has("s") ? 0.1 : 0.14 + (driveSpeed / 5.4) * 0.24;
+              : brakingInput ? 0.1 : 0.14 + (driveSpeed / 5.4) * 0.24;
           const soundBoost = (stageRef.current === "driving" || stageRef.current === "climbing") ? nitroPulse : 0;
           const soundSpeed = driveSpeed * (1 + soundBoost);
           engineAudioRef.current.setThrottle(Math.min(1.22, throttle + soundBoost * 0.22));
@@ -6840,7 +6903,7 @@ export function Route40LowPolyOpening() {
         const movingStage=elapsed>=DURATION&&
           ["driving","climbing","escape"].includes(stageRef.current);
         const speedIntensity=movingStage
-          ? clamp((driveSpeed-3)/5.8,0,.68)*(keys.has("w")&&!keys.has("s")?1:.78)
+          ? clamp((driveSpeed-3)/5.8,0,.68)*((keys.has("w")||mobileDriveThrottleRef.current)&&!(keys.has("s")||mobileDriveBrakeRef.current)?1:.78)
           : 0;
         speedFxRef.current.style.opacity=String(speedIntensity);
       }
@@ -6882,6 +6945,8 @@ export function Route40LowPolyOpening() {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
+      window.removeEventListener("pagehide", onBlur);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("focus", onFocus);
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
@@ -6958,7 +7023,7 @@ export function Route40LowPolyOpening() {
   if (fallback) return <CanvasFallback />;
 
   return (
-    <div ref={gameRootRef} className="fixed inset-0 z-[2000] h-[100dvh] w-screen overflow-hidden bg-[#17212a] text-white">
+    <div ref={gameRootRef} className="fixed inset-0 z-[2000] h-[100dvh] w-screen select-none overscroll-none overflow-hidden bg-[#17212a] text-white">
       {menuVisible && (
         <div className="absolute inset-0 z-[100] overflow-hidden bg-[#05080d]" role="dialog" aria-modal="true" aria-label="Menú principal de La Señal en la Ruta 40">
           <img
@@ -7372,36 +7437,46 @@ export function Route40LowPolyOpening() {
           </p>
         </div>
       )}
-      <div
-        ref={gameHudRef}
-        className="pointer-events-none absolute inset-x-0 bottom-5 z-30 flex flex-col items-center gap-2 px-3 text-center transition-opacity duration-300"
-        style={{ opacity: 0 }}
-      >
-        <div className="h-1 w-44 overflow-hidden rounded-full bg-white/15">
-          <div ref={progressRef} className="h-full w-0 bg-amber-200 shadow-[0_0_12px_rgba(255,206,137,.9)] transition-[width] duration-100" />
+      <div ref={gameHudRef} className="pointer-events-none absolute inset-0 z-30 transition-opacity duration-300" style={{ opacity: 0 }}>
+        <div className="pointer-events-none absolute bottom-5 left-1/2 w-44 -translate-x-1/2">
+          <div className="h-1 overflow-hidden rounded-full bg-white/15">
+            <div ref={progressRef} className="h-full w-0 bg-amber-200 shadow-[0_0_12px_rgba(255,206,137,.9)] transition-[width] duration-100" />
+          </div>
         </div>
-        <div className="pointer-events-auto flex flex-col items-center gap-2 md:hidden">
-          <div className="flex items-center gap-3">
-            {(["a", "w", "s", "d"] as const).map((key) => (
-              <button
-                key={key}
-                type="button"
-                onContextMenu={(event) => event.preventDefault()}
-                onPointerDown={(event) => {
-                  event.preventDefault();
-                  event.currentTarget.setPointerCapture(event.pointerId);
-                  keysRef.current.add(key);
-                  if (key === "w") startEngineAudio();
-                }}
-                onPointerUp={() => keysRef.current.delete(key)}
-                onLostPointerCapture={() => keysRef.current.delete(key)}
-                onPointerCancel={() => keysRef.current.delete(key)}
-                className="grid h-14 w-14 touch-none select-none place-items-center rounded-xl border border-amber-100/45 bg-[#101820]/85 font-mono text-lg font-black text-amber-50 shadow-[0_5px_22px_rgba(0,0,0,.4)] backdrop-blur-md active:translate-y-0.5 active:bg-amber-100/25"
-                aria-label={key === "w" ? "Mantener para acelerar" : key === "s" ? "Mantener para frenar" : key === "a" ? "Mantener para girar a la izquierda" : "Mantener para girar a la derecha"}
-              >
-                {key === "a" ? "◀" : key === "d" ? "▶" : key === "s" ? "S" : "W"}
-              </button>
-            ))}
+        <div className="pointer-events-none absolute inset-0 md:hidden">
+          <div className="pointer-events-auto absolute bottom-5 left-4">
+            <div role="group" aria-label="Joystick para dirigir el vehículo" onContextMenu={(event) => event.preventDefault()}
+              onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); if (mobileDrivePointerRef.current !== null) return; mobileDrivePointerRef.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); updateTouchStick(event, mobileDrivePointerRef, mobileDriveStickRef, setDriveStickVisual, true); }}
+              onPointerMove={(event) => updateTouchStick(event, mobileDrivePointerRef, mobileDriveStickRef, setDriveStickVisual, true)}
+              onPointerUp={(event) => releaseTouchStick(event, mobileDrivePointerRef, mobileDriveStickRef, setDriveStickVisual)}
+              onLostPointerCapture={(event) => releaseTouchStick(event, mobileDrivePointerRef, mobileDriveStickRef, setDriveStickVisual)}
+              onPointerCancel={(event) => releaseTouchStick(event, mobileDrivePointerRef, mobileDriveStickRef, setDriveStickVisual)}
+              className="relative grid h-28 w-28 touch-none select-none place-items-center rounded-full border border-amber-100/45 bg-[#09131c]/55 shadow-[0_6px_24px_rgba(0,0,0,.42)] backdrop-blur-sm sm:h-32 sm:w-32" style={{ touchAction: "none" }}>
+              <span className="pointer-events-none absolute inset-[9px] rounded-full border border-white/15" />
+              <span className="pointer-events-none select-none font-mono text-[9px] font-bold tracking-[.2em] text-white/45">DIRECCIÓN</span>
+              <span className="pointer-events-none absolute left-1/2 top-1/2 h-11 w-11 rounded-full border border-amber-50/70 bg-[radial-gradient(circle_at_35%_28%,rgba(255,255,255,.34),rgba(190,145,94,.48)_45%,rgba(16,24,32,.9))] shadow-[0_2px_10px_rgba(0,0,0,.55)]"
+                style={{ transform: `translate(calc(-50% + ${driveStickVisual.x * 28}px), calc(-50% + ${driveStickVisual.y * 28}px))` }} />
+            </div>
+          </div>
+          <div className="pointer-events-auto absolute bottom-5 right-4 flex items-end gap-2.5">
+            <button type="button" onContextMenu={(event) => event.preventDefault()}
+              onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); if (mobileBrakePointerRef.current !== null) return; mobileBrakePointerRef.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); mobileDriveBrakeRef.current = true; setMobileBrakeActive(true); }}
+              onPointerUp={(event) => { if (mobileBrakePointerRef.current !== event.pointerId) return; mobileBrakePointerRef.current = null; mobileDriveBrakeRef.current = false; setMobileBrakeActive(false); }}
+              onLostPointerCapture={(event) => { if (mobileBrakePointerRef.current !== event.pointerId) return; mobileBrakePointerRef.current = null; mobileDriveBrakeRef.current = false; setMobileBrakeActive(false); }}
+              onPointerCancel={(event) => { if (mobileBrakePointerRef.current !== event.pointerId) return; mobileBrakePointerRef.current = null; mobileDriveBrakeRef.current = false; setMobileBrakeActive(false); }}
+              className={`grid h-[68px] w-[68px] touch-none select-none place-items-center rounded-full border font-mono text-[10px] font-black tracking-[.12em] text-white shadow-[0_5px_20px_rgba(0,0,0,.42)] backdrop-blur-sm transition ${mobileBrakeActive ? "scale-95 border-white/75 bg-white/25" : "border-white/35 bg-[#101820]/75"}`}
+              style={{ touchAction: "none" }} aria-label="Mantener para frenar o poner reversa" aria-pressed={mobileBrakeActive}>
+              <span className="text-xl leading-none">▼</span><span>FRENO</span>
+            </button>
+            <button type="button" onContextMenu={(event) => event.preventDefault()}
+              onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); if (mobileThrottlePointerRef.current !== null) return; mobileThrottlePointerRef.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); mobileDriveThrottleRef.current = true; setMobileThrottleActive(true); startEngineAudio(); }}
+              onPointerUp={(event) => { if (mobileThrottlePointerRef.current !== event.pointerId) return; mobileThrottlePointerRef.current = null; mobileDriveThrottleRef.current = false; setMobileThrottleActive(false); }}
+              onLostPointerCapture={(event) => { if (mobileThrottlePointerRef.current !== event.pointerId) return; mobileThrottlePointerRef.current = null; mobileDriveThrottleRef.current = false; setMobileThrottleActive(false); }}
+              onPointerCancel={(event) => { if (mobileThrottlePointerRef.current !== event.pointerId) return; mobileThrottlePointerRef.current = null; mobileDriveThrottleRef.current = false; setMobileThrottleActive(false); }}
+              className={`grid h-[82px] w-[82px] touch-none select-none place-items-center rounded-full border font-mono text-[10px] font-black tracking-[.12em] text-white shadow-[0_5px_24px_rgba(0,0,0,.48)] backdrop-blur-sm transition ${mobileThrottleActive ? "scale-95 border-amber-100 bg-amber-200/30" : "border-amber-100/55 bg-[#8c5b36]/85"}`}
+              style={{ touchAction: "none" }} aria-label="Mantener para acelerar" aria-pressed={mobileThrottleActive}>
+              <span className="text-2xl leading-none">▲</span><span>ACELERAR</span>
+            </button>
           </div>
         </div>
       </div>
@@ -7409,7 +7484,7 @@ export function Route40LowPolyOpening() {
         ref={nitroButtonRef}
         type="button"
         onClick={() => nitroActivateRef.current?.()}
-        className="pointer-events-auto absolute bottom-7 right-5 z-40 min-h-12 min-w-[142px] items-center justify-center border border-cyan-200/55 bg-[#12343d]/90 px-5 py-3 font-mono text-[11px] font-black tracking-[.18em] text-cyan-50 shadow-[0_5px_22px_rgba(0,0,0,.48)] backdrop-blur-md transition hover:bg-[#1b4a55] active:translate-y-0.5 disabled:cursor-not-allowed md:bottom-9 md:right-9"
+        className="pointer-events-auto absolute bottom-[7.3rem] right-4 z-40 min-h-11 min-w-[142px] touch-none items-center justify-center border border-cyan-200/55 bg-[#12343d]/90 px-5 py-2.5 font-mono text-[10px] font-black tracking-[.16em] text-cyan-50 shadow-[0_5px_22px_rgba(0,0,0,.48)] backdrop-blur-md transition hover:bg-[#1b4a55] active:translate-y-0.5 disabled:cursor-not-allowed md:bottom-9 md:right-9"
         aria-label="Activar nitro; se muestra el tiempo de recarga"
         style={{display:"none"}}
       >
@@ -7517,17 +7592,43 @@ export function Route40LowPolyOpening() {
           </button>
         </div>
       )}
-      {interactionStage==="campingOnFoot"&&(
-        <button
-          type="button"
-          onContextMenu={(event)=>event.preventDefault()}
-          onPointerDown={(event)=>{event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);keysRef.current.add("control");}}
-          onPointerUp={()=>keysRef.current.delete("control")}
-          onLostPointerCapture={()=>keysRef.current.delete("control")}
-          onPointerCancel={()=>keysRef.current.delete("control")}
-          className="pointer-events-auto absolute bottom-8 right-5 z-40 grid min-h-12 min-w-[112px] touch-none select-none place-items-center border border-slate-200/35 bg-[#101820]/88 px-4 py-3 font-mono text-[10px] font-black tracking-[.16em] text-slate-100 shadow-[0_5px_22px_rgba(0,0,0,.42)] backdrop-blur-md active:bg-slate-200/20 md:hidden"
-          aria-label="Mantener para agacharse"
-        >AGACHARSE</button>
+      {!menuVisible && !pauseVisible && interactionStage==="campingOnFoot" && (
+        <div className="pointer-events-none absolute inset-0 z-40 md:hidden">
+          <div className="pointer-events-auto absolute bottom-5 left-4">
+            <div role="group" aria-label="Joystick virtual para caminar por el camping" onContextMenu={(event) => event.preventDefault()}
+              onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); if (mobileWalkPointerRef.current !== null) return; mobileWalkPointerRef.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); updateTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual); }}
+              onPointerMove={(event) => updateTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual)}
+              onPointerUp={(event) => releaseTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual)}
+              onLostPointerCapture={(event) => releaseTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual)}
+              onPointerCancel={(event) => releaseTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual)}
+              className="relative grid h-28 w-28 touch-none select-none place-items-center rounded-full border border-amber-100/45 bg-[#09131c]/55 shadow-[0_6px_24px_rgba(0,0,0,.42)] backdrop-blur-sm sm:h-32 sm:w-32" style={{ touchAction: "none" }}>
+              <span className="pointer-events-none absolute inset-[9px] rounded-full border border-white/15" />
+              <span className="pointer-events-none select-none font-mono text-[9px] font-bold tracking-[.2em] text-white/45">MOVER</span>
+              <span className="pointer-events-none absolute left-1/2 top-1/2 h-11 w-11 rounded-full border border-amber-50/70 bg-[radial-gradient(circle_at_35%_28%,rgba(255,255,255,.34),rgba(190,145,94,.48)_45%,rgba(16,24,32,.9))] shadow-[0_2px_10px_rgba(0,0,0,.55)]"
+                style={{ transform: `translate(calc(-50% + ${walkStickVisual.x * 28}px), calc(-50% + ${walkStickVisual.y * 28}px))` }} />
+            </div>
+          </div>
+          <div className="pointer-events-auto absolute bottom-6 right-4 flex items-end gap-2.5">
+            <button type="button" onContextMenu={(event) => event.preventDefault()}
+              onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); if (mobileRunPointerRef.current !== null) return; mobileRunPointerRef.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); mobileRunRef.current = true; setMobileRunActive(true); }}
+              onPointerUp={(event) => { if (mobileRunPointerRef.current !== event.pointerId) return; mobileRunPointerRef.current = null; mobileRunRef.current = false; setMobileRunActive(false); }}
+              onLostPointerCapture={(event) => { if (mobileRunPointerRef.current !== event.pointerId) return; mobileRunPointerRef.current = null; mobileRunRef.current = false; setMobileRunActive(false); }}
+              onPointerCancel={(event) => { if (mobileRunPointerRef.current !== event.pointerId) return; mobileRunPointerRef.current = null; mobileRunRef.current = false; setMobileRunActive(false); }}
+              className={`grid h-[78px] w-[78px] touch-none select-none place-items-center rounded-full border font-mono text-[10px] font-black tracking-[.12em] text-white shadow-[0_5px_22px_rgba(0,0,0,.45)] backdrop-blur-sm transition ${mobileRunActive ? "scale-95 border-amber-100 bg-amber-200/35" : "border-amber-100/55 bg-[#8c5b36]/85"}`}
+              style={{ touchAction: "none" }} aria-label="Mantener presionado para correr" aria-pressed={mobileRunActive}>
+              <span className="text-2xl leading-none">↟</span><span>CORRER</span>
+            </button>
+            <button type="button" onContextMenu={(event) => event.preventDefault()}
+              onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); if (mobileCrouchPointerRef.current !== null) return; mobileCrouchPointerRef.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); mobileCrouchRef.current = !mobileCrouchRef.current; setMobileCrouchActive(mobileCrouchRef.current); }}
+              onPointerUp={(event) => { if (mobileCrouchPointerRef.current === event.pointerId) mobileCrouchPointerRef.current = null; }}
+              onLostPointerCapture={(event) => { if (mobileCrouchPointerRef.current === event.pointerId) mobileCrouchPointerRef.current = null; }}
+              onPointerCancel={(event) => { if (mobileCrouchPointerRef.current === event.pointerId) mobileCrouchPointerRef.current = null; }}
+              className={`grid h-[66px] w-[66px] touch-none select-none place-items-center rounded-full border font-mono text-[9px] font-black tracking-[.08em] text-white shadow-[0_5px_20px_rgba(0,0,0,.42)] backdrop-blur-sm transition ${mobileCrouchActive ? "scale-95 border-slate-100/80 bg-slate-200/30" : "border-slate-200/40 bg-[#101820]/80"}`}
+              style={{ touchAction: "none" }} aria-label={mobileCrouchActive ? "Dejar de agacharse" : "Agacharse"} aria-pressed={mobileCrouchActive}>
+              <span className="text-xl leading-none">⌄</span><span>AGACHAR</span>
+            </button>
+          </div>
+        </div>
       )}
       <div
         ref={npcDialogueRef}
