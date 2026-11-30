@@ -6742,7 +6742,7 @@ export function Route40LowPolyOpening() {
               campingAlienObstacles.push({x:campingAlienShipX+axisX*3.5,z:campingAlienShipZ+axisZ*3.5,radius:2.7});
               campingAlienObstacles.push({x:campingAlienX,z:campingAlienZ,radius:0.48});
               const bridgeFarBankZ=campingRiverCenter(CAMPING_BRIDGE_X)-CAMPING_BRIDGE_HALF_LENGTH;
-              const huemulBaseX=CAMPING_BRIDGE_X+11,huemulBaseZ=bridgeFarBankZ-12;
+              const huemulBaseX=CAMPING_BRIDGE_X+10,huemulBaseZ=bridgeFarBankZ-9;
               let bestHuemul={x:huemulBaseX,z:huemulBaseZ},bestHuemulClearance=-Infinity;
               for(const dx of [-4,-2,0,2,4])for(const dz of [-4,-2,0,2,4]){
                 const x=huemulBaseX+dx,z=huemulBaseZ+dz;
@@ -8130,7 +8130,7 @@ export function Route40LowPolyOpening() {
         const huemulModel=multiply(translation(huemulWorldX,huemulWorldY,huemulWorldZ),rotationY(campingHuemulYaw));
         bindMesh(gl,program,campingHuemulMesh,viewProjection,view,huemulModel,1);
         const huemulDistance=Math.hypot(campingPlayerX-campingHuemulX,campingPlayerZ-campingHuemulZ);
-        if(campingHuemulWormMesh&&huemulDistance<25){
+        if(campingHuemulWormMesh&&huemulDistance<18){
           const wormData=buildCampingHuemulWorms(now*0.001).data();
           if(wormData.length/9===campingHuemulWormMesh.count){
             gl.bindBuffer(gl.ARRAY_BUFFER,campingHuemulWormMesh.buffer);
