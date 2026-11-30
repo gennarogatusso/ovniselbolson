@@ -2020,119 +2020,191 @@ function addCampingScorchedPine(mesh: MeshBuilder, x: number, z: number, baseY: 
 
 /** Hojas chamuscadas y ceniza depositada sobre el suelo junto al cráter. */
 function buildCampingAlienCraft() {
-  const mesh = new MeshBuilder();
-  const pearl = hex("#dce4e7"), pearlLight = hex("#f4f6f5"), pearlShade = hex("#a9b8bd");
-  const graphite = hex("#253038"), deep = hex("#111c27"), titanium = hex("#687c86");
-  // Fuselaje ovalado tipo TIC TAC: sin alas, hélices ni cabina convencional.
-  mesh.ellipsoid(0,0.74,0,6.85,1.28,2.12,pearl,24,14);
-  mesh.ellipsoid(-5.55,0.74,0,1.42,1.12,1.82,pearlLight,18,12);
-  mesh.ellipsoid(5.52,0.73,0,1.48,1.10,1.80,pearlShade,18,12);
-  mesh.ellipsoid(0,-0.16,0,5.92,0.30,1.78,titanium,20,10);
-  mesh.ellipsoid(-0.2,0.10,0,4.92,0.20,1.52,hex("#d1dadd"),18,8);
-  // Paneles nacarados y pequeñas divisiones integradas en el fuselaje.
-  const panelXs=[-4.85,-3.15,-1.25,0.75,2.55,4.35];
-  for(let i=0;i<panelXs.length;i++){
-    const x=panelXs[i]!,surfaceY=0.74+1.28*Math.sqrt(Math.max(0.035,1-(x/6.85)*(x/6.85)));
-    const y=surfaceY+0.035;
-    const panelColor=i%3===0?pearlLight:i%3===1?hex("#c3d0d3"):hex("#e8eded");
-    mesh.box([x,y,0],[0.78,0.052,1.18],panelColor,pearlShade);
-    mesh.box([x,y+0.034,0],[0.045,0.018,0.94],hex("#899ba2"));
-    mesh.box([x-0.22,y+0.043,-0.22],[0.11,0.018,0.12],hex("#f8ffff"));
-    mesh.box([x+0.22,y+0.043,0.22],[0.09,0.018,0.10],hex("#9eafb5"));
-  }
-  for(const side of [-1,1]){
-    for(let i=0;i<5;i++){
-      const x=-4.6+i*2.25,y=0.77+(i%2)*0.12;
-      mesh.box([x,y,side*1.93],[0.92,0.38,0.055],i%2?pearlShade:pearlLight);
-      mesh.box([x+0.03,y+0.02,side*1.967],[0.56,0.045,0.022],graphite);
+  const mesh=new MeshBuilder();
+  const graphite=hex("#252d34"),darkTitanium=hex("#151d24"),steel=hex("#4a555e");
+  const polished=hex("#697780"),shadowSteel=hex("#303b44"),silverEdge=hex("#87949b");
+  const ceramic=hex("#3d4851"),burnt=hex("#24262a"),copper=hex("#594a3a");
+  const ice=hex("#b8d1d6"),paleBlue=hex("#6d8993"),amber=hex("#9d7950");
+
+  // Aplanado circular: la sección central forma un domo integrado en el propio disco.
+  mesh.ellipsoid(0,0.48,0,5.72,0.37,5.72,graphite,40,18);
+  mesh.ellipsoid(0,0.29,0,5.24,0.25,5.24,darkTitanium,36,15);
+  mesh.ellipsoid(0,0.13,0,4.78,0.28,4.78,steel,36,15);
+  mesh.ellipsoid(0,0.68,0,4.92,0.23,4.92,shadowSteel,36,14);
+  mesh.ellipsoid(0,0.85,0,2.20,0.72,2.20,steel,32,18);
+  mesh.ellipsoid(0,1.34,0,1.18,0.29,1.18,graphite,24,13);
+  mesh.ellipsoid(0,1.50,0,0.58,0.16,0.58,polished,20,10);
+
+  // Bordes redondeados y anillos concéntricos visibles tanto desde arriba como desde abajo.
+  mesh.torusXZ(0,0.48,0,5.43,0.19,silverEdge);
+  mesh.torusXZ(0,0.30,0,5.12,0.10,darkTitanium);
+  mesh.torusXZ(0,0.16,0,4.68,0.085,polished);
+  mesh.torusXZ(0,0.76,0,3.94,0.065,silverEdge);
+  mesh.torusXZ(0,0.91,0,2.22,0.105,darkTitanium);
+  mesh.torusXZ(0,1.03,0,1.80,0.045,ice);
+  mesh.torusXZ(0,0.04,0,4.35,0.13,polished);
+  mesh.torusXZ(0,-0.12,0,3.58,0.105,darkTitanium);
+  mesh.torusXZ(0,-0.20,0,2.74,0.075,silverEdge);
+  mesh.torusXZ(0,-0.27,0,1.62,0.11,steel);
+  mesh.torusXZ(0,-0.36,0,0.98,0.065,paleBlue);
+  mesh.ellipsoid(0,-0.34,0,0.86,0.13,0.86,darkTitanium,22,10);
+  mesh.ellipsoid(0,-0.47,0,0.46,0.12,0.46,steel,18,9);
+
+  // Segmentación radial del casco: paneles curvos, juntas y pequeños cierres metálicos.
+  const topY=(radius:number)=>0.48+0.37*Math.sqrt(Math.max(0.02,1-(radius/5.72)*(radius/5.72)));
+  const panelPalette=[graphite,steel,shadowSteel,polished,ceramic,hex("#39444c")];
+  for(let i=0;i<28;i++){
+    const a0=i/28*Math.PI*2+0.016,a1=(i+1)/28*Math.PI*2-0.016;
+    const r0=3.06,r1=5.18;
+    const p0:V3=[Math.cos(a0)*r0,topY(r0),Math.sin(a0)*r0];
+    const p1:V3=[Math.cos(a1)*r0,topY(r0),Math.sin(a1)*r0];
+    const p2:V3=[Math.cos(a1)*r1,topY(r1),Math.sin(a1)*r1];
+    const p3:V3=[Math.cos(a0)*r1,topY(r1),Math.sin(a0)*r1];
+    const panel=panelPalette[i%panelPalette.length]!;
+    mesh.quad(p0,p1,p2,p3,panel);
+    const seamR=4.95;
+    const sx=Math.cos(a0)*seamR,sz=Math.sin(a0)*seamR;
+    mesh.ellipsoid(sx,topY(seamR)+0.018,sz,0.034,0.022,0.034,silverEdge,7,4);
+    if(i%2===0){
+      const boltR=4.48,bx=Math.cos((a0+a1)*0.5)*boltR,bz=Math.sin((a0+a1)*0.5)*boltR;
+      mesh.ellipsoid(bx,topY(boltR)+0.025,bz,0.055,0.022,0.055,darkTitanium,8,5);
     }
   }
-  // Abertura de impacto con capas internas y un núcleo de energía expuesto.
-  mesh.ellipsoid(3.72,0.91,1.77,1.62,0.78,0.52,deep,15,9);
-  mesh.ellipsoid(3.78,0.98,1.83,1.12,0.53,0.30,graphite,14,8);
-  mesh.ellipsoid(3.78,1.00,1.86,0.47,0.44,0.22,hex("#176d79"),12,8);
-  for(let i=0;i<5;i++){
-    const x=2.78+i*0.48;
-    mesh.box([x,0.94+(i%2)*0.22,1.95],[0.10,0.72,0.12],i%2?titanium:hex("#879aa3"));
+  // Filamentos grabados que convergen hacia el domo central.
+  for(let i=0;i<28;i++){
+    const angle=i/28*Math.PI*2;
+    const inner=2.43,outer=3.03;
+    const a:V3=[Math.cos(angle)*inner,topY(inner)+0.026,Math.sin(angle)*inner];
+    const b:V3=[Math.cos(angle)*outer,topY(outer)+0.026,Math.sin(angle)*outer];
+    mesh.beam(a,b,0.027,i%4===0?silverEdge:darkTitanium);
   }
-  mesh.ellipsoid(3.66,1.03,2.03,0.22,0.24,0.09,hex("#42dce0"),10,7);
-  mesh.ellipsoid(4.06,1.19,1.98,0.17,0.18,0.08,hex("#b04be0"),9,6);
-  mesh.ellipsoid(3.43,0.70,2.00,0.15,0.20,0.08,hex("#d64caf"),9,6);
-  // Placas levantadas, nervaduras y piezas del revestimiento desprendido.
-  mesh.triangle([2.34,1.60,1.60],[3.20,1.95,1.42],[3.02,1.02,2.05],pearlShade);
-  mesh.triangle([4.38,1.62,1.56],[5.13,1.31,1.76],[4.12,0.88,2.13],pearlLight);
-  mesh.triangle([3.62,0.34,1.72],[4.42,0.12,1.92],[3.16,0.02,2.12],titanium);
-  mesh.triangle([2.62,1.15,1.78],[2.18,0.54,2.05],[3.25,0.72,2.11],graphite);
-  mesh.box([3.20,0.52,1.95],[0.17,0.78,0.18],hex("#687d87"));
-  mesh.box([4.43,0.68,1.92],[0.13,0.58,0.16],hex("#536873"));
-  mesh.ellipsoid(4.68,0.91,1.87,0.30,0.13,0.12,hex("#9aaeb2"),9,6);
-  mesh.ellipsoid(2.42,1.34,1.84,0.34,0.10,0.11,hex("#d5e0e2"),9,6);
-  for(let i=0;i<14;i++){
-    const x=-5.2+i*0.76,y=1.48+Math.sin(i*0.73)*0.13;
-    mesh.box([x,y,-1.58],[0.32,0.022,0.045],i%2?hex("#71848c"):hex("#b4c6ca"));
+  // Anillos de unión alrededor de la cúpula, con pequeñas placas trapezoidales.
+  for(let i=0;i<20;i++){
+    const angle=i/20*Math.PI*2;
+    const x=Math.cos(angle)*2.48,z=Math.sin(angle)*2.48;
+    mesh.box([x,0.95,z],[0.32,0.075,0.19],i%2?steel:polished);
+    mesh.ellipsoid(Math.cos(angle)*2.67,0.94,Math.sin(angle)*2.67,0.045,0.035,0.045,ice,7,4);
   }
-  for(let i=0;i<8;i++){
-    const x=-4.3+i*1.08;
-    mesh.ellipsoid(x,-0.21,0,0.22,0.09,0.34,i%2?hex("#738892"):hex("#3a4b53"),8,5);
-  }
-  return mesh;
-}
 
-function buildCampingAlienCraftGlow() {
-  const mesh=new MeshBuilder();
-  const cyan=hex("#36e7e5"),blue=hex("#438cff"),violet=hex("#8d55ed"),magenta=hex("#e34cbd");
-  const colors=[cyan,blue,violet,cyan,magenta,blue,violet,cyan];
-  for(let i=0;i<8;i++){
-    const x=-5.15+i*1.34,color=colors[i]!,z=0.72;
-    const surfaceY=0.74+1.28*Math.sqrt(Math.max(0.035,1-(x/6.85)*(x/6.85)-(z/2.12)*(z/2.12)));
-    const y=surfaceY+0.035;
-    mesh.box([x,y,z],[0.72,0.032,0.055],color);
-    mesh.ellipsoid(x+0.34,y+0.035,z+0.035,0.075,0.075,0.075,color,8,5);
+  // Gradas inferiores: nervaduras, conductos y módulos de energía dispuestos en corona.
+  for(let i=0;i<24;i++){
+    const angle=i/24*Math.PI*2;
+    const x=Math.cos(angle),z=Math.sin(angle);
+    mesh.beam([x*3.05,-0.08,z*3.05],[x*4.53,-0.12,z*4.53],0.12,i%3===0?polished:darkTitanium);
+    mesh.ellipsoid(x*4.48,-0.22,z*4.48,0.22,0.12,0.28,i%2?steel:graphite,9,6);
+    mesh.box([x*4.74,-0.22,z*4.74],[0.25,0.10,0.18],i%4===0?copper:darkTitanium);
+    if(i%3===0){
+      mesh.ellipsoid(x*3.86,-0.25,z*3.86,0.14,0.09,0.14,polished,8,5);
+    }
   }
-  for(let i=0;i<6;i++){
-    const x=2.90+(i%3)*0.52,y=0.66+Math.floor(i/3)*0.43;
-    mesh.box([x,y,2.055],[0.26,0.045,0.06],i%2?magenta:cyan);
+  // Conductos circulares, respiraderos y mecanismos concéntricos de la panza.
+  for(let i=0;i<16;i++){
+    const angle=i/16*Math.PI*2;
+    const x=Math.cos(angle),z=Math.sin(angle);
+    mesh.box([x*3.12,-0.315,z*3.12],[0.14,0.10,0.60],i%2?graphite:steel);
+    mesh.beam([x*2.0,-0.31,z*2.0],[x*3.0,-0.31,z*3.0],0.075,polished);
+    mesh.ellipsoid(x*2.86,-0.35,z*2.86,0.085,0.055,0.085,darkTitanium,8,5);
   }
-  mesh.ellipsoid(3.78,1.02,2.10,0.33,0.33,0.12,cyan,12,8);
-  mesh.ellipsoid(4.12,1.18,2.05,0.20,0.22,0.09,magenta,10,7);
-  mesh.ellipsoid(-5.65,0.92,0,0.20,0.18,0.15,blue,9,6);
-  mesh.ellipsoid(5.65,0.92,0,0.20,0.18,0.15,violet,9,6);
-  return mesh;
-}
+  for(let i=0;i<12;i++){
+    const angle=i/12*Math.PI*2;
+    const x=Math.cos(angle),z=Math.sin(angle);
+    mesh.ellipsoid(x*1.22,-0.34,z*1.22,0.13,0.12,0.13,steel,9,6);
+    mesh.beam([x*0.55,-0.38,z*0.55],[x*1.22,-0.38,z*1.22],0.055,polished);
+  }
+  // Ranuras pequeñas en el aro exterior y piezas mecánicas empotradas.
+  for(let i=0;i<36;i++){
+    const angle=i/36*Math.PI*2;
+    const x=Math.cos(angle)*5.17,z=Math.sin(angle)*5.17;
+    mesh.box([x,0.44,z],[0.18,0.065,0.045],i%3===0?copper:darkTitanium);
+  }
 
-function buildCampingAlienCrashDebris() {
-  const mesh=new MeshBuilder(),random=randomSource(91742);
-  const ash=[hex("#282b29"),hex("#403a34"),hex("#5b5349"),hex("#756653"),hex("#27343a")];
-  for(let i=0;i<34;i++){
-    const angle=i/34*Math.PI*2,radius=6.6+random()*2.3,inner=radius-0.5-random()*0.4;
-    const x0=Math.cos(angle)*inner,z0=Math.sin(angle)*inner*0.66;
-    const x1=Math.cos(angle+0.12)*radius,z1=Math.sin(angle+0.12)*radius*0.66;
-    const y=-0.025+random()*0.035,color=ash[Math.floor(random()*ash.length)]!;
-    mesh.triangle([x0,y,z0],[x1,y,z1],[x0+Math.cos(angle+0.7)*0.75,y+0.035,z0+Math.sin(angle+0.7)*0.55],color);
+  // Rotura lateral: cavidad negra irregular, bordes aplastados y componentes internos expuestos.
+  mesh.ellipsoid(3.68,0.54,2.62,1.44,0.24,1.18,burnt,18,10);
+  mesh.ellipsoid(3.71,0.58,2.64,1.03,0.18,0.82,darkTitanium,16,9);
+  mesh.ellipsoid(3.76,0.63,2.68,0.55,0.19,0.43,hex("#394c55"),12,8);
+  mesh.ellipsoid(3.74,0.68,2.72,0.20,0.16,0.18,amber,10,7);
+  mesh.ellipsoid(4.10,0.72,2.37,0.13,0.15,0.12,ice,9,6);
+  for(let i=0;i<7;i++){
+    const x=3.00+i*0.28;
+    mesh.beam([x,0.45,2.43],[x+(i%2?0.14:-0.12),0.93,2.85],0.075,i%2?polished:steel);
+    mesh.ellipsoid(x,0.54,2.41,0.095,0.08,0.09,darkTitanium,8,5);
+  }
+  // Placas dobladas: silueta dentada que rompe la simetría del disco.
+  mesh.triangle([2.58,0.80,2.78],[2.94,1.02,2.30],[3.74,0.58,3.62],steel);
+  mesh.triangle([3.64,0.67,3.51],[4.23,0.89,3.18],[4.60,0.36,2.77],polished);
+  mesh.triangle([4.18,0.77,1.83],[4.93,0.49,2.48],[4.31,0.22,2.98],shadowSteel);
+  mesh.triangle([2.66,0.33,2.45],[3.16,0.12,3.29],[3.48,0.50,2.96],darkTitanium);
+  mesh.triangle([3.52,0.34,1.75],[4.38,0.12,1.83],[3.88,0.18,2.54],graphite);
+  mesh.box([4.30,0.48,2.27],[0.16,0.55,0.14],copper);
+  mesh.box([3.08,0.39,3.02],[0.18,0.62,0.12],steel);
+  mesh.torusXZ(3.70,0.64,2.67,0.72,0.065,polished);
+
+  // Microarañazos y marcas de rozamiento: líneas finas, no texturas pintadas uniformes.
+  for(let i=0;i<42;i++){
+    const angle=i*2.39996;
+    const radius=3.25+(i%9)*0.19;
+    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
+    const y=topY(radius)+0.022;
+    const length=0.12+(i%4)*0.055;
+    mesh.beam([x,y,z],[x+Math.cos(angle+0.6)*length,y+0.006,z+Math.sin(angle+0.6)*length],0.012,i%3===0?silverEdge:shadowSteel);
   }
   for(let i=0;i<18;i++){
-    const angle=random()*Math.PI*2,radius=5.1+random()*5.4;
-    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius*0.72,y=-0.03+random()*0.12;
-    const sx=0.20+random()*0.72,sz=0.12+random()*0.42;
-    if(i%3===0)mesh.triangle([x-sx,y,z-sz],[x+sx,y+0.16,z+sz],[x+sx*0.42,y+0.04,z-sz*0.5],hex("#657780"));
-    else mesh.box([x,y,z],[sx,0.10+random()*0.16,sz],i%2?hex("#73858b"):hex("#343d43"));
-  }
-  for(let i=0;i<15;i++){
-    const angle=random()*Math.PI*2,radius=4.4+random()*5.8;
-    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius*0.72,length=0.55+random()*1.45;
-    mesh.triangle([x-length*0.5,-0.01,z],[x+length*0.5,0.02,z+0.08],[x+Math.cos(angle+1.0)*0.34,0.08,z+Math.sin(angle+1.0)*0.42],i%2?hex("#26352f"):hex("#4b493d"));
+    const angle=i/18*Math.PI*2;
+    mesh.beam([Math.cos(angle)*4.82,0.09,Math.sin(angle)*4.82],
+              [Math.cos(angle+0.035)*5.36,0.16,Math.sin(angle+0.035)*5.36],0.022,polished);
   }
   return mesh;
 }
-
+function buildCampingAlienCraftGlow() {
+  const mesh=new MeshBuilder();
+  const ice=hex("#a8d2dd"),coldBlue=hex("#6e9bab"),mutedCyan=hex("#527f88"),amber=hex("#a37d4c");
+  // Pocos testigos de energía residual, separados y casi apagados.
+  for(let i=0;i<16;i++){
+    const angle=i/16*Math.PI*2;
+    const radius=4.82,x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
+    mesh.ellipsoid(x,0.53,z,0.065,0.045,0.065,i%4===0?ice:mutedCyan,8,5);
+  }
+  for(let i=0;i<8;i++){
+    const angle=i/8*Math.PI*2;
+    const x=Math.cos(angle)*2.46,z=Math.sin(angle)*2.46;
+    mesh.ellipsoid(x,0.99,z,0.07,0.045,0.07,i%2?coldBlue:ice,8,5);
+  }
+  mesh.ellipsoid(0,-0.49,0,0.18,0.06,0.18,coldBlue,10,6);
+  mesh.ellipsoid(3.74,0.69,2.72,0.20,0.12,0.17,amber,9,6);
+  mesh.ellipsoid(4.10,0.75,2.38,0.075,0.055,0.06,ice,8,5);
+  return mesh;
+}
+function buildCampingAlienCrashDebris() {
+  const mesh=new MeshBuilder(),random=randomSource(91742);
+  const metal=[hex("#202830"),hex("#39434b"),hex("#59636b"),hex("#252e35"),hex("#6c7477")];
+  for(let i=0;i<30;i++){
+    const angle=i/30*Math.PI*2,radius=5.7+random()*3.8;
+    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius*0.84;
+    const y=-0.025+random()*0.09;
+    const length=0.20+random()*0.85,width=0.09+random()*0.38;
+    const color=metal[Math.floor(random()*metal.length)]!;
+    mesh.triangle([x-length,y,z-width],[x+length*0.72,y+0.12,z+width],[x+Math.cos(angle+1.1)*0.42,y+0.04,z+Math.sin(angle+1.1)*0.42],color);
+    if(i%3===0)mesh.box([x,y+0.06,z],[width,0.075,length*0.62],color,hex("#171e24"));
+  }
+  // Fragmentos grandes con el borde torcido, algunos hundidos en la tierra.
+  for(let i=0;i<9;i++){
+    const angle=0.35+i*0.72,radius=6.0+(i%3)*0.68;
+    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
+    const scale=0.48+(i%4)*0.17;
+    mesh.triangle([x-scale,0.02,z-scale*0.25],[x+scale*0.7,0.20,z+scale*0.42],[x+scale*0.12,0.04,z-scale],metal[i%metal.length]!);
+  }
+  return mesh;
+}
 function buildCampingAlienVapor() {
   const mesh=new MeshBuilder();
-  mesh.ellipsoid(0,0,0,0.52,0.31,0.42,hex("#a5cbd0"),10,7);
-  mesh.ellipsoid(0.40,0.18,-0.12,0.40,0.27,0.34,hex("#91aeb8"),10,7);
-  mesh.ellipsoid(-0.36,0.12,0.15,0.35,0.24,0.30,hex("#c0d4d5"),10,7);
+  const smokeA=hex("#626d73"),smokeB=hex("#839096"),smokeC=hex("#465158");
+  mesh.ellipsoid(0,0,0,0.48,0.52,0.40,smokeC,12,8);
+  mesh.ellipsoid(0.26,0.42,-0.06,0.55,0.66,0.46,smokeA,12,8);
+  mesh.ellipsoid(-0.29,0.76,0.12,0.52,0.72,0.43,smokeB,12,8);
+  mesh.ellipsoid(0.12,1.12,-0.13,0.43,0.69,0.40,smokeA,11,8);
+  mesh.ellipsoid(-0.12,1.50,0.05,0.31,0.59,0.32,smokeC,10,7);
   return mesh;
 }
-
 function buildCampingGreyAlien() {
   const mesh=new MeshBuilder();
   const skin=hex("#a5afb2"),skinLight=hex("#bcc5c6"),skinMid=hex("#879498");
@@ -2301,6 +2373,26 @@ function buildCampingGreyAlien() {
   mesh.ellipsoid(-0.31,-0.02,0.065,0.025,0.055,0.010,skinBlue,8,5);
   // Desplaza todo el dorso hacia el plano del suelo; conserva intacta la orientación y el origen de anclaje.
   for(let i=2;i<mesh.values.length;i+=9)mesh.values[i]=mesh.values[i]! - 0.14;
+  return mesh;
+}
+
+function buildCampingAlienShipDistortion() {
+  const mesh=new MeshBuilder();
+  mesh.torusXZ(0,0.92,0,6.18,0.48,hex("#a8c7d2"));
+  mesh.torusXZ(0,1.28,0,7.02,0.22,hex("#6e8993"));
+  return mesh;
+}
+
+function buildCampingAlienShipSparks() {
+  const mesh=new MeshBuilder();
+  const ice=hex("#c3e7ef"),amber=hex("#c18a4e");
+  mesh.beam([3.45,0.70,2.62],[3.13,1.05,2.95],0.035,ice);
+  mesh.beam([3.13,1.05,2.95],[3.32,1.18,3.16],0.025,ice);
+  mesh.beam([3.32,1.18,3.16],[3.01,1.42,3.25],0.022,ice);
+  mesh.beam([4.06,0.61,2.28],[4.30,0.88,2.05],0.028,amber);
+  mesh.beam([4.30,0.88,2.05],[4.47,0.98,2.25],0.018,ice);
+  mesh.ellipsoid(3.45,0.70,2.62,0.075,0.06,0.075,ice,8,5);
+  mesh.ellipsoid(4.06,0.61,2.28,0.07,0.05,0.07,amber,8,5);
   return mesh;
 }
 function buildCampingAlienCarryArms() {
@@ -4296,6 +4388,12 @@ uniform float uCampfireStrength;
 uniform vec3 uMeteorLightPosition;
 uniform float uMeteorLightStrength;
 uniform float uVehicleFinish;
+uniform float uAlienDiscMaterial;
+uniform float uSpatialRefraction;
+uniform sampler2D uSpatialSceneTexture;
+uniform vec2 uSpatialRegionOrigin;
+uniform float uSpatialRegionSize;
+uniform float uSpatialStrength;
 uniform float uOpacity;
 uniform float uCampingNightProgress;
 uniform float uCampingSkyPass;
@@ -4318,6 +4416,23 @@ float valueNoise(vec2 p) {
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 void main() {
+  if(uSpatialRefraction>0.5){
+    vec2 regionUV=(gl_FragCoord.xy-uSpatialRegionOrigin)/max(uSpatialRegionSize,1.0);
+    vec2 radial=regionUV-vec2(0.5);
+    float radius=length(radial);
+    float waveA=sin(vWorldPosition.x*1.65+vWorldPosition.y*2.1+uTime*2.35);
+    float waveB=cos(vWorldPosition.z*1.42-vWorldPosition.y*1.7-uTime*1.85);
+    float ripple=sin(radius*47.0-uTime*3.2+waveA*0.65);
+    vec2 direction=normalize(radial+vec2(0.0001,0.0001));
+    vec2 warp=(vec2(waveA,waveB)*0.52+direction*ripple*0.48)*(0.0032*uSpatialStrength);
+    vec2 uv=clamp(regionUV+warp,vec2(0.002),vec2(0.998));
+    vec3 centerSample=texture2D(uSpatialSceneTexture,uv).rgb;
+    vec3 redSample=texture2D(uSpatialSceneTexture,clamp(uv+warp*0.42,vec2(0.002),vec2(0.998))).rgb;
+    vec3 blueSample=texture2D(uSpatialSceneTexture,clamp(uv-warp*0.42,vec2(0.002),vec2(0.998))).rgb;
+    float shimmer=0.012*uSpatialStrength*(0.5+0.5*sin(uTime*5.0+vWorldPosition.x*2.2));
+    gl_FragColor=vec4(redSample.r,centerSample.g+shimmer,blueSample.b,1.0);
+    return;
+  }
   vec3 n = normalize(vNormal);
   float night = clamp(uCampingNightProgress, 0.0, 1.0);
   vec3 sunsetSun = normalize(vec3(-0.82, mix(0.20, -0.20, night), -0.57));
@@ -4454,6 +4569,23 @@ void main() {
   color += vec3(0.14, 0.2, 0.34) * moonGlint * 0.28 * (1.0 - groundMaterialMask);
   float paintRim = pow(1.0 - viewFacing, 3.2);
   float sunGlint = pow(max(dot(reflect(-sunsetSun, n), viewDirection), 0.0), 22.0) * (1.0 - night);
+  if(uAlienDiscMaterial>0.5){
+    float microRoughness=0.20+valueNoise(vLocalPosition.xz*17.0)*0.13;
+    vec3 flashlightDirectionToSource=normalize(-fromFlashlight);
+    float flashlightSpecular=pow(max(dot(reflect(flashlightRay,n),viewDirection),0.0),mix(68.0,24.0,microRoughness))*flashlightLight;
+    float moonSpecular=pow(max(dot(reflect(-moonDirection,n),viewDirection),0.0),mix(34.0,15.0,microRoughness))*night;
+    float sunSpecular=pow(max(dot(reflect(-sunsetSun,n),viewDirection),0.0),mix(46.0,20.0,microRoughness))*(1.0-night);
+    float fresnel=pow(1.0-max(dot(n,viewDirection),0.0),4.2);
+    float brushed=valueNoise(vLocalPosition.xy*42.0)*0.030;
+    float scratch=step(0.986,hash(floor(vLocalPosition.xz*91.0)))*0.11;
+    vec3 reflectedEnvironment=mix(vec3(0.025,0.034,0.045),vec3(0.20,0.25,0.30),0.22+max(n.y,0.0)*0.34);
+    vec3 metalBase=surfaceColor*(0.38+light*0.42)+reflectedEnvironment*(0.32+fresnel*0.45);
+    metalBase*=1.0-brushed+scratch;
+    vec3 metallicReflection=vec3(0.76,0.84,0.90)*flashlightSpecular*1.75
+      +vec3(0.34,0.43,0.51)*moonSpecular*0.42
+      +vec3(0.86,0.76,0.62)*sunSpecular*0.28;
+    color=mix(color,metalBase+metallicReflection+reflectedEnvironment*fresnel*0.30,uAlienDiscMaterial);
+  }
   float paintMask = uVehicleFinish
     * step(0.055, vColor.r) * (1.0 - step(0.39, vColor.r))
     * step(0.065, vColor.g) * (1.0 - step(0.44, vColor.g))
@@ -6049,6 +6181,9 @@ export function Route40LowPolyOpening() {
     let campingMeteorAshGroundMesh: Mesh | null = null;
     let campingAlienShipMesh: Mesh | null = null;
     let campingAlienShipGlowMesh: Mesh | null = null;
+    let campingAlienShipDistortionMesh: Mesh | null = null;
+    let campingAlienShipSparksMesh: Mesh | null = null;
+    let campingAlienShipRefractionTexture: WebGLTexture | null = null;
     let campingAlienShipDebrisMesh: Mesh | null = null;
     let campingAlienVaporMesh: Mesh | null = null;
     let campingGreyAlienMesh: Mesh | null = null;
@@ -6083,6 +6218,17 @@ export function Route40LowPolyOpening() {
         throw new Error(gl.getProgramInfoLog(program) || "No se pudo enlazar el renderizador 3D");
       }
 
+      campingAlienShipRefractionTexture=gl.createTexture();
+      if(campingAlienShipRefractionTexture){
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D,campingAlienShipRefractionTexture);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,384,384,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+        gl.bindTexture(gl.TEXTURE_2D,null);
+      }
       worldMesh = createMesh(gl, buildWorld());
       destinationSignMesh = createMesh(gl, buildDestinationSign());
       skyMesh = createMesh(gl, buildSkyDressing());
@@ -6225,6 +6371,16 @@ export function Route40LowPolyOpening() {
     const flashlightStrengthLocation = gl.getUniformLocation(program, "uFlashlightStrength");
     const campingWindLocation = gl.getUniformLocation(program, "uCampingWind");
     const campingWindTimeLocation = gl.getUniformLocation(program, "uCampingWindTime");
+    const alienDiscMaterialLocation=gl.getUniformLocation(program,"uAlienDiscMaterial");
+    const spatialRefractionLocation=gl.getUniformLocation(program,"uSpatialRefraction");
+    const spatialSceneTextureLocation=gl.getUniformLocation(program,"uSpatialSceneTexture");
+    const spatialRegionOriginLocation=gl.getUniformLocation(program,"uSpatialRegionOrigin");
+    const spatialRegionSizeLocation=gl.getUniformLocation(program,"uSpatialRegionSize");
+    const spatialStrengthLocation=gl.getUniformLocation(program,"uSpatialStrength");
+    gl.useProgram(program);
+    gl.uniform1i(spatialSceneTextureLocation,0);
+    gl.uniform1f(alienDiscMaterialLocation,0);
+    gl.uniform1f(spatialRefractionLocation,0);
 
     setFallback(false);
 
@@ -6459,12 +6615,15 @@ export function Route40LowPolyOpening() {
               campingAlienShipMesh=createMesh(gl,buildCampingAlienCraft());
               campingAlienShipGlowMesh=createMesh(gl,buildCampingAlienCraftGlow());
               campingAlienShipDebrisMesh=createMesh(gl,buildCampingAlienCrashDebris());
+              campingAlienShipDistortionMesh=createMesh(gl,buildCampingAlienShipDistortion());
+              campingAlienShipSparksMesh=createMesh(gl,buildCampingAlienShipSparks());
               campingAlienVaporMesh=createMesh(gl,buildCampingAlienVapor());
               campingGreyAlienMesh=createMesh(gl,buildCampingGreyAlien());
               campingAlienCarryArmsMesh=createMesh(gl,buildCampingAlienCarryArms());
             }catch(alienSceneError){
               console.warn("No se pudo preparar la escena extraterrestre; se conserva el escenario del impacto",alienSceneError);
               campingAlienShipMesh=null;campingAlienShipGlowMesh=null;campingAlienShipDebrisMesh=null;
+              campingAlienShipDistortionMesh=null;campingAlienShipSparksMesh=null;
               campingAlienVaporMesh=null;campingGreyAlienMesh=null;campingAlienCarryArmsMesh=null;
             }
             campingRiverGlintsMesh=createMesh(gl,buildCampingRiverGlints());
@@ -7748,8 +7907,11 @@ export function Route40LowPolyOpening() {
         const shipWorldY=campingGroundY+campingGroundHeight(campingAlienShipX,campingAlienShipZ)+0.01;
         const shipWorldZ=campingOriginZ+campingAlienShipZ;
         const shipModel=multiply(translation(shipWorldX,shipWorldY,shipWorldZ),multiply(rotationY(campingAlienShipYaw),rotationZ(0.075)));
+        const shipDistanceToPlayer=Math.hypot(campingPlayerX-campingAlienShipX,campingPlayerZ-campingAlienShipZ);
+        gl.uniform1f(alienDiscMaterialLocation,1);
         if(campingAlienShipDebrisMesh)bindMesh(gl,program,campingAlienShipDebrisMesh,viewProjection,view,shipModel,0.96);
         bindMesh(gl,program,campingAlienShipMesh,viewProjection,view,shipModel,1);
+        gl.uniform1f(alienDiscMaterialLocation,0);
         if(campingAlienShipGlowMesh){
           const energyPulse=0.66+Math.sin(now*0.0031)*0.12+Math.sin(now*0.0067+1.2)*0.08;
           gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
@@ -7758,17 +7920,54 @@ export function Route40LowPolyOpening() {
           gl.depthMask(true);gl.disable(gl.BLEND);
         }
         if(campingAlienVaporMesh){
+          // Plumas de humo oscuro salen de dos roturas del casco y se elevan con deriva lenta.
           gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-          for(let i=0;i<3;i++){
-            const drift=now*0.00031+i*2.2;
-            const vaporX=shipWorldX+3.85+Math.sin(drift)*(0.55+i*0.30);
-            const vaporY=shipWorldY+1.25+i*0.56+Math.sin(drift*1.6)*0.16;
-            const vaporZ=shipWorldZ+2.02+Math.cos(drift*0.82)*(0.34+i*0.16);
-            const vaporSize=0.72+i*0.22;
-            const vaporModel=multiply(translation(vaporX,vaporY,vaporZ),scaling(vaporSize,vaporSize*1.18,vaporSize*0.82));
-            bindMesh(gl,program,campingAlienVaporMesh,viewProjection,view,vaporModel,0.075*(1-i*0.12));
+          for(let i=0;i<5;i++){
+            const plume=i<3?0:1,layer=i%3;
+            const drift=now*0.00024+i*1.83;
+            const sourceX=plume===0?3.86:2.85;
+            const sourceZ=plume===0?2.55:3.04;
+            const vaporX=shipWorldX+sourceX+Math.sin(drift)*(0.32+layer*0.20);
+            const vaporY=shipWorldY+0.83+layer*0.62+Math.sin(drift*1.25)*0.12;
+            const vaporZ=shipWorldZ+sourceZ+Math.cos(drift*0.76)*(0.25+layer*0.14);
+            const vaporSize=0.52+layer*0.23+(i===4?0.12:0);
+            const opacity=(0.105-layer*0.014)*(0.82+0.18*Math.sin(drift*0.6));
+            const vaporModel=multiply(translation(vaporX,vaporY,vaporZ),scaling(vaporSize,vaporSize*1.52,vaporSize*0.88));
+            bindMesh(gl,program,campingAlienVaporMesh,viewProjection,view,vaporModel,opacity);
           }
           gl.depthMask(true);gl.disable(gl.BLEND);
+        }
+        // Cortocircuitos muy breves en la abertura, sin convertir la nave en un foco RGB.
+        if(campingAlienShipSparksMesh){
+          const sparkPulse=Math.pow(Math.max(0,Math.sin(now*0.0038+0.7)),17);
+          if(sparkPulse>0.012){
+            gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+            bindMesh(gl,program,campingAlienShipSparksMesh,viewProjection,view,shipModel,Math.min(0.82,sparkPulse*0.9));
+            gl.depthMask(true);gl.disable(gl.BLEND);
+          }
+        }
+        // Refracción espacial localizada en una corona alrededor del platillo.
+        if(campingAlienShipDistortionMesh&&campingAlienShipRefractionTexture&&shipDistanceToPlayer<31){
+          const projected=projectToViewport([shipWorldX,shipWorldY+0.9,shipWorldZ],viewProjection,pixelWidth,pixelHeight);
+          if(projected){
+            const regionSize=Math.min(384,pixelWidth,pixelHeight);
+            const copyX=Math.max(0,Math.min(pixelWidth-regionSize,Math.floor(projected.x-regionSize*0.5)));
+            const centerBottom=pixelHeight-projected.y;
+            const copyY=Math.max(0,Math.min(pixelHeight-regionSize,Math.floor(centerBottom-regionSize*0.5)));
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D,campingAlienShipRefractionTexture);
+            gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,copyX,copyY,regionSize,regionSize);
+            gl.uniform2f(spatialRegionOriginLocation,copyX,copyY);
+            gl.uniform1f(spatialRegionSizeLocation,regionSize);
+            gl.uniform1f(spatialStrengthLocation,smooth(31,5,shipDistanceToPlayer));
+            gl.uniform1f(spatialRefractionLocation,1);
+            gl.depthMask(false);
+            const distortionModel=multiply(translation(shipWorldX,shipWorldY+0.92,shipWorldZ),rotationY(campingAlienShipYaw));
+            bindMesh(gl,program,campingAlienShipDistortionMesh,viewProjection,view,distortionModel,1);
+            gl.depthMask(true);
+            gl.uniform1f(spatialRefractionLocation,0);
+            gl.bindTexture(gl.TEXTURE_2D,null);
+          }
         }
       }
       if(stageRef.current==="campingAfterMeteor"&&campingGreyAlienMesh){
@@ -8107,6 +8306,9 @@ export function Route40LowPolyOpening() {
       if (campingMeteorAshGroundMesh) gl.deleteBuffer(campingMeteorAshGroundMesh.buffer);
       if (campingAlienShipMesh) gl.deleteBuffer(campingAlienShipMesh.buffer);
       if (campingAlienShipGlowMesh) gl.deleteBuffer(campingAlienShipGlowMesh.buffer);
+      if (campingAlienShipDistortionMesh) gl.deleteBuffer(campingAlienShipDistortionMesh.buffer);
+      if (campingAlienShipSparksMesh) gl.deleteBuffer(campingAlienShipSparksMesh.buffer);
+      if (campingAlienShipRefractionTexture) gl.deleteTexture(campingAlienShipRefractionTexture);
       if (campingAlienShipDebrisMesh) gl.deleteBuffer(campingAlienShipDebrisMesh.buffer);
       if (campingAlienVaporMesh) gl.deleteBuffer(campingAlienVaporMesh.buffer);
       if (campingGreyAlienMesh) gl.deleteBuffer(campingGreyAlienMesh.buffer);
