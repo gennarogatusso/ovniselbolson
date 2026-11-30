@@ -4843,6 +4843,7 @@ export function Route40LowPolyOpening() {
   const campingArrivalThoughtRef = useRef<HTMLDivElement | null>(null);
   const campingAfterSmokeRef = useRef<HTMLDivElement | null>(null);
   const campingMeteorDialogueRef = useRef<HTMLDivElement | null>(null);
+  const campingAfterMeteorDialogueRef = useRef<HTMLDivElement | null>(null);
   const campingMeteorFlashRef = useRef<HTMLDivElement | null>(null);
   const campingMeteorFadeRef = useRef<HTMLDivElement | null>(null);
   const campingMeteorEndingRef = useRef(false);
@@ -6838,7 +6839,8 @@ export function Route40LowPolyOpening() {
         if(campingMeteorSmokeMesh){
           // La columna conserva la misma forma y evolución del impacto y permanece visible durante la exploración.
           gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-          const afterImpactAge=Math.max(0,now-campingAfterMeteorStartedAt);
+          // Continuar el crecimiento del humo desde el instante real del choque, sin reiniciarlo al cambiar de etapa.
+          const afterImpactAge=Math.max(0,now-(campingMeteorSequenceStartedAt+7600));
           const columnGrowth=smooth(0,6800,afterImpactAge), columnHeight=12+columnGrowth*30;
           for(let i=0;i<6;i++){
             const layer=i/5, drift=afterImpactAge*0.00034+i*1.18;
@@ -7328,6 +7330,13 @@ export function Route40LowPolyOpening() {
         const opacity=stageRef.current==="campingCinematic"&&cinematicAge>=0?smooth(2350,2750,cinematicAge)*(1-smooth(4920,5550,cinematicAge)):0;
         campingMeteorDialogueRef.current.style.opacity=String(opacity);
       }
+      if(campingAfterMeteorDialogueRef.current){
+        const afterMeteorAge=campingAfterMeteorStartedAt>0?now-campingAfterMeteorStartedAt:-1;
+        const opacity=stageRef.current==="campingAfterMeteor"&&afterMeteorAge>=0
+          ? smooth(1500,1850,afterMeteorAge)*(1-smooth(4300,4900,afterMeteorAge))
+          : 0;
+        campingAfterMeteorDialogueRef.current.style.opacity=String(opacity);
+      }
       if(campingMeteorFlashRef.current){
         const impactAge=cinematicAge-7600;
         const opacity=stageRef.current==="campingCinematic"&&impactAge>=0?0.92*(1-smooth(80,720,impactAge))+0.18*(1-smooth(820,1900,impactAge)):0;
@@ -7337,7 +7346,9 @@ export function Route40LowPolyOpening() {
         // La transición continúa en el mismo camping: no se coloca una capa negra al terminar.
         campingMeteorFadeRef.current.style.opacity="0";
       }
-      if(stageRef.current==="campingCinematic"&&cinematicAge>=7600&&!campingMeteorEndingRef.current){
+      // Mantener la cinemática hasta que terminen el seguimiento de cámara, la onda expansiva,
+      // el destello, los fragmentos y el primer estallido de llamas (12 s desde el inicio).
+      if(stageRef.current==="campingCinematic"&&cinematicAge>=12000&&!campingMeteorEndingRef.current){
         campingMeteorEndingRef.current=true; campingAfterMeteorStartedAt=now;
         // La cámara cinematográfica termina en la posición sentada; se usa como inicio del levantamiento.
         campingAfterMeteorCameraStartEye=[eye[0],eye[1],eye[2]];
@@ -7922,6 +7933,9 @@ export function Route40LowPolyOpening() {
       </div>
       <div ref={campingMeteorDialogueRef} className="pointer-events-none absolute inset-x-4 bottom-[19%] z-50 flex justify-center px-3 text-center" style={{opacity:0}} aria-live="polite">
         <p className="max-w-3xl font-serif text-2xl tracking-[.015em] text-white drop-shadow-[0_3px_18px_rgba(0,0,0,.9)] sm:text-4xl">¡¿Qué carajos es eso?!</p>
+      </div>
+      <div ref={campingAfterMeteorDialogueRef} className="pointer-events-none absolute inset-x-4 bottom-[32%] z-[76] flex justify-center px-3 text-center" style={{opacity:0}} aria-live="polite">
+        <p className="max-w-3xl font-serif text-2xl tracking-[.015em] text-white drop-shadow-[0_3px_22px_rgba(0,0,0,.98)] sm:text-4xl">¿Qué mierda es eso?</p>
       </div>
       <div ref={campingMeteorFlashRef} className="pointer-events-none absolute inset-0 z-40" style={{opacity:0,background:"radial-gradient(circle at 63% 55%, rgba(255,250,224,.98), rgba(255,151,72,.62) 28%, rgba(255,102,38,.14) 58%, transparent 78%)"}} />
       <div ref={campingMeteorFadeRef} className="pointer-events-none absolute inset-0 z-40 bg-[#020407]" style={{opacity:0}} />
