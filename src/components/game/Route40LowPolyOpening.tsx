@@ -1892,6 +1892,78 @@ function addCampingPine(mesh: MeshBuilder, canopyMesh: MeshBuilder, x: number, z
 }
 
 
+/**
+ * Variante más frondosa reservada al bosque de la margen opuesta de la pasarela.
+ * Mantiene la geometría en las mismas mallas combinadas del escenario.
+ */
+function addCampingFarBankPine(mesh: MeshBuilder, canopyMesh: MeshBuilder, x: number, z: number, baseY: number, height: number, seed: number) {
+  const variant = Math.abs(Math.floor(seed));
+  const bark = [hex("#49382d"), hex("#594438"), hex("#514033")][variant % 3]!;
+  const barkLight = [hex("#72543b"), hex("#806044"), hex("#6d503a")][variant % 3]!;
+  const trunkWidth = height * 0.058;
+  mesh.box([x, baseY + height * 0.18, z], [trunkWidth, height * 0.36, trunkWidth], bark, barkLight);
+
+  // Estrías discretas de corteza y raíces bajas, con pocos polígonos.
+  const barkPhase = variant * 0.037;
+  for (let ridge = 0; ridge < 2; ridge++) {
+    const angle = barkPhase + ridge * Math.PI;
+    const offsetX = Math.cos(angle) * trunkWidth * 0.34;
+    const offsetZ = Math.sin(angle) * trunkWidth * 0.34;
+    mesh.beam(
+      [x + offsetX, baseY + height * 0.045, z + offsetZ],
+      [x + offsetX * 0.82, baseY + height * 0.325, z + offsetZ * 0.82],
+      height * 0.012,
+      ridge === 0 ? barkLight : bark,
+    );
+  }
+  for (let root = 0; root < 3; root++) {
+    const angle = barkPhase + root * Math.PI * 2 / 3;
+    mesh.beam(
+      [x, baseY + height * 0.055, z],
+      [x + Math.cos(angle) * height * 0.105, baseY + height * 0.012, z + Math.sin(angle) * height * 0.105],
+      height * 0.026,
+      bark,
+    );
+  }
+
+  const palettes = [
+    {dark:hex("#18332d"), light:hex("#365541"), branchDark:hex("#244437"), branchLight:hex("#4b6546")},
+    {dark:hex("#1b382f"), light:hex("#3d5b40"), branchDark:hex("#294b38"), branchLight:hex("#536b47")},
+    {dark:hex("#203b31"), light:hex("#405d43"), branchDark:hex("#294635"), branchLight:hex("#5a7049")},
+    {dark:hex("#172f2b"), light:hex("#344f3a"), branchDark:hex("#203d32"), branchLight:hex("#496242")},
+  ];
+  const palette = palettes[variant % palettes.length]!;
+  // Cinco pisos superpuestos y ligeramente desplazados rompen la silueta de cono simple.
+  for (let layer = 0; layer < 5; layer++) {
+    const fraction = layer / 4;
+    const level = 0.17 + fraction * 0.145;
+    const tierHeight = height * (0.53 - fraction * 0.18);
+    const radius = height * (0.345 - fraction * 0.18);
+    const offsetX = Math.sin(variant * 0.13 + layer * 1.7) * height * 0.018;
+    const offsetZ = Math.cos(variant * 0.11 + layer * 1.9) * height * 0.018;
+    canopyMesh.cone(
+      x + offsetX, baseY + height * level, z + offsetZ,
+      radius, tierHeight, 6, palette.dark, palette.light,
+    );
+
+    // Dos ramificaciones laterales en los pisos inferiores, integradas a la misma copa.
+    if (layer < 3) {
+      for (let branch = 0; branch < 2; branch++) {
+        const angle = variant * 0.019 + (layer * 2 + branch) * Math.PI * 0.91;
+        const branchDistance = radius * 0.43;
+        canopyMesh.cone(
+          x + offsetX + Math.cos(angle) * branchDistance,
+          baseY + height * (level + 0.065),
+          z + offsetZ + Math.sin(angle) * branchDistance,
+          radius * 0.29, tierHeight * 0.43, 4,
+          palette.branchDark, palette.branchLight,
+        );
+      }
+    }
+  }
+}
+
+
 function buildCampingTreeShadows(
   trees: Array<{x:number;z:number;height:number}>,
   nightProgress: number,
@@ -2078,6 +2150,55 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
     shadowData.push({x,z,height});
     addCampingPine(mesh, canopyMesh, x, z, baseY - 0.035, height, Math.floor(landscapeRandom() * 1000));
     mountainTrees++;
+  }
+
+  // Bosque adicional SOLO en la margen opuesta de la pasarela.
+  // Se reutilizan las mallas combinadas, los obstáculos existentes y el sistema actual de sombras.
+  const farBankRandom = randomSource(93417);
+  let farBankForestCount = 0;
+  const tryFarBankTree = (x: number, z: number, height: number, seed: number) => {
+    if (x < -230 || x > 230 || z < -278) return;
+    if (z > campingRiverCenter(x) - 30) return;
+    if (Math.abs(z - campingRiverCenter(x)) < 13.8) return;
+    if (isCampingAccessTrail(x, z, 4.2) || isCampingBridgeAccess(x, z, 10.5)) return;
+    if (isCampingTentClearing(x, z, 11.5)) return;
+    if (campingTerrainSlope(x, z) > 0.68) return;
+    for (const tree of plantedTrees) {
+      const dx = x - tree.x, dz = z - tree.z;
+      if (dx * dx + dz * dz < 14.2) return;
+    }
+    const baseY = campingGroundHeight(x, z);
+    plantedTrees.push({ x, z, radius: 1.25 });
+    obstacles.push({ x, z, radius: 1.25 });
+    shadowData.push({x,z,height});
+    addCampingFarBankPine(mesh, canopyMesh, x, z, baseY - 0.035, height, seed);
+    farBankForestCount++;
+  };
+
+  const FAR_BANK_FOREST_TARGET = 180;
+  // Grupos irregulares concentrados en la zona que se descubre al salir del puente.
+  for (let cluster = 0; cluster < 48 && farBankForestCount < FAR_BANK_FOREST_TARGET; cluster++) {
+    const centerX = -42 + farBankRandom() * 225;
+    const centerZ = campingRiverCenter(centerX) - (48 + farBankRandom() * 82);
+    const members = 4 + Math.floor(farBankRandom() * 4);
+    for (let member = 0; member < members && farBankForestCount < FAR_BANK_FOREST_TARGET; member++) {
+      const offsetX = (farBankRandom() + farBankRandom() - 1) * 17;
+      const offsetZ = (farBankRandom() + farBankRandom() - 1) * 17;
+      const height = 7.1 + farBankRandom() * 6.8;
+      tryFarBankTree(
+        centerX + offsetX,
+        centerZ + offsetZ,
+        height,
+        Math.floor(farBankRandom() * 100000),
+      );
+    }
+  }
+  // Completa los huecos con árboles de tamaños y distancias variables, sin formar filas.
+  for (let attempt = 0; attempt < 2400 && farBankForestCount < FAR_BANK_FOREST_TARGET; attempt++) {
+    const x = -62 + farBankRandom() * 250;
+    const z = campingRiverCenter(x) - (34 + farBankRandom() * 118);
+    const height = 6.8 + farBankRandom() * 7.2;
+    tryFarBankTree(x, z, height, Math.floor(farBankRandom() * 100000));
   }
 
   // El río patagónico cruza el valle y se ensancha con curvas suaves.
