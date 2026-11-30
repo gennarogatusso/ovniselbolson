@@ -4615,6 +4615,12 @@ export function Route40LowPolyOpening() {
   const [mobileCrouchActive, setMobileCrouchActive] = useState(false);
   const [mobileThrottleActive, setMobileThrottleActive] = useState(false);
   const [mobileBrakeActive, setMobileBrakeActive] = useState(false);
+  const [supportsTouchControls, setSupportsTouchControls] = useState(false);
+  useEffect(() => {
+    setSupportsTouchControls(
+      navigator.maxTouchPoints > 0 || window.matchMedia("(pointer: coarse)").matches,
+    );
+  }, []);
   const resetMobileTouchControls = () => {
     mobileWalkPointerRef.current = null; mobileDrivePointerRef.current = null;
     mobileRunPointerRef.current = null; mobileCrouchPointerRef.current = null;
@@ -7446,7 +7452,7 @@ export function Route40LowPolyOpening() {
             <div ref={progressRef} className="h-full w-0 bg-amber-200 shadow-[0_0_12px_rgba(255,206,137,.9)] transition-[width] duration-100" />
           </div>
         </div>
-        <div className="pointer-events-none absolute inset-0 md:hidden">
+        <div className="pointer-events-none absolute inset-0" style={{ display: supportsTouchControls ? "block" : "none" }}>
           <div className="pointer-events-auto absolute bottom-5 left-4">
             <div role="group" aria-label="Joystick para dirigir el vehículo" onContextMenu={(event) => event.preventDefault()}
               onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); if (mobileDrivePointerRef.current !== null) return; mobileDrivePointerRef.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); updateTouchStick(event, mobileDrivePointerRef, mobileDriveStickRef, setDriveStickVisual, true); }}
@@ -7513,7 +7519,7 @@ export function Route40LowPolyOpening() {
               else if (campingPrompt === "smoke") smokeActionRef.current?.();
               else if (campingPrompt === "standUp") standUpActionRef.current?.();
             }}
-            className="pointer-events-auto min-h-12 border border-amber-100/45 bg-[#101820]/90 px-7 py-3 font-mono text-xs font-black tracking-[.2em] text-amber-50 shadow-[0_8px_32px_rgba(0,0,0,.48)] backdrop-blur-md transition hover:border-amber-100/75 hover:bg-[#25333a]/95 active:translate-y-0.5 sm:text-sm"
+            className="pointer-events-auto min-h-12 touch-none select-none border border-amber-100/45 bg-[#101820]/90 px-7 py-3 font-mono text-xs font-black tracking-[.2em] text-amber-50 shadow-[0_8px_32px_rgba(0,0,0,.48)] backdrop-blur-md transition hover:border-amber-100/75 hover:bg-[#25333a]/95 active:translate-y-0.5 sm:text-sm"
           >
             {campingPrompt === "openTrunk"
               ? "E — Abrir baúl"
@@ -7589,13 +7595,13 @@ export function Route40LowPolyOpening() {
           <button
             type="button"
             onClick={() => exitVehicleActionRef.current?.()}
-            className="pointer-events-auto min-h-12 border border-amber-100/45 bg-[#101820]/88 px-7 py-3 font-mono text-xs font-black tracking-[.2em] text-amber-50 shadow-[0_8px_32px_rgba(0,0,0,.48)] backdrop-blur-md transition hover:border-amber-100/75 hover:bg-[#25333a]/95 active:translate-y-0.5 sm:text-sm"
+            className="pointer-events-auto min-h-12 touch-none select-none border border-amber-100/45 bg-[#101820]/88 px-7 py-3 font-mono text-xs font-black tracking-[.2em] text-amber-50 shadow-[0_8px_32px_rgba(0,0,0,.48)] backdrop-blur-md transition hover:border-amber-100/75 hover:bg-[#25333a]/95 active:translate-y-0.5 sm:text-sm"
           >
             E — Bajarse del auto
           </button>
         </div>
       )}
-      {!menuVisible && !pauseVisible && interactionStage==="campingOnFoot" && (
+      {supportsTouchControls && !menuVisible && !pauseVisible && interactionStage==="campingOnFoot" && (
         <div className="pointer-events-none absolute inset-0 z-40 md:hidden">
           <div className="pointer-events-auto absolute bottom-5 left-4">
             <div role="group" aria-label="Joystick virtual para caminar por el camping" onContextMenu={(event) => event.preventDefault()}
