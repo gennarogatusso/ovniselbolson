@@ -2354,7 +2354,7 @@ function buildCampingDeadCow() {
   return mesh;
 }
 
-function buildCampingCowWorms(timeSeconds:number,centerX:number,centerZ:number,centerGround:number) {
+function buildCampingCowWorms(timeSeconds:number,centerX:number,centerZ:number,centerGround:number,cowYaw:number) {
   const mesh=new MeshBuilder();
   const black=hex("#05080a"),deep=hex("#10171b"),wet=hex("#1b2a30"),glint=hex("#31545e");
   const paths:Array<{a:V3;b:V3;phase:number;speed:number;wave:number;radius:number;span:number;ground?:boolean}>=[
@@ -2374,6 +2374,9 @@ function buildCampingCowWorms(timeSeconds:number,centerX:number,centerZ:number,c
     {a:[1.10,0.55,0.10],b:[1.43,0.29,0.12],phase:1.08,speed:0.47,wave:0.021,radius:0.022,span:0.37},
     {a:[-0.42,0.69,-0.50],b:[-1.02,0.59,-0.43],phase:2.87,speed:0.38,wave:0.024,radius:0.025,span:0.42},
     {a:[0.45,0.23,-0.39],b:[0.94,0.18,-0.34],phase:0.34,speed:0.29,wave:0.019,radius:0.022,span:0.42},
+    // Dos recorridos bajo el vientre: parte del cuerpo queda oculta y vuelve a emerger por los flancos.
+    {a:[-0.72,0.145,0.02],b:[0.58,0.145,0.035],phase:1.47,speed:0.26,wave:0.022,radius:0.026,span:0.42},
+    {a:[0.88,0.15,-0.06],b:[-0.38,0.15,-0.13],phase:2.71,speed:0.34,wave:0.019,radius:0.024,span:0.39},
     {a:[-2.12,0.02,0.46],b:[-2.62,0.02,0.76],phase:0.64,speed:0.31,wave:0.018,radius:0.025,span:0.42,ground:true},
     {a:[-2.04,0.02,-0.43],b:[-2.47,0.02,-0.79],phase:1.73,speed:0.36,wave:0.016,radius:0.023,span:0.43,ground:true},
     {a:[-1.18,0.02,0.91],b:[-0.48,0.02,1.06],phase:2.41,speed:0.28,wave:0.017,radius:0.025,span:0.44,ground:true},
@@ -2396,8 +2399,10 @@ function buildCampingCowWorms(timeSeconds:number,centerX:number,centerZ:number,c
       const z=mix(path.a[2],path.b[2],u)+Math.cos(wavePhase*0.81)*wave;
       let y=mix(path.a[1],path.b[1],u)+Math.sin(wavePhase*0.91)*wave*0.46;
       if(path.ground){
-        const terrain=campingGroundHeight(centerX+x,centerZ+z)-centerGround;
-        y=terrain+0.018+Math.sin(wavePhase*1.2)*0.006;
+        const rotatedX=x*Math.cos(cowYaw)+z*Math.sin(cowYaw);
+        const rotatedZ=-x*Math.sin(cowYaw)+z*Math.cos(cowYaw);
+        const terrain=campingGroundHeight(centerX+rotatedX,centerZ+rotatedZ)-centerGround;
+        y=terrain+0.024+Math.sin(wavePhase*1.2)*0.006;
       }
       points.push([x,y,z]);
     }
@@ -2421,9 +2426,10 @@ function buildCampingCowWorms(timeSeconds:number,centerX:number,centerZ:number,c
         const color=around===0?[
           glint[0]*pulseGlint,glint[1]*pulseGlint,glint[2]*pulseGlint,
         ] as V3:around===1?wet:step%3===0?deep:black;
+        // Orden invertido hacia el exterior: la linterna recibe normales y reflejos correctos.
         mesh.quad(
-          ring(points[step]!,radius0,around),ring(points[step]!,radius0,nextAround),
-          ring(points[step+1]!,radius1,nextAround),ring(points[step+1]!,radius1,around),color,
+          ring(points[step]!,radius0,around),ring(points[step+1]!,radius1,around),
+          ring(points[step+1]!,radius1,nextAround),ring(points[step]!,radius0,nextAround),color,
         );
       }
     }
@@ -6899,7 +6905,7 @@ export function Route40LowPolyOpening() {
               campingCowWormsLastUpdatedAt=0;
               try{
                 campingCowMesh=createMesh(gl,buildCampingDeadCow());
-                const wormData=buildCampingCowWorms(0,campingCowX,campingCowZ,campingGroundHeight(campingCowX,campingCowZ)).data();
+                const wormData=buildCampingCowWorms(0,campingCowX,campingCowZ,campingGroundHeight(campingCowX,campingCowZ),campingCowYaw).data();
                 const wormBuffer=gl.createBuffer();
                 if(wormBuffer){
                   gl.bindBuffer(gl.ARRAY_BUFFER,wormBuffer);
@@ -8272,7 +8278,7 @@ export function Route40LowPolyOpening() {
         const cowDistance=Math.hypot(campingPlayerX-campingCowX,campingPlayerZ-campingCowZ);
         if(campingCowWormMesh&&cowDistance<22){
           if(now-campingCowWormsLastUpdatedAt>=75){
-            const wormData=buildCampingCowWorms(now*0.001,campingCowX,campingCowZ,cowGround).data();
+            const wormData=buildCampingCowWorms(now*0.001,campingCowX,campingCowZ,cowGround,campingCowYaw).data();
             if(wormData.length/9===campingCowWormMesh.count){
               gl.bindBuffer(gl.ARRAY_BUFFER,campingCowWormMesh.buffer);
               gl.bufferSubData(gl.ARRAY_BUFFER,0,wormData);
