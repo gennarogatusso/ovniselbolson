@@ -13,8 +13,11 @@ function updateTouchStick(event: ReactPointerEvent<HTMLDivElement>, pointerRef: 
   const rawX = (event.clientX - bounds.left - bounds.width / 2) / radius;
   const rawY = horizontalOnly ? 0 : (event.clientY - bounds.top - bounds.height / 2) / radius;
   const distance = Math.hypot(rawX, rawY);
-  const factor = distance > 1 ? 1 / distance : 1;
-  const next = { x: clamp(rawX * factor, -1, 1), y: horizontalOnly ? 0 : clamp(rawY * factor, -1, 1) };
+  const clampedDistance = Math.min(1, distance);
+  const strength = clampedDistance <= 0.08 ? 0 : (clampedDistance - 0.08) / 0.92;
+  const directionX = distance > 0 ? rawX / distance : 0;
+  const directionY = distance > 0 ? rawY / distance : 0;
+  const next = { x: clamp(directionX * strength, -1, 1), y: horizontalOnly ? 0 : clamp(directionY * strength, -1, 1) };
   valueRef.current = next;
   setVisual(next);
 }
@@ -5710,7 +5713,7 @@ export function Route40LowPolyOpening() {
         const lateralLeanTarget=clamp((keys.has("a")?-1:0)+(keys.has("d")?1:0)+mobileWalkStickRef.current.x,-1,1);
         onFootCameraLean=mix(onFootCameraLean,-lateralLeanTarget*(0.009+onFootRunBlend*0.016),1-Math.exp(-dt*7.2));
         if(onFootMoving){
-          onFootStepPhase+=dt*(7.8+onFootRunBlend*9.3);
+          onFootStepPhase+=dt*(7.8+onFootRunBlend*9.3)*clamp(magnitude,0,1);
           const grassStepIndex=Math.floor(onFootStepPhase/Math.PI);
           if(grassStepIndex>lastGrassStepIndex){
             for(let step=0;step<Math.min(2,grassStepIndex-lastGrassStepIndex);step++)engineAudioRef.current?.playGrassStep();
@@ -5721,7 +5724,7 @@ export function Route40LowPolyOpening() {
           const dirX=(fx*forward+rx*strafe)/magnitude;
           const dirZ=(fz*forward+rz*strafe)/magnitude;
           const footSpeed=mix(2.35,6.375,onFootRunBlend);
-          const distance=footSpeed*dt;
+          const distance=footSpeed*dt*clamp(magnitude,0,1);
           const currentGround=campingWalkingHeight(campingPlayerX,campingPlayerZ);
           const canWalkTo=(nextX:number,nextZ:number)=>{
             // Límites coincidentes con el terreno generado: el jugador no sale de la malla.
