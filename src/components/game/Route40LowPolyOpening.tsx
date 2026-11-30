@@ -4422,6 +4422,7 @@ type EngineAudio = {
   roadNoise: AudioBufferSourceNode; roadFilter: BiquadFilterNode; roadGain: GainNode;
   setVolume: (value: number) => void; setThrottle: (value: number) => void; setRoadSpeed: (value: number) => void;
   setRoadWind: (amount: number) => void; setCampingAmbience: (active: boolean) => void;
+  setCampingMusic: (active: boolean) => void;
   startRadio: (trackIndex: number) => void; nextRadio: () => void; stopRadio: () => void;
   pauseRadio: () => void; resumeRadio: () => void; getRadioBands: () => number[];
   playTrunkSound: () => void; playGrassStep: () => void; stop: () => void; destroy: () => void;
@@ -4477,6 +4478,57 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
   riverFilter.type = "lowpass"; riverFilter.frequency.value = 1480; riverFilter.Q.value = 0.48;
   const riverGain = context.createGain(); riverGain.gain.value = 0;
   riverSource.connect(riverFilter); riverFilter.connect(riverGain); riverGain.connect(master); riverSource.start();
+
+  // Música ambiental del camping: entra al llegar desde la curva y sale antes de la cinemática.
+  const campingMusicAudio = new Audio("/imagens/No%20Friends.mp3");
+  campingMusicAudio.preload = "auto";
+  campingMusicAudio.loop = true;
+  const campingMusicSource = context.createMediaElementSource(campingMusicAudio);
+  const campingMusicGain = context.createGain();
+  campingMusicGain.gain.value = 0;
+  campingMusicSource.connect(campingMusicGain);
+  campingMusicGain.connect(master);
+  let campingMusicEnabled = false;
+  let campingMusicRequestId = 0;
+  let campingMusicStopTimer: number | null = null;
+  const setCampingMusic = (active: boolean) => {
+    if (campingMusicEnabled === active) return;
+    campingMusicEnabled = active;
+    const requestId = ++campingMusicRequestId;
+    if (campingMusicStopTimer !== null) {
+      window.clearTimeout(campingMusicStopTimer);
+      campingMusicStopTimer = null;
+    }
+    const now = context.currentTime;
+    campingMusicGain.gain.cancelScheduledValues(now);
+    if (active) {
+      if (campingMusicAudio.ended) {
+        try { campingMusicAudio.currentTime = 0; } catch { /* Se reinicia cuando el recurso esté listo. */ }
+      }
+      campingMusicGain.gain.setValueAtTime(0, now);
+      void context.resume();
+      void campingMusicAudio.play().then(() => {
+        if (!campingMusicEnabled || requestId !== campingMusicRequestId) return;
+        const start = context.currentTime;
+        campingMusicGain.gain.cancelScheduledValues(start);
+        campingMusicGain.gain.setValueAtTime(0, start);
+        campingMusicGain.gain.linearRampToValueAtTime(0.052, start + 1.8);
+      }).catch((error) => {
+        if (requestId === campingMusicRequestId) {
+          campingMusicGain.gain.setValueAtTime(0, context.currentTime);
+          console.warn("No se pudo reproducir No Friends.mp3 en el camping", error);
+        }
+      });
+    } else {
+      campingMusicGain.gain.setTargetAtTime(0, now, 0.22);
+      campingMusicStopTimer = window.setTimeout(() => {
+        campingMusicStopTimer = null;
+        if (campingMusicEnabled || requestId !== campingMusicRequestId) return;
+        campingMusicAudio.pause();
+        try { campingMusicAudio.currentTime = 0; } catch { /* Se reinicia en la próxima llegada. */ }
+      }, 900);
+    }
+  };
 
   const radioTracks = [
     { src: "/imagens/Franky%20Style%2C%20C.R.O%20-%20Claro%20Que%20Si.mp3" },
@@ -4658,13 +4710,16 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
       roadFilter.frequency.setTargetAtTime(220 + normalSpeed * 680 + overdrive * 300, now, 0.2);
       roadGain.gain.setTargetAtTime(amount > 0.025 ? 0.003 + normalSpeed * 0.014 + overdrive * 0.004 : 0, now, 0.24);
     },
-    setRoadWind, setCampingAmbience, startRadio, nextRadio, stopRadio, pauseRadio, resumeRadio, getRadioBands, playTrunkSound, playGrassStep,
+    setRoadWind, setCampingAmbience, setCampingMusic, startRadio, nextRadio, stopRadio, pauseRadio, resumeRadio, getRadioBands, playTrunkSound, playGrassStep,
     stop() {
       const now = context.currentTime;
       gain.gain.setTargetAtTime(0, now, 0.24); roadGain.gain.setTargetAtTime(0, now, 0.24); setRoadWind(0);
     },
     destroy() {
       radioRequestId++; radioAudio.pause();
+      campingMusicRequestId++; campingMusicEnabled = false; campingMusicAudio.pause();
+      if (campingMusicStopTimer !== null) window.clearTimeout(campingMusicStopTimer);
+      campingMusicStopTimer = null;
       radioAudio.removeEventListener("timeupdate", onRadioTimeUpdate); radioAudio.removeEventListener("ended", onRadioEnded);
       try { oscillator.stop(); } catch { /* Ya detenido */ }
       try { secondOscillator.stop(); } catch { /* Ya detenido */ }
@@ -4919,8 +4974,10 @@ export function Route40LowPolyOpening() {
     if (audio) {
       const inCarSequence = ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(next);
       const inCampingScene = ["campingArrival", "campingParked", "campingExit", "campingOnFoot", "campingAssembly", "campingResting", "campingCinematic", "campingAfterMeteor"].includes(next);
+      const inCampingMusic = ["campingArrival", "campingParked", "campingExit", "campingOnFoot", "campingAssembly", "campingResting"].includes(next);
       if (!inCarSequence) audio.stopRadio();
       audio.setCampingAmbience(inCampingScene);
+      audio.setCampingMusic(inCampingMusic);
       if (!inCarSequence) audio.setRoadWind(0);
     }
   };
