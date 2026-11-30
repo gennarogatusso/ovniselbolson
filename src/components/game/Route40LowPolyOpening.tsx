@@ -6559,7 +6559,7 @@ export function Route40LowPolyOpening() {
       if(stageRef.current==="campingAfterMeteor"&&campingAlienPickupStartedAt>0){
         const pickupAge=now-campingAlienPickupStartedAt;
         if(pickupAge>=2650)campingAlienCarried=true;
-        if(campingAlienCarried&&campingAlienEndingStartedAt<=0&&pickupAge>=7800){
+        if(campingAlienCarried&&campingAlienEndingStartedAt<=0&&pickupAge>=9800){
           campingAlienEndingStartedAt=now;keys.clear();resetMobileTouchControls();
           activeCampingPrompt="none";setCampingPrompt("none");
         }
@@ -7648,11 +7648,12 @@ export function Route40LowPolyOpening() {
           const alienZ=mix(alienGroundZ,carryAnchor[2],pickupProgress);
           const alienYaw=mix(campingAlienYaw,-onFootYaw,pickupProgress);
           const layAngle=mix(-Math.PI/2,0,pickupProgress);
-          const alienScale=mix(1,0.66,pickupProgress);
+          const alienScale=mix(0.72,0.54,pickupProgress);
           const alienModel=multiply(translation(alienX,alienY,alienZ),multiply(rotationY(alienYaw),multiply(rotationX(layAngle),multiply(rotationZ(headTremor),scaling(alienScale,alienScale*breath,alienScale)))));
           if(campingAlienCarryArmsMesh){
             const handsAnchor=add(eye,add(scale(flashlightForward,0.76+pickupProgress*0.26),scale(flashlightUp,-0.60+pickupProgress*0.10)));
-            const handsModel=multiply(translation(handsAnchor[0],handsAnchor[1],handsAnchor[2]),multiply(flashlightBasis,scaling(0.92,0.92,0.92)));
+            const carryArmSway=Math.sin(now*0.0024)*0.012;
+            const handsModel=multiply(translation(handsAnchor[0],handsAnchor[1],handsAnchor[2]),multiply(flashlightBasis,multiply(rotationZ(carryArmSway),scaling(0.92,0.92,0.92))));
             gl.disable(gl.DEPTH_TEST);
             bindMesh(gl,program,campingAlienCarryArmsMesh,viewProjection,view,handsModel,1);
             bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,alienModel,1);
@@ -7661,7 +7662,9 @@ export function Route40LowPolyOpening() {
             gl.disable(gl.DEPTH_TEST);bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,alienModel,1);gl.enable(gl.DEPTH_TEST);
           }
         }else{
-          const alienModel=multiply(translation(alienGroundX,alienGroundY,alienGroundZ),multiply(rotationY(campingAlienYaw+headTremor),multiply(rotationX(-Math.PI/2),scaling(1,breath,1))));
+          const distanceToPlayer=Math.hypot(campingPlayerX-campingAlienX,campingPlayerZ-campingAlienZ);
+          const weakReaction=0.10*(1-smooth(2.6,5.2,distanceToPlayer))*Math.sin(now*0.0013);
+          const alienModel=multiply(translation(alienGroundX,alienGroundY,alienGroundZ),multiply(rotationY(campingAlienYaw+headTremor+weakReaction),multiply(rotationX(-Math.PI/2),scaling(0.72,0.72*breath,0.72))));
           bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,alienModel,1);
         }
       }
@@ -8388,7 +8391,7 @@ export function Route40LowPolyOpening() {
       <div ref={campingAfterMeteorDialogueRef} className="pointer-events-none absolute inset-x-4 bottom-[32%] z-[76] flex justify-center px-3 text-center" style={{opacity:0}} aria-live="polite">
         <p className="max-w-3xl font-serif text-2xl tracking-[.015em] text-white drop-shadow-[0_3px_22px_rgba(0,0,0,.98)] sm:text-4xl">¿Qué mierda es eso?</p>
       </div>
-      <div ref={campingAlienEndingFadeRef} className="pointer-events-auto absolute inset-0 z-[120] bg-black" style={{opacity:0}} />
+      <div ref={campingAlienEndingFadeRef} className="pointer-events-none absolute inset-0 z-[120] bg-black" style={{opacity:0}} />
       <div ref={campingAlienContinueRef} className="pointer-events-none absolute inset-0 z-[121] flex items-center justify-center px-6 text-center" style={{opacity:0}} aria-live="polite">
         <p className="font-serif text-2xl font-semibold tracking-[.36em] text-white drop-shadow-[0_0_24px_rgba(128,194,220,.34)] sm:text-4xl">CONTINUARÁ...</p>
       </div>
