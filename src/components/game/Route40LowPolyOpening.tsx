@@ -2231,23 +2231,43 @@ function buildCampingGreyAlien() {
   };
 
   // Cráneo Grey clásico: una silueta ovalada limpia, frente amplia y mentón estrecho.
+  const eggHead=(cx:number,cy:number,cz:number,rx:number,ry:number,rz:number,color:V3,segments=28,rings=18)=>{
+    const point=(latitude:number,longitude:number):V3=>{
+      const vertical=Math.sin(latitude),radial=Math.cos(latitude);
+      const upperWidening=1+vertical*0.12;
+      return [
+        cx+rx*radial*upperWidening*Math.cos(longitude),
+        cy+ry*vertical,
+        cz+rz*radial*upperWidening*Math.sin(longitude),
+      ];
+    };
+    for(let ring=0;ring<rings;ring++){
+      const lat0=-Math.PI/2+ring/rings*Math.PI;
+      const lat1=-Math.PI/2+(ring+1)/rings*Math.PI;
+      for(let segment=0;segment<segments;segment++){
+        const lon0=segment/segments*Math.PI*2;
+        const lon1=(segment+1)/segments*Math.PI*2;
+        mesh.quad(point(lat0,lon0),point(lat1,lon0),point(lat1,lon1),point(lat0,lon1),color);
+      }
+    }
+  };
   const headGeometryStart=mesh.values.length;
-  mesh.ellipsoid(0.0,1.19,0.0,0.465,0.66,0.425,skin,26,18);
+  eggHead(0.0,1.19,0.0,0.465,0.66,0.425,skin,30,20);
 
   // Ojos negros grandes y almendrados; apenas sobresalen de la superficie de la cara.
   for(const side of [-1,1]){
     const eyeX=side*0.19;
-    mesh.ellipsoid(eyeX,1.265,0.378,0.178,0.228,0.032,skinShadow,17,11);
-    mesh.ellipsoid(eyeX,1.275,0.402,0.162,0.211,0.026,eyeBlack,19,13);
+    mesh.ellipsoid(eyeX,1.265,0.389,0.178,0.228,0.023,skinShadow,17,11);
+    mesh.ellipsoid(eyeX,1.275,0.404,0.162,0.211,0.020,eyeBlack,19,13);
     // Un reflejo mínimo y estrecho mantiene el acabado húmedo sin convertirlos en ojos RGB.
     mesh.ellipsoid(eyeX-side*0.026,1.405,0.425,0.016,0.033,0.008,eyeGlint,8,5);
   }
 
   // Nariz casi plana: únicamente dos pequeñas marcas nasales.
-  mesh.ellipsoid(-0.022,1.055,0.414,0.012,0.020,0.008,skinShadow,7,5);
-  mesh.ellipsoid(0.022,1.055,0.414,0.012,0.020,0.008,skinShadow,7,5);
-  // Boca muy pequeña, sin labios voluminosos ni mandíbula marcada.
-  mesh.ellipsoid(0.0,0.916,0.391,0.057,0.015,0.009,mouth,10,6);
+  mesh.ellipsoid(-0.022,1.055,0.405,0.012,0.020,0.006,skinShadow,7,5);
+  mesh.ellipsoid(0.022,1.055,0.405,0.012,0.020,0.006,skinShadow,7,5);
+  // Boca muy pequeña y casi plana, sin labios voluminosos ni mandíbula marcada.
+  mesh.ellipsoid(0.0,0.916,0.377,0.057,0.015,0.006,mouth,10,6);
 
   // Se conserva la separación del rostro respecto al suelo del modelo acostado.
   for(let i=headGeometryStart;i<mesh.values.length;i+=9)mesh.values[i+2]=mesh.values[i+2]!+0.36;
@@ -2368,10 +2388,16 @@ function buildCampingAlienShipSparks() {
 function buildCampingAlienCarryArms() {
   const mesh=new MeshBuilder(),skin=hex("#a77f69"),skinLight=hex("#c3987e");
   for(const side of [-1,1]){
-    mesh.ellipsoid(side*0.43,-0.60,0.20,0.15,0.14,0.56,skin,11,7);
-    mesh.ellipsoid(side*0.28,-0.40,0.72,0.18,0.12,0.24,skinLight,10,7);
-    for(let finger=0;finger<4;finger++)
-      mesh.ellipsoid(side*(0.17+finger*0.065),-0.42,0.91,0.035,0.045,0.17,skin,7,5);
+    // El brazo del lado de la cabeza queda algo más alto; el opuesto recibe las piernas.
+    const supportY=side>0?-0.52:-0.66;
+    const palmY=side>0?-0.34:-0.49;
+    const palmZ=side>0?0.70:0.80;
+    mesh.ellipsoid(side*0.43,supportY,0.20,0.15,0.14,0.56,skin,11,7);
+    mesh.ellipsoid(side*0.28,palmY,palmZ,0.18,0.12,0.24,skinLight,10,7);
+    for(let finger=0;finger<4;finger++){
+      const spread=(finger-1.5)*0.065;
+      mesh.ellipsoid(side*(0.17+finger*0.065)+spread,palmY-0.02,palmZ+0.19,0.035,0.045,0.17,skin,7,5);
+    }
   }
   return mesh;
 }
@@ -7908,7 +7934,9 @@ export function Route40LowPolyOpening() {
             const handsModel=multiply(translation(handsAnchor[0],handsAnchor[1],handsAnchor[2]),multiply(flashlightBasis,multiply(rotationZ(carryArmSway),scaling(0.88,0.88,0.88))));
             gl.disable(gl.DEPTH_TEST);
             bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,alienModel,1);
+            gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
             bindMesh(gl,program,campingAlienCarryArmsMesh,viewProjection,view,handsModel,armProgress);
+            gl.depthMask(true);gl.disable(gl.BLEND);
             gl.enable(gl.DEPTH_TEST);
           }else{
             gl.disable(gl.DEPTH_TEST);bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,alienModel,1);gl.enable(gl.DEPTH_TEST);
