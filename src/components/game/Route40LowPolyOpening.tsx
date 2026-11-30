@@ -4695,9 +4695,9 @@ export function Route40LowPolyOpening() {
   };
   const stageRef = useRef<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed">("driving");
   const engineAudioRef = useRef<EngineAudio | null>(null);
-  const [interactionStage, setInteractionStage] = useState<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "finished" | "crashed">("driving");
+  const [interactionStage, setInteractionStage] = useState<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed">("driving");
   const [fallback, setFallback] = useState(false);
-  const setStage = (next: "driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "finished" | "crashed") => {
+  const setStage = (next: "driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed") => {
     resetMobileTouchControls();
     stageRef.current = next;
     setInteractionStage(next);
@@ -7784,7 +7784,7 @@ export function Route40LowPolyOpening() {
                 <span className="text-2xl leading-none">🔦</span><span>LINTERNA</span>
               </button>
             )}
-            <button type="button" onContextMenu={(event) => event.preventDefault()
+            <button type="button" onContextMenu={(event) => event.preventDefault()}
               onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); if (mobileRunPointerRef.current !== null) return; mobileRunPointerRef.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); mobileRunRef.current = true; setMobileRunActive(true); }}
               onPointerUp={(event) => { if (mobileRunPointerRef.current !== event.pointerId) return; mobileRunPointerRef.current = null; mobileRunRef.current = false; setMobileRunActive(false); }}
               onLostPointerCapture={(event) => { if (mobileRunPointerRef.current !== event.pointerId) return; mobileRunPointerRef.current = null; mobileRunRef.current = false; setMobileRunActive(false); }}
