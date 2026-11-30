@@ -2032,7 +2032,8 @@ function buildCampingAlienCraft() {
   // Paneles nacarados y pequeñas divisiones integradas en el fuselaje.
   const panelXs=[-4.85,-3.15,-1.25,0.75,2.55,4.35];
   for(let i=0;i<panelXs.length;i++){
-    const x=panelXs[i]!,y=1.77-Math.abs(x)*0.035;
+    const x=panelXs[i]!,surfaceY=0.74+1.28*Math.sqrt(Math.max(0.035,1-(x/6.85)*(x/6.85)));
+    const y=surfaceY+0.035;
     const panelColor=i%3===0?pearlLight:i%3===1?hex("#c3d0d3"):hex("#e8eded");
     mesh.box([x,y,0],[0.78,0.052,1.18],panelColor,pearlShade);
     mesh.box([x,y+0.034,0],[0.045,0.018,0.94],hex("#899ba2"));
@@ -2082,9 +2083,11 @@ function buildCampingAlienCraftGlow() {
   const cyan=hex("#36e7e5"),blue=hex("#438cff"),violet=hex("#8d55ed"),magenta=hex("#e34cbd");
   const colors=[cyan,blue,violet,cyan,magenta,blue,violet,cyan];
   for(let i=0;i<8;i++){
-    const x=-5.15+i*1.34,color=colors[i]!,y=1.66-Math.abs(x)*0.025;
-    mesh.box([x,y,0.94],[0.72,0.032,0.055],color);
-    mesh.ellipsoid(x+0.34,y+0.035,0.97,0.075,0.075,0.075,color,8,5);
+    const x=-5.15+i*1.34,color=colors[i]!,z=0.72;
+    const surfaceY=0.74+1.28*Math.sqrt(Math.max(0.035,1-(x/6.85)*(x/6.85)-(z/2.12)*(z/2.12)));
+    const y=surfaceY+0.035;
+    mesh.box([x,y,z],[0.72,0.032,0.055],color);
+    mesh.ellipsoid(x+0.34,y+0.035,z+0.035,0.075,0.075,0.075,color,8,5);
   }
   for(let i=0;i<6;i++){
     const x=2.90+(i%3)*0.52,y=0.66+Math.floor(i/3)*0.43;
