@@ -2158,6 +2158,7 @@ function buildCampingGreyAlien() {
   };
 
   // Silueta de cráneo macrocefálico: largo, ovalado y dominante respecto del torso.
+  const headGeometryStart=mesh.values.length;
   mesh.ellipsoid(0.018,1.145,0.005,0.465,0.535,0.425,skin,22,15);
   mesh.ellipsoid(-0.018,1.365,-0.015,0.405,0.315,0.375,skinLight,18,12);
   mesh.ellipsoid(0,0.855,0.035,0.265,0.205,0.305,skinMid,15,10);
@@ -2198,6 +2199,8 @@ function buildCampingGreyAlien() {
   mesh.ellipsoid(-0.315,1.515,0.265,0.075,0.045,0.018,wound,9,5);
   mesh.ellipsoid(-0.327,1.514,0.282,0.036,0.022,0.009,darkBlood,8,5);
   mesh.beam([0.07,0.878,0.464],[0.12,0.82,0.414],0.018,darkBlood);
+  // El cráneo queda apenas elevado respecto al dorso para apoyar naturalmente la espalda sobre el suelo.
+  for(let i=headGeometryStart;i<mesh.values.length;i+=9)mesh.values[i+2]=mesh.values[i+2]!+0.36;
 
   // Cuello largo y fino, con tendones y clavículas apenas visibles.
   mesh.ellipsoid(0,0.565,0.005,0.105,0.285,0.11,skin,13,9);
@@ -2296,6 +2299,8 @@ function buildCampingGreyAlien() {
   mesh.ellipsoid(-0.095,1.56,0.365,0.055,0.032,0.012,skinLight,8,5);
   mesh.ellipsoid(0.275,0.295,0.108,0.030,0.060,0.012,skinLight,8,5);
   mesh.ellipsoid(-0.31,-0.02,0.065,0.025,0.055,0.010,skinBlue,8,5);
+  // Desplaza todo el dorso hacia el plano del suelo; conserva intacta la orientación y el origen de anclaje.
+  for(let i=2;i<mesh.values.length;i+=9)mesh.values[i]=mesh.values[i]! - 0.14;
   return mesh;
 }
 function buildCampingAlienCarryArms() {
