@@ -5391,6 +5391,7 @@ export function Route40LowPolyOpening() {
     let campingBubbleSoundPlayed=false,campingExhaleSoundPlayed=false,campingCoughSoundPlayed=false;
     let activeCampingPrompt: CampingPrompt = "none";
     const campingObstacles:CampingObstacle[]=[];
+    const campingAlienObstacles:CampingObstacle[]=[];
     let npcImpactX=0,npcImpactZ=THREAT_Z;
     let impactEffectsPlayed=false;
     let nitroStartedAt = 0;
@@ -6320,11 +6321,12 @@ export function Route40LowPolyOpening() {
                 if(clearance>bestAlienClearance){bestAlienClearance=clearance;bestAlien=candidate;}
               }
               campingAlienX=bestAlien.x;campingAlienZ=bestAlien.z;campingAlienYaw=-Math.PI/2;
-              campingObstacles.push({x:campingAlienShipX,z:campingAlienShipZ,radius:4.35});
+              campingAlienObstacles.length=0;
+              campingAlienObstacles.push({x:campingAlienShipX,z:campingAlienShipZ,radius:4.35});
               const axisX=Math.cos(campingAlienShipYaw),axisZ=-Math.sin(campingAlienShipYaw);
-              campingObstacles.push({x:campingAlienShipX-axisX*3.5,z:campingAlienShipZ-axisZ*3.5,radius:2.7});
-              campingObstacles.push({x:campingAlienShipX+axisX*3.5,z:campingAlienShipZ+axisZ*3.5,radius:2.7});
-              campingObstacles.push({x:campingAlienX,z:campingAlienZ,radius:0.48});
+              campingAlienObstacles.push({x:campingAlienShipX-axisX*3.5,z:campingAlienShipZ-axisZ*3.5,radius:2.7});
+              campingAlienObstacles.push({x:campingAlienShipX+axisX*3.5,z:campingAlienShipZ+axisZ*3.5,radius:2.7});
+              campingAlienObstacles.push({x:campingAlienX,z:campingAlienZ,radius:0.48});
               campingAlienShipMesh=createMesh(gl,buildCampingAlienCraft());
               campingAlienShipGlowMesh=createMesh(gl,buildCampingAlienCraftGlow());
               campingAlienShipDebrisMesh=createMesh(gl,buildCampingAlienCrashDebris());
@@ -6473,6 +6475,12 @@ export function Route40LowPolyOpening() {
             // todas las colisiones originales contra pinos, rocas y arbustos siguen activas.
             if(!isCampingBridgeAccess(nextX,nextZ)){
               for(const obstacle of campingObstacles){
+                const dx=nextX-obstacle.x,dz=nextZ-obstacle.z;
+                if(dx*dx+dz*dz < (obstacle.radius+.48)*(obstacle.radius+.48))return false;
+              }
+            }
+            if(stageRef.current==="campingAfterMeteor"){
+              for(const obstacle of campingAlienObstacles){
                 const dx=nextX-obstacle.x,dz=nextZ-obstacle.z;
                 if(dx*dx+dz*dz < (obstacle.radius+.48)*(obstacle.radius+.48))return false;
               }
