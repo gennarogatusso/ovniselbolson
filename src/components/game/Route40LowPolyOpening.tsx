@@ -36,6 +36,11 @@ type CampingPrompt = "none" | "openTrunk" | "takeTent" | "assembleTent" | "takeT
 type CampingObjective = "none" | "assembleTent" | "findToolbox" | "placeToolbox" | "collectWood" | "openToolbox" | "sitRest" | "exploreImpact";
 
 const DURATION = 14.4;
+// Pino preexistente del bosque de la margen opuesta, identificado en el generador seeded 93417.
+const CAMPING_GREY_TREE_ANCHOR = { x: 100.6485794175, z: -202.4944472936, height: 13.5142130234 };
+const CAMPING_GREY_TRIGGER_POINT = { x: 93.0188440391, z: -212.0015635470 };
+const CAMPING_GREY_TRIGGER_RADIUS = 4.25;
+const CAMPING_GREY_EVENT_DURATION_MS = 7400;
 const SIGNAL_Z = -418;
 const SIGNAL_STOP_Z = SIGNAL_Z + 70;
 const THREAT_Z = SIGNAL_STOP_Z - 22;
@@ -2760,10 +2765,10 @@ function buildCampingGreyAlien() {
     addOrganicTube(
       [
         [side * 0.245, 0.350, 0.000],
-        [side * 0.365, 0.205, 0.015],
-        [side * 0.465, -0.035, 0.010],
-        [side * 0.555, -0.285, 0.025],
-        [side * 0.615, -0.455, 0.040],
+        [side * 0.365, 0.175, 0.015],
+        [side * 0.465, -0.110, 0.010],
+        [side * 0.555, -0.405, 0.025],
+        [side * 0.615, -0.590, 0.040],
       ],
       [0.105, 0.085, 0.068, 0.048, 0.034],
       0.82,
@@ -2774,9 +2779,9 @@ function buildCampingGreyAlien() {
     // Palma estrecha; el dorso continúa hacia una muñeca larga.
     addOrganicTube(
       [
-        [side * 0.615, -0.435, 0.040],
-        [side * 0.650, -0.520, 0.065],
-        [side * 0.660, -0.585, 0.072],
+        [side * 0.615, -0.570, 0.040],
+        [side * 0.650, -0.665, 0.065],
+        [side * 0.660, -0.745, 0.072],
       ],
       [0.040, 0.064, 0.050],
       0.62,
@@ -2790,9 +2795,9 @@ function buildCampingGreyAlien() {
       const startX = side * (0.642 + finger * 0.010) + spread;
       addOrganicTube(
         [
-          [startX, -0.555, 0.100],
-          [startX + side * 0.016, -0.655, 0.115],
-          [startX + side * 0.022, -0.735 - (finger === 1 || finger === 2 ? 0.025 : 0), 0.095],
+          [startX, -0.700, 0.100],
+          [startX + side * 0.016, -0.825, 0.115],
+          [startX + side * 0.022, -0.930 - (finger === 1 || finger === 2 ? 0.025 : 0), 0.095],
         ],
         [0.019, 0.013, 0.006],
         0.82,
@@ -2804,9 +2809,9 @@ function buildCampingGreyAlien() {
     // Pulgar independiente, separado del abanico de dedos.
     addOrganicTube(
       [
-        [side * 0.680, -0.545, 0.092],
-        [side * 0.775, -0.590, 0.108],
-        [side * 0.805, -0.675, 0.085],
+        [side * 0.680, -0.685, 0.092],
+        [side * 0.775, -0.755, 0.108],
+        [side * 0.805, -0.850, 0.085],
       ],
       [0.024, 0.017, 0.008],
       0.82,
@@ -2889,45 +2894,6 @@ function buildCampingGreyAlien() {
   return mesh;
 }
 
-
-/** Seis poses orgánicas precalculadas: zancadas largas y balanceo antinatural, sin rig externo. */
-function buildCampingGreyRunPoses(source: MeshBuilder): MeshBuilder[] {
-  return Array.from({length:8},(_,poseIndex)=>{
-    const phase=poseIndex/8*Math.PI*2;
-    const mesh=new MeshBuilder();
-    const values=source.values;
-    const rotateX=(pointY:number,pointZ:number,normalY:number,normalZ:number,pivotY:number,angle:number)=>{
-      const c=Math.cos(angle),sn=Math.sin(angle),dy=pointY-pivotY;
-      return [
-        pivotY+dy*c-pointZ*sn,
-        dy*sn+pointZ*c,
-        normalY*c-normalZ*sn,
-        normalY*sn+normalZ*c,
-      ] as const;
-    };
-    for(let i=0;i<values.length;i+=9){
-      let x=values[i]!,y=values[i+1]!,z=values[i+2]!;
-      let nx=values[i+3]!,ny=values[i+4]!,nz=values[i+5]!;
-      const side=Math.sign(x)||1;
-      // Brazos largos: hombro fijo, antebrazo y mano acompañan el impulso hacia delante.
-      if(Math.abs(x)>0.29&&Math.abs(x)<0.89&&y>-0.82&&y<0.39){
-        const swing=-side*(0.62*Math.sin(phase)+0.12*Math.sin(phase*2+side));
-        [y,z,ny,nz]=rotateX(y,z,ny,nz,0.35,swing);
-      }
-      // Piernas alternas con amplitud mayor a una carrera humana convencional.
-      if(Math.abs(x)>0.045&&Math.abs(x)<0.235&&y<-0.56&&y>-1.63){
-        const swing=side*0.78*Math.sin(phase);
-        [y,z,ny,nz]=rotateX(y,z,ny,nz,-0.575,swing);
-        if(y<-1.02){
-          const kneeBend=0.18*Math.max(0,Math.sin(phase+(side>0?Math.PI:0)));
-          [y,z,ny,nz]=rotateX(y,z,ny,nz,-1.015,-side*kneeBend);
-        }
-      }
-      mesh.values.push(x,y,z,nx,ny,nz,values[i+6]!,values[i+7]!,values[i+8]!);
-    }
-    return mesh;
-  });
-}
 
 function buildCampingAlienCarryArms() {
   const mesh = new MeshBuilder();
@@ -5627,7 +5593,7 @@ type EngineAudio = {
   filter: BiquadFilterNode; gain: GainNode;
   roadNoise: AudioBufferSourceNode; roadFilter: BiquadFilterNode; roadGain: GainNode;
   setVolume: (value: number) => void; setThrottle: (value: number) => void; setRoadSpeed: (value: number) => void;
-  setRoadWind: (amount: number) => void; setCampingAmbience: (active: boolean) => void;
+  setRoadWind: (amount: number) => void; setCampingAmbience: (active: boolean) => void; setCampingAmbienceDucked: (ducked: boolean) => void;
   setCampingMusic: (active: boolean) => void; setAfterMeteorMusic: (active: boolean) => void;
   startRadio: (trackIndex: number) => void; nextRadio: () => void; stopRadio: () => void;
   pauseRadio: () => void; resumeRadio: () => void; getRadioBands: () => number[];
@@ -5833,7 +5799,7 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
   const radioFrequencyData = new Uint8Array(radioAnalyser.frequencyBinCount);
   let currentRadioTrack: number | null = null;
   let radioRequestId = 0, radioFadeStarted = false, radioWasPlayingBeforePause = false;
-  let campingAmbienceEnabled = false, roadWindTarget = -1;
+  let campingAmbienceEnabled = false, campingAmbienceDucked = false, roadWindTarget = -1;
   let radioLimitReached = false;
 
   const startRadio = (trackIndex: number) => {
@@ -5943,9 +5909,20 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
     if (campingAmbienceEnabled === active) return;
     campingAmbienceEnabled = active;
     const now = context.currentTime;
-    riverGain.gain.setTargetAtTime(active ? 0.021 : 0.0001, now, active ? 1.2 : 0.65);
-    campingWindGain.gain.setTargetAtTime(active ? 0.011 : 0.0001, now, active ? 1.35 : 0.7);
-    windPulseGain.gain.setTargetAtTime(active ? 0.0045 : 0, now, active ? 1.3 : 0.45);
+    const ambienceScale = campingAmbienceDucked ? 0.64 : 1;
+    riverGain.gain.setTargetAtTime(active ? 0.021 * ambienceScale : 0.0001, now, active ? 1.2 : 0.65);
+    campingWindGain.gain.setTargetAtTime(active ? 0.011 * ambienceScale : 0.0001, now, active ? 1.35 : 0.7);
+    windPulseGain.gain.setTargetAtTime(active ? 0.0045 * ambienceScale : 0, now, active ? 1.3 : 0.45);
+  };
+  const setCampingAmbienceDucked = (ducked: boolean) => {
+    if (campingAmbienceDucked === ducked) return;
+    campingAmbienceDucked = ducked;
+    if (!campingAmbienceEnabled) return;
+    const now = context.currentTime;
+    const ambienceScale = ducked ? 0.64 : 1;
+    riverGain.gain.setTargetAtTime(0.021 * ambienceScale, now, 0.38);
+    campingWindGain.gain.setTargetAtTime(0.011 * ambienceScale, now, 0.38);
+    windPulseGain.gain.setTargetAtTime(0.0045 * ambienceScale, now, 0.38);
   };
 
   const playNoiseBurst = (duration: number, frequency: number, volume: number, q = 0.8) => {
@@ -5999,7 +5976,7 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
       roadFilter.frequency.setTargetAtTime(220 + normalSpeed * 680 + overdrive * 300, now, 0.2);
       roadGain.gain.setTargetAtTime(amount > 0.025 ? 0.003 + normalSpeed * 0.014 + overdrive * 0.004 : 0, now, 0.24);
     },
-    setRoadWind, setCampingAmbience, setCampingMusic, setAfterMeteorMusic, startRadio, nextRadio, stopRadio, pauseRadio, resumeRadio, getRadioBands, playTrunkSound, playGrassStep,
+    setRoadWind, setCampingAmbience, setCampingAmbienceDucked, setCampingMusic, setAfterMeteorMusic, startRadio, nextRadio, stopRadio, pauseRadio, resumeRadio, getRadioBands, playTrunkSound, playGrassStep,
     stop() {
       const now = context.currentTime;
       gain.gain.setTargetAtTime(0, now, 0.24); roadGain.gain.setTargetAtTime(0, now, 0.24); setRoadWind(0);
@@ -6474,7 +6451,7 @@ export function Route40LowPolyOpening() {
     let campingAlienSoundNextAt=0;
     let campingForestGreyCinematicStartedAt=0,campingForestGreyCinematicFinished=false,campingForestGreyStingerPlayed=false;
     let campingForestGreyStartYaw=0,campingForestGreyStartPitch=0;
-    let campingForestGreyPath:Array<{x:number;z:number}>=[];
+    let campingForestGreyTree:{x:number;z:number;height:number}|null=null;
     let campingRestStartYaw=0,campingRestStartPitch=0,campingRestCameraYaw=0,campingRestTargetYaw=0,campingRestCaseOpened=false,campingRestPrepStartedAt=0;
     let campingPipePrepared=false,campingSmokingCount=0,campingSmokeStartedAt=0,campingSmokeVariation=0,campingRestFinished=false;
     let campingBubbleSoundPlayed=false,campingExhaleSoundPlayed=false,campingCoughSoundPlayed=false;
@@ -6741,66 +6718,13 @@ export function Route40LowPolyOpening() {
     let crashStartedAt = 0;
     let crashExplosionMesh: Mesh | null = null;
     const keys = keysRef.current;
-  const prepareCampingForestGreyPath=()=>{
-    const forwardX=Math.sin(campingForestGreyStartYaw),forwardZ=-Math.cos(campingForestGreyStartYaw);
-    const rightX=Math.cos(campingForestGreyStartYaw),rightZ=Math.sin(campingForestGreyStartYaw);
-    const projected=campingTreeShadowData.map(tree=>{
-      const dx=tree.x-campingPlayerX,dz=tree.z-campingPlayerZ;
-      return {...tree,depth:dx*forwardX+dz*forwardZ,lateral:dx*rightX+dz*rightZ};
-    });
-    let candidates=projected.filter(tree=>tree.height>5.2&&tree.depth>9&&tree.depth<52&&tree.lateral>-10&&tree.lateral<42);
-    if(candidates.length<3){
-      candidates=projected.filter(tree=>tree.height>4.6&&Math.hypot(tree.x-campingPlayerX,tree.z-campingPlayerZ)<72);
-    }
-    const selected:typeof projected=[];
-    for(const targetLateral of [2,12,23]){
-      const previous=selected.length?selected[selected.length-1]!.lateral+1.8:-Infinity;
-      let options=candidates.filter(tree=>!selected.includes(tree)&&tree.lateral>previous&&Math.abs(tree.lateral-targetLateral)<10);
-      if(options.length===0)options=candidates.filter(tree=>!selected.includes(tree)&&tree.lateral>previous);
-      if(options.length===0)options=candidates.filter(tree=>!selected.includes(tree));
-      options.sort((a,b)=>(Math.abs(a.lateral-targetLateral)+Math.abs(a.depth-23)*0.72)-
-        (Math.abs(b.lateral-targetLateral)+Math.abs(b.depth-23)*0.72));
-      if(options[0])selected.push(options[0]);
-    }
-    if(selected.length<3){
-      const remaining=candidates.filter(tree=>!selected.includes(tree)).sort((a,b)=>a.lateral-b.lateral);
-      while(selected.length<3&&remaining.length>0)selected.push(remaining.shift()!);
-    }
-    selected.sort((a,b)=>a.lateral-b.lateral);
-    const safePoint=(x:number,z:number)=>{
-      for(const offset of [0,1.45,-1.45,2.8,-2.8]){
-        const px=x+rightX*offset,pz=z+rightZ*offset;
-        if(campingObstacles.every(obstacle=>Math.hypot(px-obstacle.x,pz-obstacle.z)>obstacle.radius+0.25)){
-          return {x:px,z:pz};
-        }
-      }
-      return {x,z};
-    };
-    const behind=(tree:typeof projected[number],lateral:number)=>{
-      return safePoint(tree.x+forwardX*5.35+rightX*lateral,tree.z+forwardZ*5.35+rightZ*lateral);
-    };
-    if(selected.length>=3){
-      const a=behind(selected[0]!,-1.2),b=behind(selected[0]!,1.2);
-      const c=behind(selected[1]!,0),d=behind(selected[2]!,-0.5),e=behind(selected[2]!,0);
-      const midpoint=(p:{x:number;z:number},q:{x:number;z:number})=>safePoint((p.x+q.x)*0.5,(p.z+q.z)*0.5);
-      campingForestGreyPath=[a,b,midpoint(b,c),c,midpoint(c,d),d,e];
-    }else{
-      campingForestGreyPath=[
-        safePoint(campingCowX+forwardX*17+rightX*2,campingCowZ+forwardZ*17+rightZ*2),
-        safePoint(campingCowX+forwardX*22+rightX*10,campingCowZ+forwardZ*22+rightZ*10),
-        safePoint(campingCowX+forwardX*26+rightX*19,campingCowZ+forwardZ*26+rightZ*19),
-      ];
-    }
-  };
-
   const startCampingForestGreyEncounter=(now:number)=>{
-    if(campingForestGreyCinematicStartedAt>0||campingForestGreyCinematicFinished)return;
+    if(campingForestGreyCinematicStartedAt>0||campingForestGreyCinematicFinished||!campingForestGreyTree)return;
     campingForestGreyCinematicStartedAt=now;
     campingForestGreyCinematicFinished=false;
     campingForestGreyStingerPlayed=false;
     campingForestGreyStartYaw=onFootYaw;
     campingForestGreyStartPitch=onFootPitch;
-    prepareCampingForestGreyPath();
     keys.clear();
     resetMobileTouchControls();
     onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
@@ -6809,14 +6733,13 @@ export function Route40LowPolyOpening() {
     setFlashlightHintVisible(false);
     setInteractionStage("campingCinematic");
     canvas.style.cursor="none";
-    const cowVoice=cowVoiceAudioRef.current;
-    if(cowVoice){cowVoice.pause();try{cowVoice.currentTime=0;}catch{}}
-    campingCowVoicePlaysRemaining=0;campingCowVoiceNextAt=0;campingCowVoiceStopAt=0;
+    engineAudioRef.current?.setCampingAmbienceDucked(true);
     const footsteps=forestFootstepsAudioRef.current;
     if(footsteps){footsteps.pause();try{footsteps.currentTime=0;}catch{}}
     campingFootstepsPlaying=false;campingFootstepsStopAt=0;campingFootstepsNextAt=0;
     const appearanceAudio=forestGreyAppearanceAudioRef.current;
     if(appearanceAudio){
+      appearanceAudio.loop=false;
       appearanceAudio.pause();
       try{appearanceAudio.currentTime=0;}catch{}
       void appearanceAudio.play().catch(error=>{
@@ -6825,8 +6748,7 @@ export function Route40LowPolyOpening() {
     }else{
       console.warn("No está disponible el MP3 original de aparición del Grey");
     }
-  };
-    keys.clear();
+  };    keys.clear();
     stageRef.current = "driving";
     setInteractionStage("driving");
     const resumeGame = () => {
@@ -7107,8 +7029,7 @@ export function Route40LowPolyOpening() {
     let campingAlienVaporMesh: Mesh | null = null;
     let campingGreyAlienMesh: Mesh | null = null;
     let campingAlienCarryArmsMesh: Mesh | null = null;
-    let campingForestGreyRunMeshes: Mesh[] = [];
-    let campingAshFlakeMesh: Mesh | null = null;
+    let     let campingAshFlakeMesh: Mesh | null = null;
     let campingMeteorShockwaveMesh: Mesh | null = null;
     let campingPlacedTentMesh: Mesh | null = null;
     let windLeaves: Array<{meshIndex:number;phase:number;side:number;speed:number;size:number;lift:number;flutter:number}> = [];
@@ -7447,6 +7368,13 @@ export function Route40LowPolyOpening() {
             campingObstacles.length=0;
             const treeCanopyBuilder = new MeshBuilder();
             campingApproachMesh=createMesh(gl,buildCampingApproach(campingObstacles,campingTreeShadowData,treeCanopyBuilder));
+            campingForestGreyTree = campingTreeShadowData.find(tree =>
+              Math.hypot(tree.x - CAMPING_GREY_TREE_ANCHOR.x, tree.z - CAMPING_GREY_TREE_ANCHOR.z) < 0.025 &&
+              Math.abs(tree.height - CAMPING_GREY_TREE_ANCHOR.height) < 0.025
+            ) ?? null;
+            if (!campingForestGreyTree) {
+              console.warn("No se encontró el pino fijo del encuentro Grey en la geometría real del bosque");
+            }
             try {
               campingTreeCanopyMesh = treeCanopyBuilder.values.length > 0
                 ? createMesh(gl, treeCanopyBuilder)
@@ -7559,19 +7487,9 @@ export function Route40LowPolyOpening() {
               campingAlienShipDebrisMesh=createMesh(gl,buildCampingAlienCrashDebris());
               campingAlienShipSparksMesh=createMesh(gl,buildCampingAlienShipSparks());
               campingAlienVaporMesh=createMesh(gl,buildCampingAlienVapor());
-              const greyAlienBase=buildCampingGreyAlien();
-              campingGreyAlienMesh=createMesh(gl,greyAlienBase);
-              campingForestGreyRunMeshes=[];
-              const preparedRunnerMeshes:Mesh[]=[];
-              try{
-                for(const pose of buildCampingGreyRunPoses(greyAlienBase))preparedRunnerMeshes.push(createMesh(gl,pose));
-                campingForestGreyRunMeshes=preparedRunnerMeshes;
-              }catch(runnerBuildError){
-                for(const runnerMesh of preparedRunnerMeshes)gl.deleteBuffer(runnerMesh.buffer);
-                campingForestGreyRunMeshes=[];
-                console.warn("No se pudieron preparar las poses de carrera; se conserva el Grey original",runnerBuildError);
-              }
-              campingAlienCarryArmsMesh=createMesh(gl,buildCampingAlienCarryArms());
+               const greyAlienBase=buildCampingGreyAlien();
+               campingGreyAlienMesh=createMesh(gl,greyAlienBase);
+               campingAlienCarryArmsMesh=createMesh(gl,buildCampingAlienCarryArms());
             }catch(alienSceneError){
               console.warn("No se pudo preparar la escena extraterrestre; se conserva el escenario del impacto",alienSceneError);
               campingAlienShipMesh=null;campingAlienShipGlowMesh=null;campingAlienShipDebrisMesh=null;
@@ -7603,7 +7521,7 @@ export function Route40LowPolyOpening() {
             campingRestStartedAt=0;campingSunsetStartedAt=0;campingRestFinishedAt=0;campingRestStartEye=[0,0,0];campingRestSeatEye=[0,0,0];
             campingMeteorSequenceStartedAt=0;campingMeteorEndingRef.current=false;
              campingAfterMeteorStartedAt=0; campingAlienPickupStartedAt=0; campingAlienCarried=false; campingAlienEndingStartedAt=0; campingAlienSoundNextAt=0;
-             campingForestGreyCinematicStartedAt=0;campingForestGreyCinematicFinished=false;campingForestGreyStingerPlayed=false;campingForestGreyPath=[];
+             campingForestGreyCinematicStartedAt=0;campingForestGreyCinematicFinished=false;campingForestGreyStingerPlayed=false;campingForestGreyTree=null;
              flashlightEnabledRef.current=false; flashlightObjectiveRevealedRef.current=false;
              setFlashlightEnabled(false); setFlashlightHintVisible(false);
             campingRestStartYaw=0;campingRestStartPitch=0;campingRestCameraYaw=0;campingRestTargetYaw=0;campingRestCaseOpened=false;campingRestPrepStartedAt=0;
@@ -8046,20 +7964,28 @@ export function Route40LowPolyOpening() {
           target=desiredTarget;
           fov=mix(66,70,onFootMoving?onFootRunBlend:0)*Math.PI/180;
         }
-        if(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished){
+        if(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished&&campingForestGreyTree){
           const forestAge=now-campingForestGreyCinematicStartedAt;
-          const panIn=smooth(90,760,forestAge);
-          const panOut=1-smooth(3200,4300,forestAge);
+          const treeWorldX=campingOriginX+campingForestGreyTree.x;
+          const treeWorldY=campingGroundY+campingGroundHeight(campingForestGreyTree.x,campingForestGreyTree.z);
+          const treeWorldZ=campingOriginZ+campingForestGreyTree.z;
+          const dx=treeWorldX-eye[0],dz=treeWorldZ-eye[2];
+          const horizontalDistance=Math.max(0.001,Math.hypot(dx,dz));
+          const targetYaw=Math.atan2(dx,-dz);
+          const yawDelta=Math.atan2(Math.sin(targetYaw-campingForestGreyStartYaw),Math.cos(targetYaw-campingForestGreyStartYaw));
+          const targetPitch=Math.atan2(treeWorldY+2.08-eye[1],horizontalDistance);
+          const panIn=smooth(100,1500,forestAge);
+          const panOut=1-smooth(6150,7300,forestAge);
           const panBlend=clamp(panIn*panOut,0,1);
-          const cinematicYaw=campingForestGreyStartYaw+0.62*panBlend;
-          const cinematicPitch=campingForestGreyStartPitch+0.025*panBlend;
+          const cinematicYaw=campingForestGreyStartYaw+yawDelta*panBlend;
+          const cinematicPitch=mix(campingForestGreyStartPitch,targetPitch,panBlend);
           const horizontal=Math.cos(cinematicPitch);
           target=[
             eye[0]+Math.sin(cinematicYaw)*horizontal*28,
             eye[1]+Math.sin(cinematicPitch)*28,
             eye[2]-Math.cos(cinematicYaw)*horizontal*28,
           ];
-          fov=mix(fov,63*Math.PI/180,panBlend*0.82);
+          fov=mix(fov,60*Math.PI/180,panBlend*0.78);
         }
       }else if(stageRef.current==="campingResting"){
         const seatedProgress=smooth(0,2200,now-campingRestStartedAt);
@@ -8999,42 +8925,35 @@ export function Route40LowPolyOpening() {
       }
 
       if(stageRef.current==="campingAfterMeteor"&&campingForestGreyCinematicStartedAt>0&&
-        !campingForestGreyCinematicFinished&&campingForestGreyPath.length>=3){
+        !campingForestGreyCinematicFinished&&campingForestGreyTree&&campingGreyAlienMesh){
         const forestAge=now-campingForestGreyCinematicStartedAt;
-        if(forestAge>=760&&forestAge<=2310){
-          const progress=smooth(0,1,clamp((forestAge-760)/1500,0,1));
-          const sample=(t:number)=>{
-            const scaled=clamp(t,0,1)*(campingForestGreyPath.length-1);
-            const segment=Math.min(campingForestGreyPath.length-2,Math.floor(scaled));
-            const local=scaled-segment;
-            const p0=campingForestGreyPath[Math.max(0,segment-1)]!;
-            const p1=campingForestGreyPath[segment]!;
-            const p2=campingForestGreyPath[segment+1]!;
-            const p3=campingForestGreyPath[Math.min(campingForestGreyPath.length-1,segment+2)]!;
-            const catmull=(a:number,b:number,c:number,d:number,u:number)=>
-              0.5*((2*b)+(-a+c)*u+(2*a-5*b+4*c-d)*u*u+(-a+3*b-3*c+d)*u*u*u);
-            return {
-              x:catmull(p0.x,p1.x,p2.x,p3.x,local),
-              z:catmull(p0.z,p1.z,p2.z,p3.z,local),
-            };
-          };
-          const point=sample(progress),ahead=sample(Math.min(1,progress+0.014));
-          const runYaw=Math.atan2(ahead.x-point.x,ahead.z-point.z)+0.035;
-          const runFrame=Math.floor((forestAge-760)/48)%Math.max(1,campingForestGreyRunMeshes.length);
-          const runnerMesh=campingForestGreyRunMeshes[runFrame]??campingGreyAlienMesh;
-          const ground=campingGroundY+campingGroundHeight(point.x,point.z);
-          const runScale=1.04;
-          const gaitPhase=(forestAge-760)*Math.PI/(8*48);
-          const rootBob=Math.sin(gaitPhase*2)*0.010;
-          const runnerModel=multiply(
-            translation(campingOriginX+point.x,ground+1.65*runScale+rootBob,campingOriginZ+point.z),
-            multiply(rotationY(runYaw),multiply(rotationX(0.19+Math.sin(gaitPhase)*0.018),scaling(runScale,runScale,runScale))),
+        if(forestAge<5750){
+          const revealProgress=smooth(900,1700,forestAge);
+          const retreatProgress=smooth(3700,5350,forestAge);
+          const towardX=campingForestGreyTree.x-campingPlayerX;
+          const towardZ=campingForestGreyTree.z-campingPlayerZ;
+          const directionLength=Math.max(0.001,Math.hypot(towardX,towardZ));
+          const forwardX=towardX/directionLength;
+          const forwardZ=towardZ/directionLength;
+          const sideX=-forwardZ,sideZ=forwardX;
+          const behindDistance=1.10+retreatProgress*0.92;
+          const lateralOffset=0.98*revealProgress*(1-retreatProgress);
+          const greyX=campingForestGreyTree.x+forwardX*behindDistance+sideX*lateralOffset;
+          const greyZ=campingForestGreyTree.z+forwardZ*behindDistance+sideZ*lateralOffset;
+          const greyGround=campingGroundY+campingGroundHeight(greyX,greyZ);
+          const greyScale=0.71;
+          const footAnchor=1.59*greyScale;
+          const faceYaw=Math.atan2(campingPlayerX-greyX,campingPlayerZ-greyZ);
+          const profileTurn=smooth(3900,5350,forestAge);
+          const alienYaw=faceYaw+profileTurn*0.64;
+          const quietLean=(1-retreatProgress)*0.036*smooth(1500,2100,forestAge);
+          const breath=1+Math.sin(now*0.0017)*0.006;
+          const forestGreyModel=multiply(
+            translation(campingOriginX+greyX,greyGround+footAnchor,campingOriginZ+greyZ),
+            multiply(rotationY(alienYaw),multiply(rotationZ(quietLean),scaling(greyScale,greyScale*breath,greyScale))),
           );
-          if(runnerMesh){
-            // Los pinos ya fueron dibujados como geometría opaca: el depth test oculta al Grey detrás de troncos y copas.
-            gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.depthMask(true);
-            bindMesh(gl,program,runnerMesh,viewProjection,view,runnerModel,1);
-          }
+          gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.depthMask(true);
+          bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,forestGreyModel,1);
         }
       }
       if(stageRef.current==="campingAfterMeteor"&&campingAlienEndingStartedAt<=0){
@@ -9065,17 +8984,23 @@ export function Route40LowPolyOpening() {
           }
         }
 
-        if(campingCowVoiceTriggered&&cowDistanceToPlayer<5.35&&campingForestGreyCinematicStartedAt<=0){
+        const forestGreyTriggerDistance=Math.hypot(
+          campingPlayerX-CAMPING_GREY_TRIGGER_POINT.x,
+          campingPlayerZ-CAMPING_GREY_TRIGGER_POINT.z,
+        );
+        if(campingForestGreyCinematicStartedAt<=0&&!campingForestGreyCinematicFinished&&
+          campingForestGreyTree&&forestGreyTriggerDistance<=CAMPING_GREY_TRIGGER_RADIUS){
           startCampingForestGreyEncounter(now);
         }
         if(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished){
           const forestAge=now-campingForestGreyCinematicStartedAt;
-          if(forestAge>=1280&&!campingForestGreyStingerPlayed){
+          if(forestAge>=1750&&!campingForestGreyStingerPlayed){
             campingForestGreyStingerPlayed=true;
             playCampingForestGreyStinger(audioContext,engineAudioRef.current?.master);
           }
-          if(forestAge>=4450){
+          if(forestAge>=CAMPING_GREY_EVENT_DURATION_MS){
             campingForestGreyCinematicFinished=true;
+            engineAudioRef.current?.setCampingAmbienceDucked(false);
             keys.clear();resetMobileTouchControls();
             onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
             activeCampingPrompt="none";setCampingPrompt("none");
@@ -9482,6 +9407,7 @@ export function Route40LowPolyOpening() {
       cowVoiceAudioRef.current=null;forestFootstepsAudioRef.current=null;forestGreyAppearanceAudioRef.current=null;
       cowVoicePannerRef.current=null;forestFootstepsPannerRef.current=null;
       cowVoiceGraphRef.current=null;forestFootstepsGraphRef.current=null;
+      engineAudioRef.current?.setCampingAmbienceDucked(false);
       engineAudioRef.current?.destroy();
       engineAudioRef.current = null;
       pausedRef.current = false;
@@ -9569,9 +9495,7 @@ export function Route40LowPolyOpening() {
       if (campingAlienShipDebrisMesh) gl.deleteBuffer(campingAlienShipDebrisMesh.buffer);
       if (campingAlienVaporMesh) gl.deleteBuffer(campingAlienVaporMesh.buffer);
       if (campingGreyAlienMesh) gl.deleteBuffer(campingGreyAlienMesh.buffer);
-      for(const runnerMesh of campingForestGreyRunMeshes)gl.deleteBuffer(runnerMesh.buffer);
-      campingForestGreyRunMeshes=[];
-      if (campingAlienCarryArmsMesh) gl.deleteBuffer(campingAlienCarryArmsMesh.buffer);
+           if (campingAlienCarryArmsMesh) gl.deleteBuffer(campingAlienCarryArmsMesh.buffer);
       if (campingAshFlakeMesh) gl.deleteBuffer(campingAshFlakeMesh.buffer);
       if (campingMeteorShockwaveMesh) gl.deleteBuffer(campingMeteorShockwaveMesh.buffer);
       if (campingPlacedTentMesh) gl.deleteBuffer(campingPlacedTentMesh.buffer);
