@@ -1850,6 +1850,38 @@ function addCampingCrossLookout(mesh: MeshBuilder, trees: Array<{x:number;z:numb
   const site = findCampingCrossLookoutSite(trees);
   const ground = campingGroundHeight(site.x, site.z);
 
+  // Entablonado modesto del mirador. Cada tabla copia la altura real del terreno en sus cuatro esquinas.
+  const deckHalfWidth = 3.75;
+  const deckHalfDepth = 2.13;
+  const boardCount = 6;
+  const boardDepth = 0.66;
+  const boardGap = 0.055;
+  const deckStartZ = site.z - (boardCount * boardDepth + (boardCount - 1) * boardGap) * 0.5;
+  const deckColors = [hex("#765f45"), hex("#81694c"), hex("#6b543d")];
+  const deckUnderside = hex("#49382b");
+  const deckPoint = (x:number,z:number,offset:number):V3 => [x,campingGroundHeight(x,z)+offset,z];
+  for (let board = 0; board < boardCount; board++) {
+    const z0 = deckStartZ + board * (boardDepth + boardGap);
+    const z1 = z0 + boardDepth;
+    const x0 = site.x - deckHalfWidth;
+    const x1 = site.x + deckHalfWidth;
+    const a = deckPoint(x0,z0,0.075);
+    const b = deckPoint(x1,z0,0.075);
+    const c = deckPoint(x1,z1,0.075);
+    const d = deckPoint(x0,z1,0.075);
+    const ba = deckPoint(x0,z0,-0.055);
+    const bb = deckPoint(x1,z0,-0.055);
+    const bc = deckPoint(x1,z1,-0.055);
+    const bd = deckPoint(x0,z1,-0.055);
+    const plankColor = deckColors[board % deckColors.length]!;
+    mesh.quad(a,d,c,b,plankColor);
+    mesh.quad(ba,bb,bc,bd,deckUnderside);
+    mesh.quad(ba,a,b,bb,deckUnderside);
+    mesh.quad(bb,b,c,bc,deckUnderside);
+    mesh.quad(bc,c,d,bd,deckUnderside);
+    mesh.quad(bd,d,a,ba,deckUnderside);
+  }
+
   // Basamento pequeño y envejecido; el poste queda ligeramente empotrado en él.
   mesh.box([site.x, ground + 0.075, site.z], [1.32, 0.17, 0.96], hex("#aaa99f"), hex("#898980"));
   const crossWhite = hex("#deddd3");
