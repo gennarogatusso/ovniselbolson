@@ -6781,7 +6781,7 @@ export function Route40LowPolyOpening() {
     };
     if(selected.length>=3){
       const a=behind(selected[0]!,-1.2),b=behind(selected[0]!,1.2);
-      const c=behind(selected[1]!,0),d=behind(selected[2]!,-0.5),e=behind(selected[2]!,1.35);
+      const c=behind(selected[1]!,0),d=behind(selected[2]!,-0.5),e=behind(selected[2]!,0);
       const midpoint=(p:{x:number;z:number},q:{x:number;z:number})=>safePoint((p.x+q.x)*0.5,(p.z+q.z)*0.5);
       campingForestGreyPath=[a,b,midpoint(b,c),c,midpoint(c,d),d,e];
     }else{
@@ -7562,12 +7562,12 @@ export function Route40LowPolyOpening() {
               const greyAlienBase=buildCampingGreyAlien();
               campingGreyAlienMesh=createMesh(gl,greyAlienBase);
               campingForestGreyRunMeshes=[];
+              const preparedRunnerMeshes:Mesh[]=[];
               try{
-                const prepared:Mesh[]=[];
-                for(const pose of buildCampingGreyRunPoses(greyAlienBase))prepared.push(createMesh(gl,pose));
-                campingForestGreyRunMeshes=prepared;
+                for(const pose of buildCampingGreyRunPoses(greyAlienBase))preparedRunnerMeshes.push(createMesh(gl,pose));
+                campingForestGreyRunMeshes=preparedRunnerMeshes;
               }catch(runnerBuildError){
-                for(const runnerMesh of campingForestGreyRunMeshes)gl.deleteBuffer(runnerMesh.buffer);
+                for(const runnerMesh of preparedRunnerMeshes)gl.deleteBuffer(runnerMesh.buffer);
                 campingForestGreyRunMeshes=[];
                 console.warn("No se pudieron preparar las poses de carrera; se conserva el Grey original",runnerBuildError);
               }
