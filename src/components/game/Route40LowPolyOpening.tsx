@@ -2448,189 +2448,570 @@ function buildCampingAlienVapor() {
   return mesh;
 }
 function buildCampingGreyAlien() {
-  const mesh=new MeshBuilder();
-  const skin=hex("#a5afb2"),skinLight=hex("#bcc5c6"),skinMid=hex("#879498");
-  const skinShadow=hex("#68777c"),skinBlue=hex("#91a2a8");
-  const eyeBlack=hex("#03070b"),eyeGlint=hex("#91aab2"),mouth=hex("#211c22");
+  const mesh = new MeshBuilder();
+  const skin = hex("#aeb9bb");
+  const skinLight = hex("#c7d0d0");
+  const skinMid = hex("#91a0a4");
+  const skinShadow = hex("#718187");
+  const skinCool = hex("#9eafb3");
+  const eyeBlack = hex("#020609");
+  const eyeEdge = hex("#45565d");
+  const eyeGlint = hex("#d4e3e5");
+  const mouthColor = hex("#4d4d50");
 
-  // Segmentos orgánicos afinados: cilindros cónicos de sección octogonal, no bloques rígidos.
-  const tube=(a:V3,b:V3,radiusA:number,radiusB:number,color:V3,segments=9)=>{
-    const axis=norm(sub(b,a));
-    const reference:V3=Math.abs(axis[1])>0.88?[1,0,0]:[0,1,0];
-    const side=norm(cross(axis,reference));
-    const up=norm(cross(axis,side));
-    const ring=(center:V3,radius:number,index:number):V3=>{
-      const angle=index/segments*Math.PI*2;
-      return add(center,add(scale(side,Math.cos(angle)*radius),scale(up,Math.sin(angle)*radius)));
-    };
-    for(let i=0;i<segments;i++){
-      const next=(i+1)%segments;
-      mesh.quad(ring(a,radiusA,i),ring(a,radiusA,next),ring(b,radiusB,next),ring(b,radiusB,i),color);
-    }
+  const tone = (color: V3, factor: number): V3 => [
+    clamp(color[0] * factor, 0, 1),
+    clamp(color[1] * factor, 0, 1),
+    clamp(color[2] * factor, 0, 1),
+  ];
+  const emitVertex = (point: V3, normal: V3, color: V3) => {
+    mesh.values.push(
+      point[0], point[1], point[2],
+      normal[0], normal[1], normal[2],
+      color[0], color[1], color[2],
+    );
+  };
+  const smoothQuad = (
+    a: V3, b: V3, c: V3, d: V3,
+    na: V3, nb: V3, nc: V3, nd: V3,
+    color: V3,
+  ) => {
+    emitVertex(a, na, color); emitVertex(b, nb, color); emitVertex(c, nc, color);
+    emitVertex(a, na, color); emitVertex(c, nc, color); emitVertex(d, nd, color);
   };
 
-  // Cráneo Grey clásico: una silueta ovalada limpia, frente amplia y mentón estrecho.
-  const eggHead=(cx:number,cy:number,cz:number,rx:number,ry:number,rz:number,color:V3,segments=28,rings=18)=>{
-    const point=(latitude:number,longitude:number):V3=>{
-      const vertical=Math.sin(latitude),radial=Math.cos(latitude);
-      const upperWidening=1+vertical*0.12;
-      return [
-        cx+rx*radial*upperWidening*Math.cos(longitude),
-        cy+ry*vertical,
-        cz+rz*radial*upperWidening*Math.sin(longitude),
-      ];
-    };
-    for(let ring=0;ring<rings;ring++){
-      const lat0=-Math.PI/2+ring/rings*Math.PI;
-      const lat1=-Math.PI/2+(ring+1)/rings*Math.PI;
-      for(let segment=0;segment<segments;segment++){
-        const lon0=segment/segments*Math.PI*2;
-        const lon1=(segment+1)/segments*Math.PI*2;
-        mesh.quad(point(lat0,lon0),point(lat1,lon0),point(lat1,lon1),point(lat0,lon1),color);
+  // Superficie orgánica con normales interpoladas por vértice. Evita las facetas
+  // duras de los primitivos del generador anterior sin añadir una librería externa.
+  const addSurface = (
+    rows: number,
+    around: number,
+    pointAt: (row: number, angle: number) => V3,
+    colorAt: (row: number, angle: number) => V3,
+  ) => {
+    const points: V3[][] = Array.from({ length: rows }, (_, row) =>
+      Array.from({ length: around }, (_, column) =>
+        pointAt(row, column / around * Math.PI * 2),
+      ),
+    );
+    const normals: V3[][] = points.map((ring, row) =>
+      ring.map((point, column) => {
+        const beforeRow = points[Math.max(0, row - 1)]![column]!;
+        const afterRow = points[Math.min(rows - 1, row + 1)]![column]!;
+        const beforeAround = points[row]![(column - 1 + around) % around]!;
+        const afterAround = points[row]![(column + 1) % around]!;
+        return norm(cross(sub(afterRow, beforeRow), sub(afterAround, beforeAround)));
+      }),
+    );
+    for (let row = 0; row < rows - 1; row++) {
+      for (let column = 0; column < around; column++) {
+        const next = (column + 1) % around;
+        smoothQuad(
+          points[row]![column]!,
+          points[row + 1]![column]!,
+          points[row + 1]![next]!,
+          points[row]![next]!,
+          normals[row]![column]!,
+          normals[row + 1]![column]!,
+          normals[row + 1]![next]!,
+          normals[row]![next]!,
+          colorAt(row, column / around * Math.PI * 2),
+        );
       }
     }
   };
-  const headGeometryStart=mesh.values.length;
-  eggHead(0.0,1.19,0.0,0.465,0.66,0.425,skin,30,20);
 
-  // Ojos negros grandes y almendrados; apenas sobresalen de la superficie de la cara.
-  for(const side of [-1,1]){
-    const eyeX=side*0.19;
-    mesh.ellipsoid(eyeX,1.265,0.389,0.178,0.228,0.023,skinShadow,17,11);
-    mesh.ellipsoid(eyeX,1.275,0.404,0.162,0.211,0.020,eyeBlack,19,13);
-    // Un reflejo mínimo y estrecho mantiene el acabado húmedo sin convertirlos en ojos RGB.
-    mesh.ellipsoid(eyeX-side*0.026,1.405,0.425,0.016,0.033,0.008,eyeGlint,8,5);
-  }
-
-  // Nariz casi plana: únicamente dos pequeñas marcas nasales.
-  mesh.ellipsoid(-0.022,1.055,0.405,0.012,0.020,0.006,skinShadow,7,5);
-  mesh.ellipsoid(0.022,1.055,0.405,0.012,0.020,0.006,skinShadow,7,5);
-  // Boca muy pequeña y casi plana, sin labios voluminosos ni mandíbula marcada.
-  mesh.ellipsoid(0.0,0.916,0.377,0.057,0.015,0.006,mouth,10,6);
-
-  // Brillo superior del cráneo: pertenece al mismo bloque que se escala con la cabeza.
-  mesh.ellipsoid(-0.095,1.56,0.365,0.055,0.032,0.012,skinLight,8,5);
-
-  // Se conserva la orientación original del rostro y se reduce solo la cabeza un 9%.
-  // Se recalculan las normales por triángulo para que la iluminación siga siendo correcta.
-  for(let i=headGeometryStart;i<mesh.values.length;i+=9)mesh.values[i+2]=mesh.values[i+2]!+0.36;
-  const headScale=0.91;
-  const transformHeadVertex=(offset:number):V3=>{
-    const point:V3=[
-      mesh.values[offset]!*headScale,
-      1.19+(mesh.values[offset+1]!-1.19)*headScale,
-      0.36+(mesh.values[offset+2]!-0.36)*headScale,
-    ];
-    mesh.values[offset]=point[0];mesh.values[offset+1]=point[1];mesh.values[offset+2]=point[2];
-    return point;
+  // Tubo de sección variable sobre una curva Catmull-Rom. Se emplea para brazos,
+  // piernas, dedos y pliegues: cada pieza nace de una superficie afinada, no de cilindros.
+  const addOrganicTube = (
+    controlPoints: V3[],
+    radii: number[],
+    depthRatio: number,
+    color: V3,
+    around = 12,
+    samplesPerSpan = 5,
+  ) => {
+    if (controlPoints.length < 2 || radii.length !== controlPoints.length) return;
+    const sampleCount = (controlPoints.length - 1) * samplesPerSpan + 1;
+    const centers: V3[] = [];
+    const ringSide: V3[] = [];
+    const ringUp: V3[] = [];
+    const ringRadius: number[] = [];
+    for (let sample = 0; sample < sampleCount; sample++) {
+      const t = sample / (sampleCount - 1) * (controlPoints.length - 1);
+      const segment = Math.min(controlPoints.length - 2, Math.floor(t));
+      const local = t - segment;
+      const p0 = controlPoints[Math.max(0, segment - 1)]!;
+      const p1 = controlPoints[segment]!;
+      const p2 = controlPoints[segment + 1]!;
+      const p3 = controlPoints[Math.min(controlPoints.length - 1, segment + 2)]!;
+      const catmull = (a: number, b: number, c: number, d: number) =>
+        0.5 * ((2 * b) + (-a + c) * local +
+          (2 * a - 5 * b + 4 * c - d) * local * local +
+          (-a + 3 * b - 3 * c + d) * local * local * local);
+      centers.push([
+        catmull(p0[0], p1[0], p2[0], p3[0]),
+        catmull(p0[1], p1[1], p2[1], p3[1]),
+        catmull(p0[2], p1[2], p2[2], p3[2]),
+      ]);
+      ringRadius.push(mix(radii[segment]!, radii[segment + 1]!, local));
+    }
+    for (let sample = 0; sample < sampleCount; sample++) {
+      const tangent = norm(sub(
+        centers[Math.min(sampleCount - 1, sample + 1)]!,
+        centers[Math.max(0, sample - 1)]!,
+      ));
+      const reference: V3 = Math.abs(tangent[1]) > 0.91 ? [0, 0, 1] : [0, 1, 0];
+      const side = norm(cross(tangent, reference));
+      const up = norm(cross(tangent, side));
+      ringSide.push(side);
+      ringUp.push(up);
+    }
+    const points: V3[][] = Array.from({ length: sampleCount }, (_, row) =>
+      Array.from({ length: around }, (_, column) => {
+        const angle = column / around * Math.PI * 2;
+        return add(centers[row]!, add(
+          scale(ringSide[row]!, Math.cos(angle) * ringRadius[row]!),
+          scale(ringUp[row]!, Math.sin(angle) * ringRadius[row]! * depthRatio),
+        ));
+      }),
+    );
+    for (let row = 0; row < sampleCount - 1; row++) {
+      for (let column = 0; column < around; column++) {
+        const next = (column + 1) % around;
+        const a = column / around * Math.PI * 2;
+        const radial = (sample: number, angle: number) => norm(add(
+          scale(ringSide[sample]!, Math.cos(angle)),
+          scale(ringUp[sample]!, Math.sin(angle) * depthRatio),
+        ));
+        const na = radial(row, a);
+        const nb = radial(row + 1, a);
+        const nc = radial(row + 1, (column + 1) / around * Math.PI * 2);
+        const nd = radial(row, (column + 1) / around * Math.PI * 2);
+        const shade = 0.975 + 0.025 * Math.sin(a * 2 + row * 0.11);
+        smoothQuad(
+          points[row]![column]!, points[row + 1]![column]!,
+          points[row + 1]![next]!, points[row]![next]!,
+          na, nb, nc, nd, tone(color, shade),
+        );
+      }
+    }
   };
-  for(let i=headGeometryStart;i<mesh.values.length;i+=27){
-    const a=transformHeadVertex(i),b=transformHeadVertex(i+9),c=transformHeadVertex(i+18);
-    const normal=norm(cross(sub(b,a),sub(c,a)));
-    for(const offset of [i,i+9,i+18]){
-      mesh.values[offset+3]=normal[0];mesh.values[offset+4]=normal[1];mesh.values[offset+5]=normal[2];
-    }
-  }
 
-  // Cuello largo y fino, con tendones y clavículas apenas visibles.
-  mesh.ellipsoid(0,0.565,0.005,0.105,0.285,0.11,skin,13,9);
-  tube([-0.062,0.72,0.085],[-0.085,0.39,0.12],0.023,0.018,skinMid,7);
-  tube([0.062,0.72,0.085],[0.085,0.39,0.12],0.023,0.018,skinMid,7);
-  mesh.ellipsoid(0,0.365,0.015,0.205,0.115,0.145,skinMid,13,8);
-  tube([0,0.375,0.14],[-0.255,0.30,0.075],0.027,0.018,skinLight,8);
-  tube([0,0.375,0.14],[0.255,0.30,0.075],0.027,0.018,skinLight,8);
-
-  // Caja torácica estrecha; abdomen hundido y pelvis pequeña.
-  mesh.ellipsoid(0,0.105,0.005,0.225,0.355,0.155,skin,17,11);
-  mesh.ellipsoid(0,-0.245,0.004,0.155,0.255,0.12,skinMid,15,10);
-  mesh.ellipsoid(0,-0.505,-0.005,0.185,0.175,0.135,skin,14,9);
-  // Sombras suaves entre las costillas y una línea abdominal discreta.
-  for(let i=0;i<4;i++){
-    const y=0.24-i*0.115;
-    for(const side of [-1,1]){
-      mesh.ellipsoid(side*(0.15-i*0.012),y,0.095,0.052,0.027,0.018,i%2?skinBlue:skinShadow,8,5);
-    }
-  }
-  mesh.beam([0,-0.02,0.126],[0,-0.39,0.102],0.018,skinShadow);
-  mesh.ellipsoid(0,-0.32,0.116,0.024,0.09,0.012,skinLight,8,5);
-
-  // Brazos largos, muy delgados y descansando a ambos lados del cuerpo.
-  for(const side of [-1,1]){
-    const shoulder:V3=[side*0.235,0.315,0.005];
-    const elbow:V3=[side*0.505,-0.025,-0.008];
-    const wrist:V3=[side*0.665,-0.365,0.018];
-    const palm:V3=[side*0.715,-0.465,0.03];
-    mesh.ellipsoid(shoulder[0],shoulder[1],shoulder[2],0.092,0.132,0.105,skin,11,7);
-    tube(shoulder,elbow,0.071,0.052,skin,10);
-    mesh.ellipsoid(elbow[0],elbow[1],elbow[2],0.061,0.065,0.062,skinMid,9,6);
-    tube(elbow,wrist,0.052,0.034,skin,10);
-    mesh.ellipsoid(wrist[0],wrist[1],wrist[2],0.043,0.058,0.043,skinBlue,9,6);
-    mesh.ellipsoid(palm[0],palm[1],palm[2],0.075,0.105,0.043,skinLight,10,7);
-    // Cuatro dedos largos y finos, apenas curvados hacia los pies.
-    for(let finger=0;finger<4;finger++){
-      const spread=(finger-1.5)*0.041;
-      const start:V3=[side*(0.70+finger*0.012),-0.51+Math.abs(spread)*0.10,0.052];
-      const middle:V3=[side*(0.73+finger*0.016)+spread,-0.615,0.055];
-      const tip:V3=[side*(0.735+finger*0.018)+spread*1.18,-0.715-(finger===1||finger===2?0.035:0),0.045];
-      tube(start,middle,0.021,0.015,skin,7);
-      mesh.ellipsoid(middle[0],middle[1],middle[2],0.018,0.025,0.018,skinMid,7,5);
-      tube(middle,tip,0.015,0.009,skinLight,7);
-    }
-    // Pulgar separado del resto de los dedos.
-    const thumbA:V3=[side*0.76,-0.43,0.07],thumbB:V3=[side*0.865,-0.49,0.065],thumbC:V3=[side*0.895,-0.585,0.045];
-    tube(thumbA,thumbB,0.022,0.016,skin,7);
-    tube(thumbB,thumbC,0.016,0.010,skinLight,7);
-    // Pliegues muy sutiles en muñeca y codo.
-    mesh.ellipsoid(side*0.665,-0.39,0.053,0.045,0.018,0.009,skinMid,8,5);
-    mesh.ellipsoid(side*0.51,-0.025,0.047,0.050,0.018,0.012,skinBlue,8,5);
-  }
-
-  // Piernas largas, huesudas y ligeramente separadas, sin volumen muscular.
-  for(const side of [-1,1]){
-    const hip:V3=[side*0.105,-0.575,-0.005];
-    const knee:V3=[side*0.145,-1.00,-0.01];
-    const ankle:V3=[side*0.17,-1.405,0.006];
-    mesh.ellipsoid(hip[0],hip[1],hip[2],0.105,0.155,0.105,skin,11,7);
-    tube(hip,knee,0.078,0.052,skin,10);
-    mesh.ellipsoid(knee[0],knee[1],knee[2],0.057,0.075,0.060,skinMid,9,6);
-    tube(knee,ankle,0.052,0.031,skin,10);
-    mesh.ellipsoid(ankle[0],ankle[1],ankle[2],0.039,0.06,0.04,skinBlue,8,5);
-    mesh.ellipsoid(side*0.17,-1.535,0.025,0.066,0.145,0.057,skinLight,10,7);
-    mesh.ellipsoid(side*0.17,-1.645,0.055,0.055,0.075,0.046,skin,9,6);
-    // Dedos de los pies apenas diferenciados.
-    for(let toe=0;toe<3;toe++){
-      const x=side*0.17+(toe-1)*0.031;
-      tube([x,-1.60,0.083],[x+(toe-1)*0.012,-1.70,0.078],0.018,0.010,skinMid,7);
-    }
-    mesh.ellipsoid(side*0.15,-1.03,0.045,0.045,0.035,0.014,skinBlue,8,5);
-  }
-
-  // Variación de pigmento y micro-marcas de piel; tonos mates, azul grisáceos y de bajo contraste.
-  const mottles:Array<{x:number;y:number;z:number;rx:number;ry:number;rz:number;color:V3}>=[
-    {x:0.08,y:0.55,z:0.095,rx:0.035,ry:0.09,rz:0.012,color:skinBlue},
-    {x:-0.16,y:0.18,z:0.142,rx:0.025,ry:0.10,rz:0.012,color:skinLight},
-    {x:0.14,y:-0.22,z:0.112,rx:0.023,ry:0.09,rz:0.010,color:skinShadow},
-    {x:-0.24,y:-0.46,z:0.095,rx:0.035,ry:0.055,rz:0.012,color:skinBlue},
-    {x:-0.30,y:0.20,z:0.07,rx:0.025,ry:0.08,rz:0.012,color:skinShadow},
-    {x:0.34,y:0.16,z:0.05,rx:0.022,ry:0.07,rz:0.010,color:skinLight},
-    {x:-0.53,y:-0.08,z:0.02,rx:0.020,ry:0.06,rz:0.012,color:skinBlue},
-    {x:0.63,y:-0.29,z:0.03,rx:0.015,ry:0.05,rz:0.010,color:skinMid},
-    {x:-0.15,y:-1.20,z:0.025,rx:0.022,ry:0.075,rz:0.012,color:skinBlue},
-    {x:0.17,y:-1.48,z:0.068,rx:0.018,ry:0.055,rz:0.010,color:skinShadow},
+  // Torso y cuello forman una sola superficie continua, con caja torácica estrecha,
+  // cintura definida, pelvis pequeña y transición progresiva hacia la nuca.
+  const torsoProfile: Array<[number, number, number, number]> = [
+    [-0.70, 0.105, 0.105, 0.000],
+    [-0.62, 0.176, 0.145, 0.000],
+    [-0.49, 0.205, 0.154, 0.000],
+    [-0.34, 0.178, 0.132, 0.000],
+    [-0.17, 0.164, 0.128, 0.000],
+    [0.02, 0.190, 0.145, 0.000],
+    [0.20, 0.235, 0.164, 0.000],
+    [0.34, 0.276, 0.155, 0.000],
+    [0.43, 0.238, 0.130, 0.000],
+    [0.53, 0.145, 0.105, 0.000],
+    [0.73, 0.102, 0.094, 0.000],
+    [0.86, 0.116, 0.102, 0.000],
   ];
-  for(const mark of mottles){
-    mesh.ellipsoid(mark.x,mark.y,mark.z,mark.rx,mark.ry,mark.rz,mark.color,8,5);
+  const torsoRows = 34;
+  addSurface(
+    torsoRows,
+    36,
+    (row, angle) => {
+      const t = row / (torsoRows - 1) * (torsoProfile.length - 1);
+      const index = Math.min(torsoProfile.length - 2, Math.floor(t));
+      const blend = t - index;
+      const [y0, rx0, rz0, z0] = torsoProfile[index]!;
+      const [y1, rx1, rz1, z1] = torsoProfile[index + 1]!;
+      const y = mix(y0, y1, blend);
+      const rx = mix(rx0, rx1, blend);
+      const rz = mix(rz0, rz1, blend);
+      const frontRib = Math.max(0, Math.sin(angle));
+      const organic = 1 + 0.018 * Math.sin(angle * 3 + y * 4) +
+        0.012 * Math.cos(angle * 5 - y * 3);
+      return [
+        Math.cos(angle) * rx * organic,
+        y,
+        z0 + Math.sin(angle) * rz * organic + frontRib * 0.008,
+      ];
+    },
+    (row, angle) => tone(
+      row > 21 && row < 29 && Math.sin(angle) > 0.25 ? skinLight : skin,
+      0.985 + 0.035 * Math.sin(angle + row * 0.05),
+    ),
+  );
+
+  // Cráneo alto y ancho en la coronilla; el mentón se estrecha de forma orgánica.
+  // La superficie tiene más resolución que el modelo anterior y normales suavizadas.
+  const headCenterY = 1.245;
+  const headRadiusX = 0.465;
+  const headRadiusY = 0.690;
+  const headRadiusZ = 0.425;
+  const headRows = 30;
+  addSurface(
+    headRows,
+    44,
+    (row, angle) => {
+      const latitude = -1.505 + row / (headRows - 1) * 3.01;
+      const vertical = Math.sin(latitude);
+      const radial = Math.cos(latitude);
+      const crown = 1 + 0.21 * Math.max(0, vertical) - 0.12 * Math.max(0, -vertical);
+      const cheek = 1 + 0.025 * Math.cos(latitude * 2.0);
+      const x = headRadiusX * radial * crown * cheek * Math.cos(angle);
+      const zDepth = headRadiusZ * radial * (1 + 0.12 * Math.max(0, vertical));
+      const facialFlattening = 1 - 0.055 * Math.max(0, Math.sin(angle)) * Math.max(0, vertical);
+      const surfaceRipple = 0.004 * Math.sin(angle * 7 + latitude * 5) * Math.cos(latitude * 2);
+      const z = zDepth * Math.sin(angle) * facialFlattening + surfaceRipple;
+      return [x, headCenterY + headRadiusY * vertical, z];
+    },
+    (row, angle) => tone(
+      Math.sin(angle) > 0.45 ? skinLight : skin,
+      0.985 + 0.028 * Math.sin(row * 0.12 + angle * 2),
+    ),
+  );
+
+  // Tapas faciales almendradas y hundidas en sus cuencas. No son ojos esféricos:
+  // cada ojo es una superficie de contorno puntiagudo, con párpado y reflejo propio.
+  const almondContour = (
+    cx: number, cy: number, rx: number, ry: number,
+    baseZ: number, slant: number, count: number,
+  ): V3[] => Array.from({ length: count }, (_, index) => {
+    const angle = index / count * Math.PI * 2;
+    const cosine = Math.cos(angle);
+    const sine = Math.sin(angle);
+    const x = rx * cosine;
+    const pointedY = Math.sign(sine) * Math.pow(Math.abs(sine), 0.72);
+    return [
+      cx + x,
+      cy + ry * pointedY + slant * cosine,
+      baseZ + 0.022 * (1 - cosine * cosine) + 0.006 * sine,
+    ];
+  });
+  const addAlmond = (
+    cx: number, cy: number, rx: number, ry: number,
+    baseZ: number, slant: number, color: V3,
+  ) => {
+    const count = 32;
+    const contour = almondContour(cx, cy, rx, ry, baseZ, slant, count);
+    const center: V3 = [cx, cy, baseZ + 0.031];
+    for (let i = 0; i < count; i++) {
+      mesh.triangle(center, contour[i]!, contour[(i + 1) % count]!, color);
+    }
+  };
+  const addAlmondFrame = (cx: number, cy: number, slant: number) => {
+    const outer = almondContour(cx, cy, 0.190, 0.244, 0.382, slant, 32);
+    const inner = almondContour(cx, cy, 0.164, 0.211, 0.397, slant, 32);
+    for (let i = 0; i < 32; i++) {
+      const next = (i + 1) % 32;
+      mesh.quad(outer[i]!, outer[next]!, inner[next]!, inner[i]!, skinShadow);
+    }
+    addAlmond(cx, cy, 0.164, 0.211, 0.399, slant, eyeBlack);
+    // Reflejo fino y desplazado: da profundidad húmeda sin iluminar demasiado el ojo.
+    const glintX = cx - 0.045;
+    const glintY = cy + 0.102 + slant * 0.22;
+    mesh.triangle(
+      [glintX - 0.008, glintY - 0.027, 0.432],
+      [glintX + 0.003, glintY + 0.026, 0.436],
+      [glintX + 0.012, glintY - 0.022, 0.432],
+      eyeGlint,
+    );
+    // Pliegue superior del párpado, casi del mismo tono de la piel.
+    addOrganicTube(
+      [
+        [cx - 0.155, cy + 0.036 + slant, 0.402],
+        [cx - 0.070, cy + 0.168 + slant * 0.45, 0.418],
+        [cx + 0.035, cy + 0.180 - slant * 0.20, 0.418],
+        [cx + 0.155, cy + 0.035 - slant, 0.402],
+      ],
+      [0.010, 0.014, 0.014, 0.008],
+      0.50,
+      skinLight,
+      8,
+      3,
+    );
+  };
+  addAlmondFrame(-0.190, 1.285, 0.026);
+  addAlmondFrame(0.190, 1.285, -0.026);
+
+  // Nariz casi plana, con puente apenas insinuado y dos marcas nasales diminutas.
+  mesh.triangle([-0.034, 1.075, 0.414], [0.000, 1.116, 0.438], [0.034, 1.075, 0.414], skinCool);
+  mesh.triangle([-0.028, 1.048, 0.414], [0.000, 1.020, 0.426], [0.028, 1.048, 0.414], skinMid);
+  mesh.triangle([-0.018, 1.043, 0.419], [-0.006, 1.036, 0.421], [-0.012, 1.031, 0.420], skinShadow);
+  mesh.triangle([0.018, 1.043, 0.419], [0.006, 1.036, 0.421], [0.012, 1.031, 0.420], skinShadow);
+
+  // Boca discreta: una línea fina, levemente curvada, sin labios humanos prominentes.
+  addOrganicTube(
+    [
+      [-0.060, 0.915, 0.394],
+      [-0.030, 0.907, 0.404],
+      [0.000, 0.905, 0.407],
+      [0.030, 0.907, 0.404],
+      [0.060, 0.915, 0.394],
+    ],
+    [0.0045, 0.006, 0.006, 0.006, 0.0045],
+    0.40,
+    mouthColor,
+    7,
+    3,
+  );
+
+  // Brazos largos y finos, unidos visualmente a hombros estrechos.
+  for (const side of [-1, 1]) {
+    addOrganicTube(
+      [
+        [side * 0.245, 0.350, 0.000],
+        [side * 0.365, 0.205, 0.015],
+        [side * 0.465, -0.035, 0.010],
+        [side * 0.555, -0.285, 0.025],
+        [side * 0.615, -0.455, 0.040],
+      ],
+      [0.105, 0.085, 0.068, 0.048, 0.034],
+      0.82,
+      skin,
+      14,
+      6,
+    );
+    // Palma estrecha; el dorso continúa hacia una muñeca larga.
+    addOrganicTube(
+      [
+        [side * 0.615, -0.435, 0.040],
+        [side * 0.650, -0.520, 0.065],
+        [side * 0.660, -0.585, 0.072],
+      ],
+      [0.040, 0.064, 0.050],
+      0.62,
+      skinCool,
+      12,
+      5,
+    );
+    // Cuatro dedos finos y alargados, con ligera curvatura y puntas afiladas.
+    for (let finger = 0; finger < 4; finger++) {
+      const spread = (finger - 1.5) * 0.036;
+      const startX = side * (0.642 + finger * 0.010) + spread;
+      addOrganicTube(
+        [
+          [startX, -0.555, 0.100],
+          [startX + side * 0.016, -0.655, 0.115],
+          [startX + side * 0.022, -0.735 - (finger === 1 || finger === 2 ? 0.025 : 0), 0.095],
+        ],
+        [0.019, 0.013, 0.006],
+        0.82,
+        skinLight,
+        8,
+        4,
+      );
+    }
+    // Pulgar independiente, separado del abanico de dedos.
+    addOrganicTube(
+      [
+        [side * 0.680, -0.545, 0.092],
+        [side * 0.775, -0.590, 0.108],
+        [side * 0.805, -0.675, 0.085],
+      ],
+      [0.024, 0.017, 0.008],
+      0.82,
+      skin,
+      8,
+      4,
+    );
   }
 
-  // Pequeños reflejos orgánicos húmedos, sin acabado plástico.
-  mesh.ellipsoid(0.275,0.295,0.108,0.030,0.060,0.012,skinLight,8,5);
-  mesh.ellipsoid(-0.31,-0.02,0.065,0.025,0.055,0.010,skinBlue,8,5);
-  // Desplaza todo el dorso hacia el plano del suelo; conserva intacta la orientación y el origen de anclaje.
-  for(let i=2;i<mesh.values.length;i+=9)mesh.values[i]=mesh.values[i]! - 0.14;
+  // Piernas largas, delgadas y ligeramente desfasadas, con rodillas y tobillos definidos.
+  for (const side of [-1, 1]) {
+    const offset = side > 0 ? 0.018 : -0.010;
+    addOrganicTube(
+      [
+        [side * 0.112, -0.575, 0.000],
+        [side * 0.145, -0.790, -0.008],
+        [side * 0.158 + offset, -1.005, 0.012],
+        [side * 0.166 + offset, -1.230, 0.018],
+        [side * 0.174 + offset, -1.430, 0.018],
+      ],
+      [0.120, 0.105, 0.074, 0.054, 0.039],
+      0.90,
+      skin,
+      14,
+      6,
+    );
+    // Pie alargado con empeine y talón integrados en una forma afinada.
+    addOrganicTube(
+      [
+        [side * 0.174 + offset, -1.405, 0.012],
+        [side * 0.174 + offset, -1.515, 0.075],
+        [side * 0.174 + offset, -1.565, 0.205],
+        [side * 0.174 + offset, -1.565, 0.285],
+      ],
+      [0.045, 0.067, 0.062, 0.024],
+      0.72,
+      skinCool,
+      12,
+      5,
+    );
+    for (let toe = 0; toe < 3; toe++) {
+      const toeX = side * 0.174 + offset + (toe - 1) * 0.032;
+      addOrganicTube(
+        [
+          [toeX, -1.560, 0.210],
+          [toeX + (toe - 1) * 0.010, -1.590, 0.285],
+          [toeX + (toe - 1) * 0.012, -1.585, 0.342],
+        ],
+        [0.020, 0.014, 0.006],
+        0.82,
+        skin,
+        7,
+        4,
+      );
+    }
+  }
+
+  // Microvariaciones cromáticas muy discretas sobre el torso: aspecto de piel,
+  // sin patrones repetidos ni material plástico brillante.
+  const skinMarks: Array<{x:number;y:number;z:number;size:number;color:V3}> = [
+    {x:-0.115,y:0.485,z:0.092,size:0.014,color:skinCool},
+    {x:0.126,y:0.375,z:0.116,size:0.012,color:skinLight},
+    {x:-0.142,y:0.105,z:0.116,size:0.013,color:skinMid},
+    {x:0.105,y:-0.150,z:0.116,size:0.012,color:skinCool},
+    {x:-0.090,y:-0.385,z:0.114,size:0.010,color:skinShadow},
+    {x:0.095,y:-0.465,z:0.105,size:0.010,color:skinLight},
+    {x:-0.290,y:0.170,z:0.056,size:0.010,color:skinCool},
+    {x:0.470,y:-0.045,z:0.020,size:0.008,color:skinMid},
+  ];
+  for (const mark of skinMarks) {
+    const s = mark.size;
+    mesh.triangle(
+      [mark.x - s, mark.y - s * 0.5, mark.z],
+      [mark.x + s * 0.7, mark.y - s * 0.25, mark.z + s * 0.25],
+      [mark.x, mark.y + s, mark.z + s * 0.12],
+      mark.color,
+    );
+  }
+
   return mesh;
 }
 
+function buildCampingAlienCarryArms() {
+  const mesh = new MeshBuilder();
+  const skin = hex("#a77f70");
+  const skinLight = hex("#c39a88");
 
+  const addCarryTube = (
+    points: V3[],
+    radii: number[],
+    color: V3,
+    depthRatio = 0.78,
+    around = 10,
+  ) => {
+    const samples = (points.length - 1) * 5 + 1;
+    const centers: V3[] = [];
+    const radiusAt: number[] = [];
+    for (let i = 0; i < samples; i++) {
+      const t = i / (samples - 1) * (points.length - 1);
+      const segment = Math.min(points.length - 2, Math.floor(t));
+      const local = t - segment;
+      const p0 = points[Math.max(0, segment - 1)]!;
+      const p1 = points[segment]!;
+      const p2 = points[segment + 1]!;
+      const p3 = points[Math.min(points.length - 1, segment + 2)]!;
+      const catmull = (a: number, b: number, c: number, d: number) =>
+        0.5 * (2 * b + (-a + c) * local +
+          (2 * a - 5 * b + 4 * c - d) * local * local +
+          (-a + 3 * b - 3 * c + d) * local * local * local);
+      centers.push([
+        catmull(p0[0], p1[0], p2[0], p3[0]),
+        catmull(p0[1], p1[1], p2[1], p3[1]),
+        catmull(p0[2], p1[2], p2[2], p3[2]),
+      ]);
+      radiusAt.push(mix(radii[segment]!, radii[segment + 1]!, local));
+    }
+    const sides: V3[] = [], ups: V3[] = [];
+    for (let i = 0; i < samples; i++) {
+      const axis = norm(sub(centers[Math.min(samples - 1, i + 1)]!, centers[Math.max(0, i - 1)]!));
+      const reference: V3 = Math.abs(axis[1]) > 0.90 ? [0, 0, 1] : [0, 1, 0];
+      const side = norm(cross(axis, reference));
+      sides.push(side);
+      ups.push(norm(cross(axis, side)));
+    }
+    const ringPoints: V3[][] = Array.from({length:samples},(_,row)=>
+      Array.from({length:around},(_,column)=>{
+        const angle=column/around*Math.PI*2;
+        return add(centers[row]!,add(
+          scale(sides[row]!,Math.cos(angle)*radiusAt[row]!),
+          scale(ups[row]!,Math.sin(angle)*radiusAt[row]!*depthRatio),
+        ));
+      }),
+    );
+    for(let row=0;row<samples-1;row++)for(let column=0;column<around;column++){
+      const next=(column+1)%around;
+      const radial=(i:number,a:number)=>norm(add(
+        scale(sides[i]!,Math.cos(a)),
+        scale(ups[i]!,Math.sin(a)*depthRatio),
+      ));
+      const a0=column/around*Math.PI*2,a1=(column+1)/around*Math.PI*2;
+      const p0=ringPoints[row]![column]!,p1=ringPoints[row+1]![column]!;
+      const p2=ringPoints[row+1]![next]!,p3=ringPoints[row]![next]!;
+      const n0=radial(row,a0),n1=radial(row+1,a0),n2=radial(row+1,a1),n3=radial(row,a1);
+      const addVertex=(p:V3,n:V3)=>mesh.values.push(p[0],p[1],p[2],n[0],n[1],n[2],color[0],color[1],color[2]);
+      addVertex(p0,n0);addVertex(p1,n1);addVertex(p2,n2);
+      addVertex(p0,n0);addVertex(p2,n2);addVertex(p3,n3);
+    }
+  };
+
+  // Antebrazos del protagonista: nacen desde abajo del encuadre y convergen
+  // suavemente hacia el pecho para recibir el peso del cuerpo horizontal.
+  for (const side of [-1, 1]) {
+    addCarryTube(
+      [
+        [side * 0.445, -0.98, -0.27],
+        [side * 0.425, -0.78, -0.03],
+        [side * 0.345, -0.565, 0.245],
+        [side * 0.245, -0.405, 0.505],
+        [side * 0.165, -0.355, 0.655],
+      ],
+      [0.105, 0.092, 0.074, 0.058, 0.048],
+      skin,
+      0.84,
+      12,
+    );
+    // Palmas abiertas hacia arriba y dedos curvados sobre el costado del Grey.
+    addCarryTube(
+      [
+        [side * 0.165, -0.355, 0.635],
+        [side * 0.155, -0.315, 0.715],
+        [side * 0.145, -0.300, 0.770],
+      ],
+      [0.050, 0.075, 0.052],
+      skinLight,
+      0.58,
+      12,
+    );
+    for (let finger = 0; finger < 4; finger++) {
+      const spread = (finger - 1.5) * 0.045;
+      addCarryTube(
+        [
+          [side * (0.135 + finger * 0.014) + spread, -0.305, 0.745],
+          [side * (0.120 + finger * 0.014) + spread * 1.16, -0.285, 0.835],
+          [side * (0.105 + finger * 0.014) + spread * 1.25, -0.325, 0.890],
+        ],
+        [0.021, 0.015, 0.007],
+        skin,
+        0.82,
+        8,
+      );
+    }
+    addCarryTube(
+      [
+        [side * 0.205, -0.345, 0.690],
+        [side * 0.270, -0.390, 0.755],
+        [side * 0.285, -0.455, 0.815],
+      ],
+      [0.026, 0.018, 0.008],
+      skin,
+      0.82,
+      8,
+    );
+  }
+  return mesh;
+}
 
 function buildCampingAlienShipSparks() {
   const mesh=new MeshBuilder();
