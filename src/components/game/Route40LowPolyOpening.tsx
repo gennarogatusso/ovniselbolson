@@ -7600,7 +7600,7 @@ export function Route40LowPolyOpening() {
       }
       if(stageRef.current==="campingAfterMeteor"&&campingAlienPickupStartedAt>0){
         const pickupAge=now-campingAlienPickupStartedAt;
-        if(pickupAge>=2650)campingAlienCarried=true;
+        if(pickupAge>=3000)campingAlienCarried=true;
         if(campingAlienCarried&&campingAlienEndingStartedAt<=0&&pickupAge>=9800){
           campingAlienEndingStartedAt=now;keys.clear();resetMobileTouchControls();
           activeCampingPrompt="none";setCampingPrompt("none");
@@ -7793,8 +7793,8 @@ export function Route40LowPolyOpening() {
         const stepBob=(Math.abs(Math.sin(onFootStepPhase*2))*0.058+Math.sin(onFootStepPhase)*0.008)*runWeight;
         const sideSway=Math.sin(onFootStepPhase)*0.021*runWeight;
         const rightX=Math.cos(onFootYaw),rightZ=Math.sin(onFootYaw);
-        const pickupCameraProgress=campingAlienPickupStartedAt>0&&!campingAlienCarried?smooth(0,2650,now-campingAlienPickupStartedAt):0;
-        const pickupCrouch=Math.sin(pickupCameraProgress*Math.PI)*0.38;
+        const pickupCameraProgress=campingAlienPickupStartedAt>0&&!campingAlienCarried?smooth(0,3000,now-campingAlienPickupStartedAt):0;
+        const pickupCrouch=Math.sin(pickupCameraProgress*Math.PI)*0.44;
         const desiredEye:V3=[
           playerWorldX+rightX*sideSway,
           playerWorldY+1.58-onFootCrouchBlend*0.48+stepBob-pickupCrouch,
@@ -8737,9 +8737,9 @@ export function Route40LowPolyOpening() {
         const headTremor=Math.sin(now*0.00115)*0.018;
         if(campingAlienPickupStartedAt>0){
           const pickupAge=now-campingAlienPickupStartedAt;
-          const pickupProgress=smooth(0,2650,pickupAge);
-          const liftProgress=smooth(360,2650,pickupAge);
-          const carryPoseProgress=smooth(520,2280,pickupAge);
+          const pickupProgress=smooth(0,3000,pickupAge);
+          const liftProgress=smooth(650,3000,pickupAge);
+          const carryPoseProgress=smooth(820,2700,pickupAge);
           const bodyBob=onFootMoving?Math.sin(onFootStepPhase*2)*0.014:Math.sin(now*0.0018)*0.004;
           const carryAnchor=add(eye,add(scale(flashlightForward,0.94),add(scale(flashlightUp,-0.72+bodyBob),scale(flashlightRight,0))));
           const alienX=mix(alienGroundX,carryAnchor[0],liftProgress);
@@ -8750,14 +8750,14 @@ export function Route40LowPolyOpening() {
           const alienYaw=mix(campingAlienYaw,carriedYaw,carryPoseProgress);
           const layAngle=-Math.PI/2-0.065*carryPoseProgress;
           const headTilt=headTremor*(1-carryPoseProgress)+Math.sin(carryPoseProgress*Math.PI)*0.045;
-          const alienScale=mix(0.72,0.54,liftProgress);
+          const alienScale=mix(0.72,0.56,liftProgress);
           const alienModel=multiply(translation(alienX,alienY,alienZ),multiply(rotationY(alienYaw),multiply(rotationX(layAngle),multiply(rotationZ(headTilt),scaling(alienScale,alienScale*breath,alienScale)))));
           if(campingAlienCarryArmsMesh){
             // Los antebrazos aparecen al iniciar el levantamiento y quedan por delante del torso.
-            const armProgress=smooth(0.24,0.78,pickupProgress);
-            const handsAnchor=add(eye,add(scale(flashlightForward,0.24+liftProgress*0.04),scale(flashlightUp,-0.54-liftProgress*0.10)));
-            const carryArmSway=Math.sin(now*0.0024)*0.008+(onFootMoving?Math.sin(onFootStepPhase)*0.012:0);
-            const handsModel=multiply(translation(handsAnchor[0],handsAnchor[1],handsAnchor[2]),multiply(flashlightBasis,multiply(rotationZ(carryArmSway),scaling(0.88,0.88,0.88))));
+            const armProgress=smooth(0.18,0.84,pickupProgress);
+            const handsAnchor=add(eye,add(scale(flashlightForward,0.25+liftProgress*0.05),scale(flashlightUp,-0.57-liftProgress*0.08)));
+            const carryArmSway=Math.sin(now*0.0024)*0.006+(onFootMoving?Math.sin(onFootStepPhase)*0.009:0);
+            const handsModel=multiply(translation(handsAnchor[0],handsAnchor[1],handsAnchor[2]),multiply(flashlightBasis,multiply(rotationZ(carryArmSway),scaling(0.91,0.91,0.91))));
             gl.disable(gl.DEPTH_TEST);
             bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,alienModel,1);
             gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
