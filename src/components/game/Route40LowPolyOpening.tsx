@@ -1769,7 +1769,7 @@ function campingHasStableFooting(
 
 // Busca un claro real en la cumbre existente: no mueve árboles ni altera el relieve.
 // La selección es determinista porque el bosque utiliza semillas fijas.
-function findCampingCrossLookoutSite(trees: Array<{x:number;z:number;height:number}>) {
+function findCampingCrossLookoutSite(trees: Array<{x:number;z:number;height:number}>, surfaceHeightAt: (x:number,z:number)=>number) {
   const anchor = CAMPING_CROSS_LOOKOUT_ANCHOR;
   const views = [campingTentSpot(), { x: 0, z: -65 }];
   let best: {x:number;z:number} | null = null;
@@ -1800,7 +1800,7 @@ function findCampingCrossLookoutSite(trees: Array<{x:number;z:number;height:numb
 
       let terrainBlockers = 0;
       let treeBlockers = 0;
-      const targetTop = campingGroundHeight(x, z) + 4.75;
+      const targetTop = surfaceHeightAt(x, z) + 4.75;
       for (const view of views) {
         const viewY = campingGroundYForLookout(view.x, view.z) + 1.58;
         const dx = x - view.x;
@@ -1811,7 +1811,7 @@ function findCampingCrossLookoutSite(trees: Array<{x:number;z:number;height:numb
           const sampleX = view.x + dx * t;
           const sampleZ = view.z + dz * t;
           const lineY = viewY + (targetTop - viewY) * t;
-          if (campingGroundHeight(sampleX, sampleZ) > lineY + 0.16) terrainBlockers++;
+          if (surfaceHeightAt(sampleX, sampleZ) > lineY + 0.16) terrainBlockers++;
         }
         for (const tree of trees) {
           const t = ((tree.x - view.x) * dx + (tree.z - view.z) * dz) / lengthSquared;
@@ -1846,9 +1846,9 @@ function campingGroundYForLookout(x: number, z: number) {
   return campingWalkingHeight(x, z);
 }
 
-function addCampingCrossLookout(mesh: MeshBuilder, trees: Array<{x:number;z:number;height:number}>) {
-  const site = findCampingCrossLookoutSite(trees);
-  const ground = campingGroundHeight(site.x, site.z);
+function addCampingCrossLookout(mesh: MeshBuilder, trees: Array<{x:number;z:number;height:number}>, surfaceHeightAt: (x:number,z:number)=>number) {
+  const site = findCampingCrossLookoutSite(trees, surfaceHeightAt);
+  const ground = surfaceHeightAt(site.x, site.z);
 
   // Entablonado modesto del mirador. Cada tabla copia la altura real del terreno en sus cuatro esquinas.
   const deckHalfWidth = 3.75;
@@ -1859,7 +1859,7 @@ function addCampingCrossLookout(mesh: MeshBuilder, trees: Array<{x:number;z:numb
   const deckStartZ = site.z - (boardCount * boardDepth + (boardCount - 1) * boardGap) * 0.5;
   const deckColors = [hex("#765f45"), hex("#81694c"), hex("#6b543d")];
   const deckUnderside = hex("#49382b");
-  const deckPoint = (x:number,z:number,offset:number):V3 => [x,campingGroundHeight(x,z)+offset,z];
+  const deckPoint = (x:number,z:number,offset:number):V3 => [x,surfaceHeightAt(x,z)+offset,z];
   for (let board = 0; board < boardCount; board++) {
     const z0 = deckStartZ + board * (boardDepth + boardGap);
     const z1 = z0 + boardDepth;
@@ -1925,7 +1925,7 @@ function addCampingCrossLookout(mesh: MeshBuilder, trees: Array<{x:number;z:numb
   const timberLight = hex("#806246");
   const timberDark = hex("#49382b");
   for (const point of postLocations.values()) {
-    const baseY = campingGroundHeight(point.x, point.z);
+    const baseY = surfaceHeightAt(point.x, point.z);
     mesh.box(
       [point.x, baseY + 0.54, point.z],
       [0.19, 1.12, 0.19],
@@ -1937,8 +1937,8 @@ function addCampingCrossLookout(mesh: MeshBuilder, trees: Array<{x:number;z:numb
     for (let i = 0; i < run.length - 1; i++) {
       const a = run[i]!;
       const b = run[i + 1]!;
-      const ay = campingGroundHeight(a.x, a.z);
-      const by = campingGroundHeight(b.x, b.z);
+      const ay = surfaceHeightAt(a.x, a.z);
+      const by = surfaceHeightAt(b.x, b.z);
       mesh.beam([a.x, ay + 0.98, a.z], [b.x, by + 0.98, b.z], 0.14, timberLight);
       mesh.beam([a.x, ay + 0.47, a.z], [b.x, by + 0.47, b.z], 0.105, timberDark);
     }
@@ -3866,8 +3866,52 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
     mesh.triangle(leftFace, crestFace, rightFace, hex(i % 2 === 0 ? "#a0adb3" : "#8797a2"));
   }
 
-  // La cruz y el mirador se integran en la malla opaca existente para no añadir draw calls.
-  addCampingCrossLookout(mesh, shadowData);
+  // Altura interpolada sobre los triángulos reales del frente de la montaña.
+  // La altura analítica del terreno queda por debajo de esta malla y enterraba la cruz.
+  const campingPiltriSurfaceHeight = (x:number,z:number):number => {
+    const bands: Array<[V3[],V3[]]> = [
+      [piltriFront,piltriLower],
+      [piltriLower,piltriShoulder],
+      [piltriShoulder,piltriRidge],
+    ];
+    for (const [near,far] of bands) {
+      for (let i=0;i<near.length-1;i++) {
+        const n0=near[i]!, n1=near[i+1]!, f0=far[i]!, f1=far[i+1]!;
+        const minX=Math.min(n0[0],n1[0],f0[0],f1[0])-0.35;
+        const maxX=Math.max(n0[0],n1[0],f0[0],f1[0])+0.35;
+        const minZ=Math.min(n0[2],n1[2],f0[2],f1[2])-0.35;
+        const maxZ=Math.max(n0[2],n1[2],f0[2],f1[2])+0.35;
+        if(x<minX||x>maxX||z<minZ||z>maxZ) continue;
+
+        let u=clamp((x-(n0[0]+f0[0])*0.5)/(((n1[0]+f1[0])-(n0[0]+f0[0]))*0.5),0,1);
+        let v=0.5;
+        for(let iteration=0;iteration<3;iteration++){
+          const nearZ=mix(n0[2],n1[2],u);
+          const farZ=mix(f0[2],f1[2],u);
+          if(Math.abs(farZ-nearZ)<0.001) break;
+          v=clamp((z-nearZ)/(farZ-nearZ),0,1);
+          const nearX=mix(n0[0],f0[0],v);
+          const farX=mix(n1[0],f1[0],v);
+          if(Math.abs(farX-nearX)>0.001) u=clamp((x-nearX)/(farX-nearX),0,1);
+        }
+        const nearZ=mix(n0[2],n1[2],u);
+        const farZ=mix(f0[2],f1[2],u);
+        const actualZ=mix(nearZ,farZ,v);
+        const nearX=mix(n0[0],f0[0],v);
+        const farX=mix(n1[0],f1[0],v);
+        const actualX=mix(nearX,farX,u);
+        if(Math.abs(actualX-x)>0.7||Math.abs(actualZ-z)>0.7) continue;
+
+        // La malla se triangula en (near0, near1, far1) y (near0, far1, far0).
+        if(u>=v) return n0[1]*(1-u)+n1[1]*(u-v)+f1[1]*v;
+        return n0[1]*(1-v)+f1[1]*u+f0[1]*(v-u);
+      }
+    }
+    return campingGroundHeight(x,z);
+  };
+
+  // La cruz y el mirador se apoyan en la superficie visible real, sin añadir draw calls.
+  addCampingCrossLookout(mesh, shadowData, campingPiltriSurfaceHeight);
   return mesh;
 }
 
