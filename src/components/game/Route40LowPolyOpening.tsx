@@ -6281,7 +6281,7 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
       afterMeteorMusicRequestId++; afterMeteorMusicEnabled = false; shadowedAudio.pause();
       if (afterMeteorMusicStopTimer !== null) window.clearTimeout(afterMeteorMusicStopTimer);
       afterMeteorMusicStopTimer = null;
-      radioAudio.removeEventListener("timeupdate", onRadioTimeUpdate); radioAudio.removeEventListener("ended", onRadioEnded);
+      radioAudio.removeEventListener("ended", onRadioEnded);
       try { oscillator.stop(); } catch { /* Ya detenido */ }
       try { secondOscillator.stop(); } catch { /* Ya detenido */ }
       try { roadNoise.stop(); } catch { /* Ya detenido */ }
