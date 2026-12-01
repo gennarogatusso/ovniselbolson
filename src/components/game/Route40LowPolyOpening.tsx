@@ -40,7 +40,7 @@ const DURATION = 14.4;
 const CAMPING_GREY_TREE_ANCHOR = { x: 100.6485794175, z: -202.4944472936, height: 13.5142130234 };
 const CAMPING_GREY_TRIGGER_POINT = { x: 93.0188440391, z: -212.0015635470 };
 const CAMPING_GREY_TRIGGER_RADIUS = 4.25;
-const CAMPING_GREY_EVENT_DURATION_MS = 7400;
+const CAMPING_GREY_EVENT_DURATION_MS = 3200;
 const SIGNAL_Z = -418;
 const SIGNAL_STOP_Z = SIGNAL_Z + 70;
 const THREAT_Z = SIGNAL_STOP_Z - 22;
@@ -8006,10 +8006,10 @@ export function Route40LowPolyOpening() {
           const targetPitch=Math.atan2(treeWorldY+2.08-eye[1],horizontalDistance);
           const turnProgress=clamp(forestAge/690,0,1);
           const panIn=1-Math.pow(1-turnProgress,4);
-          const panOut=1-smooth(6150,7300,forestAge);
+          const panOut=1-smooth(2050,2650,forestAge);
           const panBlend=clamp(panIn*panOut,0,1);
           const turnShake=1-smooth(120,920,forestAge);
-          const eyeShock=smooth(1510,1650,forestAge)*(1-smooth(1800,1970,forestAge));
+          const eyeShock=smooth(700,820,forestAge)*(1-smooth(930,1050,forestAge));
           const shakeYaw=(Math.sin(forestAge*0.056)*0.026+Math.sin(forestAge*0.103+1.1)*0.008)*turnShake;
           const shakePitch=Math.sin(forestAge*0.071+0.6)*0.012*turnShake+
             Math.sin(forestAge*0.112)*0.006*eyeShock;
@@ -8964,8 +8964,8 @@ export function Route40LowPolyOpening() {
         !campingForestGreyCinematicFinished&&campingForestGreyTree&&campingGreyAlienMesh){
         const forestAge=now-campingForestGreyCinematicStartedAt;
         if(forestAge<5750){
-          const revealProgress=smooth(900,1700,forestAge);
-          const retreatProgress=smooth(3700,5350,forestAge);
+          const revealProgress=0.74+0.26*smooth(0,180,forestAge);
+          const retreatProgress=smooth(560,1220,forestAge);
           const towardX=campingForestGreyTree.x-campingPlayerX;
           const towardZ=campingForestGreyTree.z-campingPlayerZ;
           const directionLength=Math.max(0.001,Math.hypot(towardX,towardZ));
@@ -8980,9 +8980,9 @@ export function Route40LowPolyOpening() {
           const greyScale=0.81;
           const footAnchor=1.59*greyScale;
           const faceYaw=Math.atan2(campingPlayerX-greyX,campingPlayerZ-greyZ);
-          const profileTurn=smooth(3900,5350,forestAge);
+          const profileTurn=smooth(720,1280,forestAge);
           const alienYaw=faceYaw+profileTurn*0.64;
-          const quietLean=(1-retreatProgress)*0.036*smooth(1500,2100,forestAge);
+          const quietLean=(1-retreatProgress)*0.036*smooth(150,360,forestAge);
           const breath=1+Math.sin(now*0.0017)*0.006;
           const forestGreyModel=multiply(
             translation(campingOriginX+greyX,greyGround+footAnchor,campingOriginZ+greyZ),
@@ -9030,7 +9030,7 @@ export function Route40LowPolyOpening() {
         }
         if(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished){
           const forestAge=now-campingForestGreyCinematicStartedAt;
-          if(forestAge>=1750&&!campingForestGreyStingerPlayed){
+          if(forestAge>=1300&&!campingForestGreyStingerPlayed){
             campingForestGreyStingerPlayed=true;
             playCampingForestGreyStinger(audioContext,engineAudioRef.current?.master);
           }
@@ -9412,11 +9412,11 @@ export function Route40LowPolyOpening() {
         const greyAge=now-campingForestGreyCinematicStartedAt;
         if(greyAge<CAMPING_GREY_EVENT_DURATION_MS){
           const turnShock=0.19*smooth(0,120,greyAge)*(1-smooth(520,1120,greyAge));
-          const reveal=smooth(780,1560,greyAge);
-          const eyePulse=Math.exp(-Math.pow((greyAge-1840)/205,2))*0.31;
-          const hidePulse=Math.exp(-Math.pow((greyAge-4860)/315,2))*0.43;
-          const visiblePresence=0.39*reveal*(1-smooth(3500,5120,greyAge));
-          const recovery=1-smooth(5350,CAMPING_GREY_EVENT_DURATION_MS,greyAge);
+          const reveal=smooth(0,180,greyAge);
+          const eyePulse=Math.exp(-Math.pow((greyAge-680)/160,2))*0.31;
+          const hidePulse=Math.exp(-Math.pow((greyAge-1120)/190,2))*0.43;
+          const visiblePresence=0.39*reveal*(1-smooth(620,1240,greyAge));
+          const recovery=1-smooth(2050,2900,greyAge);
           greySignalStrength=clamp(Math.max(turnShock,visiblePresence+eyePulse,hidePulse)*recovery,0,0.94);
         }
       }
