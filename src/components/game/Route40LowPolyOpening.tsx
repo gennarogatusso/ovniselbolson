@@ -6748,7 +6748,8 @@ export function Route40LowPolyOpening() {
     }else{
       console.warn("No está disponible el MP3 original de aparición del Grey");
     }
-  };    keys.clear();
+  };
+    keys.clear();
     stageRef.current = "driving";
     setInteractionStage("driving");
     const resumeGame = () => {
