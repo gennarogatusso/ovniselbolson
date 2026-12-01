@@ -926,9 +926,15 @@ function buildOncomingCar(
     }
   }
 
+  const windshieldPoint=(side:number,t:number):V3=>[
+    side*(0.78+(0.62-0.78)*t),
+    1.075+(roofY-.055-1.075)*t,
+    cabinFront+(roofFront-cabinFront)*t,
+  ];
+  // Banda de reflejo sobre el parabrisas, no sobre el techo pintado.
   m.quad(
-    [-.57,roofY+.102,roofFront+.06],[.57,roofY+.102,roofFront+.06],
-    [.57,roofY+.102,roofRear-.06],[-.57,roofY+.102,roofRear-.06],
+    windshieldPoint(-.56,.61),windshieldPoint(.56,.61),
+    windshieldPoint(.62,.45),windshieldPoint(-.62,.45),
     glassHighlight,
   );
   if(suv){
@@ -10466,7 +10472,10481 @@ export function Route40LowPolyOpening() {
             <span>FM · STEREO</span>
           </div>
           <div
-            className="flex items-center justify-center gap-1.5 overflow-hidden font-mono text-[8px] font-bold tracking-[.12em] text-cyan-50/85"
+            import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { Route40Opening as CanvasFallback } from "./Route40Opening";
+
+type MobileStick = { x: number; y: number };
+type TouchPointerRef = { current: number | null };
+type TouchStickRef = { current: MobileStick };
+type MobileStickSetter = (value: MobileStick) => void;
+
+function updateTouchStick(event: ReactPointerEvent<HTMLDivElement>, pointerRef: TouchPointerRef, valueRef: TouchStickRef, setVisual: MobileStickSetter, horizontalOnly = false) {
+  if (pointerRef.current !== event.pointerId) return;
+  const bounds = event.currentTarget.getBoundingClientRect();
+  const radius = Math.max(1, Math.min(bounds.width, bounds.height) * 0.34);
+  const rawX = (event.clientX - bounds.left - bounds.width / 2) / radius;
+  const rawY = horizontalOnly ? 0 : (event.clientY - bounds.top - bounds.height / 2) / radius;
+  const distance = Math.hypot(rawX, rawY);
+  const clampedDistance = Math.min(1, distance);
+  const strength = clampedDistance <= 0.08 ? 0 : (clampedDistance - 0.08) / 0.92;
+  const directionX = distance > 0 ? rawX / distance : 0;
+  const directionY = distance > 0 ? rawY / distance : 0;
+  const next = { x: clamp(directionX * strength, -1, 1), y: horizontalOnly ? 0 : clamp(directionY * strength, -1, 1) };
+  valueRef.current = next;
+  setVisual(next);
+}
+function releaseTouchStick(event: ReactPointerEvent<HTMLDivElement>, pointerRef: TouchPointerRef, valueRef: TouchStickRef, setVisual: MobileStickSetter) {
+  if (pointerRef.current !== event.pointerId) return;
+  pointerRef.current = null;
+  const neutral = { x: 0, y: 0 };
+  valueRef.current = neutral;
+  setVisual(neutral);
+}
+
+type V3 = [number, number, number];
+type Mesh = { buffer: WebGLBuffer; count: number };
+type CampingObstacle = { x: number; z: number; radius: number };
+type CampingPrompt = "none" | "openTrunk" | "takeTent" | "assembleTent" | "takeToolbox" | "placeToolbox" | "collectWood" | "lightCampfire" | "openToolbox" | "takeFlashlight" | "takeMetalCase" | "sitRest" | "openRestCase" | "smoke" | "standUp" | "liftAlien";
+type CampingObjective = "none" | "assembleTent" | "findToolbox" | "placeToolbox" | "collectWood" | "openToolbox" | "sitRest" | "exploreImpact";
+
+const DURATION = 14.4;
+// Pino preexistente del bosque de la margen opuesta, identificado en el generador seeded 93417.
+const CAMPING_GREY_TREE_ANCHOR = { x: 100.6485794175, z: -202.4944472936, height: 13.5142130234 };
+const CAMPING_GREY_TRIGGER_POINT = { x: 93.0188440391, z: -212.0015635470 };
+const CAMPING_GREY_TRIGGER_RADIUS = 4.25;
+const CAMPING_GREY_EVENT_DURATION_MS = 3200;
+const SIGNAL_Z = -418;
+const SIGNAL_STOP_Z = SIGNAL_Z + 70;
+const THREAT_Z = SIGNAL_STOP_Z - 22;
+const AIRPORT_Z_OFFSET = 36;
+const STATION_Z_OFFSET = -85;
+const FIELD_X_OFFSET = 77;
+const FIELD_Z_OFFSET = -149;
+const NPC_NERVOUS_MS = 3000;
+const NPC_AIM_RAISE_MS = 720;
+const NPC_AIM_HOLD_MS = 1000;
+const NPC_FIRST_WARNING_TEXT = "¡BAJATE DEL AUTO!";
+const NPC_SECOND_WARNING_TEXT = "¡¡ELLOS YA ESTAN ENTRE NOSOTROS, BAJATE!!";
+const DESTINATION_SIGN_Z = -94;
+const DESTINATION_SIGN_TRIGGER_DISTANCE = 7.5;
+const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
+const smooth = (a: number, b: number, n: number) => {
+  const t = clamp((n - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const scale = (a: V3, n: number): V3 => [a[0] * n, a[1] * n, a[2] * n];
+const cross = (a: V3, b: V3): V3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const norm = (a: V3): V3 => {
+  const length = Math.hypot(a[0], a[1], a[2]) || 1;
+  return [a[0] / length, a[1] / length, a[2] / length];
+};
+const bezierPoint3 = (a: V3, b: V3, c: V3, t: number): V3 => {
+  const u = 1 - t;
+  return [u*u*a[0] + 2*u*t*b[0] + t*t*c[0], u*u*a[1] + 2*u*t*b[1] + t*t*c[1], u*u*a[2] + 2*u*t*b[2] + t*t*c[2]];
+};
+function rotationAlignY(direction: V3) {
+  const y = norm(direction);
+  const reference: V3 = Math.abs(y[1]) > 0.92 ? [0, 0, 1] : [0, 1, 0];
+  const x = norm(cross(y, reference));
+  const z = norm(cross(x, y));
+  return new Float32Array([x[0],x[1],x[2],0, y[0],y[1],y[2],0, z[0],z[1],z[2],0, 0,0,0,1]);
+}
+const hex = (value: string): V3 => {
+  const raw = value.replace("#", "");
+  return [
+    parseInt(raw.slice(0, 2), 16) / 255,
+    parseInt(raw.slice(2, 4), 16) / 255,
+    parseInt(raw.slice(4, 6), 16) / 255,
+  ];
+};
+
+class MeshBuilder {
+  values: number[] = [];
+
+  triangle(a: V3, b: V3, c: V3, color: V3) {
+    const normal = norm(cross(sub(b, a), sub(c, a)));
+    for (const point of [a, b, c]) {
+      this.values.push(
+        point[0], point[1], point[2],
+        normal[0], normal[1], normal[2],
+        color[0], color[1], color[2],
+      );
+    }
+  }
+
+  quad(a: V3, b: V3, c: V3, d: V3, color: V3) {
+    this.triangle(a, b, c, color);
+    this.triangle(a, c, d, color);
+  }
+
+  box(center: V3, size: V3, color: V3, alternate?: V3) {
+    const [x, y, z] = center;
+    const [sx, sy, sz] = size.map((v) => v / 2) as V3;
+    const p: V3[] = [
+      [x - sx, y - sy, z - sz], [x + sx, y - sy, z - sz],
+      [x + sx, y + sy, z - sz], [x - sx, y + sy, z - sz],
+      [x - sx, y - sy, z + sz], [x + sx, y - sy, z + sz],
+      [x + sx, y + sy, z + sz], [x - sx, y + sy, z + sz],
+    ];
+    const c = color, d = alternate ?? color;
+    this.quad(p[0]!, p[3]!, p[2]!, p[1]!, c);
+    this.quad(p[4]!, p[5]!, p[6]!, p[7]!, d);
+    this.quad(p[0]!, p[4]!, p[7]!, p[3]!, d);
+    this.quad(p[1]!, p[2]!, p[6]!, p[5]!, c);
+    this.quad(p[3]!, p[7]!, p[6]!, p[2]!, c);
+    this.quad(p[0]!, p[1]!, p[5]!, p[4]!, d);
+  }
+
+  beam(a: V3, b: V3, width: number, color: V3) {
+    const direction = norm(sub(b, a));
+    const reference: V3 = Math.abs(direction[1]) > 0.88 ? [1, 0, 0] : [0, 1, 0];
+    const side = scale(norm(cross(direction, reference)), width / 2);
+    const up = scale(norm(cross(direction, side)), width / 2);
+    const p0 = add(add(a, side), up);
+    const p1 = add(sub(a, side), up);
+    const p2 = sub(sub(a, side), up);
+    const p3 = sub(add(a, side), up);
+    const q0 = add(add(b, side), up);
+    const q1 = add(sub(b, side), up);
+    const q2 = sub(sub(b, side), up);
+    const q3 = sub(add(b, side), up);
+    this.quad(p0, p1, q1, q0, color);
+    this.quad(p1, p2, q2, q1, color);
+    this.quad(p2, p3, q3, q2, color);
+    this.quad(p3, p0, q0, q3, color);
+  }
+
+  cone(x: number, y: number, z: number, radius: number, height: number, sides: number, color: V3, light?: V3) {
+    const top: V3 = [x, y + height, z];
+    for (let i = 0; i < sides; i++) {
+      const a = (i / sides) * Math.PI * 2;
+      const b = ((i + 1) / sides) * Math.PI * 2;
+      const p1: V3 = [x + Math.cos(a) * radius, y, z + Math.sin(a) * radius];
+      const p2: V3 = [x + Math.cos(b) * radius, y, z + Math.sin(b) * radius];
+      const shade = (i % 3 === 0 ? 1.1 : i % 3 === 1 ? 0.9 : 0.78);
+      const tint = light ?? color;
+      this.triangle(top, p1, p2, [tint[0] * shade, tint[1] * shade, tint[2] * shade]);
+    }
+  }
+
+  disc(cx: number, cy: number, z: number, radius: number, color: V3, segments = 24) {
+    const center: V3 = [cx, cy, z];
+    for (let i = 0; i < segments; i++) {
+      const a = (i / segments) * Math.PI * 2;
+      const b = ((i + 1) / segments) * Math.PI * 2;
+      this.triangle(
+        center,
+        [cx + Math.cos(a) * radius, cy + Math.sin(a) * radius, z],
+        [cx + Math.cos(b) * radius, cy + Math.sin(b) * radius, z],
+        color,
+      );
+    }
+  }
+
+  torusXY(cx: number, cy: number, cz: number, radius: number, tube: number, color: V3) {
+    const around = 36, ring = 8;
+    for (let i = 0; i < around; i++) {
+      const a0 = (i / around) * Math.PI * 2, a1 = ((i + 1) / around) * Math.PI * 2;
+      for (let j = 0; j < ring; j++) {
+        const b0 = (j / ring) * Math.PI * 2, b1 = ((j + 1) / ring) * Math.PI * 2;
+        const point = (a: number, b: number): V3 => [
+          cx + (radius + Math.cos(b) * tube) * Math.cos(a),
+          cy + (radius + Math.cos(b) * tube) * Math.sin(a),
+          cz + Math.sin(b) * tube,
+        ];
+        this.quad(point(a0, b0), point(a1, b0), point(a1, b1), point(a0, b1), color);
+      }
+    }
+  }
+
+  torusYZ(cx:number,cy:number,cz:number,radius:number,tube:number,color:V3){
+    const around=28,ring=6;
+    for(let i=0;i<around;i++)for(let j=0;j<ring;j++){
+      const a0=i/around*Math.PI*2,a1=(i+1)/around*Math.PI*2,b0=j/ring*Math.PI*2,b1=(j+1)/ring*Math.PI*2;
+      const p=(a:number,b:number):V3=>[cx+Math.sin(b)*tube,cy+(radius+Math.cos(b)*tube)*Math.cos(a),cz+(radius+Math.cos(b)*tube)*Math.sin(a)];
+      this.quad(p(a0,b0),p(a1,b0),p(a1,b1),p(a0,b1),color);
+    }
+  }
+  torusXZ(cx:number,cy:number,cz:number,radius:number,tube:number,color:V3){
+    const around=32,ring=7;
+    for(let i=0;i<around;i++)for(let j=0;j<ring;j++){
+      const a0=i/around*Math.PI*2,a1=(i+1)/around*Math.PI*2,b0=j/ring*Math.PI*2,b1=(j+1)/ring*Math.PI*2;
+      const p=(a:number,b:number):V3=>[cx+(radius+Math.cos(b)*tube)*Math.cos(a),cy+Math.sin(b)*tube,cz+(radius+Math.cos(b)*tube)*Math.sin(a)];
+      this.quad(p(a0,b0),p(a1,b0),p(a1,b1),p(a0,b1),color);
+    }
+  }
+  sphere(cx:number,cy:number,cz:number,radius:number,color:V3,segments=14,rings=9){
+    const point=(lat:number,lon:number):V3=>[cx+radius*Math.cos(lat)*Math.cos(lon),cy+radius*Math.sin(lat),cz+radius*Math.cos(lat)*Math.sin(lon)];
+    for(let r=0;r<rings;r++){
+      const lat0=-Math.PI/2+(r/rings)*Math.PI,lat1=-Math.PI/2+((r+1)/rings)*Math.PI;
+      for(let i=0;i<segments;i++){
+        const lon0=i/segments*Math.PI*2,lon1=(i+1)/segments*Math.PI*2;
+        this.quad(point(lat0,lon0),point(lat1,lon0),point(lat1,lon1),point(lat0,lon1),color);
+      }
+    }
+  }
+  ellipsoid(cx:number,cy:number,cz:number,rx:number,ry:number,rz:number,color:V3,segments=9,rings=6){
+    const point=(lat:number,lon:number):V3=>[cx+rx*Math.cos(lat)*Math.cos(lon),cy+ry*Math.sin(lat),cz+rz*Math.cos(lat)*Math.sin(lon)];
+    for(let r=0;r<rings;r++){
+      const lat0=-Math.PI/2+(r/rings)*Math.PI,lat1=-Math.PI/2+((r+1)/rings)*Math.PI;
+      for(let i=0;i<segments;i++){
+        const lon0=i/segments*Math.PI*2,lon1=(i+1)/segments*Math.PI*2;
+        this.quad(point(lat0,lon0),point(lat1,lon0),point(lat1,lon1),point(lat0,lon1),color);
+      }
+    }
+  }
+  append(other: MeshBuilder, offset: V3 = [0, 0, 0]) {
+    for (let i = 0; i < other.values.length; i += 9) {
+      this.values.push(
+        other.values[i]! + offset[0], other.values[i + 1]! + offset[1], other.values[i + 2]! + offset[2],
+        other.values[i + 3]!, other.values[i + 4]!, other.values[i + 5]!,
+        other.values[i + 6]!, other.values[i + 7]!, other.values[i + 8]!,
+      );
+    }
+  }
+
+  data() {
+    return new Float32Array(this.values);
+  }
+}
+
+function randomSource(seed: number) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+function terrainY(x: number, z: number) {
+  return 0.12 + Math.sin(x * 0.16 + z * 0.035) * 0.24 + Math.sin(z * 0.11 - x * 0.04) * 0.16;
+}
+function roadCenter(z: number) {
+  const natural = Math.sin(z * 0.023) * 1.7 + Math.sin(z * 0.061) * 0.5;
+  // Curva amplia inicial: la ruta cae hacia la derecha y luego recupera su eje.
+  const turnIn = smooth(4, 46, -z);
+  const turnOut = smooth(58, 112, -z);
+  const initialPath = natural + 8.2 * (turnIn - turnOut);
+  // Desde el tramo posterior al aeródromo, la ruta se alinea de forma suave y queda recta.
+  const straightening = smooth(130, 170, -z);
+  return initialPath * (1 - straightening);
+}
+
+function roadDipAt(z: number) {
+  const descentIn = smooth(3, 43, -z);
+  const descentOut = smooth(78, 128, -z);
+  return -6.2 * descentIn * (1 - descentOut);
+}
+
+function roadHeightAt(z: number) {
+  // Se conserva la bajada inicial; desde el valle la calzada queda a una altura constante.
+  return 0.18 + roadDipAt(z);
+}
+
+function terrainSurfaceY(x: number, z: number) {
+  const naturalGround = terrainY(x, z);
+  const distanceFromRoad = Math.abs(x - roadCenter(z));
+  // El paisaje acompaña la bajada a escala amplia; una holgura local evita que el terreno atraviese el asfalto.
+  const downhillEnvelope = 1 - smooth(20, 68, distanceFromRoad);
+  const roadClearance = 1 - smooth(6.2, 19, distanceFromRoad);
+  const roadsideGround = naturalGround + roadDipAt(z) * downhillEnvelope - 0.78 * roadClearance;
+  // Explanada suave del aeródromo al este de la ruta, separada del asfalto por el sendero de bicicletas.
+  const airportFieldX = 1 - smooth(27, 43, Math.abs(x + 53.5));
+  const airportFieldZ = 1 - smooth(86, 103, Math.abs(z + 131));
+  const airportField = airportFieldX * airportFieldZ;
+  const pitchArea=(1-smooth(23,34,Math.abs(x+30)))*(1-smooth(39,52,Math.abs(z+315)));
+  const schoolArea=(1-smooth(15,25,Math.abs(x+64)))*(1-smooth(15,26,Math.abs(z+315)));
+  return mix(mix(roadsideGround,-0.16,airportField),-0.13,Math.max(pitchArea,schoolArea));
+}
+
+const PIXEL_GLYPHS: Record<string, string[]> = {
+  "A": ["01110","10001","10001","11111","10001","10001","10001"],
+  "Y": ["10001","10001","01010","00100","00100","00100","00100"],
+  "P": ["11110","10001","10001","11110","10000","10000","10000"],
+  "C": ["01111","10000","10000","10000","10000","10000","01111"],
+  "D": ["11110","10001","10001","10001","10001","10001","11110"],
+  "F": ["11111","10000","10000","11110","10000","10000","10000"],
+  "V": ["10001","10001","10001","10001","10001","01010","00100"],
+  "E": ["11111","10000","10000","11110","10000","10000","11111"],
+  "L": ["10000","10000","10000","10000","10000","10000","11111"],
+  "B": ["11110","10001","10001","11110","10001","10001","11110"],
+  "O": ["01110","10001","10001","10001","10001","10001","01110"],
+  "Ó": ["01110","10001","10001","10001","10001","10001","01110"],
+  "S": ["01111","10000","10000","01110","00001","00001","11110"],
+  "N": ["10001","11001","11001","10101","10011","10011","10001"],
+  "I": ["11111","00100","00100","00100","00100","00100","11111"],
+  "T": ["11111","00100","00100","00100","00100","00100","00100"],
+  "R": ["11110","10001","10001","11110","10100","10010","10001"],
+  "2": ["01110","10001","00001","00010","00100","01000","11111"],
+  "K": ["10001","10010","10100","11000","10100","10010","10001"],
+  "M": ["10001","11011","10101","10101","10001","10001","10001"],
+  "/": ["00001","00010","00010","00100","01000","01000","10000"],
+  "H": ["10001","10001","10001","11111","10001","10001","10001"],
+  "0": ["01110","10001","10011","10101","11001","10001","01110"],
+  "4": ["00010","00110","01010","10010","11111","00010","00010"],
+  "6": ["00110","01000","10000","11110","10001","10001","01110"],
+  " ": ["00000","00000","00000","00000","00000","00000","00000"],
+};
+
+function addPixelText(mesh: MeshBuilder, text: string, centerX: number, centerY: number, z: number, cell: number, color: V3) {
+  const chars = Array.from(text);
+  const width = chars.length * 5 * cell + Math.max(0, chars.length - 1) * cell;
+  let cursor = centerX - width / 2;
+  for (const character of chars) {
+    const glyph = PIXEL_GLYPHS[character] ?? PIXEL_GLYPHS[" "]!;
+    for (let row = 0; row < 7; row++) {
+      const pixels = glyph[row] ?? "00000";
+      for (let column = 0; column < 5; column++) {
+        if (pixels[column] !== "1") continue;
+        mesh.box(
+          [cursor + column * cell + cell / 2, centerY + (3 - row) * cell, z],
+          [cell * 0.82, cell * 0.82, Math.max(0.018, cell * 0.24)],
+          color,
+        );
+      }
+    }
+    if (character === "Ó") {
+      mesh.beam(
+        [cursor + cell * 2.6, centerY + cell * 4.1, z],
+        [cursor + cell * 3.6, centerY + cell * 5.0, z],
+        cell * 0.3,
+        color,
+      );
+    }
+    cursor += 6 * cell;
+  }
+}
+
+function addPixelTextYZ(mesh:MeshBuilder,text:string,centerY:number,centerZ:number,x:number,cell:number,color:V3){
+  const chars=Array.from(text),width=chars.length*6*cell-cell;let cursor=centerZ-width/2;
+  for(const ch of chars){const glyph=PIXEL_GLYPHS[ch]??PIXEL_GLYPHS[" "]!;for(let row=0;row<7;row++){const pixels=glyph[row]??"00000";for(let col=0;col<5;col++)if(pixels[col]==="1")mesh.box([x,centerY+(3-row)*cell,cursor+col*cell+cell/2],[Math.max(.018,cell*.24),cell*.82,cell*.82],color);}cursor+=6*cell;}
+}
+function addPine(mesh: MeshBuilder, x: number, z: number, _base: number, height: number, seed: number) {
+  let treeX = x;
+  const pathX = roadCenter(z) - 12.1;
+  if (z <= -76 && z >= -258 && Math.abs(treeX - pathX) < 8.0) {
+    treeX = pathX - 10.0;
+  }
+  const insideMovedPitch = Math.abs(treeX + 30) < 27 && Math.abs(z + 315) < 42;
+  const insideMovedSchool = Math.abs(treeX + 64) < 16 && Math.abs(z + 315) < 18;
+  const insideYPF = treeX > 5.5 && treeX < 34.5 && z > -274 && z < -231;
+  if (insideMovedPitch || insideMovedSchool || insideYPF) return;
+  const base = terrainSurfaceY(treeX, z);
+  const trunk = hex(seed % 2 < 1 ? "#332b25" : "#292922");
+  mesh.box([treeX, base + height * 0.13, z], [height * 0.075, height * 0.27, height * 0.075], trunk);
+  const greens = [hex("#172b29"), hex("#1d3430"), hex("#263a34"), hex("#304139")];
+  const layers = 3 + (Math.floor(seed) % 2);
+  for (let layer = 0; layer < layers; layer++) {
+    const fraction = layer / layers;
+    const baseY = base + height * (0.22 + fraction * 0.58);
+    const layerHeight = height * (0.48 - fraction * 0.12);
+    const radius = height * (0.33 - fraction * 0.08) * (0.9 + (seed % 7) * 0.018);
+    mesh.cone(treeX, baseY, z, radius, layerHeight, 5 + (layer % 2), greens[(Math.floor(seed + layer) % greens.length)]!, greens[(Math.floor(seed + layer + 1) % greens.length)]!);
+  }
+}
+
+function addRoadsideMountainRange(
+  mesh: MeshBuilder,
+  side: -1 | 1,
+  seed: number,
+  innerDistance: number,
+  outerDistance: number,
+  heightBase: number,
+) {
+  const random = randomSource(seed);
+  const sections = 72;
+  const startZ = 14;
+  const endZ = -760;
+  const section = (z: number) => {
+    const fade = z < -492 ? Math.max(0.12, (z + 520) / 28) : 1;
+    const sway = Math.sin(z * 0.043 + seed) * 3.8 + Math.sin(z * 0.091 + seed * 0.3) * 1.9;
+    const peakX = side * (innerDistance + 7.5 + Math.sin(z * 0.067 + seed) * 2.2);
+    const roadLift = roadHeightAt(z) - 0.18;
+    const footY = terrainY(side * innerDistance, z) + roadLift;
+    const peakY = footY + (heightBase + sway + random() * 2.4) * fade;
+    const outerY = terrainY(side * outerDistance, z) + roadLift;
+    return {
+      inner: [side * innerDistance, footY, z] as V3,
+      peak: [peakX, peakY, z] as V3,
+      outer: [side * outerDistance, outerY, z] as V3,
+    };
+  };
+  let previous = section(startZ);
+  for (let i = 1; i <= sections; i++) {
+    const z = startZ + (endZ - startZ) * (i / sections);
+    const next = section(z);
+    const rock = hex(random() > 0.5 ? "#435058" : "#53616a");
+    const shadow = hex(random() > 0.5 ? "#303d45" : "#394951");
+    const lit = hex(random() > 0.5 ? "#69777c" : "#5e6d73");
+    mesh.triangle(previous.inner, previous.peak, next.peak, shadow);
+    mesh.triangle(previous.inner, next.peak, next.inner, rock);
+    mesh.triangle(previous.peak, previous.outer, next.outer, lit);
+    mesh.triangle(previous.peak, next.outer, next.peak, rock);
+    if (i % 2 === 0 && heightBase > 15) {
+      const snow = hex("#aeb9bc");
+      mesh.triangle(previous.peak, next.peak, [next.peak[0], next.peak[1] - 0.9, next.peak[2]], snow);
+    }
+    previous = next;
+  }
+}
+
+
+function buildAttendantPose(time: number, stage: string, warningElapsed: number, payingElapsed: number) {
+  const npc = new MeshBuilder();
+  const skin = hex("#b98768");
+  const skinLight = hex("#d2a184");
+  const navy = hex("#064f83");
+  const uniform = hex("#0875b9");
+  const uniformLight = hex("#268dcc");
+  const pants = hex("#24333e");
+  const boots = hex("#141d25");
+  const white = hex("#e6edf0");
+  const faceZ = 0.31;
+  const bob = Math.sin(time * 1.7) * 0.025;
+  const talking = stage === "onFoot" || stage === "fueling" || stage === "payment" || stage === "paying";
+  const talkMotion = talking ? Math.sin(time * 3.2) * 0.08 : 0;
+  const pointing = stage === "warning"
+    ? smooth(0.18, 0.72, warningElapsed) * (1 - smooth(3.9, 4.55, warningElapsed))
+    : 0;
+  const receiving = stage === "paying" ? smooth(0, 0.9, payingElapsed) : 0;
+  const blink = Math.sin(time * 2.3 + 0.6) > 0.992;
+
+  // Piernas y botas firmes sobre la playa de la estación.
+  npc.box([-0.2, 0.43, 0], [0.27, 0.91, 0.34], pants);
+  npc.box([0.2, 0.43, 0], [0.27, 0.91, 0.34], pants);
+  npc.box([-0.22, 0.08, 0.13], [0.42, 0.18, 0.58], boots);
+  npc.box([0.22, 0.08, 0.13], [0.42, 0.18, 0.58], boots);
+
+  // Torso joven con uniforme, bolsillo, insignia y movimiento sutil de respiración.
+  npc.box([0, 1.23 + bob, 0], [0.92, 1.18, 0.53], uniform, navy);
+  npc.box([0, 1.75 + bob, 0.03], [0.42, 0.18, 0.56], white);
+  npc.beam([-0.12, 1.72 + bob, faceZ], [0, 1.49 + bob, faceZ + 0.015], 0.045, white);
+  npc.beam([0.12, 1.72 + bob, faceZ], [0, 1.49 + bob, faceZ + 0.015], 0.045, white);
+  npc.box([-0.27, 1.39 + bob, faceZ + 0.285], [0.23, 0.31, 0.035], uniformLight);
+  npc.box([-0.27, 1.42 + bob, faceZ + 0.31], [0.16, 0.055, 0.025], white);
+
+  // Brazo izquierdo: gesticula al conversar y después se extiende para recibir el efectivo.
+  const leftShoulder: V3 = [-0.43, 1.62 + bob, 0];
+  const leftElbow: V3 = [-0.76 - receiving * 0.18, 1.34 + talkMotion + receiving * 0.14, 0.08];
+  const leftHand: V3 = [-1.18 - receiving * 0.18, 1.5 + talkMotion + receiving * 0.05, 0.16];
+  npc.beam(leftShoulder, leftElbow, 0.25, navy);
+  npc.beam(leftElbow, leftHand, 0.16, skin);
+  npc.box(leftHand, [0.23, 0.14, 0.16], skin, skinLight);
+  // Brazo derecho: reposo conversacional o gesto claro de señalar al cielo.
+  const rightShoulder: V3 = [0.43, 1.62 + bob, 0];
+  const rightElbow: V3 = [mix(0.72, 0.82, pointing), mix(1.02 + talkMotion, 2.08, pointing), 0.1];
+  const rightWrist: V3 = [mix(0.74, 0.88, pointing), mix(0.91 + talkMotion, 2.73, pointing), 0.2];
+  const rightPalm: V3 = [rightWrist[0], rightWrist[1] + 0.06, rightWrist[2] + 0.04];
+  npc.beam(rightShoulder, rightElbow, 0.24, navy);
+  npc.beam(rightElbow, rightWrist, 0.15, skin);
+  npc.box(rightPalm, [0.2, 0.15, 0.16], skin, skinLight);
+  if (pointing > 0.08) {
+    // Índice extendido verticalmente; los demás dedos quedan recogidos.
+    npc.beam([rightPalm[0], rightPalm[1] + 0.04, rightPalm[2] + 0.04],
+      [rightPalm[0] + 0.02, rightPalm[1] + 0.58 * pointing, rightPalm[2] + 0.08], 0.055, skinLight);
+    for (const finger of [-1, 0, 1]) {
+      npc.beam([rightPalm[0] + finger * 0.055, rightPalm[1], rightPalm[2] + 0.04],
+        [rightPalm[0] + finger * 0.06, rightPalm[1] - 0.12, rightPalm[2] + 0.11], 0.045, skin);
+    }
+  } else {
+    for (const finger of [-1, 0, 1]) {
+      npc.beam([rightPalm[0] + finger * 0.055, rightPalm[1], rightPalm[2] + 0.04],
+        [rightPalm[0] + finger * 0.06, rightPalm[1] - 0.09, rightPalm[2] + 0.11], 0.045, skin);
+    }
+  }
+
+  // Cuello, cabeza, facciones y gorra; el pequeño cambio de mirada enfatiza la advertencia.
+  npc.box([0, 1.9 + bob + pointing * 0.04, 0], [0.31, 0.31, 0.3], skin);
+  npc.box([0, 2.3 + bob + pointing * 0.11, 0], [0.68, 0.77, 0.57], skin, hex("#a9765b"));
+  npc.box([-0.37, 2.3 + bob + pointing * 0.11, 0], [0.13, 0.24, 0.18], skinLight);
+  npc.box([0.37, 2.3 + bob + pointing * 0.11, 0], [0.13, 0.24, 0.18], skin);
+  npc.box([0, 2.61 + bob, -0.05], [0.64, 0.19, 0.52], hex("#42332e"));
+  npc.box([0, 2.68 + bob, -0.06], [0.58, 0.13, 0.5], hex("#332a27"));
+  const eyeTone = blink ? skin : hex("#242b30");
+  npc.box([-0.15, 2.34 + bob + pointing * 0.11, faceZ + 0.025], [0.06, blink ? 0.018 : 0.07, 0.045], eyeTone);
+  npc.box([0.15, 2.34 + bob + pointing * 0.11, faceZ + 0.025], [0.06, blink ? 0.018 : 0.07, 0.045], eyeTone);
+  npc.box([-0.15, 2.41 + bob + pointing * 0.11, faceZ + 0.005], [0.12, 0.045, 0.045], hex("#64483d"));
+  npc.box([0.15, 2.41 + bob + pointing * 0.11, faceZ + 0.005], [0.12, 0.045, 0.045], hex("#64483d"));
+  npc.box([0, 2.24 + bob + pointing * 0.11, faceZ + 0.06], [0.1, 0.16, 0.12], skinLight);
+  npc.box([0, 2.08 + bob + pointing * 0.11, faceZ + 0.055], [0.17, 0.035, 0.055], hex("#704b42"));
+  npc.box([0, 2.77 + bob + pointing * 0.11, 0], [0.77, 0.2, 0.63], uniform);
+  npc.box([0, 2.69 + bob + pointing * 0.11, faceZ + 0.18], [0.8, 0.07, 0.34], navy);
+  npc.box([0, 2.78 + bob + pointing * 0.11, faceZ + 0.32], [0.36, 0.1, 0.035], white);
+  return npc;
+}
+
+function addYPFStation(world: MeshBuilder) {
+  const mesh = new MeshBuilder();
+  const stationOffset = 6.5;
+  const stationOffsetZ = STATION_Z_OFFSET;
+  const stationX = 11.2;
+  const stationZ = -166;
+  const ground = terrainY(stationX + stationOffset, stationZ + stationOffsetZ);
+  const blue = hex("#0875b9");
+  const deepBlue = hex("#07548b");
+  const white = hex("#e6edf0");
+  const concrete = hex("#777b7a");
+
+  // Playa de ingreso y pavimento de hormigón, separado de la Ruta 40.
+  mesh.quad(
+    [0.5, 0.19, -151], [25.5, 0.19, -151],
+    [25.5, 0.19, -184], [0.5, 0.19, -184],
+    hex("#55595a"),
+  );
+  mesh.quad(
+    [2.8, 0.205, -152], [25.5, 0.205, -152],
+    [25.5, 0.205, -154.5], [2.8, 0.205, -154.5],
+    hex("#7a7b74"),
+  );
+
+  // Edificio de servicios al fondo de la playa.
+  mesh.box([20.3, ground + 2.05, -174.8], [8.5, 4.1, 7.4], hex("#d5d8d4"), hex("#b6c0c2"));
+  mesh.box([20.3, ground + 4.25, -174.8], [9.0, 0.48, 7.9], deepBlue);
+  mesh.box([20.3, ground + 2.5, -170.98], [5.8, 1.8, 0.12], hex("#8eb2c4"), hex("#416477"));
+  mesh.box([23.25, ground + 1.55, -170.88], [1.05, 2.65, 0.16], hex("#6b523b"));
+
+  // Marquesina azul de YPF con iluminación blanca inferior.
+  mesh.box([11.4, ground + 5.55, stationZ], [18.2, 0.62, 11.2], blue, deepBlue);
+  mesh.box([11.4, ground + 5.19, stationZ + 0.02], [18.35, 0.1, 11.3], white);
+  mesh.box([11.4, ground + 5.18, stationZ + 5.62], [18.1, 0.72, 0.42], deepBlue);
+  addPixelText(mesh, "YPF", 11.4, ground + 5.08, stationZ + 5.86, 0.25, white);
+  mesh.box([11.4, ground + 5.0, stationZ - 5.6], [18.1, 0.28, 0.38], hex("#064b7a"));
+
+  // Columnas estructurales blancas con zócalos azules.
+  for (const x of [3.5, 19.2]) {
+    for (const z of [stationZ - 4.25, stationZ + 4.25]) {
+      mesh.box([x, ground + 2.75, z], [0.42, 5.1, 0.42], white);
+      mesh.box([x, ground + 0.42, z], [0.62, 0.82, 0.62], deepBlue);
+    }
+  }
+
+  // Surtidores blancos y azules, pantallas, mangueras y pistolas.
+  for (const x of [6.8, 13.7]) {
+    mesh.box([x, ground + 0.2, stationZ + 0.6], [3.25, 0.4, 2.0], concrete);
+    mesh.box([x, ground + 1.55, stationZ + 0.6], [1.52, 2.45, 1.05], white, hex("#c5d1d4"));
+    mesh.box([x, ground + 1.85, stationZ + 1.16], [1.12, 0.66, 0.055], hex("#122b38"));
+    mesh.box([x, ground + 1.18, stationZ + 1.17], [1.12, 0.36, 0.055], blue);
+    mesh.box([x, ground + 0.35, stationZ + 1.17], [0.52, 0.2, 0.055], deepBlue);
+    mesh.beam([x + 0.76, ground + 1.9, stationZ + 0.35], [x + 1.18, ground + 0.8, stationZ + 0.1], 0.075, hex("#202529"));
+    mesh.beam([x + 1.18, ground + 0.8, stationZ + 0.1], [x + 0.98, ground + 0.58, stationZ + 0.26], 0.11, hex("#252c30"));
+    mesh.box([x + 1.03, ground + 0.53, stationZ + 0.28], [0.16, 0.22, 0.28], hex("#111a20"));
+  }
+
+  // Cartel vertical de la estación, visible desde la ruta.
+  mesh.box([24.7, ground + 4.35, -160.5], [0.32, 8.4, 0.32], hex("#f1f1e9"));
+  mesh.box([24.7, ground + 8.35, -160.5], [3.4, 3.0, 0.34], deepBlue);
+  mesh.box([24.7, ground + 8.35, -160.28], [3.18, 2.76, 0.08], blue);
+  addPixelText(mesh, "YPF", 24.7, ground + 8.42, -160.19, 0.24, white);
+  mesh.box([24.7, ground + 6.15, -160.28], [2.95, 0.1, 0.08], white);
+
+  // Farol de playa y luminarias cálidas debajo de la marquesina.
+  for (const x of [4.0, 18.8]) {
+    mesh.box([x, ground + 5.1, stationZ], [0.08, 0.08, 0.9], hex("#f6dba8"));
+  }
+  world.append(mesh, [stationOffset, 0, stationOffsetZ]);
+}
+
+
+
+function addBikePathAndAerodrome(mesh: MeshBuilder) {
+  const pathStart = -258;
+  const pathEnd = -76;
+  const pathCenter = (z: number) => roadCenter(z) - 12.1;
+  const pathSurface = (z: number) => terrainSurfaceY(pathCenter(z), z) + 0.055;
+
+  // Sendero/bicisenda paralelo a la Ruta 40, en el lado izquierdo del conductor.
+  // Su pavimento es angosto y continuo: no es otra calzada ni una playa de servicio.
+  for (let z = pathStart; z < pathEnd; z += 2.6) {
+    const nextZ = Math.min(pathEnd, z + 2.6);
+    const x0 = pathCenter(z), x1 = pathCenter(nextZ);
+    const y0 = pathSurface(z), y1 = pathSurface(nextZ);
+    mesh.quad(
+      [x0 - 1.42, y0 - 0.055, z], [x1 - 1.42, y1 - 0.055, nextZ],
+      [x1 + 1.42, y1 - 0.055, nextZ], [x0 + 1.42, y0 - 0.055, z],
+      hex("#555e60"),
+    );
+    mesh.quad(
+      [x0 - 1.02, y0, z], [x1 - 1.02, y1, nextZ],
+      [x1 + 1.02, y1, nextZ], [x0 + 1.02, y0, z],
+      hex("#737b79"),
+    );
+    for (const edge of [-0.91, 0.91]) {
+      mesh.quad(
+        [x0 + edge - 0.025, y0 + 0.025, z], [x1 + edge - 0.025, y1 + 0.025, nextZ],
+        [x1 + edge + 0.025, y1 + 0.025, nextZ], [x0 + edge + 0.025, y0 + 0.025, z],
+        hex("#c2c5bd"),
+      );
+    }
+    if (Math.floor((z - pathStart) / 13) % 2 === 0) {
+      mesh.box([(x0 + x1) * 0.5, (y0 + y1) * 0.5 + 0.035, (z + nextZ) * 0.5], [0.055, 0.025, 1.4], hex("#d0d1c9"));
+    }
+  }
+
+  // Cartel bajo de BICISENDA, orientado hacia quienes llegan por la ruta.
+  const signZ = -128;
+  const signX = pathCenter(signZ);
+  const signY = terrainSurfaceY(signX, signZ);
+  mesh.box([signX, signY + 1.05, signZ], [0.13, 2.1, 0.13], hex("#403a30"));
+  mesh.box([signX, signY + 2.12, signZ], [2.9, 0.88, 0.18], hex("#254d59"), hex("#183944"));
+  addPixelText(mesh, "BICISENDA", signX, signY + 2.0, signZ + 0.105, 0.045, hex("#edf0e8"));
+  // Símbolo simple de bicicleta debajo del nombre.
+  mesh.torusXY(signX - 0.48, signY + 1.43, signZ + 0.11, 0.19, 0.027, hex("#e1e6dd"));
+  mesh.torusXY(signX + 0.48, signY + 1.43, signZ + 0.11, 0.19, 0.027, hex("#e1e6dd"));
+  mesh.beam([signX - 0.48, signY + 1.43, signZ + 0.12], [signX - 0.08, signY + 1.72, signZ + 0.12], 0.035, hex("#e1e6dd"));
+  mesh.beam([signX - 0.08, signY + 1.72, signZ + 0.12], [signX + 0.48, signY + 1.43, signZ + 0.12], 0.035, hex("#e1e6dd"));
+  mesh.beam([signX - 0.48, signY + 1.43, signZ + 0.12], [signX + 0.08, signY + 1.43, signZ + 0.12], 0.035, hex("#e1e6dd"));
+  mesh.beam([signX + 0.08, signY + 1.43, signZ + 0.12], [signX + 0.32, signY + 1.74, signZ + 0.12], 0.035, hex("#e1e6dd"));
+
+  // Aeródromo El Bolsón: pista asfaltada 18/36, alargada norte-sur y separada del sendero.
+  // No se agrega surtidor, marquesina ni edificio comercial: es infraestructura aeronáutica.
+  const runwayX = -53.5;
+  const runwayStart = -76 + AIRPORT_Z_OFFSET;
+  const runwayEnd = -258 + AIRPORT_Z_OFFSET;
+  const halfWidth = 7.2;
+  const runwayY = (z: number) => terrainSurfaceY(runwayX, z) + 0.055;
+
+  // Banquinas de ripio compactado alrededor de la franja de asfalto.
+  for (let z = runwayStart; z > runwayEnd; z -= 4) {
+    const nextZ = Math.max(runwayEnd, z - 4);
+    const y0 = runwayY(z) - 0.035, y1 = runwayY(nextZ) - 0.035;
+    mesh.quad(
+      [runwayX - 10.2, y0, z], [runwayX - 10.2, y1, nextZ],
+      [runwayX + 10.2, y1, nextZ], [runwayX + 10.2, y0, z],
+      hex("#53595b"),
+    );
+    mesh.quad(
+      [runwayX - halfWidth, y0 + 0.035, z], [runwayX - halfWidth, y1 + 0.035, nextZ],
+      [runwayX + halfWidth, y1 + 0.035, nextZ], [runwayX + halfWidth, y0 + 0.035, z],
+      hex("#343d43"),
+    );
+  }
+
+  // Líneas blancas laterales y eje discontinuo, marcas inequívocas de pista de aterrizaje.
+  for (let z = runwayStart; z > runwayEnd; z -= 4) {
+    const nextZ = Math.max(runwayEnd, z - 4);
+    const mid = (z + nextZ) * 0.5;
+    const y = runwayY(mid) + 0.055;
+    for (const side of [-1, 1]) {
+      mesh.box([runwayX + side * (halfWidth - 0.32), y, mid], [0.13, 0.035, z - nextZ + 0.04], hex("#d7d8d1"));
+    }
+    if (Math.floor((runwayStart - mid) / 10) % 2 === 0) {
+      mesh.box([runwayX, y + 0.008, mid], [0.22, 0.035, 3.2], hex("#e2e2db"));
+    }
+  }
+
+  // Franjas de umbral en ambos extremos de la pista.
+  for (const thresholdZ of [runwayStart + 5, runwayEnd - 5]) {
+    const y = runwayY(thresholdZ) + 0.075;
+    for (let i = 0; i < 8; i++) {
+      const x = runwayX - 6.1 + i * 1.74;
+      mesh.box([x, y, thresholdZ], [0.82, 0.035, 2.6], hex("#e4e4dc"));
+    }
+  }
+
+  // Luces bajas de borde: blancas y ámbar, nunca postes de estación de servicio.
+  for (let z = runwayStart + 8, index = 0; z > runwayEnd - 8; z -= 10, index++) {
+    for (const side of [-1, 1]) {
+      const x = runwayX + side * (halfWidth + 0.55);
+      const y = runwayY(z) + 0.045;
+      mesh.box([x, y, z], [0.18, 0.12, 0.18], index % 4 === 0 ? hex("#d6b985") : hex("#c5d8dc"));
+    }
+  }
+
+  // Calle de rodaje y plataforma de hormigón junto al hangar.
+  const apronY = terrainSurfaceY(-68, -165 + AIRPORT_Z_OFFSET) + 0.04;
+  mesh.quad(
+    [-74, apronY, -181 + AIRPORT_Z_OFFSET], [-59, apronY, -181 + AIRPORT_Z_OFFSET],
+    [-59, apronY, -148 + AIRPORT_Z_OFFSET], [-74, apronY, -148 + AIRPORT_Z_OFFSET],
+    hex("#51595d"),
+  );
+  mesh.quad(
+    [-69, apronY + 0.012, -181 + AIRPORT_Z_OFFSET], [-61, apronY + 0.012, -181 + AIRPORT_Z_OFFSET],
+    [-61, apronY + 0.012, -148 + AIRPORT_Z_OFFSET], [-69, apronY + 0.012, -148 + AIRPORT_Z_OFFSET],
+    hex("#424c52"),
+  );
+
+  // Hangar bajo de chapa gris, con portón ancho orientado hacia la pista.
+  const hangarGround = terrainSurfaceY(-78, -165 + AIRPORT_Z_OFFSET);
+  const hangarZ = -165 + AIRPORT_Z_OFFSET;
+  mesh.box([-78, hangarGround + 2.0, hangarZ], [11.2, 4.0, 13.0], hex("#737b7c"), hex("#4b565c"));
+  mesh.box([-78, hangarGround + 4.12, hangarZ], [11.8, 0.34, 13.6], hex("#343f48"), hex("#202a31"));
+  mesh.box([-72.34, hangarGround + 1.72, hangarZ], [0.08, 3.2, 7.4], hex("#26343b"));
+  mesh.box([-72.28, hangarGround + 3.25, hangarZ], [0.12, 0.12, 7.8], hex("#a94f42"));
+  for (const z of [-170.4, -159.6]) {
+    mesh.box([-72.18, hangarGround + 1.75, z + AIRPORT_Z_OFFSET], [0.15, 3.3, 0.16], hex("#a6ada9"));
+  }
+
+  // Avioneta liviana estacionada en la plataforma; fuselaje, alas, cola y tren de aterrizaje.
+  const planeX = -65.4, planeZ = -164.5 + AIRPORT_Z_OFFSET;
+  const planeY = terrainSurfaceY(planeX, planeZ) + 1.0;
+  const fuselage = hex("#c5c8bd");
+  const wing = hex("#d8d9cf");
+  mesh.box([planeX, planeY, planeZ], [0.58, 0.5, 5.4], fuselage, hex("#8d999a"));
+  mesh.beam([planeX - 4.25, planeY + 0.08, planeZ - 0.3], [planeX + 4.25, planeY + 0.08, planeZ - 0.3], 0.24, wing);
+  mesh.beam([planeX - 1.55, planeY + 0.11, planeZ + 2.05], [planeX + 1.55, planeY + 0.11, planeZ + 2.05], 0.16, wing);
+  mesh.box([planeX, planeY + 0.12, planeZ + 2.3], [0.2, 0.75, 0.32], hex("#a54c43"));
+  mesh.box([planeX, planeY - 0.34, planeZ - 0.1], [0.08, 0.52, 0.09], hex("#1d2529"));
+  mesh.box([planeX - 0.54, planeY - 0.32, planeZ + 0.65], [0.08, 0.5, 0.09], hex("#1d2529"));
+  mesh.box([planeX + 0.54, planeY - 0.32, planeZ + 0.65], [0.08, 0.5, 0.09], hex("#1d2529"));
+  mesh.beam([planeX - 0.72, planeY + 0.02, planeZ - 2.78], [planeX + 0.72, planeY + 0.02, planeZ - 2.78], 0.08, hex("#515b60"));
+
+  // Cerco perimetral bajo de malla metálica, para separar la zona operativa del espacio público.
+  const fenceX = runwayX + 11.6;
+  for (let z = runwayStart - 1; z > runwayEnd + 1; z -= 10) {
+    const y = terrainSurfaceY(fenceX, z);
+    mesh.box([fenceX, y + 0.86, z], [0.09, 1.72, 0.09], hex("#454f53"));
+    mesh.beam([fenceX, y + 0.48, z], [fenceX, y + 1.55, z], 0.025, hex("#7b8585"));
+    mesh.beam([fenceX - 0.05, y + 0.55, z], [fenceX + 0.05, y + 1.45, z], 0.018, hex("#9aa3a0"));
+  }
+  for (const height of [0.45, 1.15, 1.58]) {
+    mesh.beam(
+      [fenceX, terrainSurfaceY(fenceX, runwayStart) + height, runwayStart],
+      [fenceX, terrainSurfaceY(fenceX, runwayEnd) + height, runwayEnd],
+      0.025,
+      hex("#707a7d"),
+    );
+  }
+
+  // Mangas de viento: mástil y cono rojo/blanco cerca del extremo norte.
+  const sockX = runwayX + 9.4, sockZ = runwayStart + 17;
+  const sockY = terrainSurfaceY(sockX, sockZ);
+  mesh.box([sockX, sockY + 2.7, sockZ], [0.09, 5.4, 0.09], hex("#626d73"));
+  mesh.beam([sockX, sockY + 5.25, sockZ], [sockX + 0.85, sockY + 4.9, sockZ - 1.9], 0.35, hex("#bf5d4d"));
+  mesh.beam([sockX + 0.85, sockY + 4.9, sockZ - 1.9], [sockX + 1.55, sockY + 4.68, sockZ - 3.35], 0.27, hex("#e5e0d2"));
+
+  // Línea baja de árboles nativos más allá del cerco, sin tapar el rectángulo de la pista.
+  const treeLine = randomSource(7441);
+  for (let i = 0; i < 20; i++) {
+    const z = runwayStart - 4 - i * 9.0;
+    const x = -171.0 + treeLine() * 3.5;
+    const height = 7.0 + treeLine() * 5.0;
+    addPine(mesh, x, z, terrainSurfaceY(x, z), height, Math.floor(treeLine() * 1000));
+  }
+}
+
+
+function addSchoolAndFootballField(world:MeshBuilder){
+  const m=new MeshBuilder();
+  const cx=-107,cz=-166,hw=19,hl=33,y=-.075,ly=y+.055,l=cx-hw,r=cx+hw,n=cz+hl,f=cz-hl,white=hex("#eee9dc");
+  // Cancha de tierra apisonada, no de césped.
+  m.quad([l,y,n],[l,y,f],[r,y,f],[r,y,n],hex("#a17a4d"));
+  const soil=["#aa8052","#967047","#b28a5c","#8f6948","#ad8050"];
+  for(let i=0;i<24;i++){const x=l+1+(i*13%34),z=n-2-i*2.65;m.quad([x,y+.012,z],[x+5,y+.012,z-.6],[x+5,y+.012,z-1.5],[x,y+.012,z-.9],hex(soil[i%soil.length]!));}
+  // Perímetro, mitad, círculo central y áreas.
+  m.box([l,ly,cz],[.12,.045,hl*2],white);m.box([r,ly,cz],[.12,.045,hl*2],white);
+  m.box([cx,ly,n],[hw*2,.045,.12],white);m.box([cx,ly,f],[hw*2,.045,.12],white);
+  m.box([cx,ly+.006,cz],[hw*2,.045,.11],white);
+  for(let i=0;i<32;i++){const a=i/32*Math.PI*2,b=(i+1)/32*Math.PI*2;m.beam([cx+Math.cos(a)*7.1,ly+.02,cz+Math.sin(a)*7.1],[cx+Math.cos(b)*7.1,ly+.02,cz+Math.sin(b)*7.1],.065,white);}
+  for(const end of [n,f]){
+    const dir=end===n?-1:1,pz=end+dir*9,sz=end+dir*3.8;
+    m.box([cx,ly,pz],[25,.04,.09],white);m.box([cx,ly,sz],[10,.04,.08],white);
+    for(const side of [-1,1]){m.box([cx+side*12.5,ly,(end+pz)/2],[.08,.04,Math.abs(end-pz)],white);m.box([cx+side*5,ly,(end+sz)/2],[.08,.04,Math.abs(end-sz)],white);}
+    const gw=7.1,gh=2.3,back=end+dir*2;
+    for(const side of [-1,1]){const x=cx+side*gw/2;m.beam([x,ly,end],[x,ly+gh,end],.15,hex("#f1eee5"));m.beam([x,ly+.02,end],[x,ly+.02,back],.06,hex("#d0d3cc"));}
+    m.beam([cx-gw/2,ly+gh,end],[cx+gw/2,ly+gh,end],.15,hex("#f1eee5"));m.beam([cx-gw/2,ly,back],[cx+gw/2,ly,back],.045,hex("#c8ceca"));
+    for(let i=0;i<=4;i++){const x=cx-gw/2+i*gw/4;m.beam([x,ly,end],[x,ly+gh,back],.02,hex("#cbd0ca"));}
+  }
+  // Alambrado completamente cerrado, con postes, diagonales y travesaños.
+  const fl=l-2.2,fr=r+2.2,fn=n+2.2,ff=f-2.2,fh=2.15;
+  for(const x of [fl,fr]){
+    for(let z=ff;z<=fn;z+=6.5)m.box([x,terrainSurfaceY(x+FIELD_X_OFFSET,z+FIELD_Z_OFFSET)+fh/2,z],[.1,fh,.1],hex("#4c5555"));
+    for(const h of [.42,1.18,fh])m.beam([x,h,ff],[x,h,fn],.03,hex("#7c8580"));
+    for(let z=ff;z<fn;z+=3.3){m.beam([x,.4,z],[x,fh,z+1.65],.018,hex("#9aa09a"));m.beam([x,fh,z],[x,.4,z+1.65],.018,hex("#9aa09a"));}
+  }
+  for(const z of [ff,fn]){
+    for(let x=fl;x<=fr;x+=6)m.box([x,terrainSurfaceY(x+FIELD_X_OFFSET,z+FIELD_Z_OFFSET)+fh/2,z],[.1,fh,.1],hex("#4c5555"));
+    for(const h of [.42,1.18,fh])m.beam([fl,h,z],[fr,h,z],.03,hex("#7c8580"));
+  }
+  for(const x of [cx-3,cx+3])m.beam([x,0,ff],[x,2,ff],.06,hex("#d0d0c8"));
+  for(const x of [l-4,r+4]){m.box([x,4,cz],[.16,8,.16],hex("#4a5053"));m.box([x,7.8,cz],[.42,.22,.32],hex("#f1d5a0"));}
+  // Escuela barrial detrás de la cancha.
+  const sx=-141,sz=-166,gy=terrainSurfaceY(sx+FIELD_X_OFFSET,sz+FIELD_Z_OFFSET);
+  m.box([sx,gy+2.45,sz],[24,4.9,28],hex("#d5c5a1"),hex("#b7aa8c"));
+  m.box([sx,gy+4.98,sz],[24.8,.38,28.8],hex("#a5503d"),hex("#713f36"));
+  m.box([sx+12.08,gy+.72,sz],[.16,1.44,27.2],hex("#78796c"));
+  for(const z of [-176,-169,-161,-154]){m.box([sx+12.18,gy+2.85,z],[.11,1.42,2.15],hex("#344f60"));m.box([sx+12.25,gy+2.85,z],[.035,1.14,1.8],hex("#9bb6b9"));}
+  m.box([sx+12.22,gy+1.45,sz+1],[.28,2.9,3],hex("#72513c"));m.box([sx+12.95,gy+2.95,sz],[1.5,.18,4.8],hex("#36566a"));
+  for(let i=0;i<3;i++)m.box([sx+13+i*.38,gy+.12+i*.13,sz],[.8,.24,3.4],hex("#afa58e"));
+  m.box([sx+12.36,gy+4.35,sz],[.14,.72,7.6],hex("#244b60"));addPixelTextYZ(m,"ESCUELA",gy+4.25,sz,sx+12.44,.075,hex("#f2eddb"));
+  m.quad([sx+12.1,gy+.025,sz-11],[sx+12.1,gy+.025,sz+11],[sx+14.2,gy+.025,sz+11],[sx+14.2,gy+.025,sz-11],hex("#777466"));
+  m.box([sx+16,gy+3.5,sz-12],[.12,7,.12],hex("#6a6656"));m.beam([sx+16,gy+6.7,sz-12],[sx+18.8,gy+6,sz-12],.12,hex("#f1e6cf"));
+  // Traslado conjunto: misma cancha, alambrado, arcos y escuela; queda después del aeropuerto y la YPF, junto a la ruta.
+  world.append(m,[FIELD_X_OFFSET,0,FIELD_Z_OFFSET]);
+}
+function buildPathPedestrian(kind:"walk"|"run",jacket:string,skin:string,gait=Math.PI/2){
+  const m=new MeshBuilder(),cloth=hex(jacket),flesh=hex(skin),dark=hex("#29343a"),stride=kind==="run"?.3:.15,swing=kind==="run"?.25:.12;
+  const cycle=Math.sin(gait),lift=Math.max(0,Math.cos(gait))*.075;
+  const leftStep=-stride*cycle,rightStep=stride*cycle,armSwing=swing*cycle;
+  m.box([0,1.02,0],[.39,.64,.26],cloth,dark);m.box([0,1.72,0],[.27,.31,.27],flesh);m.box([0,1.9,-.035],[.29,.09,.27],hex("#49392e"));
+  m.beam([-.12,.76,0],[leftStep,.15+lift,-.16],.12,dark);m.beam([.12,.76,0],[rightStep,.15+Math.max(0,-Math.cos(gait))*.075,.16],.12,dark);
+  m.box([leftStep,.08+lift,-.2],[.22,.12,.34],hex("#d4d0c5"));m.box([rightStep,.08+Math.max(0,-Math.cos(gait))*.075,.12],[.22,.12,.34],hex("#d4d0c5"));
+  m.beam([-.23,1.3,0],[-.36-armSwing,.93,-.11],.105,cloth);m.beam([-.36-armSwing,.93,-.11],[-.42-armSwing,.73,-.16],.07,flesh);
+  m.beam([.23,1.3,0],[.36+armSwing,.94,.11],.105,cloth);m.beam([.36+armSwing,.94,.11],[.42+armSwing,.74,.16],.07,flesh);return m;
+}
+function buildPathCyclist(jacket:string){
+  const m=new MeshBuilder(),frame=hex("#202b31"),rubber=hex("#171d21"),skin=hex("#c99473"),cloth=hex(jacket);
+  m.torusYZ(0,.43,-.64,.37,.035,rubber);m.torusYZ(0,.43,.64,.37,.035,rubber);
+  const rear:V3=[0,.43,-.64],crank:V3=[0,.48,-.04],front:V3=[0,.43,.64],seat:V3=[0,.91,-.31],handle:V3=[0,.91,.55];
+  m.beam(rear,crank,.055,frame);m.beam(crank,front,.055,frame);m.beam(front,seat,.055,frame);m.beam(seat,rear,.055,frame);m.beam(seat,crank,.055,frame);m.beam(seat,handle,.055,frame);
+  m.beam(handle,[0,1.02,.68],.055,hex("#aeb7b4"));m.beam([0,.99,-.31],[0,1.35,.11],.2,cloth);m.box([0,1.55,.19],[.25,.26,.25],skin);m.box([0,1.68,.2],[.29,.12,.28],hex("#d6a34f"));
+  m.beam([0,1.32,.1],[0,.97,.62],.08,cloth);m.beam([0,.97,.62],[0,.92,.68],.055,skin);return m;
+}
+function buildOncomingCar(
+  body:string,
+  cabin:string,
+  style:"sedan"|"hatchback"|"suv"="sedan",
+){
+  const m=new MeshBuilder();
+  const paint=hex(body),paintLight=hex("#d4d2c7"),paintDark=hex("#313a40");
+  const glass=hex(cabin),glassHighlight=hex("#91a5a8");
+  const rubber=hex("#151a1e"),rubberEdge=hex("#30393d");
+  const metal=hex("#8b9698"),metalDark=hex("#333b40");
+  const frontLamp=hex("#fff0c8"),rearLamp=hex("#b94d43");
+  const suv=style==="suv",hatch=style==="hatchback";
+  const roofY=suv ? 1.69 : hatch ? 1.55 : 1.51;
+  const roofWidth=suv ? 0.69 : 0.65;
+  const wheelRadius=suv ? 0.37 : 0.33;
+  const wheelZ=suv ? 1.29 : 1.34;
+
+  // Plataforma baja y carrocería principal, con capó y baúl diferenciados.
+  m.box([0,.43,0],[1.74,.27,4.02],paintDark);
+  m.box([0,.64,0],[1.86,.46,4.18],paint,paintDark);
+  m.box([0,.80,-1.34],[1.69,.20,1.22],paint,paintLight);
+  m.box([0,.79,1.48],[1.68,.19,.88],paint,paintDark);
+  m.box([0,.70,-1.98],[1.78,.28,.14],metalDark);
+  m.box([0,.70,1.99],[1.78,.25,.14],metalDark);
+  m.box([0,.55,-2.075],[1.72,.12,.16],paintDark);
+  m.box([0,.55,2.075],[1.72,.12,.16],paintDark);
+
+  // Cabina trapezoidal, parabrisas inclinado y techo más angosto.
+  const cabinFront=-1.01;
+  const cabinRear=hatch ? 1.18 : 0.94;
+  const roofFront=suv ? -0.54 : -0.48;
+  const roofRear=hatch ? 0.88 : 0.56;
+  m.box([0,roofY+.035,(roofFront+roofRear)*.5],[roofWidth*2,.13,roofRear-roofFront],paintLight,paint);
+  m.quad(
+    [-.78,1.075,cabinFront],[.78,1.075,cabinFront],
+    [.62,roofY-.055,roofFront],[-.62,roofY-.055,roofFront],
+    glass,
+  );
+  m.quad(
+    [.62,roofY-.055,roofRear],[-.62,roofY-.055,roofRear],
+    [-.75,1.065,cabinRear],[.75,1.065,cabinRear],
+    glass,
+  );
+
+  // Ventanillas laterales, montantes, espejos, juntas y manijas.
+  for(const side of [-1,1]){
+    const xBottom=side*.805,xTop=side*(roofWidth+.015);
+    const lowerY=1.07,upperY=roofY-.065;
+    m.quad(
+      [xBottom,lowerY,cabinFront+.08],[xBottom,lowerY,-.13],
+      [xTop,upperY,roofFront+.17],[xTop,upperY,roofFront-.08],
+      glass,
+    );
+    m.quad(
+      [xBottom,lowerY,.04],[xBottom,lowerY,cabinRear-.09],
+      [xTop,upperY,roofRear-.12],[xTop,upperY,roofFront+.10],
+      glass,
+    );
+    m.beam([side*.81,1.04,cabinFront+.03],[side*(roofWidth+.02),upperY,roofFront-.08],.045,paintDark);
+    m.beam([side*.81,1.04,-.08],[side*(roofWidth+.02),upperY,roofFront+.12],.038,paintDark);
+    m.beam([side*.81,1.04,cabinRear-.03],[side*(roofWidth+.02),upperY,roofRear-.10],.045,paintDark);
+    m.beam([side*.925,1.04,-.77],[side*.925,1.18,-.70],.095,paintDark);
+    m.box([side*.965,1.17,-.71],[.16,.12,.25],paint,metalDark);
+    m.beam([side*.934,.55,-.48],[side*.934,.91,-.48],.018,paintDark);
+    m.beam([side*.934,.55,.70],[side*.934,.91,.70],.018,paintDark);
+    m.box([side*.944,.91,.18],[.035,.055,.22],metal);
+    m.beam([side*.91,.68,-1.55],[side*.91,.68,1.72],.025,paintLight);
+    m.beam([side*.91,.35,-1.48],[side*.91,.35,1.55],.045,metalDark);
+  }
+
+  // Nervaduras del capó, limpiaparabrisas y un reflejo tenue en los cristales.
+  m.beam([-.55,.916,-1.83],[-.47,.925,-1.12],.025,paintLight);
+  m.beam([.55,.916,-1.83],[.47,.925,-1.12],.025,paintLight);
+  m.beam([-.48,1.105,cabinFront+.035],[.48,1.105,cabinFront+.035],.025,metalDark);
+  m.beam([-.53,1.12,-.83],[-.11,1.12,-.91],.018,metal);
+  m.beam([.53,1.12,-.83],[.11,1.12,-.91],.018,metal);
+
+  // Parrilla, paragolpes, ópticas delanteras y traseras.
+  m.box([0,.72,-2.055],[.76,.24,.055],metalDark);
+  m.box([0,.72,-2.087],[.45,.12,.025],hex("#11191e"));
+  for(const side of [-1,1]){
+    m.box([side*.62,.78,-2.06],[.38,.18,.055],frontLamp,hex("#d4c8a6"));
+    m.box([side*.77,.77,-2.04],[.11,.13,.045],hex("#dca05e"));
+    m.box([side*.64,.49,-2.055],[.28,.075,.04],hex("#252d32"));
+    m.box([side*.65,.72,2.055],[.34,.16,.055],rearLamp,hex("#713a36"));
+    m.box([side*.65,.51,2.055],[.26,.07,.035],hex("#d9d3c4"));
+  }
+  m.box([0,.76,-2.09],[.14,.075,.035],metal);
+  m.box([0,.63,2.065],[.65,.075,.045],metalDark);
+  m.beam([-.54,.91,2.00],[.54,.91,2.00],.025,metal);
+
+  // Neumáticos redondeados y llantas metálicas.
+  for(const side of [-1,1]){
+    for(const z of [-wheelZ,wheelZ]){
+      m.torusYZ(side*.936,.405,z,wheelRadius,.085,rubber);
+      m.torusYZ(side*.994,.405,z,wheelRadius*.55,.027,metal);
+      m.torusYZ(side*1.006,.405,z,wheelRadius*.24,.018,rubberEdge);
+      m.sphere(side*1.012,.405,z,.075,metalDark,9,6);
+    }
+  }
+
+  const windshieldPoint=(side:number,t:number):V3=>[
+    side*(0.78+(0.62-0.78)*t),
+    1.075+(roofY-.055-1.075)*t,
+    cabinFront+(roofFront-cabinFront)*t,
+  ];
+  // Banda de reflejo sobre el parabrisas, no sobre el techo pintado.
+  m.quad(
+    windshieldPoint(-.56,.61),windshieldPoint(.56,.61),
+    windshieldPoint(.62,.45),windshieldPoint(-.62,.45),
+    glassHighlight,
+  );
+  if(suv){
+    for(const side of [-1,1]){
+      m.beam([side*.54,roofY+.12,roofFront+.05],[side*.54,roofY+.12,roofRear-.08],.035,metalDark);
+    }
+  }
+  m.box([0,.91,2.10],[.78,.075,.04],paintDark);
+  return m;
+}
+
+function buildFootballPlayer(jersey:string,shorts:string,pose:number){
+  const m=new MeshBuilder(),shirt=hex(jersey),pants=hex(shorts),skin=hex("#c99576"),boots=hex("#272b2c");
+  const stride=pose%2===0?.22:-.22,arm=pose%2===0?.18:-.18;
+  m.box([0,1.13,0],[.45,.68,.3],shirt,hex("#29333a"));
+  m.box([0,.76,0],[.4,.22,.31],pants);
+  m.box([0,1.66,0],[.27,.31,.27],skin);
+  m.box([0,1.83,-.02],[.29,.08,.28],hex("#513b2f"));
+  m.beam([-.13,1.31,0],[-.3-arm,1.02,-.08],.11,shirt);
+  m.beam([-.3-arm,1.02,-.08],[-.34-arm,.88,-.1],.075,skin);
+  m.beam([.13,1.31,0],[.3+arm,1.02,.08],.11,shirt);
+  m.beam([.3+arm,1.02,.08],[.34+arm,.88,.1],.075,skin);
+  m.beam([-.12,.67,0],[-stride,.22,-.12],.13,pants);
+  m.beam([.12,.67,0],[stride,.22,.12],.13,pants);
+  m.box([-stride,.12,-.2],[.24,.13,.36],boots);
+  m.box([stride,.12,.18],[.24,.13,.36],boots);
+  return m;
+}
+function buildFootballBall(){
+  const m=new MeshBuilder();m.sphere(0,0,0,.24,hex("#eeeae0"),14,9);
+  const black=hex("#20252a");
+  m.triangle([.205,.09,0],[.205,-.045,.13],[.205,-.13,-.035],black);
+  m.triangle([.17,.13,-.09],[.22,.02,-.14],[.18,-.08,-.12],black);
+  m.triangle([.17,.12,.1],[.22,.02,.15],[.18,-.09,.1],black);
+  return m;
+}
+
+function buildArmedThreatBody(){
+  const m=new MeshBuilder();
+  const coat=hex("#34343a"),coatLight=hex("#55515a"),pants=hex("#252b34"),skin=hex("#c99576");
+  const hair=hex("#282329"),dark=hex("#171a20"),white=hex("#f1e8df");
+  // Cuerpo, piernas y cabeza del hombre, orientado hacia el conductor (+Z).
+  m.box([0,1.13,0],[.58,.78,.34],coat,coatLight);
+  m.box([0,.73,0],[.43,.22,.32],pants);
+  m.beam([-.13,.66,0],[-.2,.19,-.02],.17,pants);
+  m.beam([.13,.66,0],[.2,.19,-.02],.17,pants);
+  m.box([-.2,.1,.05],[.3,.14,.48],dark);
+  m.box([.2,.1,.05],[.3,.14,.48],dark);
+  m.box([0,1.63,0],[.22,.19,.22],skin);
+  m.box([0,2.02,0],[.62,.69,.52],skin,hex("#ab785f"));
+  m.box([0,2.36,-.015],[.64,.19,.55],hair);
+  m.box([-.33,2.02,0],[.12,.22,.17],skin);
+  m.box([.33,2.02,0],[.12,.22,.17],skin);
+  // Ojos muy abiertos y boca abierta: miedo visible antes de que se enfurezca.
+  m.box([-.145,2.08,.271],[.145,.16,.035],white);
+  m.box([.145,2.08,.271],[.145,.16,.035],white);
+  m.box([-.145,2.075,.296],[.052,.095,.025],dark);
+  m.box([.145,2.075,.296],[.052,.095,.025],dark);
+  m.beam([-.235,2.235,.275],[-.075,2.29,.29],.065,hair);
+  m.beam([.075,2.29,.29],[.235,2.235,.275],.065,hair);
+  m.box([0,1.82,.278],[.15,.19,.045],dark);
+  m.box([0,1.82,.304],[.075,.11,.018],hex("#813f43"));
+  return m;
+}
+function buildArmedThreatArms(){
+  const m=new MeshBuilder();
+  const coat=hex("#34343a"),skin=hex("#c99576"),skinLight=hex("#d9a786");
+  const metal=hex("#3d444a"),metalLight=hex("#697178"),dark=hex("#171a20");
+  const wood=hex("#754b30"),woodLight=hex("#9a6944"),woodDark=hex("#523522");
+
+  // Brazo izquierdo adelantado para sujetar el guardamanos del AK.
+  const leftShoulder:V3=[-.25,1.43,0];
+  const leftElbow:V3=[-.46,1.34,.56];
+  const leftWrist:V3=[-.115,1.79,1.29];
+  m.beam(leftShoulder,leftElbow,.23,coat);
+  m.ellipsoid(leftElbow[0],leftElbow[1],leftElbow[2],.125,.13,.14,coat,8,5);
+  m.beam(leftElbow,leftWrist,.14,skin);
+  m.ellipsoid(leftWrist[0],leftWrist[1],leftWrist[2],.13,.085,.17,skin,9,6);
+  m.box([-.10,1.79,1.34],[.23,.12,.23],skin,skinLight);
+  for(let finger=0;finger<4;finger++){
+    const x=-.185+finger*.047;
+    m.beam([x,1.755,1.36],[x+.018,1.725,1.49],.035,skinLight);
+  }
+  m.beam([-.205,1.82,1.28],[-.04,1.83,1.38],.045,skin);
+
+  // Brazo derecho colocado sobre la empuñadura y el disparador.
+  const rightShoulder:V3=[.25,1.43,0];
+  const rightElbow:V3=[.39,1.55,.34];
+  const rightWrist:V3=[.105,1.79,.69];
+  m.beam(rightShoulder,rightElbow,.23,coat);
+  m.ellipsoid(rightElbow[0],rightElbow[1],rightElbow[2],.13,.13,.14,coat,8,5);
+  m.beam(rightElbow,rightWrist,.145,skin);
+  m.ellipsoid(rightWrist[0],rightWrist[1],rightWrist[2],.13,.09,.16,skin,9,6);
+  m.box([.09,1.79,.72],[.21,.13,.22],skin,skinLight);
+  for(let finger=0;finger<4;finger++){
+    const x=.005+finger*.048;
+    m.beam([x,1.755,.73],[x+.012,1.715,.83],.034,skinLight);
+  }
+  m.beam([.17,1.82,.62],[.08,1.84,.72],.045,skin);
+
+  // AK-47 low-poly: culata de madera, cajón metálico y cañón largo hacia delante (+Z).
+  m.box([.035,1.86,.34],[.205,.19,.56],wood,woodDark);
+  m.box([.035,1.86,.075],[.22,.205,.11],woodDark);
+  m.box([.035,1.875,.82],[.235,.235,.78],metal,dark);
+  m.box([.035,2.005,.82],[.225,.055,.72],metalLight,dark);
+  m.box([.035,1.925,.43],[.245,.045,.24],metalLight);
+
+  // Empuñadura de pistola separada del cargador y guardamonte.
+  m.beam([.04,1.78,.63],[.07,1.49,.53],.16,wood);
+  m.beam([.07,1.49,.53],[.08,1.45,.61],.14,woodDark);
+  m.beam([.0,1.77,.76],[.13,1.61,.81],.035,metalLight);
+  m.beam([-.025,1.76,.69],[.15,1.76,.69],.035,metalLight);
+
+  // Cargador curvo característico del AK, construido por secciones que forman su arco.
+  const magazinePath:V3[]=[
+    [.035,1.77,.96],[.035,1.65,1.00],[.035,1.53,.98],
+    [.035,1.42,.91],[.035,1.34,.81],[.035,1.31,.69],
+    [.035,1.33,.57],
+  ];
+  for(let i=0;i<magazinePath.length-1;i++){
+    m.beam(magazinePath[i]!,magazinePath[i+1]!,.205,metal);
+  }
+  m.box([.035,1.52,.975],[.225,.11,.19],metalLight,dark);
+  m.box([.035,1.335,.65],[.19,.055,.11],dark);
+
+  // Guardamanos delantero de madera, debajo de la mano de apoyo.
+  m.box([.035,1.88,1.34],[.25,.20,.68],wood,woodDark);
+  m.box([.035,1.988,1.33],[.19,.035,.58],woodLight);
+  m.beam([-.105,1.81,1.08],[-.105,1.81,1.61],.035,woodDark);
+  m.beam([.175,1.81,1.08],[.175,1.81,1.61],.035,woodDark);
+
+  // Tubo de gases, cañón, punto de mira delantero y freno de boca.
+  m.beam([.035,2.015,1.54],[.035,2.015,1.96],.075,metal);
+  m.beam([.035,1.94,1.58],[.035,1.94,2.02],.052,metalLight);
+  m.box([.035,2.09,1.73],[.15,.17,.12],metal,dark);
+  m.beam([.035,2.16,1.73],[.035,2.30,1.73],.035,metalLight);
+  m.box([.035,2.015,1.99],[.105,.10,.12],dark,metalLight);
+  m.box([.035,2.005,2.085],[.13,.085,.075],metalLight,dark);
+
+  // Alza trasera y remaches visibles del cajón.
+  m.box([.035,2.075,.55],[.105,.11,.16],dark,metalLight);
+  for(const x of [-.09,.16]){
+    m.sphere(x,1.89,.60,.025,metalLight,7,5);
+    m.sphere(x,1.89,1.05,.025,metalLight,7,5);
+  }
+  return m;
+}
+function buildThreatAngryBrows(){
+  const m=new MeshBuilder(),hair=hex("#282329");
+  m.beam([-.24,2.29,.282],[-.07,2.205,.305],.07,hair);
+  m.beam([.07,2.205,.305],[.24,2.29,.282],.07,hair);
+  return m;
+}
+function buildSignalLens(){const m=new MeshBuilder();m.sphere(0,0,0,.135,hex("#ff312b"),14,9);return m;}
+function buildStylizedBlood(){
+  const m=new MeshBuilder(),red=hex("#8e2426"),bright=hex("#b83b36");
+  m.sphere(0,.055,0,.23,red,12,6);m.sphere(.32,.045,.12,.105,bright,10,6);
+  m.sphere(-.28,.04,-.16,.09,red,10,6);m.sphere(.12,.035,-.28,.07,bright,9,5);
+  m.sphere(-.13,.03,.27,.065,red,9,5);return m;
+}
+function buildCrashExplosion(){
+  const m=new MeshBuilder();
+  m.cone(0,0,0,1.15,2.3,9,hex("#c83e2d"),hex("#f45b32"));
+  m.cone(0,.18,-.08,.78,1.9,8,hex("#f07b32"),hex("#ffb34f"));
+  m.cone(0,.42,-.12,.42,1.2,7,hex("#ffd16c"),hex("#fff0ae"));
+  m.cone(-.55,.1,.18,.48,1.35,7,hex("#6f625a"),hex("#97877a"));
+  m.cone(.48,.06,-.16,.42,1.15,7,hex("#504d4c"),hex("#8b7766"));
+  for(let i=0;i<12;i++){
+    const a=i/12*Math.PI*2,dist=1+(i%3)*.24,x=Math.cos(a)*dist,z=Math.sin(a)*dist*.55,y=.45+(i%4)*.28;
+    m.box([x,y,z],[.16,.18,.16],i%2?hex("#f5a34c"):hex("#a94d36"));
+  }
+  return m;
+}
+
+function buildCampingMeteorite() {
+  const rock = new MeshBuilder();
+  rock.ellipsoid(0,0,0,0.96,0.78,1.08,hex("#51453d"),8,5);
+  rock.ellipsoid(-0.28,0.22,0.18,0.46,0.40,0.42,hex("#766052"),7,4);
+  rock.ellipsoid(0.34,-0.16,-0.22,0.42,0.36,0.48,hex("#302e2b"),7,4);
+  rock.ellipsoid(-0.08,-0.31,-0.58,0.26,0.21,0.23,hex("#a34b2b"),7,4);
+  rock.ellipsoid(0.36,0.24,0.43,0.23,0.18,0.20,hex("#f28a39"),7,4);
+  rock.beam([-0.52,0.10,0.53],[-0.18,0.37,0.58],0.075,hex("#ffad4b"));
+  rock.beam([0.18,-0.43,-0.45],[0.52,-0.16,-0.48],0.06,hex("#e55c2e"));
+  rock.ellipsoid(0.02,0.02,0.82,0.20,0.17,0.12,hex("#ffc36a"),7,4);
+  return rock;
+}
+function buildCampingMeteorTrail() {
+  const trail = new MeshBuilder();
+  trail.cone(0,0,0,1.72,12.5,8,hex("#b63822"),hex("#ff6b2e"));
+  trail.ellipsoid(0,1.2,0,1.18,3.0,1.16,hex("#f15c25"),8,5);
+  trail.ellipsoid(0,0.58,0,0.78,2.0,0.78,hex("#ffb13f"),8,5);
+  trail.ellipsoid(0.05,0.35,0.02,0.42,1.3,0.43,hex("#fff0a3"),7,5);
+  return trail;
+}
+function buildCampingMeteorSmoke() {
+  const smoke = new MeshBuilder();
+  smoke.ellipsoid(0,0,0,0.88,1.0,0.82,hex("#37383a"),8,5);
+  smoke.ellipsoid(-0.48,0.28,0.12,0.62,0.78,0.58,hex("#555253"),8,5);
+  smoke.ellipsoid(0.42,0.42,-0.18,0.68,0.86,0.62,hex("#68605b"),8,5);
+  smoke.ellipsoid(0.02,0.85,0.08,0.56,0.68,0.56,hex("#77706a"),8,5);
+  return smoke;
+}
+function buildCampingMeteorShockwave() {
+  const wave = new MeshBuilder();
+  wave.torusXZ(0,0,0,1,0.07,hex("#ffc47b"));
+  return wave;
+}
+
+function buildWorld() {
+  const world = new MeshBuilder();
+  const random = randomSource(4081);
+  const destinationSignZ = DESTINATION_SIGN_Z;
+
+  // Terreno patagónico nocturno: relieve poligonal y valores oscuros para que destaque la luz del auto.
+  const xSteps = 48, zSteps = 220;
+  for (let zi = 0; zi < zSteps; zi++) {
+    const z0 = -760 + (zi / zSteps) * 778;
+    const z1 = -760 + ((zi + 1) / zSteps) * 778;
+    for (let xi = 0; xi < xSteps; xi++) {
+      const x0 = -176 + (xi / xSteps) * 260;
+      const x1 = -176 + ((xi + 1) / xSteps) * 260;
+      // Hunde el terreno solo bajo la bajada para que la malla verde no atraviese el asfalto.
+      const a: V3 = [x0, terrainSurfaceY(x0, z0), z0];
+      const b: V3 = [x0, terrainSurfaceY(x0, z1), z1];
+      const c: V3 = [x1, terrainSurfaceY(x1, z1), z1];
+      const d: V3 = [x1, terrainSurfaceY(x1, z0), z0];
+      const palette = random() > 0.56 ? hex("#1a2830") : hex("#202b33");
+      const shade = 0.88 + random() * 0.18;
+      world.quad(a, b, c, d, [palette[0] * shade, palette[1] * shade, palette[2] * shade]);
+    }
+  }
+
+  // Cordilleras lejanas a ambos lados, sin cruzarse visualmente con la estación YPF.
+  // Del lado del aeródromo, las lomas quedan bastante más lejos para abrir el campo visual.
+  addRoadsideMountainRange(world, -1, 31, 188, 236, 15);
+  addRoadsideMountainRange(world, 1, 47, 62, 104, 15);
+  addRoadsideMountainRange(world, -1, 71, 246, 302, 21);
+  addRoadsideMountainRange(world, 1, 89, 112, 160, 21);
+
+  // Banquinas, asfalto, marcas viales y pequeños parches de pavimento.
+  for (let z = -760; z < 17; z += 2.5) {
+    const next = z + 2.5;
+    const c0 = roadCenter(z), c1 = roadCenter(next);
+    const left0 = c0 - 4.15, right0 = c0 + 4.15;
+    const left1 = c1 - 4.15, right1 = c1 + 4.15;
+    const roadY0 = roadHeightAt(z);
+    const roadY1 = roadHeightAt(next);
+    world.quad([left0, roadY0, z], [left1, roadY1, next], [right1, roadY1, next], [right0, roadY0, z], hex("#202a33"));
+    world.quad([c0 - 5.25, roadY0 - 0.05, z], [c1 - 5.25, roadY1 - 0.05, next], [left1, roadY1 - 0.05, next], [left0, roadY0 - 0.05, z], hex("#30363b"));
+    world.quad([right0, roadY0 - 0.05, z], [right1, roadY1 - 0.05, next], [c1 + 5.25, roadY1 - 0.05, next], [c0 + 5.25, roadY0 - 0.05, z], hex("#30363b"));
+    // Doble línea central amarilla, continua y gastada.
+    for (const offset of [-0.105, 0.105]) {
+      world.quad(
+        [c0 + offset - 0.035, roadY0 + 0.018, z], [c1 + offset - 0.035, roadY1 + 0.018, next],
+        [c1 + offset + 0.035, roadY1 + 0.018, next], [c0 + offset + 0.035, roadY0 + 0.018, z],
+        hex("#b7a16e"),
+      );
+    }
+    for (const offset of [-3.92, 3.92]) {
+      world.quad(
+        [c0 + offset - 0.045, roadY0 + 0.02, z], [c1 + offset - 0.045, roadY1 + 0.02, next],
+        [c1 + offset + 0.045, roadY1 + 0.02, next], [c0 + offset + 0.045, roadY0 + 0.02, z],
+        hex("#a9aaa0"),
+      );
+    }
+    if (Math.floor((z + 148) / 2.5) % 3 === 0) {
+      world.quad([c0 - 3.8, roadY0 + 0.025, z], [c1 - 3.8, roadY1 + 0.025, next], [c1 - 3.55, roadY1 + 0.025, next], [c0 - 3.55, roadY0 + 0.025, z], hex("#4a4b48"));
+    }
+  }
+
+  // Guardarraíles metálicos con postes separados y sombras propias.
+  for (const side of [-1, 1]) {
+    for (let z = -757; z < 15; z += 4.2) {
+      const x = roadCenter(z) + side * 4.72;
+      world.box([x, roadHeightAt(z) + 0.49, z], [0.14, 0.98, 0.14], hex("#555d5e"));
+    }
+    for (let z = -757; z < 14; z += 4.2) {
+      const mid = z + 2.1, x = roadCenter(mid) + side * 4.72;
+      world.box([x, roadHeightAt(mid) + 0.92, mid], [0.19, 0.18, 4.3], hex("#727a79"), hex("#424c50"));
+    }
+  }
+
+  // Pinos patagónicos con variaciones de altura, copa y separación.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 30; i++) {
+      const z = 10 - i * 5.25 - random() * 2.7;
+      if (side === 1 && Math.abs(z - destinationSignZ) < 22) continue;
+      if (side < 0 && z < -74 && z > -258) continue;
+      const x = roadCenter(z) + side * (8.5 + random() * 8.5);
+      const height = 4.2 + random() * 6.4;
+      addPine(world, x, z, terrainY(x, z), height, Math.floor(random() * 1000));
+    }
+    for (let i = 0; i < 21; i++) {
+      const z = 7 - i * 6.9 - random() * 3;
+      if (side === 1 && Math.abs(z - destinationSignZ) < 22) continue;
+      if (side < 0 && z < -74 && z > -258) continue;
+      const x = roadCenter(z) + side * (16 + random() * 23);
+      const height = 5.5 + random() * 8;
+      addPine(world, x, z, terrainY(x, z), height, Math.floor(random() * 1000));
+    }
+  }
+
+  // Bosque profundo en varias capas: pinos de tamaños y distancias diferentes, sin invadir la calzada.
+  const distantForest = randomSource(2284);
+  for (let i = 0; i < 34; i++) {
+    const z = -45 - i * 7.25 - distantForest() * 2.2;
+    for (const side of [-1, 1]) {
+      if (side === 1 && Math.abs(z + 166) < 24) continue;
+      if (side < 0 && z < -74 && z > -258) continue;
+      const x = roadCenter(z) + side * (13 + distantForest() * 37);
+      const depthScale = 0.68 + (i / 34) * 0.32;
+      const height = (5.1 + distantForest() * 6.8) * depthScale;
+      addPine(world, x, z, terrainY(x, z), height, Math.floor(distantForest() * 1000));
+    }
+  }
+
+  // Pequeñas luces cálidas del valle, muy alejadas y suavizadas por la niebla.
+  for (let i = 0; i < 9; i++) {
+    const z = -188 - i * 9.2;
+    const x = roadCenter(z) + (35 + distantForest() * 30);
+    const y = terrainY(x, z) + 2.6 + distantForest() * 1.8;
+    world.box([x, y, z], [0.32, 0.24, 0.16], i % 3 === 0 ? hex("#e8b978") : hex("#d79d6d"));
+  }
+
+  // Taludes rocosos que acompañan la pendiente y árboles pegados al camino.
+  for (const side of [-1, 1]) {
+    for (let z = -178; z >= -752; z -= 5.2) {
+      if (side < 0 && z < -74 && z > -258) continue;
+      const next = z - 5.2;
+      const c0 = roadCenter(z), c1 = roadCenter(next);
+      const y0 = roadHeightAt(z), y1 = roadHeightAt(next);
+      const inner0 = c0 + side * 4.25;
+      const inner1 = c1 + side * 4.25;
+      const outer0 = c0 + side * 25.5;
+      const outer1 = c1 + side * 25.5;
+      world.quad(
+        [inner0, y0 - 0.03, z], [inner1, y1 - 0.03, next],
+        [outer1, y1 - 7.2, next], [outer0, y0 - 7.2, z],
+        hex(side < 0 ? "#3f494b" : "#485152"),
+      );
+    }
+    for (let z = -180; z >= -748; z -= 8.4) {
+      if (side < 0 && z < -74 && z > -258) continue;
+      const x = roadCenter(z) + side * (8.2 + random() * 2.6);
+      const y = roadHeightAt(z) - 1.4 - random() * 0.8;
+      const height = 5.2 + random() * 5.5;
+      addPine(world, x, z, y, height, Math.floor(random() * 1000));
+    }
+    for (let z = -184; z >= -748; z -= 13.5) {
+      if (side < 0 && z < -74 && z > -258) continue;
+      const x = roadCenter(z) + side * (18 + random() * 6.2);
+      const y = roadHeightAt(z) - 6.2 - random() * 0.7;
+      addPine(world, x, z, y, 6.5 + random() * 5.5, Math.floor(random() * 1000));
+    }
+  }
+
+  // Bosque de la última subida: acompaña la ruta hasta después de la secuencia final.
+  const uphillForest = randomSource(6182);
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 70; i++) {
+      const z = -164 - i * 8.4 - uphillForest() * 2.1;
+      const x = roadCenter(z) + side * (9.2 + uphillForest() * 8.8);
+      const base = terrainSurfaceY(x, z) - 0.1;
+      const height = 5.4 + uphillForest() * 5.8;
+      addPine(world, x, z, base, height, Math.floor(uphillForest() * 1000));
+    }
+  }
+
+  // Matorrales y rocas facetadas junto a las banquinas.
+  for (let i = 0; i < 85; i++) {
+    const side = random() > 0.5 ? 1 : -1;
+    const z = 12 - random() * 135;
+    if (side === 1 && Math.abs(z - destinationSignZ) < 24) continue;
+    if (side < 0 && z < -74 && z > -258) continue;
+    const x = roadCenter(z) + side * (6.4 + random() * 8.4);
+    const y = terrainY(x, z);
+    if (i % 3 === 0) {
+      world.cone(x, y, z, 0.5 + random() * 0.7, 0.55 + random() * 0.8, 5, hex("#28372d"));
+    } else {
+      const rock = hex(i % 2 ? "#545b57" : "#66675f");
+      world.cone(x, y, z, 0.35 + random() * 0.65, 0.35 + random() * 0.65, 5, rock);
+    }
+  }
+
+  // Postes de madera y cables en la margen de la ruta, sin atravesar la bicisenda ni la pista.
+  for (const side of [-1, 1]) {
+    const poleOffset = side < 0 ? -20.5 : 15.8;
+    for (let i = 0; i < 38; i++) {
+      const z = 7 - i * 14;
+      if (side < 0 && z < -74 && z > -258) continue;
+      // Deja libre el césped alrededor del cartel para que los postes y cables no lo tapen.
+      if (side > 0 && (Math.abs(z - destinationSignZ) < 18 || Math.abs(z - 15 - destinationSignZ) < 18)) continue;
+      const x = roadCenter(z) + poleOffset;
+      const y = roadHeightAt(z) - 0.18;
+      world.box([x, y + 4.3, z], [0.24, 8.6, 0.24], hex("#40372d"));
+      world.box([x, y + 7.7, z], [2.7, 0.16, 0.16], hex("#4a4035"));
+      world.box([x - 0.78, y + 7.45, z], [0.1, 0.7, 0.1], hex("#3d352d"));
+      world.box([x + 0.78, y + 7.45, z], [0.1, 0.7, 0.1], hex("#3d352d"));
+      if (i < 37) {
+        const nextZ = z - 15, nextX = roadCenter(nextZ) + poleOffset;
+        world.beam([x - 0.8, y + 7.75, z], [nextX - 0.8, roadHeightAt(nextZ) - 0.18 + 7.75, nextZ], 0.045, hex("#232c31"));
+        world.beam([x + 0.8, y + 7.75, z], [nextX + 0.8, roadHeightAt(nextZ) - 0.18 + 7.75, nextZ], 0.045, hex("#30373a"));
+      }
+    }
+  }
+
+  // El predio abierto, la bicisenda y la pista quedan en el margen izquierdo; la YPF permanece a la derecha.
+  addBikePathAndAerodrome(world);
+  addSchoolAndFootballField(world);
+
+  // Cartel de advertencia existente y un cartel verde de distancia a El Bolsón.
+  const signX = roadCenter(-29) + 7.8, signZ = -29, signY = terrainY(signX, signZ);
+  world.box([signX, signY + 1.18, signZ], [0.13, 2.36, 0.13], hex("#514435"));
+  world.box([signX, signY + 2.38, signZ], [1.25, 0.98, 0.16], hex("#9b8a6e"), hex("#5d5448"));
+  world.cone(signX, signY + 2.1, signZ - 0.11, 0.31, 0.55, 3, hex("#a94f3f"));
+
+  addYPFStation(world);
+
+  const signalZ=SIGNAL_Z,signalX=roadCenter(signalZ)+3.55,signalGround=roadHeightAt(signalZ)-.18;
+  world.box([signalX,signalGround+3.1,signalZ],[.2,6.2,.2],hex("#42484a"));
+  world.beam([signalX,signalGround+6.2,signalZ],[signalX-1.3,signalGround+6.2,signalZ],.18,hex("#42484a"));
+  world.box([signalX,signalGround+5.45,signalZ],[.92,2.35,.66],hex("#20272b"),hex("#394044"));
+  world.sphere(signalX,signalGround+6.12,signalZ+.36,.235,hex("#4b2020"),16,9);
+  world.sphere(signalX,signalGround+5.45,signalZ+.36,.235,hex("#514425"),16,9);
+  world.sphere(signalX,signalGround+4.78,signalZ+.36,.235,hex("#1d432c"),16,9);
+  world.box([roadCenter(SIGNAL_STOP_Z-2),roadHeightAt(SIGNAL_STOP_Z-2)-.1,SIGNAL_STOP_Z-2],[8.6,.055,.18],hex("#e7dfce"));
+  return world;
+}
+
+function buildDestinationSign() {
+  const sign = new MeshBuilder();
+  const signX = roadCenter(DESTINATION_SIGN_Z) + 13.6;
+  // Se apoya sobre la superficie real del césped, no sobre la altura de la calzada.
+  const groundY = terrainSurfaceY(signX, DESTINATION_SIGN_Z);
+  const boardY = groundY + 3.65;
+
+  for (const dx of [-4.5, 4.5]) {
+    sign.box([signX + dx, groundY + 1.85, DESTINATION_SIGN_Z], [0.28, 3.7, 0.3], hex("#514638"));
+    sign.box([signX + dx, groundY + 0.12, DESTINATION_SIGN_Z], [0.82, 0.2, 0.62], hex("#625642"), hex("#403a30"));
+  }
+
+  sign.box([signX, boardY, DESTINATION_SIGN_Z], [11.8, 2.9, 0.38], hex("#102f35"), hex("#1c5a4a"));
+  sign.box([signX, boardY + 1.28, DESTINATION_SIGN_Z + 0.22], [11.25, 0.075, 0.055], hex("#d3c28f"));
+  sign.box([signX, boardY - 1.28, DESTINATION_SIGN_Z + 0.22], [11.25, 0.075, 0.055], hex("#d3c28f"));
+  sign.box([signX, boardY + 1.42, DESTINATION_SIGN_Z + 0.22], [1.15, 0.11, 0.07], hex("#f4d8a1"));
+  addPixelText(sign, "EL BOLSÓN", signX, boardY + 0.52, DESTINATION_SIGN_Z + 0.24, 0.18, hex("#fff5dc"));
+  addPixelText(sign, "2 KILÓMETROS", signX, boardY - 0.52, DESTINATION_SIGN_Z + 0.24, 0.145, hex("#fff5dc"));
+  return sign;
+}
+
+function buildWindLeaf(baseColor: V3, highlightColor: V3, veinColor: V3) {
+  const leaf = new MeshBuilder();
+  leaf.triangle([-0.18,0,0],[0,0.09,0],[0.18,0,0],baseColor);
+  leaf.triangle([-0.18,0,0],[0.18,0,0],[0,-0.075,0],highlightColor);
+  leaf.beam([-0.145,0,0],[0.15,0,0],0.009,veinColor);
+  return leaf;
+}
+
+function buildSkyDressing(includeDistantMountains = true) {
+  const sky=new MeshBuilder(),random=randomSource(9041);
+  // Atardecer naranja con sol bajo y halo cálido.
+  sky.disc(-45,52,-420,9.0,hex("#b94f3b"),48);sky.disc(-45,52,-419.7,6.8,hex("#e36f49"),48);
+  sky.disc(-45,52,-419.4,4.7,hex("#f5a15f"),48);sky.disc(-45,52,-419.1,2.9,hex("#ffe0a4"),48);
+  const clouds=[[-59,31,-278,22,4,4.8],[-43,34,-279,18,4.4,4.8],[-26,32,-280,18,3.4,4.2],[-5,34,-282,23,4.2,5],[20,36,-282,19,4.3,5],[41,33,-280,20,3.4,4.6],[61,29,-278,18,3,4.4]];
+  for(let i=0;i<clouds.length;i++){
+    const [x,y,z,w,h,d]=clouds[i]!;
+    // Volúmenes superpuestos: sombras violetas abajo y bordes iluminados por el atardecer.
+    sky.ellipsoid(x,y-.28,z,w*.49,h*.38,d*.44,hex("#514957"),12,7);
+    sky.ellipsoid(x-w*.23,y+h*.12,z+1.25,w*.31,h*.62,d*.54,hex("#97615f"),12,7);
+    sky.ellipsoid(x-.02,y+h*.22,z+1.5,w*.34,h*.68,d*.58,hex("#bd7561"),12,7);
+    sky.ellipsoid(x+w*.25,y+h*.10,z+1.25,w*.30,h*.52,d*.52,i%2?hex("#cf8064"):hex("#c17660"),12,7);
+    sky.ellipsoid(x-w*.09,y+h*.46,z+1.42,w*.23,h*.38,d*.35,hex("#e29a70"),10,6);
+    sky.ellipsoid(x+w*.24,y+h*.35,z+1.45,w*.19,h*.34,d*.31,hex("#edaa79"),10,6);
+  }
+  // Nubes altas y alargadas que aportan una segunda capa de profundidad al cielo.
+  const wisps=[[-76,43,-332,18,1.25,2.2],[-28,47,-346,23,1.45,2.5],[29,44,-338,20,1.2,2.1],[76,40,-326,15,1.05,1.8]];
+  for(const [x,y,z,w,h,d] of wisps){
+    sky.ellipsoid(x,y,z,w*.5,h,d,hex("#655361"),12,6);
+    sky.ellipsoid(x-w*.12,y+.35,z+.65,w*.31,h*.72,d*.72,hex("#a36b69"),12,6);
+  }
+  if (!includeDistantMountains) {
+    // Luna fría y discreta para la escena contemplativa del camping.
+    sky.disc(112, 66, -418.2, 8.2, hex("#7e8297"), 48);
+    sky.disc(112, 66, -417.9, 5.9, hex("#d6d4c9"), 48);
+    sky.disc(110.4, 67.1, -417.6, 1.05, hex("#eeeadc"), 24);
+  }
+  if (includeDistantMountains) {
+    // Silueta de montañas al fondo, detrás del extremo de la carretera: nunca cruza la calzada ni la cámara.
+    const peaks=[[-154,-8],[-128,5],[-106,-4],[-82,23],[-61,-6],[-39,13],[-17,42],[8,5],[32,31],[56,-5],[77,20],[101,-5],[126,14],[154,-8]];
+    for(let i=0;i<peaks.length-1;i++){const [x0,y0]=peaks[i]!,[x1,y1]=peaks[i+1]!,px=(x0+x1)*.5,py=Math.max(y0,y1)+11+random()*8,shade=i%3===0?hex("#3b354b"):i%3===1?hex("#514052"):hex("#414057");sky.triangle([x0,-11,-560],[px,py,-566],[x1,-11,-560],shade);sky.triangle([x0,-11,-560.2],[px,Math.max(0,py*.5),-565.9],[x1,-11,-560.2],hex("#6d5360"));}
+  
+  }
+  return sky;
+}
+
+
+function buildCampingSkyDome() {
+  const sky = new MeshBuilder();
+  const radius = 478;
+  const columns = 72;
+  const rows = 22;
+  const minAltitude = -0.105;
+  const maxAltitude = Math.PI / 2 - 0.018;
+  const lower = hex("#d28a70");
+  const middle = hex("#655970");
+  const upper = hex("#1e2c48");
+  const blendColor = (a: V3, b: V3, t: number): V3 => [
+    mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t),
+  ];
+  const point = (altitude: number, azimuth: number): V3 => [
+    Math.sin(azimuth) * Math.cos(altitude) * radius,
+    Math.sin(altitude) * radius,
+    -Math.cos(azimuth) * Math.cos(altitude) * radius,
+  ];
+  for (let row = 0; row < rows; row++) {
+    const a0 = minAltitude + (maxAltitude - minAltitude) * row / rows;
+    const a1 = minAltitude + (maxAltitude - minAltitude) * (row + 1) / rows;
+    const altitude = (a0 + a1) * 0.5;
+    const level = clamp((altitude - minAltitude) / (maxAltitude - minAltitude), 0, 1);
+    const dusk = level < 0.39
+      ? blendColor(lower, middle, smooth(0.02, 0.39, level))
+      : blendColor(middle, upper, smooth(0.39, 1, level));
+    for (let column = 0; column < columns; column++) {
+      const az0 = column / columns * Math.PI * 2;
+      const az1 = (column + 1) / columns * Math.PI * 2;
+      sky.quad(
+        point(a0, az0), point(a0, az1),
+        point(a1, az1), point(a1, az0),
+        dusk,
+      );
+    }
+  }
+  return sky;
+}
+
+
+function buildCampingSunsetClouds() {
+  const clouds = new MeshBuilder();
+  const cloudGroups = [
+    [-59, 31, -278, 22, 4, 4.8], [-43, 34, -279, 18, 4.4, 4.8],
+    [-26, 32, -280, 18, 3.4, 4.2], [-5, 34, -282, 23, 4.2, 5],
+    [20, 36, -282, 19, 4.3, 5], [41, 33, -280, 20, 3.4, 4.6],
+    [61, 29, -278, 18, 3, 4.4],
+  ];
+  for (let i = 0; i < cloudGroups.length; i++) {
+    const [x, y, z, w, h, d] = cloudGroups[i]!;
+    clouds.ellipsoid(x, y - 0.28, z, w * 0.49, h * 0.38, d * 0.44, hex("#514957"), 12, 7);
+    clouds.ellipsoid(x - w * 0.23, y + h * 0.12, z + 1.25, w * 0.31, h * 0.62, d * 0.54, hex("#97615f"), 12, 7);
+    clouds.ellipsoid(x - 0.02, y + h * 0.22, z + 1.5, w * 0.34, h * 0.68, d * 0.58,
+      i % 2 ? hex("#cf8064") : hex("#c17660"), 12, 7);
+    clouds.ellipsoid(x + w * 0.25, y + h * 0.10, z + 1.25, w * 0.30, h * 0.52, d * 0.52,
+      i % 2 ? hex("#cf8064") : hex("#c17660"), 12, 7);
+    clouds.ellipsoid(x - w * 0.09, y + h * 0.46, z + 1.42, w * 0.23, h * 0.38, d * 0.35, hex("#e29a70"), 10, 6);
+    clouds.ellipsoid(x + w * 0.24, y + h * 0.35, z + 1.45, w * 0.19, h * 0.34, d * 0.31, hex("#edaa79"), 10, 6);
+  }
+  const wisps = [
+    [-76, 43, -332, 18, 1.25, 2.2], [-28, 47, -346, 23, 1.45, 2.5],
+    [29, 44, -338, 20, 1.2, 2.1], [76, 40, -326, 15, 1.05, 1.8],
+  ];
+  for (const [x, y, z, w, h, d] of wisps) {
+    clouds.ellipsoid(x, y, z, w * 0.5, h, d, hex("#655361"), 12, 6);
+    clouds.ellipsoid(x - w * 0.12, y + 0.35, z + 0.65, w * 0.31, h * 0.72, d * 0.72, hex("#a36b69"), 12, 6);
+  }
+  return clouds;
+}
+
+function buildCampingStarfield() {
+  const mesh = new MeshBuilder();
+  const random = randomSource(847213);
+  const radius = 476;
+  const addStar = (direction: V3, size: number, color: V3) => {
+    const center = scale(direction, radius);
+    const reference: V3 = Math.abs(direction[1]) > 0.91 ? [1, 0, 0] : [0, 1, 0];
+    const tangent = norm(cross(direction, reference));
+    const bitangent = norm(cross(direction, tangent));
+    const a = scale(tangent, size);
+    const b = scale(bitangent, size * 0.78);
+    mesh.quad(
+      sub(sub(center, a), b),
+      add(sub(center, b), a),
+      add(add(center, a), b),
+      add(sub(center, a), b),
+      color,
+    );
+  };
+  const skyDirection = (altitude: number, azimuth: number): V3 =>
+    norm([
+      Math.sin(azimuth) * Math.cos(altitude),
+      Math.sin(altitude),
+      -Math.cos(azimuth) * Math.cos(altitude),
+    ]);
+
+  // Estrellas de fondo repartidas por toda la bóveda, con tamaños e intensidades desiguales.
+  for (let i = 0; i < 2050; i++) {
+    const altitude = Math.asin(-0.08 + random() * 1.075);
+    const azimuth = random() * Math.PI * 2;
+    const bright = random() > 0.91;
+    const tint = random();
+    const color = bright
+      ? tint > 0.5 ? hex("#dce8ff") : hex("#fff0da")
+      : tint > 0.82 ? hex("#9fb8e0") : hex("#bdc8df");
+    const size = bright ? 0.34 + random() * 0.35 : 0.105 + random() * 0.19;
+    addStar(skyDirection(altitude, azimuth), size, color);
+  }
+
+  // Banda oblicua de la Vía Láctea: una gran circunferencia celeste irregular,
+  // con polvo azulado/violeta, zonas densas y pequeños carriles oscuros.
+  const pole = norm([0.22, 0.62, 0.75]);
+  const reference: V3 = [0, 1, 0];
+  const axisA = norm(cross(pole, reference));
+  const axisB = norm(cross(pole, axisA));
+  const bandDirection = (angle: number, offset: number): V3 => norm(add(
+    add(scale(axisA, Math.cos(angle)), scale(axisB, Math.sin(angle))),
+    scale(pole, offset),
+  ));
+
+  for (let i = 0; i < 3200; i++) {
+    const angle = random() * Math.PI * 2;
+    const offset = (random() + random() - 1) * 0.265;
+    const direction = bandDirection(angle, offset);
+    if (direction[1] < -0.085) continue;
+    const lane = Math.abs(offset) < 0.042 && Math.sin(angle * 3.2 + 0.8) > -0.12;
+    if (lane && random() > 0.14) continue;
+    const core = Math.pow(Math.max(0, Math.sin(angle * 0.5 + 0.8)), 2);
+    const tint = random();
+    const color = tint < 0.35
+      ? hex(core > 0.45 ? "#777ba8" : "#414c76")
+      : tint < 0.78
+        ? hex(core > 0.45 ? "#a0a9c9" : "#68769a")
+        : hex(core > 0.45 ? "#c5c9dc" : "#8c91b2");
+    const size = 0.48 + random() * (core > 0.45 ? 1.65 : 1.05);
+    addStar(direction, size, color);
+  }
+
+  // Estrellas puntuales más definidas dentro de la banda, especialmente en la zona central.
+  for (let i = 0; i < 1900; i++) {
+    const angle = random() * Math.PI * 2;
+    const offset = (random() + random() - 1) * 0.18;
+    const direction = bandDirection(angle, offset);
+    if (direction[1] < -0.085) continue;
+    const tint = random();
+    const color = tint > 0.72 ? hex("#f3f1ed") : tint > 0.36 ? hex("#d5e0f5") : hex("#aebcde");
+    const size = random() > 0.94 ? 0.42 + random() * 0.42 : 0.13 + random() * 0.23;
+    addStar(direction, size, color);
+  }
+  return mesh;
+}
+
+
+function buildCampingMilkyWayNebulae() {
+  const nebula = new MeshBuilder();
+  const random = randomSource(49127);
+  const pole = norm([0.22, 0.62, 0.75]);
+  const reference: V3 = [0, 1, 0];
+  const axisA = norm(cross(pole, reference));
+  const axisB = norm(cross(pole, axisA));
+  const makeDirection = (angle: number, offset: number): V3 => norm(add(
+    add(scale(axisA, Math.cos(angle)), scale(axisB, Math.sin(angle))),
+    scale(pole, offset),
+  ));
+  const colors = ["#4c5d8e", "#6978a9", "#858fbe", "#626f9e", "#a9afd1", "#70628f", "#c0c2da"];
+  for (let i = 0; i < 58; i++) {
+    const angle = random() * Math.PI * 2;
+    const offset = (random() + random() - 1) * 0.15;
+    const direction = makeDirection(angle, offset);
+    if (direction[1] < -0.04) continue;
+    const tangent = norm(add(scale(axisA, -Math.sin(angle)), scale(axisB, Math.cos(angle))));
+    const across = norm(cross(direction, tangent));
+    const center = scale(direction, 469 - random() * 1.7);
+    const length = 12 + random() * 25;
+    const width = 3.5 + random() * 7.2;
+    const point = (along: number, side: number): V3 =>
+      add(add(center, scale(tangent, along)), scale(across, side));
+    const color = hex(colors[Math.floor(random() * colors.length)]!);
+    nebula.quad(
+      point(-length, -width * 0.72),
+      point(length * 0.92, -width),
+      point(length, width * 0.68),
+      point(-length * 0.82, width),
+      color,
+    );
+    if (i % 2 === 0) {
+      const inner = hex("#b5b5d0");
+      const shorter = length * 0.45;
+      const thinner = width * 0.34;
+      nebula.quad(
+        point(-shorter, -thinner),
+        point(shorter, -thinner * 0.78),
+        point(shorter * 0.92, thinner),
+        point(-shorter * 0.8, thinner * 0.92),
+        inner,
+      );
+    }
+  }
+  return nebula;
+}
+
+function buildCampingSun() {
+  const sun = new MeshBuilder();
+  const segments = 64;
+  const bands = 22;
+  const radius = 23.8;
+  const edge = hex("#e7c96e");
+  const center = hex("#fffdf2");
+  const blend = (t:number):V3 => [
+    mix(center[0],edge[0],t),
+    mix(center[1],edge[1],t),
+    mix(center[2],edge[2],t),
+  ];
+  for(let band=0;band<bands;band++){
+    const t0=band/bands,t1=(band+1)/bands;
+    const r0=radius*t0,r1=radius*t1;
+    const color=blend((t0+t1)*0.5);
+    for(let i=0;i<segments;i++){
+      const a0=i/segments*Math.PI*2;
+      const a1=(i+1)/segments*Math.PI*2;
+      const outerA:V3=[Math.cos(a0)*r1,Math.sin(a0)*r1,0];
+      const outerB:V3=[Math.cos(a1)*r1,Math.sin(a1)*r1,0];
+      if(band===0){
+        sun.triangle([0,0,0],outerA,outerB,color);
+      }else{
+        const innerA:V3=[Math.cos(a0)*r0,Math.sin(a0)*r0,0];
+        const innerB:V3=[Math.cos(a1)*r0,Math.sin(a1)*r0,0];
+        sun.quad(innerA,outerA,outerB,innerB,color);
+      }
+    }
+  }
+  return sun;
+}
+
+function buildCampingSunGlow() {
+  const glow = new MeshBuilder();
+  const segments = 72;
+  const innerRadius = 17.8;
+  const outerRadius = 53;
+  const bands = 20;
+  for (let band=0;band<bands;band++) {
+    const t=(band+0.5)/bands;
+    const r0=mix(innerRadius,outerRadius,band/bands);
+    const r1=mix(innerRadius,outerRadius,(band+1)/bands);
+    // Mezcla aditiva: el resplandor cae suavemente, sin formar un disco blanco enorme.
+    const color:V3=[
+      mix(0.72,0.012,t),
+      mix(0.62,0.010,t),
+      mix(0.34,0.004,t),
+    ];
+    for(let i=0;i<segments;i++){
+      const a0=i/segments*Math.PI*2;
+      const a1=(i+1)/segments*Math.PI*2;
+      glow.quad(
+        [Math.cos(a0)*r0,Math.sin(a0)*r0,0],
+        [Math.cos(a0)*r1,Math.sin(a0)*r1,0],
+        [Math.cos(a1)*r1,Math.sin(a1)*r1,0],
+        [Math.cos(a1)*r0,Math.sin(a1)*r0,0],
+        color,
+      );
+    }
+  }
+  return glow;
+}
+
+function buildCampingMoonGlow() {
+  const glow = new MeshBuilder();
+  glow.disc(0, 0, 0, 29, hex("#34496f"), 64);
+  glow.disc(0, 0, 0.018, 23.5, hex("#536e9c"), 64);
+  glow.disc(0, 0, 0.036, 18, hex("#849fc4"), 64);
+  return glow;
+}
+
+function buildCampingMoon() {
+  const moon = new MeshBuilder();
+  moon.disc(0, 0, 0, 15.2, hex("#8397b7"), 64);
+  moon.disc(0, 0, 0.025, 13.8, hex("#bdcbe0"), 64);
+  moon.disc(0, 0, 0.05, 12.5, hex("#e2e8ef"), 64);
+  moon.disc(0, 0, 0.075, 11.45, hex("#f0f0e9"), 64);
+  moon.disc(-3.9, 3.1, 0.09, 1.45, hex("#c3ccda"), 24);
+  moon.disc(4.2, -2.6, 0.095, 1.05, hex("#c4ccd8"), 20);
+  moon.disc(1.4, 5.1, 0.10, 0.78, hex("#d0d8e1"), 20);
+  moon.disc(-5.2, -3.7, 0.105, 0.62, hex("#d2d9e2"), 18);
+  moon.disc(-1.1, 0.7, 0.11, 0.34, hex("#faf8ed"), 20);
+  return moon;
+}
+
+
+function campingPathCenter(z: number) {
+  // Curva suave de aproximación: el camino se desplaza lateralmente y vuelve a alinearse antes de la tranquera.
+  const entryT = clamp(-z / 18, 0, 1);
+  const entryCurve = z <= 0 && z >= -18
+    ? 3.4 * Math.pow(Math.sin(Math.PI * entryT), 2)
+    : 0;
+  return Math.sin(z * 0.045) * 1.15 + Math.sin(z * 0.11) * 0.22 + entryCurve;
+}
+
+
+const CAMPING_MOUNTAIN_PEAKS: Array<[number, number, number, number, number]> = [
+  [-225, -385, 35, 82, 105],
+  [-155, -430, 63, 85, 115],
+  [-75, -385, 48, 78, 110],
+  [10, -435, 72, 94, 110],
+  [95, -395, 52, 82, 115],
+  [175, -438, 68, 88, 105],
+  [240, -385, 38, 72, 110],
+  [-180, -480, 26, 80, 85],
+  [70, -495, 35, 90, 95],
+];
+
+// Ubicación fijada usando la marca roja de la captura del camping y la cámara al salir del auto.
+const CAMPING_CROSS_LOOKOUT_ANCHOR = { x: -43, z: -290 };
+const CAMPING_CROSS_LOOKOUT_VIEW = { x: 0.95, z: -47.85 };
+
+// Reserva un claro pequeño y el cono de visión entre el baúl y la cruz.
+// Evita que los pinos generados después tapen la estructura sin alterar el resto del bosque.
+function isCampingCrossLookoutTreeReserved(x:number,z:number,height:number) {
+  const anchor=CAMPING_CROSS_LOOKOUT_ANCHOR;
+  if(Math.hypot(x-anchor.x,z-anchor.z)<10.5) return true;
+
+  const view=CAMPING_CROSS_LOOKOUT_VIEW;
+  const dx=anchor.x-view.x,dz=anchor.z-view.z;
+  const lengthSquared=dx*dx+dz*dz;
+  const t=((x-view.x)*dx+(z-view.z)*dz)/lengthSquared;
+  if(t<0.62||t>1.045) return false;
+  const lineX=view.x+dx*t,lineZ=view.z+dz*t;
+  const lateralDistance=Math.hypot(x-lineX,z-lineZ);
+  const canopyRadius=Math.max(1.8,height*0.34);
+  if(lateralDistance>canopyRadius+1.1) return false;
+
+  const viewY=campingWalkingHeight(view.x,view.z)+1.58;
+  const crossTop=campingGroundHeight(anchor.x,anchor.z)+6.35;
+  const sightlineY=viewY+(crossTop-viewY)*t;
+  const treeTop=campingGroundHeight(x,z)+height*1.02;
+  return treeTop>sightlineY-0.35;
+}
+
+function campingRiverCenter(x: number) {
+  return -142 + Math.sin(x * 0.018) * 11 + Math.sin(x * 0.047 + 1.1) * 3.8;
+}
+
+const CAMPING_BRIDGE_X = 32;
+const CAMPING_BRIDGE_DECK_CENTER_Y = -0.14;
+const CAMPING_BRIDGE_WALK_HEIGHT = CAMPING_BRIDGE_DECK_CENTER_Y + 0.08;
+const CAMPING_BRIDGE_HALF_WIDTH = 1.32;
+const CAMPING_BRIDGE_HALF_LENGTH = 18.30;
+function isCampingOnBridge(x:number,z:number) {
+  const centerZ=campingRiverCenter(CAMPING_BRIDGE_X);
+  return Math.abs(x-CAMPING_BRIDGE_X)<CAMPING_BRIDGE_HALF_WIDTH &&
+    Math.abs(z-centerZ)<CAMPING_BRIDGE_HALF_LENGTH;
+}
+
+// Sendero natural que conecta el estacionamiento con el claro de la carpa.
+// Mantiene despejado un corredor de suelo, sin crear una barrera invisible.
+function campingAccessTrailCenter(z: number) {
+  const progress = smooth(55, 132, -z);
+  return mix(2.4, campingTentSpot().x, progress) + Math.sin((-z - 55) * 0.035) * 1.15;
+}
+function isCampingAccessTrail(x: number, z: number, halfWidth = 3.35) {
+  if (z > -53 || z < -136) return false;
+  return Math.abs(x - campingAccessTrailCenter(z)) < halfWidth;
+}
+
+// El corredor de llegada al puente queda libre de piedras y matorrales.
+function isCampingBridgeAccess(x: number, z: number, halfWidth = 5.2) {
+  const bridgeCenter = campingRiverCenter(32);
+  return Math.abs(x - 32) < halfWidth && Math.abs(z - bridgeCenter) < 28;
+}
+
+function campingTerrainHeight(x: number, z: number) {
+  const rolling = Math.sin(x * 0.018 + z * 0.009) * 0.26 +
+    Math.sin(z * 0.022 - x * 0.031) * 0.18 +
+    Math.sin(x * 0.071 + z * 0.043) * 0.055;
+  // Perfil original del lecho, anterior a la ampliación que dejó enterrados los accesos del puente.
+  const riverDistance = Math.abs(z - campingRiverCenter(x));
+  const riverHalfWidth = 9.6 + Math.sin(x * 0.023) * 1.25;
+  const channel = 1 - smooth(11.5, 18.5, riverDistance);
+  let height = -0.19 + rolling - channel * 1.24;
+  const pathDistance = Math.abs(x - campingPathCenter(z));
+  const pathWidthBlend = 1 - smooth(5.5, 10.5, pathDistance);
+  // La salida del estacionamiento tenía un desnivel discontinuo de ~0.55 m al terminar
+  // el camino en z=-68. Esta rampa forma parte del terreno real y enlaza el camino con el valle.
+  const accessRampBlend = pathWidthBlend * smooth(-86, -68, z);
+  height = mix(height, 0.018, accessRampBlend);
+  // El sendero distante no debe levantar suelo dentro del cauce: esa franja era la que tapaba el agua.
+  const pathRiverClearance = smooth(riverHalfWidth + 0.35, riverHalfWidth + 1.8, riverDistance);
+  const distantPathBlend = (1 - smooth(7, 16, pathDistance))
+    * (1 - smooth(-92, -72, z))
+    * pathRiverClearance;
+  height = mix(height, -0.19, distantPathBlend);
+  return height;
+}
+
+function campingMountainHeight(x: number, z: number) {
+  let height = 0;
+  for (const [peakX, peakZ, peakHeight, width, depth] of CAMPING_MOUNTAIN_PEAKS) {
+    const dx = (x - peakX) / width;
+    const dz = (z - peakZ) / depth;
+    // Una variación mínima rompe las laderas demasiado perfectas sin desplazar las cumbres.
+    const ridgeVariation =
+      1 + Math.sin(x * 0.12 + z * 0.081) * 0.035 +
+      Math.sin(x * 0.23 - z * 0.17) * 0.018;
+    const candidate = peakHeight * Math.exp(-0.5 * (dx * dx + dz * dz)) * ridgeVariation;
+    height = Math.max(height, candidate);
+  }
+  return height;
+}
+
+// La cordillera comienza detrás del valle del arroyo.
+// El desvanecimiento espacial evita que las colas matemáticas de las cumbres eleven el cauce.
+function campingMountainElevation(x: number, z: number) {
+  const mountainZone = 1 - smooth(-285, -264, z);
+  return campingMountainHeight(x, z) * mountainZone;
+}
+
+// Una sola superficie continua para terreno y laderas, sin mallas superpuestas.
+function campingGroundHeight(x: number, z: number) {
+  return campingTerrainHeight(x, z) + campingMountainElevation(x, z);
+}
+
+// Altura de apoyo del personaje según la superficie visible: suelo, estacionamiento o pasarela.
+function campingWalkingHeight(x: number, z: number) {
+  if (isCampingOnBridge(x,z)) return CAMPING_BRIDGE_WALK_HEIGHT;
+  if (Math.abs(z + 47) < 12 && Math.abs(x) < 9.5) return 0.025;
+  const pathHalfWidth = 4.25 + smooth(27, 45, -z) * 1.8;
+  if (z >= -68 && z <= 12 && Math.abs(x - campingPathCenter(z)) < pathHalfWidth) return 0.018;
+  return campingGroundHeight(x, z);
+}
+
+function campingTentSpot(): { x: number; z: number } {
+  const x = -18;
+  return { x, z: campingRiverCenter(x) + 15.4 };
+}
+
+function isCampingTentClearing(x: number, z: number, radius = 10.5) {
+  const spot = campingTentSpot();
+  return Math.hypot(x - spot.x, z - spot.z) < radius;
+}
+
+// Colisionador ajustado al cuerpo y a las varillas laterales de la carpa.
+function isInsideCampingTentCollider(x: number, z: number, tentX: number, tentZ: number) {
+  const dx = x - tentX, dz = z - tentZ, angle = 0.06;
+  const localX = Math.cos(angle) * dx - Math.sin(angle) * dz;
+  const localZ = Math.sin(angle) * dx + Math.cos(angle) * dz;
+  return Math.abs(localX) < 1.76 && Math.abs(localZ) < 1.84;
+}
+
+function campingTerrainSlope(x: number, z: number) {
+  const step = 2.0;
+  const slopeX = (campingGroundHeight(x + step, z) - campingGroundHeight(x - step, z)) / (step * 2);
+  const slopeZ = (campingGroundHeight(x, z + step) - campingGroundHeight(x, z - step)) / (step * 2);
+  return Math.hypot(slopeX, slopeZ);
+}
+
+function campingHasStableFooting(
+  x: number,
+  z: number,
+  halfWidth: number,
+  halfDepth: number,
+  maxSlope: number,
+  maxHeightDelta: number,
+) {
+  if (campingTerrainSlope(x, z) > maxSlope) return false;
+  const base = campingGroundHeight(x, z);
+  const samples: Array<[number, number]> = [
+    [-halfWidth, -halfDepth], [-halfWidth, halfDepth],
+    [halfWidth, -halfDepth], [halfWidth, halfDepth],
+    [0, -halfDepth], [0, halfDepth], [-halfWidth, 0], [halfWidth, 0],
+  ];
+  return samples.every(([dx, dz]) =>
+    Math.abs(campingGroundHeight(x + dx, z + dz) - base) <= maxHeightDelta,
+  );
+}
+
+function addCampingCrossLookout(mesh: MeshBuilder, surfaceHeightAt: (x:number,z:number)=>number) {
+  const site = CAMPING_CROSS_LOOKOUT_ANCHOR;
+  const ground = surfaceHeightAt(site.x, site.z);
+
+  // Entablonado modesto del mirador. Cada tabla copia la altura real del terreno en sus cuatro esquinas.
+  const deckHalfWidth = 3.05;
+  const deckHalfDepth = 1.78;
+  const boardCount = 6;
+  const boardDepth = 0.55;
+  const boardGap = 0.055;
+  const deckStartZ = site.z - (boardCount * boardDepth + (boardCount - 1) * boardGap) * 0.5;
+  const deckColors = [hex("#765f45"), hex("#81694c"), hex("#6b543d")];
+  const deckUnderside = hex("#49382b");
+  const deckPoint = (x:number,z:number,offset:number):V3 => [x,surfaceHeightAt(x,z)+offset,z];
+  for (let board = 0; board < boardCount; board++) {
+    const z0 = deckStartZ + board * (boardDepth + boardGap);
+    const z1 = z0 + boardDepth;
+    const x0 = site.x - deckHalfWidth;
+    const x1 = site.x + deckHalfWidth;
+    const a = deckPoint(x0,z0,0.075);
+    const b = deckPoint(x1,z0,0.075);
+    const c = deckPoint(x1,z1,0.075);
+    const d = deckPoint(x0,z1,0.075);
+    const ba = deckPoint(x0,z0,-0.055);
+    const bb = deckPoint(x1,z0,-0.055);
+    const bc = deckPoint(x1,z1,-0.055);
+    const bd = deckPoint(x0,z1,-0.055);
+    const plankColor = deckColors[board % deckColors.length]!;
+    mesh.quad(a,d,c,b,plankColor);
+    mesh.quad(ba,bb,bc,bd,deckUnderside);
+    mesh.quad(ba,a,b,bb,deckUnderside);
+    mesh.quad(bb,b,c,bc,deckUnderside);
+    mesh.quad(bc,c,d,bd,deckUnderside);
+    mesh.quad(bd,d,a,ba,deckUnderside);
+  }
+
+  // Basamento pequeño y envejecido; el poste queda ligeramente empotrado en él.
+  mesh.box([site.x, ground + 0.075, site.z], [1.32, 0.17, 0.96], hex("#aaa99f"), hex("#898980"));
+  const crossWhite = hex("#deddd3");
+  const crossWeathered = hex("#c7c7bd");
+  const crossBottom = ground + 0.13;
+  const crossHeight = 6.2;
+  mesh.box(
+    [site.x, crossBottom + crossHeight * 0.5, site.z],
+    [0.48, crossHeight, 0.44],
+    crossWhite,
+    crossWeathered,
+  );
+  mesh.box(
+    [site.x, crossBottom + crossHeight * 0.68, site.z],
+    [3.35, 0.52, 0.44],
+    crossWhite,
+    crossWeathered,
+  );
+
+  // Cerramiento bajo de madera: laterales y fondo cerrados, con una entrada sencilla hacia el camping.
+  const halfWidth = 3.65;
+  const halfDepth = 2.55;
+  const gateHalfWidth = 0.95;
+  const pointsOnLine = (a: {x:number;z:number}, b: {x:number;z:number}, segments: number) =>
+    Array.from({length:segments + 1}, (_, i) => ({
+      x: mix(a.x, b.x, i / segments),
+      z: mix(a.z, b.z, i / segments),
+    }));
+  const left = pointsOnLine({x:site.x-halfWidth,z:site.z-halfDepth},{x:site.x-halfWidth,z:site.z+halfDepth},4);
+  const right = pointsOnLine({x:site.x+halfWidth,z:site.z-halfDepth},{x:site.x+halfWidth,z:site.z+halfDepth},4);
+  const rear = pointsOnLine({x:site.x-halfWidth,z:site.z-halfDepth},{x:site.x+halfWidth,z:site.z-halfDepth},5);
+  const frontLeft = pointsOnLine({x:site.x-halfWidth,z:site.z+halfDepth},{x:site.x-gateHalfWidth,z:site.z+halfDepth},2);
+  const frontRight = pointsOnLine({x:site.x+gateHalfWidth,z:site.z+halfDepth},{x:site.x+halfWidth,z:site.z+halfDepth},2);
+  const runs = [left, right, rear, frontLeft, frontRight];
+  const postLocations = new Map<string, {x:number;z:number}>();
+  for (const run of runs) {
+    for (const point of run) postLocations.set(point.x.toFixed(3)+":"+point.z.toFixed(3), point);
+  }
+
+  const timber = hex("#5f4935");
+  const timberLight = hex("#806246");
+  const timberDark = hex("#49382b");
+  for (const point of postLocations.values()) {
+    const baseY = surfaceHeightAt(point.x, point.z);
+    mesh.box(
+      [point.x, baseY + 0.54, point.z],
+      [0.19, 1.12, 0.19],
+      timber,
+      timberLight,
+    );
+  }
+  for (const run of runs) {
+    for (let i = 0; i < run.length - 1; i++) {
+      const a = run[i]!;
+      const b = run[i + 1]!;
+      const ay = surfaceHeightAt(a.x, a.z);
+      const by = surfaceHeightAt(b.x, b.z);
+      mesh.beam([a.x, ay + 0.98, a.z], [b.x, by + 0.98, b.z], 0.14, timberLight);
+      mesh.beam([a.x, ay + 0.47, a.z], [b.x, by + 0.47, b.z], 0.105, timberDark);
+    }
+  }
+}
+
+// Busca un sitio contiguo y despejado para dejar la caja sin que toque la carpa.
+function campingToolboxSpotNearTent(
+  tentX: number,
+  tentZ: number,
+  obstacles: CampingObstacle[],
+): { x: number; z: number } | null {
+  const offsets: Array<[number, number]> = [
+    [2.25, 0], [-2.25, 0], [0, 2.25], [0, -2.25],
+    [2.05, 1.55], [-2.05, 1.55], [2.05, -1.55], [-2.05, -1.55],
+  ];
+  for (const [dx, dz] of offsets) {
+    const x = tentX + dx, z = tentZ + dz;
+    if (x < -260 || x > 260 || z < -520 || z > 24) continue;
+    const riverGap = Math.abs(z - campingRiverCenter(x)) - (12.2 + Math.sin(x * 0.023) * 1.25);
+    if (riverGap < 1.8) continue;
+    if (!campingHasStableFooting(x, z, 0.29, 0.25, 0.22, 0.24)) continue;
+    let blocked = false;
+    for (const obstacle of obstacles) {
+      const ox = x - obstacle.x, oz = z - obstacle.z;
+      if (ox * ox + oz * oz < (obstacle.radius + 0.43) * (obstacle.radius + 0.43)) {
+        blocked = true;
+        break;
+      }
+    }
+    if (!blocked) return { x, z };
+  }
+  return null;
+}
+
+// La silla aparece una sola vez al terminar de armar la carpa, en un claro cercano.
+function campingChairSpotNearTent(tentX: number, tentZ: number, obstacles: CampingObstacle[]) {
+  const candidates: Array<[number, number]> = [
+    [-3.2, 0.9], [-3.45, 1.35], [-3.35, 0.25], [-3.8, -0.5],
+  ];
+  for (const [dx, dz] of candidates) {
+    const x = tentX + dx, z = tentZ + dz;
+    const riverGap = Math.abs(z - campingRiverCenter(x)) - (12.2 + Math.sin(x * 0.023) * 1.25);
+    if (riverGap < 3.8 || isCampingBridgeAccess(x, z, 2.8)) continue;
+    if (!campingHasStableFooting(x, z, 0.48, 0.48, 0.24, 0.34)) continue;
+    if (obstacles.some((obstacle) => {
+      const ox = x - obstacle.x, oz = z - obstacle.z;
+      return ox * ox + oz * oz < (obstacle.radius + 0.65) * (obstacle.radius + 0.65);
+    })) continue;
+    return { x, z };
+  }
+  return { x: tentX - 3.2, z: tentZ + 0.9 };
+}
+
+// Busca automáticamente un espacio firme junto a la carpa, separado de la caja y del río.
+function campingCampfireSpotNearTent(
+  tentX: number, tentZ: number, toolboxX: number, toolboxZ: number, obstacles: CampingObstacle[],
+): { x: number; z: number } | null {
+  const riverSide = Math.sign(tentZ - campingRiverCenter(tentX)) || 1;
+  // Primero se buscan puntos en el frente de la reposera, ligeramente hacia la izquierda:
+  // quedan entre la carpa y la vista del río, sin ocupar el eje central del paisaje.
+  const preferredOffsets: Array<[number, number]> = [
+    [-5.15, -1.85], [-5.7, -2.25], [-4.7, -2.65], [-5.8, -0.8], [-4.8, -1.2],
+  ];
+  // Alternativas de respaldo mantienen la funcionalidad en claros donde el terreno o los árboles bloqueen el primer grupo.
+  const fallbackOffsets: Array<[number, number]> = [
+    [0, riverSide * 3.7], [-3.5, riverSide * 3.0], [3.5, riverSide * 3.0],
+    [-4.1, riverSide * 0.7], [4.1, riverSide * 0.7],
+    [0, riverSide * 5.1], [-3.2, riverSide * 4.2], [3.2, riverSide * 4.2],
+  ];
+  for (const [dx, dz] of [...preferredOffsets, ...fallbackOffsets]) {
+    const x = tentX + dx, z = tentZ + dz;
+    if (x < -260 || x > 260 || z < -520 || z > 24) continue;
+    const riverGap = Math.abs(z - campingRiverCenter(x)) - (12.2 + Math.sin(x * 0.023) * 1.25);
+    if (riverGap < 1.25 || Math.hypot(x - tentX, z - tentZ) < 2.7) continue;
+    if (Math.hypot(x - toolboxX, z - toolboxZ) < 2.45 || isCampingBridgeAccess(x, z, 3.2)) continue;
+    if (!campingHasStableFooting(x, z, 0.82, 0.78, 0.2, 0.3)) continue;
+    let blocked = false;
+    for (const obstacle of obstacles) {
+      const ox = x - obstacle.x, oz = z - obstacle.z;
+      if (ox * ox + oz * oz < (obstacle.radius + 1.05) * (obstacle.radius + 1.05)) { blocked = true; break; }
+    }
+    if (!blocked) return { x, z };
+  }
+  return null;
+}
+
+function campingTentLocationIsValid(x: number, z: number, obstacles: CampingObstacle[]) {
+  if (x < -260 || x > 260 || z < -520 || z > 24) return false;
+  const riverGap = Math.abs(z - campingRiverCenter(x)) - (12.2 + Math.sin(x * 0.023) * 1.25);
+  if (riverGap < 3.2 || riverGap > 15.5) return false;
+  if (isCampingBridgeAccess(x, z, 2.8)) return false;
+  if (!campingHasStableFooting(x, z, 1.18, 1.25, 0.16, 0.40)) return false;
+  for (const obstacle of obstacles) {
+    const dx = x - obstacle.x, dz = z - obstacle.z;
+    if (dx * dx + dz * dz < (obstacle.radius + 1.7) * (obstacle.radius + 1.7)) return false;
+  }
+  return campingToolboxSpotNearTent(x, z, obstacles) !== null;
+}
+
+function buildCampingRiverGlints() {
+  const glints = new MeshBuilder();
+  for(let i=0;i<54;i++){
+    const x=-230+i*8.65;
+    const center=campingRiverCenter(x);
+    const z=center+Math.sin(i*1.79)*4.1;
+    const length=0.72+(i%4)*0.42;
+    const width=0.035+(i%3)*0.012;
+    const y=-0.575;
+    const a:V3=[x,y,z];
+    const b:V3=[x+length,y,z+0.035];
+    const c:V3=[x+length,y,z+0.035+width];
+    const d:V3=[x,y,z+width];
+    glints.quad(a,d,c,b,i%4===0?hex("#a5d8d1"):hex("#4c939b"));
+  }
+  return glints;
+}
+
+function addCampingPine(mesh: MeshBuilder, canopyMesh: MeshBuilder, x: number, z: number, baseY: number, height: number, seed: number) {
+  const bark = seed % 2 < 1 ? hex("#49382d") : hex("#594438");
+  mesh.box([x, baseY + height * 0.12, z], [height * 0.065, height * 0.25, height * 0.065], bark);
+  const palettes = [
+    [hex("#19342f"), hex("#2b4939")],
+    [hex("#203b34"), hex("#38543e")],
+    [hex("#294337"), hex("#526344")],
+    [hex("#1b302d"), hex("#344b39")],
+  ];
+  const palette = palettes[Math.floor(seed) % palettes.length]!;
+  for (let layer = 0; layer < 3; layer++) {
+    const fraction = layer / 3;
+    const y = baseY + height * (0.2 + fraction * 0.22);
+    const tierHeight = height * (0.52 - fraction * 0.07);
+    const radius = height * (0.34 - fraction * 0.075);
+    canopyMesh.cone(x, y, z, radius, tierHeight, 5 + (layer % 2),
+      palette[0], palette[1]);
+  }
+}
+
+
+/**
+ * Variante más frondosa reservada al bosque de la margen opuesta de la pasarela.
+ * Mantiene la geometría en las mismas mallas combinadas del escenario.
+ */
+function addCampingFarBankPine(mesh: MeshBuilder, canopyMesh: MeshBuilder, x: number, z: number, baseY: number, height: number, seed: number) {
+  const variant = Math.abs(Math.floor(seed));
+  const bark = [hex("#49382d"), hex("#594438"), hex("#514033")][variant % 3]!;
+  const barkLight = [hex("#72543b"), hex("#806044"), hex("#6d503a")][variant % 3]!;
+  const trunkWidth = height * 0.058;
+  mesh.box([x, baseY + height * 0.18, z], [trunkWidth, height * 0.36, trunkWidth], bark, barkLight);
+
+  // Estrías discretas de corteza y raíces bajas, con pocos polígonos.
+  const barkPhase = variant * 0.037;
+  for (let ridge = 0; ridge < 2; ridge++) {
+    const angle = barkPhase + ridge * Math.PI;
+    const offsetX = Math.cos(angle) * trunkWidth * 0.34;
+    const offsetZ = Math.sin(angle) * trunkWidth * 0.34;
+    mesh.beam(
+      [x + offsetX, baseY + height * 0.045, z + offsetZ],
+      [x + offsetX * 0.82, baseY + height * 0.325, z + offsetZ * 0.82],
+      height * 0.012,
+      ridge === 0 ? barkLight : bark,
+    );
+  }
+  for (let root = 0; root < 3; root++) {
+    const angle = barkPhase + root * Math.PI * 2 / 3;
+    mesh.beam(
+      [x, baseY + height * 0.055, z],
+      [x + Math.cos(angle) * height * 0.105, baseY + height * 0.012, z + Math.sin(angle) * height * 0.105],
+      height * 0.026,
+      bark,
+    );
+  }
+
+  const palettes = [
+    {dark:hex("#18332d"), light:hex("#365541"), branchDark:hex("#244437"), branchLight:hex("#4b6546")},
+    {dark:hex("#1b382f"), light:hex("#3d5b40"), branchDark:hex("#294b38"), branchLight:hex("#536b47")},
+    {dark:hex("#203b31"), light:hex("#405d43"), branchDark:hex("#294635"), branchLight:hex("#5a7049")},
+    {dark:hex("#172f2b"), light:hex("#344f3a"), branchDark:hex("#203d32"), branchLight:hex("#496242")},
+  ];
+  const palette = palettes[variant % palettes.length]!;
+  // Cinco pisos superpuestos y ligeramente desplazados rompen la silueta de cono simple.
+  for (let layer = 0; layer < 5; layer++) {
+    const fraction = layer / 4;
+    const level = 0.17 + fraction * 0.145;
+    const tierHeight = height * (0.53 - fraction * 0.18);
+    const radius = height * (0.345 - fraction * 0.18);
+    const offsetX = Math.sin(variant * 0.13 + layer * 1.7) * height * 0.018;
+    const offsetZ = Math.cos(variant * 0.11 + layer * 1.9) * height * 0.018;
+    canopyMesh.cone(
+      x + offsetX, baseY + height * level, z + offsetZ,
+      radius, tierHeight, 6, palette.dark, palette.light,
+    );
+
+    // Dos ramificaciones laterales en los pisos inferiores, integradas a la misma copa.
+    if (layer < 3) {
+      for (let branch = 0; branch < 2; branch++) {
+        const angle = variant * 0.019 + (layer * 2 + branch) * Math.PI * 0.91;
+        const branchDistance = radius * 0.43;
+        canopyMesh.cone(
+          x + offsetX + Math.cos(angle) * branchDistance,
+          baseY + height * (level + 0.065),
+          z + offsetZ + Math.sin(angle) * branchDistance,
+          radius * 0.29, tierHeight * 0.43, 4,
+          palette.branchDark, palette.branchLight,
+        );
+      }
+    }
+  }
+}
+
+
+/** Árboles carbonizados visibles exclusivamente en el pequeño radio del impacto. */
+function addCampingScorchedPine(mesh: MeshBuilder, x: number, z: number, baseY: number, height: number, seed: number) {
+  const variant=Math.abs(Math.floor(seed));
+  const bark=[hex("#211f1c"),hex("#30251f"),hex("#292a27")][variant%3]!;
+  const barkEdge=[hex("#514137"),hex("#624334"),hex("#48433c")][variant%3]!;
+  const trunkWidth=height*0.071;
+  mesh.box([x,baseY+height*0.18,z],[trunkWidth,height*0.36,trunkWidth],bark,barkEdge);
+  for(let root=0;root<3;root++){
+    const angle=variant*0.13+root*Math.PI*2/3;
+    mesh.beam([x,baseY+height*0.055,z],[x+Math.cos(angle)*height*0.12,baseY+height*0.012,z+Math.sin(angle)*height*0.12],height*0.032,bark);
+  }
+  // Ramas ennegrecidas con extremos rotos que sobresalen de la copa.
+  for(let branch=0;branch<7;branch++){
+    const angle=variant*0.17+branch*Math.PI*2/7;
+    const level=0.31+(branch%3)*0.105;
+    const length=height*(0.17+(branch%2)*0.045);
+    const start:V3=[x,baseY+height*level,z];
+    const end:V3=[x+Math.cos(angle)*length,baseY+height*(level+0.035),z+Math.sin(angle)*length];
+    mesh.beam(start,end,height*0.026,branch%3===0?barkEdge:bark);
+    if(branch%2===0){
+      const split:V3=[end[0]+Math.cos(angle+0.62)*length*0.34,end[1]+height*0.045,end[2]+Math.sin(angle+0.62)*length*0.34];
+      mesh.beam(end,split,height*0.014,barkEdge);
+    }
+  }
+  const charPalettes=[
+    [hex("#262724"),hex("#414039"),hex("#5a5145")],
+    [hex("#302723"),hex("#4a3b30"),hex("#625347")],
+    [hex("#252b29"),hex("#3b433a"),hex("#586052")],
+  ];
+  const palette=charPalettes[variant%charPalettes.length]!;
+  // Capas ahumadas superpuestas cubren la copa verde original y dejan una silueta quemada.
+  for(let layer=0;layer<4;layer++){
+    const level=0.18+layer*0.105;
+    const tierHeight=height*(0.55-layer*0.065);
+    const radius=height*(0.375-layer*0.068);
+    const offsetX=Math.sin(variant*0.12+layer*1.9)*height*0.016;
+    const offsetZ=Math.cos(variant*0.15+layer*1.5)*height*0.016;
+    mesh.cone(x+offsetX,baseY+height*level,z+offsetZ,radius,tierHeight,6,palette[layer%palette.length]!,palette[(layer+1)%palette.length]!);
+    // Agujas y fragmentos de follaje chamuscado sobre los bordes de cada nivel.
+    for(let fragment=0;fragment<4;fragment++){
+      const angle=variant*0.11+fragment*Math.PI*0.5+layer*0.43;
+      const distance=radius*(0.72+0.12*(fragment%2));
+      const fy=baseY+height*(level+0.12+(fragment%2)*0.055);
+      const root:V3=[x+offsetX+Math.cos(angle)*distance*0.78,fy,z+offsetZ+Math.sin(angle)*distance*0.78];
+      const tip:V3=[x+offsetX+Math.cos(angle)*distance,fy+height*0.018,z+offsetZ+Math.sin(angle)*distance];
+      const side=height*0.028;
+      const left:V3=[root[0]-Math.sin(angle)*side,fy+height*0.008,root[2]+Math.cos(angle)*side];
+      const right:V3=[root[0]+Math.sin(angle)*side,fy+height*0.008,root[2]-Math.cos(angle)*side];
+      mesh.triangle(root,left,tip,fragment%2===0?hex("#171a18"):hex("#655747"));
+      mesh.triangle(root,tip,right,hex("#34312b"));
+    }
+  }
+}
+
+/** Hojas chamuscadas y ceniza depositada sobre el suelo junto al cráter. */
+function buildCampingAlienCraft() {
+  const mesh=new MeshBuilder();
+  const graphite=hex("#252d34"),darkTitanium=hex("#151d24"),steel=hex("#4a555e");
+  const polished=hex("#697780"),shadowSteel=hex("#303b44"),silverEdge=hex("#87949b");
+  const ceramic=hex("#3d4851"),burnt=hex("#24262a"),copper=hex("#594a3a");
+  const ice=hex("#b8d1d6"),paleBlue=hex("#6d8993"),amber=hex("#9d7950");
+
+  // Aplanado circular: la sección central forma un domo integrado en el propio disco.
+  mesh.ellipsoid(0,0.48,0,5.72,0.37,5.72,graphite,40,18);
+  mesh.ellipsoid(0,0.29,0,5.24,0.25,5.24,darkTitanium,36,15);
+  mesh.ellipsoid(0,0.13,0,4.78,0.28,4.78,steel,36,15);
+  mesh.ellipsoid(0,0.68,0,4.92,0.23,4.92,shadowSteel,36,14);
+  mesh.ellipsoid(0,0.85,0,2.20,0.72,2.20,steel,32,18);
+  mesh.ellipsoid(0,1.34,0,1.18,0.29,1.18,graphite,24,13);
+  mesh.ellipsoid(0,1.50,0,0.58,0.16,0.58,polished,20,10);
+
+  // Bordes redondeados y anillos concéntricos visibles tanto desde arriba como desde abajo.
+  mesh.torusXZ(0,0.48,0,5.43,0.19,silverEdge);
+  mesh.torusXZ(0,0.30,0,5.12,0.10,darkTitanium);
+  mesh.torusXZ(0,0.16,0,4.68,0.085,polished);
+  mesh.torusXZ(0,0.76,0,3.94,0.065,silverEdge);
+  mesh.torusXZ(0,0.91,0,2.22,0.105,darkTitanium);
+  mesh.torusXZ(0,1.03,0,1.80,0.045,ice);
+  mesh.torusXZ(0,0.04,0,4.35,0.13,polished);
+  mesh.torusXZ(0,-0.12,0,3.58,0.105,darkTitanium);
+  mesh.torusXZ(0,-0.20,0,2.74,0.075,silverEdge);
+  mesh.torusXZ(0,-0.27,0,1.62,0.11,steel);
+  mesh.torusXZ(0,-0.36,0,0.98,0.065,paleBlue);
+  mesh.ellipsoid(0,-0.34,0,0.86,0.13,0.86,darkTitanium,22,10);
+  mesh.ellipsoid(0,-0.47,0,0.46,0.12,0.46,steel,18,9);
+
+  // Segmentación radial del casco: paneles curvos, juntas y pequeños cierres metálicos.
+  const topY=(radius:number)=>Math.max(
+    0.48+0.37*Math.sqrt(Math.max(0.02,1-(radius/5.72)*(radius/5.72))),
+    radius<4.92?0.68+0.23*Math.sqrt(Math.max(0.02,1-(radius/4.92)*(radius/4.92))):-1,
+  )+0.018;
+  const panelPalette=[graphite,steel,shadowSteel,polished,ceramic,hex("#39444c")];
+  for(let i=0;i<28;i++){
+    const a0=i/28*Math.PI*2+0.016,a1=(i+1)/28*Math.PI*2-0.016;
+    const r0=3.06,r1=5.18;
+    const p0:V3=[Math.cos(a0)*r0,topY(r0),Math.sin(a0)*r0];
+    const p1:V3=[Math.cos(a1)*r0,topY(r0),Math.sin(a1)*r0];
+    const p2:V3=[Math.cos(a1)*r1,topY(r1),Math.sin(a1)*r1];
+    const p3:V3=[Math.cos(a0)*r1,topY(r1),Math.sin(a0)*r1];
+    const panel=panelPalette[i%panelPalette.length]!;
+    mesh.quad(p0,p1,p2,p3,panel);
+    const seamR=4.95;
+    const sx=Math.cos(a0)*seamR,sz=Math.sin(a0)*seamR;
+    mesh.ellipsoid(sx,topY(seamR)+0.018,sz,0.034,0.022,0.034,silverEdge,7,4);
+    if(i%2===0){
+      const boltR=4.48,bx=Math.cos((a0+a1)*0.5)*boltR,bz=Math.sin((a0+a1)*0.5)*boltR;
+      mesh.ellipsoid(bx,topY(boltR)+0.025,bz,0.055,0.022,0.055,darkTitanium,8,5);
+    }
+  }
+  // Filamentos grabados que convergen hacia el domo central.
+  for(let i=0;i<28;i++){
+    const angle=i/28*Math.PI*2;
+    const inner=2.43,outer=3.03;
+    const a:V3=[Math.cos(angle)*inner,topY(inner)+0.026,Math.sin(angle)*inner];
+    const b:V3=[Math.cos(angle)*outer,topY(outer)+0.026,Math.sin(angle)*outer];
+    mesh.beam(a,b,0.027,i%4===0?silverEdge:darkTitanium);
+  }
+  // Anillos de unión alrededor de la cúpula, con pequeñas placas trapezoidales.
+  for(let i=0;i<20;i++){
+    const angle=i/20*Math.PI*2;
+    const x=Math.cos(angle)*2.48,z=Math.sin(angle)*2.48;
+    mesh.box([x,0.95,z],[0.32,0.075,0.19],i%2?steel:polished);
+    mesh.ellipsoid(Math.cos(angle)*2.67,0.94,Math.sin(angle)*2.67,0.045,0.035,0.045,ice,7,4);
+  }
+
+  // Gradas inferiores: nervaduras, conductos y módulos de energía dispuestos en corona.
+  for(let i=0;i<24;i++){
+    const angle=i/24*Math.PI*2;
+    const x=Math.cos(angle),z=Math.sin(angle);
+    mesh.beam([x*3.05,-0.08,z*3.05],[x*4.53,-0.12,z*4.53],0.12,i%3===0?polished:darkTitanium);
+    mesh.ellipsoid(x*4.48,-0.22,z*4.48,0.22,0.12,0.28,i%2?steel:graphite,9,6);
+    mesh.box([x*4.74,-0.22,z*4.74],[0.25,0.10,0.18],i%4===0?copper:darkTitanium);
+    if(i%3===0){
+      mesh.ellipsoid(x*3.86,-0.25,z*3.86,0.14,0.09,0.14,polished,8,5);
+    }
+  }
+  // Conductos circulares, respiraderos y mecanismos concéntricos de la panza.
+  for(let i=0;i<16;i++){
+    const angle=i/16*Math.PI*2;
+    const x=Math.cos(angle),z=Math.sin(angle);
+    mesh.box([x*3.12,-0.315,z*3.12],[0.14,0.10,0.60],i%2?graphite:steel);
+    mesh.beam([x*2.0,-0.31,z*2.0],[x*3.0,-0.31,z*3.0],0.075,polished);
+    mesh.ellipsoid(x*2.86,-0.35,z*2.86,0.085,0.055,0.085,darkTitanium,8,5);
+  }
+  for(let i=0;i<12;i++){
+    const angle=i/12*Math.PI*2;
+    const x=Math.cos(angle),z=Math.sin(angle);
+    mesh.ellipsoid(x*1.22,-0.34,z*1.22,0.13,0.12,0.13,steel,9,6);
+    mesh.beam([x*0.55,-0.38,z*0.55],[x*1.22,-0.38,z*1.22],0.055,polished);
+  }
+  // Ranuras pequeñas en el aro exterior y piezas mecánicas empotradas.
+  for(let i=0;i<36;i++){
+    const angle=i/36*Math.PI*2;
+    const x=Math.cos(angle)*5.17,z=Math.sin(angle)*5.17;
+    mesh.box([x,0.44,z],[0.18,0.065,0.045],i%3===0?copper:darkTitanium);
+  }
+
+  // Rotura lateral: cavidad negra irregular, bordes aplastados y componentes internos expuestos.
+  mesh.ellipsoid(3.68,0.54,2.62,1.44,0.24,1.18,burnt,18,10);
+  mesh.ellipsoid(3.71,0.58,2.64,1.03,0.18,0.82,darkTitanium,16,9);
+  mesh.ellipsoid(3.76,0.63,2.68,0.55,0.19,0.43,hex("#394c55"),12,8);
+  mesh.ellipsoid(3.74,0.68,2.72,0.20,0.16,0.18,amber,10,7);
+  mesh.ellipsoid(4.10,0.72,2.37,0.13,0.15,0.12,ice,9,6);
+  for(let i=0;i<7;i++){
+    const x=3.00+i*0.28;
+    mesh.beam([x,0.45,2.43],[x+(i%2?0.14:-0.12),0.93,2.85],0.075,i%2?polished:steel);
+    mesh.ellipsoid(x,0.54,2.41,0.095,0.08,0.09,darkTitanium,8,5);
+  }
+  // Placas dobladas: silueta dentada que rompe la simetría del disco.
+  mesh.triangle([2.58,0.80,2.78],[2.94,1.02,2.30],[3.74,0.58,3.62],steel);
+  mesh.triangle([3.64,0.67,3.51],[4.23,0.89,3.18],[4.60,0.36,2.77],polished);
+  mesh.triangle([4.18,0.77,1.83],[4.93,0.49,2.48],[4.31,0.22,2.98],shadowSteel);
+  mesh.triangle([2.66,0.33,2.45],[3.16,0.12,3.29],[3.48,0.50,2.96],darkTitanium);
+  mesh.triangle([3.52,0.34,1.75],[4.38,0.12,1.83],[3.88,0.18,2.54],graphite);
+  mesh.box([4.30,0.48,2.27],[0.16,0.55,0.14],copper);
+  mesh.box([3.08,0.39,3.02],[0.18,0.62,0.12],steel);
+  mesh.torusXZ(3.70,0.64,2.67,0.72,0.065,polished);
+
+  // Microarañazos y marcas de rozamiento: líneas finas, no texturas pintadas uniformes.
+  for(let i=0;i<42;i++){
+    const angle=i*2.39996;
+    const radius=3.25+(i%9)*0.19;
+    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
+    const y=topY(radius)+0.022;
+    const length=0.12+(i%4)*0.055;
+    mesh.beam([x,y,z],[x+Math.cos(angle+0.6)*length,y+0.006,z+Math.sin(angle+0.6)*length],0.012,i%3===0?silverEdge:shadowSteel);
+  }
+  for(let i=0;i<18;i++){
+    const angle=i/18*Math.PI*2;
+    mesh.beam([Math.cos(angle)*4.82,0.09,Math.sin(angle)*4.82],
+              [Math.cos(angle+0.035)*5.36,0.16,Math.sin(angle+0.035)*5.36],0.022,polished);
+  }
+  return mesh;
+}
+function buildCampingAlienCraftGlow() {
+  const mesh=new MeshBuilder();
+  const ice=hex("#a8d2dd"),coldBlue=hex("#6e9bab"),mutedCyan=hex("#527f88"),amber=hex("#a37d4c");
+  // Pocos testigos de energía residual, separados y casi apagados.
+  for(let i=0;i<16;i++){
+    const angle=i/16*Math.PI*2;
+    const radius=4.82,x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
+    mesh.ellipsoid(x,0.53,z,0.065,0.045,0.065,i%4===0?ice:mutedCyan,8,5);
+  }
+  for(let i=0;i<8;i++){
+    const angle=i/8*Math.PI*2;
+    const x=Math.cos(angle)*2.46,z=Math.sin(angle)*2.46;
+    mesh.ellipsoid(x,0.99,z,0.07,0.045,0.07,i%2?coldBlue:ice,8,5);
+  }
+  mesh.ellipsoid(0,-0.49,0,0.18,0.06,0.18,coldBlue,10,6);
+  mesh.ellipsoid(3.74,0.69,2.72,0.20,0.12,0.17,amber,9,6);
+  mesh.ellipsoid(4.10,0.75,2.38,0.075,0.055,0.06,ice,8,5);
+  return mesh;
+}
+function buildCampingAlienCrashDebris() {
+  const mesh=new MeshBuilder(),random=randomSource(91742);
+  const metal=[hex("#202830"),hex("#39434b"),hex("#59636b"),hex("#252e35"),hex("#6c7477")];
+  for(let i=0;i<30;i++){
+    const angle=i/30*Math.PI*2,radius=5.7+random()*3.8;
+    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius*0.84;
+    const y=-0.025+random()*0.09;
+    const length=0.20+random()*0.85,width=0.09+random()*0.38;
+    const color=metal[Math.floor(random()*metal.length)]!;
+    mesh.triangle([x-length,y,z-width],[x+length*0.72,y+0.12,z+width],[x+Math.cos(angle+1.1)*0.42,y+0.04,z+Math.sin(angle+1.1)*0.42],color);
+    if(i%3===0)mesh.box([x,y+0.06,z],[width,0.075,length*0.62],color,hex("#171e24"));
+  }
+  // Fragmentos grandes con el borde torcido, algunos hundidos en la tierra.
+  for(let i=0;i<9;i++){
+    const angle=0.35+i*0.72,radius=6.0+(i%3)*0.68;
+    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
+    const scale=0.48+(i%4)*0.17;
+    mesh.triangle([x-scale,0.02,z-scale*0.25],[x+scale*0.7,0.20,z+scale*0.42],[x+scale*0.12,0.04,z-scale],metal[i%metal.length]!);
+  }
+  return mesh;
+}
+function buildCampingDeadCow() {
+  const mesh=new MeshBuilder();
+  const skinWhite=hex("#d1cbbd"),skinBlack=hex("#14191a"),skinWarm=hex("#b8ad9e");
+  const hoof=hex("#252727"),muzzle=hex("#65534e"),eye=hex("#070909");
+  type CowForm =
+    | {center:V3;radii:V3;blend:number}
+    | {a:V3;b:V3;radiusA:number;radiusB:number;blend:number};
+  const forms:CowForm[]=[
+    {center:[0.02,0.59,0],radii:[1.02,0.43,0.55],blend:0.16},
+    {center:[-0.63,0.59,0.0],radii:[0.60,0.43,0.54],blend:0.20},
+    {center:[0.70,0.58,0.0],radii:[0.61,0.43,0.54],blend:0.20},
+    {a:[-0.83,0.66,0.0],b:[-1.39,0.37,0.045],radiusA:0.30,radiusB:0.235,blend:0.20},
+    {center:[-1.56,0.30,0.075],radii:[0.39,0.265,0.305],blend:0.17},
+    {a:[-1.72,0.175,0.12],b:[-2.035,0.135,0.145],radiusA:0.19,radiusB:0.15,blend:0.14},
+    {a:[-1.48,0.47,0.255],b:[-1.82,0.415,0.525],radiusA:0.088,radiusB:0.052,blend:0.075},
+    {a:[-1.49,0.46,-0.20],b:[-1.79,0.405,-0.49],radiusA:0.082,radiusB:0.048,blend:0.075},
+    {a:[-0.65,0.46,0.37],b:[-0.98,0.235,0.67],radiusA:0.175,radiusB:0.125,blend:0.10},
+    {a:[-0.98,0.235,0.67],b:[-0.67,0.105,0.83],radiusA:0.125,radiusB:0.092,blend:0.09},
+    {a:[-0.64,0.44,-0.36],b:[-0.91,0.225,-0.65],radiusA:0.16,radiusB:0.115,blend:0.10},
+    {a:[-0.91,0.225,-0.65],b:[-1.22,0.105,-0.78],radiusA:0.115,radiusB:0.085,blend:0.085},
+    {a:[0.72,0.44,0.36],b:[1.04,0.225,0.64],radiusA:0.18,radiusB:0.13,blend:0.11},
+    {a:[1.04,0.225,0.64],b:[0.76,0.105,0.82],radiusA:0.13,radiusB:0.092,blend:0.09},
+    {a:[0.74,0.42,-0.35],b:[1.02,0.22,-0.62],radiusA:0.16,radiusB:0.115,blend:0.10},
+    {a:[1.02,0.22,-0.62],b:[0.54,0.095,-0.78],radiusA:0.115,radiusB:0.085,blend:0.085},
+    {center:[0.66,0.245,0.02],radii:[0.285,0.145,0.25],blend:0.13},
+    {a:[1.13,0.60,0.0],b:[1.39,0.43,0.025],radiusA:0.072,radiusB:0.049,blend:0.09},
+    {a:[1.39,0.43,0.025],b:[1.49,0.235,0.10],radiusA:0.05,radiusB:0.023,blend:0.07},
+  ];
+  const ellipsoidDistance=(p:V3,center:V3,radii:V3)=>{
+    const x=(p[0]-center[0])/radii[0],y=(p[1]-center[1])/radii[1],z=(p[2]-center[2])/radii[2];
+    const k0=Math.hypot(x,y,z);
+    if(k0<0.00001)return -Math.min(radii[0],radii[1],radii[2]);
+    const k1=Math.hypot((p[0]-center[0])/(radii[0]*radii[0]),
+      (p[1]-center[1])/(radii[1]*radii[1]),(p[2]-center[2])/(radii[2]*radii[2]));
+    return k0*(k0-1)/Math.max(k1,0.00001);
+  };
+  const capsuleDistance=(p:V3,a:V3,b:V3,radiusA:number,radiusB:number)=>{
+    const axis=sub(b,a),lengthSquared=Math.max(dot(axis,axis),0.00001);
+    const t=clamp(dot(sub(p,a),axis)/lengthSquared,0,1);
+    const center=add(a,scale(axis,t));
+    return Math.hypot(p[0]-center[0],p[1]-center[1],p[2]-center[2])-mix(radiusA,radiusB,t);
+  };
+  const smoothUnion=(a:number,b:number,k:number)=>{
+    const h=Math.max(k-Math.abs(a-b),0)/k;
+    return Math.min(a,b)-h*h*k*0.25;
+  };
+  const sampleForm=(p:V3,form:CowForm)=>{
+    if("center" in form)return ellipsoidDistance(p,form.center,form.radii);
+    return capsuleDistance(p,form.a,form.b,form.radiusA,form.radiusB);
+  };
+  const cowDistance=(p:V3)=>{
+    let distance=sampleForm(p,forms[0]!);
+    for(let i=1;i<forms.length;i++){
+      const form=forms[i]!;
+      distance=smoothUnion(distance,sampleForm(p,form),form.blend);
+    }
+    return distance;
+  };
+  const smoothRange=(low:number,high:number,value:number)=>{
+    const t=clamp((value-low)/(high-low),0,1);
+    return t*t*(3-2*t);
+  };
+  const metric=(p:V3,c:V3,r:V3)=>Math.hypot((p[0]-c[0])/r[0],(p[1]-c[1])/r[1],(p[2]-c[2])/r[2]);
+  const cowColor=(p:V3):V3=>{
+    const spots=[
+      {c:[-0.70,0.70,0.445] as V3,r:[0.40,0.30,0.22] as V3},
+      {c:[0.05,0.94,0.27] as V3,r:[0.39,0.19,0.28] as V3},
+      {c:[0.91,0.70,0.43] as V3,r:[0.43,0.30,0.20] as V3},
+      {c:[0.48,0.77,-0.445] as V3,r:[0.44,0.29,0.20] as V3},
+      {c:[-1.24,0.51,0.225] as V3,r:[0.24,0.19,0.14] as V3},
+    ];
+    let blackMask=0;
+    for(const spot of spots)blackMask=Math.max(blackMask,1-smoothRange(0.78,1.14,metric(p,spot.c,spot.r)));
+    const grain=Math.sin(p[0]*17.3+p[1]*28.1+p[2]*19.7)*0.012+
+      Math.sin(p[0]*7.1-p[1]*13.8+p[2]*11.2)*0.009;
+    let color:V3=[
+      skinWhite[0]*(1-blackMask)+skinBlack[0]*blackMask+grain,
+      skinWhite[1]*(1-blackMask)+skinBlack[1]*blackMask+grain,
+      skinWhite[2]*(1-blackMask)+skinBlack[2]*blackMask+grain,
+    ];
+    const noseMask=1-smoothRange(0.13,0.40,Math.hypot((p[0]+2.01)*1.15,(p[1]-0.145)*1.55,(p[2]-0.145)*1.3));
+    const udderMask=1-smoothRange(0.62,1.16,metric(p,[0.66,0.245,0.02],[0.31,0.16,0.275]));
+    const hoofCenters:V3[]=[[-0.67,0.105,0.83],[-1.22,0.105,-0.78],[0.76,0.105,0.82],[0.54,0.095,-0.78]];
+    let hoofMask=0;
+    for(const center of hoofCenters)hoofMask=Math.max(hoofMask,1-smoothRange(0.35,0.78,Math.hypot((p[0]-center[0])*5,(p[1]-center[1])*4,(p[2]-center[2])*5)));
+    const warmMix=Math.max(noseMask,udderMask*0.72);
+    const warmColor:V3=[muzzle[0]*0.78+skinWarm[0]*0.22,muzzle[1]*0.78+skinWarm[1]*0.22,muzzle[2]*0.78+skinWarm[2]*0.22];
+    color=[color[0]*(1-warmMix)+warmColor[0]*warmMix,color[1]*(1-warmMix)+warmColor[1]*warmMix,color[2]*(1-warmMix)+warmColor[2]*warmMix];
+    color=[color[0]*(1-hoofMask)+hoof[0]*hoofMask,color[1]*(1-hoofMask)+hoof[1]*hoofMask,color[2]*(1-hoofMask)+hoof[2]*hoofMask];
+    const underside=1-smoothRange(0.08,0.35,p[1]);
+    return [color[0]*(1-underside*0.10),color[1]*(1-underside*0.095),color[2]*(1-underside*0.085)] as V3;
+  };
+  const gradientAt=(p:V3):V3=>{
+    const e=0.024;
+    return norm([
+      cowDistance([p[0]+e,p[1],p[2]])-cowDistance([p[0]-e,p[1],p[2]]),
+      cowDistance([p[0],p[1]+e,p[2]])-cowDistance([p[0],p[1]-e,p[2]]),
+      cowDistance([p[0],p[1],p[2]+e])-cowDistance([p[0],p[1],p[2]-e]),
+    ]);
+  };
+  const smoothTriangle=(a:V3,b:V3,c:V3)=>{
+    let points:[V3,V3,V3]=[a,b,c];
+    let normals:[V3,V3,V3]=[gradientAt(a),gradientAt(b),gradientAt(c)];
+    const face=cross(sub(b,a),sub(c,a));
+    if(dot(face,add(add(normals[0],normals[1]),normals[2]))<0){
+      points=[a,c,b];normals=[normals[0],normals[2],normals[1]];
+    }
+    for(let i=0;i<3;i++){
+      const point=points[i]!,normal=normals[i]!,color=cowColor(point);
+      mesh.values.push(point[0],point[1],point[2],normal[0],normal[1],normal[2],color[0],color[1],color[2]);
+    }
+  };
+  // Marching tetrahedra genera una piel única y orgánica para el cuerpo y las extremidades.
+  const min:V3=[-2.24,-0.075,-1.02],max:V3=[1.67,1.22,1.02],step=0.10;
+  const nx=Math.ceil((max[0]-min[0])/step),ny=Math.ceil((max[1]-min[1])/step),nz=Math.ceil((max[2]-min[2])/step);
+  const field=new Float32Array((nx+1)*(ny+1)*(nz+1));
+  const gridIndex=(x:number,y:number,z:number)=>(x*(ny+1)+y)*(nz+1)+z;
+  for(let x=0;x<=nx;x++)for(let y=0;y<=ny;y++)for(let z=0;z<=nz;z++){
+    field[gridIndex(x,y,z)]=cowDistance([min[0]+x*step,min[1]+y*step,min[2]+z*step]);
+  }
+  const cornerOffsets:V3[]=[[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]];
+  const tetrahedra:number[][]=[[0,5,1,6],[0,1,2,6],[0,2,3,6],[0,3,7,6],[0,7,4,6],[0,4,5,6]];
+  const interpolate=(a:V3,b:V3,da:number,db:number):V3=>{
+    const t=clamp(da/(da-db||1),0,1);
+    return [mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)];
+  };
+  for(let x=0;x<nx;x++)for(let y=0;y<ny;y++)for(let z=0;z<nz;z++){
+    const corners=cornerOffsets.map(offset=>[
+      min[0]+(x+offset[0])*step,min[1]+(y+offset[1])*step,min[2]+(z+offset[2])*step,
+    ] as V3);
+    const values=cornerOffsets.map(offset=>field[gridIndex(x+offset[0],y+offset[1],z+offset[2])]!);
+    for(const tetra of tetrahedra){
+      const inside:number[]=[],outside:number[]=[];
+      for(const index of tetra)(values[index]!<0?inside:outside).push(index);
+      if(inside.length===0||inside.length===4)continue;
+      const edge=(a:number,b:number)=>interpolate(corners[a]!,corners[b]!,values[a]!,values[b]!);
+      if(inside.length===1||inside.length===3){
+        const pivot=inside.length===1?inside[0]!:outside[0]!;
+        const others=inside.length===1?outside:inside;
+        smoothTriangle(edge(pivot,others[0]!),edge(pivot,others[1]!),edge(pivot,others[2]!));
+      }else{
+        const p0=edge(inside[0]!,outside[0]!),p1=edge(inside[0]!,outside[1]!);
+        const p2=edge(inside[1]!,outside[1]!),p3=edge(inside[1]!,outside[0]!);
+        smoothTriangle(p0,p1,p2);smoothTriangle(p0,p2,p3);
+      }
+    }
+  }
+  const details=new MeshBuilder();
+  details.ellipsoid(-1.665,0.385,0.352,0.047,0.032,0.018,eye,12,8);
+  details.ellipsoid(-1.665,0.385,-0.205,0.043,0.030,0.016,eye,12,8);
+  details.ellipsoid(-2.075,0.153,0.255,0.038,0.020,0.012,hex("#302525"),9,6);
+  details.ellipsoid(-2.075,0.153,0.035,0.034,0.018,0.012,hex("#302525"),9,6);
+  mesh.append(details);
+  return mesh;
+}
+
+function buildCampingCowWorms(timeSeconds:number,centerX:number,centerZ:number,centerGround:number,cowYaw:number) {
+  const mesh=new MeshBuilder();
+  const black=hex("#05080a"),deep=hex("#10171b"),wet=hex("#1b2a30"),glint=hex("#31545e");
+  const paths:Array<{a:V3;b:V3;phase:number;speed:number;wave:number;radius:number;span:number;ground?:boolean}>=[
+    {a:[-0.42,1.025,0.22],b:[0.94,1.015,0.18],phase:0.13,speed:0.42,wave:0.025,radius:0.027,span:0.47},
+    {a:[-0.82,0.72,0.505],b:[0.34,0.77,0.525],phase:1.21,speed:0.31,wave:0.030,radius:0.028,span:0.43},
+    {a:[0.16,0.82,-0.49],b:[1.10,0.70,-0.47],phase:2.05,speed:0.36,wave:0.026,radius:0.025,span:0.44},
+    {a:[0.86,0.97,0.05],b:[1.27,0.70,0.26],phase:2.73,speed:0.29,wave:0.023,radius:0.026,span:0.38},
+    {a:[-0.98,0.76,0.27],b:[-1.49,0.49,0.285],phase:0.82,speed:0.39,wave:0.030,radius:0.026,span:0.43},
+    {a:[-1.43,0.47,0.32],b:[-1.98,0.205,0.255],phase:1.86,speed:0.34,wave:0.025,radius:0.024,span:0.40},
+    {a:[-1.56,0.555,-0.04],b:[-1.94,0.34,-0.12],phase:2.64,speed:0.46,wave:0.022,radius:0.023,span:0.39},
+    {a:[-0.72,0.40,0.57],b:[-0.63,0.12,0.835],phase:0.49,speed:0.32,wave:0.021,radius:0.025,span:0.40},
+    {a:[-0.75,0.40,-0.55],b:[-1.17,0.12,-0.77],phase:1.52,speed:0.41,wave:0.020,radius:0.024,span:0.40},
+    {a:[0.73,0.40,0.57],b:[0.75,0.12,0.83],phase:2.36,speed:0.35,wave:0.022,radius:0.026,span:0.42},
+    {a:[0.76,0.39,-0.54],b:[0.56,0.105,-0.76],phase:3.04,speed:0.30,wave:0.021,radius:0.024,span:0.39},
+    {a:[-0.28,0.33,0.52],b:[0.56,0.25,0.48],phase:0.97,speed:0.27,wave:0.018,radius:0.023,span:0.45},
+    {a:[0.28,1.015,-0.11],b:[1.12,0.89,-0.18],phase:2.19,speed:0.33,wave:0.020,radius:0.025,span:0.43},
+    {a:[1.10,0.55,0.10],b:[1.43,0.29,0.12],phase:1.08,speed:0.47,wave:0.021,radius:0.022,span:0.37},
+    {a:[-0.42,0.69,-0.50],b:[-1.02,0.59,-0.43],phase:2.87,speed:0.38,wave:0.024,radius:0.025,span:0.42},
+    {a:[0.45,0.23,-0.39],b:[0.94,0.18,-0.34],phase:0.34,speed:0.29,wave:0.019,radius:0.022,span:0.42},
+    // Dos recorridos bajo el vientre: parte del cuerpo queda oculta y vuelve a emerger por los flancos.
+    {a:[-0.72,0.145,0.02],b:[0.58,0.145,0.035],phase:1.47,speed:0.26,wave:0.022,radius:0.026,span:0.42},
+    {a:[0.88,0.15,-0.06],b:[-0.38,0.15,-0.13],phase:2.71,speed:0.34,wave:0.019,radius:0.024,span:0.39},
+    {a:[-2.12,0.02,0.46],b:[-2.62,0.02,0.76],phase:0.64,speed:0.31,wave:0.018,radius:0.025,span:0.42,ground:true},
+    {a:[-2.04,0.02,-0.43],b:[-2.47,0.02,-0.79],phase:1.73,speed:0.36,wave:0.016,radius:0.023,span:0.43,ground:true},
+    {a:[-1.18,0.02,0.91],b:[-0.48,0.02,1.06],phase:2.41,speed:0.28,wave:0.017,radius:0.025,span:0.44,ground:true},
+    {a:[0.52,0.02,1.04],b:[1.28,0.02,0.98],phase:0.91,speed:0.33,wave:0.016,radius:0.026,span:0.45,ground:true},
+    {a:[1.40,0.02,0.48],b:[1.69,0.02,-0.22],phase:2.92,speed:0.30,wave:0.018,radius:0.023,span:0.43,ground:true},
+    {a:[1.30,0.02,-0.94],b:[0.62,0.02,-1.08],phase:1.35,speed:0.37,wave:0.015,radius:0.024,span:0.42,ground:true},
+    {a:[-0.48,0.02,-1.06],b:[-1.20,0.02,-0.94],phase:2.16,speed:0.32,wave:0.017,radius:0.024,span:0.44,ground:true},
+    {a:[-1.18,0.02,0.54],b:[-1.63,0.02,0.94],phase:3.37,speed:0.41,wave:0.016,radius:0.025,span:0.40,ground:true},
+  ];
+  const sections=9,aroundCount=6;
+  for(let wormIndex=0;wormIndex<paths.length;wormIndex++){
+    const path=paths[wormIndex]!;
+    const center=0.5+0.285*Math.sin(timeSeconds*path.speed+path.phase);
+    const points:V3[]=[];
+    for(let step=0;step<=sections;step++){
+      const along=step/sections,u=clamp(center+(along-0.5)*path.span,0.015,0.985);
+      const wavePhase=timeSeconds*path.speed*2.8+path.phase+along*Math.PI*3.4;
+      const wave=Math.sin(wavePhase)*path.wave;
+      const x=mix(path.a[0],path.b[0],u)+Math.sin(wavePhase*0.73)*wave*0.52;
+      const z=mix(path.a[2],path.b[2],u)+Math.cos(wavePhase*0.81)*wave;
+      let y=mix(path.a[1],path.b[1],u)+Math.sin(wavePhase*0.91)*wave*0.46;
+      if(path.ground){
+        const rotatedX=x*Math.cos(cowYaw)+z*Math.sin(cowYaw);
+        const rotatedZ=-x*Math.sin(cowYaw)+z*Math.cos(cowYaw);
+        const terrain=campingGroundHeight(centerX+rotatedX,centerZ+rotatedZ)-centerGround;
+        y=terrain+0.024+Math.sin(wavePhase*1.2)*0.006;
+      }
+      points.push([x,y,z]);
+    }
+    for(let step=0;step<sections;step++){
+      const previous=points[Math.max(0,step-1)]!,next=points[Math.min(sections,step+1)]!;
+      const tangent=norm(sub(next,previous));
+      const reference:V3=Math.abs(tangent[1])>0.88?[0,0,1]:[0,1,0];
+      const side=norm(cross(tangent,reference)),up=norm(cross(side,tangent));
+      const pulse=1+0.13*Math.sin(timeSeconds*path.speed*3.1+path.phase+step*0.72);
+      const taper0=Math.pow(Math.max(0.10,Math.sin((step/sections*0.82+0.09)*Math.PI)),0.42);
+      const taper1=Math.pow(Math.max(0.10,Math.sin(((step+1)/sections*0.82+0.09)*Math.PI)),0.42);
+      const radius0=path.radius*pulse*taper0;
+      const radius1=path.radius*(1+0.13*Math.sin(timeSeconds*path.speed*3.1+path.phase+(step+1)*0.72))*taper1;
+      const ring=(centerPoint:V3,radius:number,index:number):V3=>{
+        const angle=index/aroundCount*Math.PI*2;
+        return add(centerPoint,add(scale(side,Math.cos(angle)*radius),scale(up,Math.sin(angle)*radius)));
+      };
+      for(let around=0;around<aroundCount;around++){
+        const nextAround=(around+1)%aroundCount;
+        const pulseGlint=0.78+0.22*Math.sin(timeSeconds*1.7+path.phase+step*0.8);
+        const color=around===0?[
+          glint[0]*pulseGlint,glint[1]*pulseGlint,glint[2]*pulseGlint,
+        ] as V3:around===1?wet:step%3===0?deep:black;
+        // Orden invertido hacia el exterior: la linterna recibe normales y reflejos correctos.
+        mesh.quad(
+          ring(points[step]!,radius0,around),ring(points[step+1]!,radius1,around),
+          ring(points[step+1]!,radius1,nextAround),ring(points[step]!,radius0,nextAround),color,
+        );
+      }
+    }
+  }
+  return mesh;
+}
+
+function buildCampingAlienVapor() {
+  const mesh=new MeshBuilder();
+  const smokeA=hex("#626d73"),smokeB=hex("#839096"),smokeC=hex("#465158");
+  mesh.ellipsoid(0,0,0,0.48,0.52,0.40,smokeC,12,8);
+  mesh.ellipsoid(0.26,0.42,-0.06,0.55,0.66,0.46,smokeA,12,8);
+  mesh.ellipsoid(-0.29,0.76,0.12,0.52,0.72,0.43,smokeB,12,8);
+  mesh.ellipsoid(0.12,1.12,-0.13,0.43,0.69,0.40,smokeA,11,8);
+  mesh.ellipsoid(-0.12,1.50,0.05,0.31,0.59,0.32,smokeC,10,7);
+  return mesh;
+}
+function buildCampingGreyAlien() {
+  const mesh = new MeshBuilder();
+  const skin = hex("#aeb9bb");
+  const skinLight = hex("#c7d0d0");
+  const skinMid = hex("#91a0a4");
+  const skinShadow = hex("#718187");
+  const skinCool = hex("#9eafb3");
+  const eyeBlack = hex("#020609");
+  const eyeEdge = hex("#45565d");
+  const eyeGlint = hex("#d4e3e5");
+  const mouthColor = hex("#4d4d50");
+
+  const tone = (color: V3, factor: number): V3 => [
+    clamp(color[0] * factor, 0, 1),
+    clamp(color[1] * factor, 0, 1),
+    clamp(color[2] * factor, 0, 1),
+  ];
+  const emitVertex = (point: V3, normal: V3, color: V3) => {
+    mesh.values.push(
+      point[0], point[1], point[2],
+      normal[0], normal[1], normal[2],
+      color[0], color[1], color[2],
+    );
+  };
+  const smoothQuad = (
+    a: V3, b: V3, c: V3, d: V3,
+    na: V3, nb: V3, nc: V3, nd: V3,
+    color: V3,
+  ) => {
+    emitVertex(a, na, color); emitVertex(b, nb, color); emitVertex(c, nc, color);
+    emitVertex(a, na, color); emitVertex(c, nc, color); emitVertex(d, nd, color);
+  };
+
+  // Superficie orgánica con normales interpoladas por vértice. Evita las facetas
+  // duras de los primitivos del generador anterior sin añadir una librería externa.
+  const addSurface = (
+    rows: number,
+    around: number,
+    pointAt: (row: number, angle: number) => V3,
+    colorAt: (row: number, angle: number) => V3,
+  ) => {
+    const points: V3[][] = Array.from({ length: rows }, (_, row) =>
+      Array.from({ length: around }, (_, column) =>
+        pointAt(row, column / around * Math.PI * 2),
+      ),
+    );
+    const normals: V3[][] = points.map((ring, row) =>
+      ring.map((point, column) => {
+        const beforeRow = points[Math.max(0, row - 1)]![column]!;
+        const afterRow = points[Math.min(rows - 1, row + 1)]![column]!;
+        const beforeAround = points[row]![(column - 1 + around) % around]!;
+        const afterAround = points[row]![(column + 1) % around]!;
+        return norm(cross(sub(afterRow, beforeRow), sub(afterAround, beforeAround)));
+      }),
+    );
+    for (let row = 0; row < rows - 1; row++) {
+      for (let column = 0; column < around; column++) {
+        const next = (column + 1) % around;
+        smoothQuad(
+          points[row]![column]!,
+          points[row + 1]![column]!,
+          points[row + 1]![next]!,
+          points[row]![next]!,
+          normals[row]![column]!,
+          normals[row + 1]![column]!,
+          normals[row + 1]![next]!,
+          normals[row]![next]!,
+          colorAt(row, column / around * Math.PI * 2),
+        );
+      }
+    }
+  };
+
+  // Tubo de sección variable sobre una curva Catmull-Rom. Se emplea para brazos,
+  // piernas, dedos y pliegues: cada pieza nace de una superficie afinada, no de cilindros.
+  const addOrganicTube = (
+    controlPoints: V3[],
+    radii: number[],
+    depthRatio: number,
+    color: V3,
+    around = 12,
+    samplesPerSpan = 5,
+  ) => {
+    if (controlPoints.length < 2 || radii.length !== controlPoints.length) return;
+    const sampleCount = (controlPoints.length - 1) * samplesPerSpan + 1;
+    const centers: V3[] = [];
+    const ringSide: V3[] = [];
+    const ringUp: V3[] = [];
+    const ringRadius: number[] = [];
+    for (let sample = 0; sample < sampleCount; sample++) {
+      const t = sample / (sampleCount - 1) * (controlPoints.length - 1);
+      const segment = Math.min(controlPoints.length - 2, Math.floor(t));
+      const local = t - segment;
+      const p0 = controlPoints[Math.max(0, segment - 1)]!;
+      const p1 = controlPoints[segment]!;
+      const p2 = controlPoints[segment + 1]!;
+      const p3 = controlPoints[Math.min(controlPoints.length - 1, segment + 2)]!;
+      const catmull = (a: number, b: number, c: number, d: number) =>
+        0.5 * ((2 * b) + (-a + c) * local +
+          (2 * a - 5 * b + 4 * c - d) * local * local +
+          (-a + 3 * b - 3 * c + d) * local * local * local);
+      centers.push([
+        catmull(p0[0], p1[0], p2[0], p3[0]),
+        catmull(p0[1], p1[1], p2[1], p3[1]),
+        catmull(p0[2], p1[2], p2[2], p3[2]),
+      ]);
+      ringRadius.push(mix(radii[segment]!, radii[segment + 1]!, local));
+    }
+    for (let sample = 0; sample < sampleCount; sample++) {
+      const tangent = norm(sub(
+        centers[Math.min(sampleCount - 1, sample + 1)]!,
+        centers[Math.max(0, sample - 1)]!,
+      ));
+      const reference: V3 = Math.abs(tangent[1]) > 0.91 ? [0, 0, 1] : [0, 1, 0];
+      const side = norm(cross(tangent, reference));
+      const up = norm(cross(tangent, side));
+      ringSide.push(side);
+      ringUp.push(up);
+    }
+    const points: V3[][] = Array.from({ length: sampleCount }, (_, row) =>
+      Array.from({ length: around }, (_, column) => {
+        const angle = column / around * Math.PI * 2;
+        return add(centers[row]!, add(
+          scale(ringSide[row]!, Math.cos(angle) * ringRadius[row]!),
+          scale(ringUp[row]!, Math.sin(angle) * ringRadius[row]! * depthRatio),
+        ));
+      }),
+    );
+    for (let row = 0; row < sampleCount - 1; row++) {
+      for (let column = 0; column < around; column++) {
+        const next = (column + 1) % around;
+        const a = column / around * Math.PI * 2;
+        const radial = (sample: number, angle: number) => norm(add(
+          scale(ringSide[sample]!, Math.cos(angle)),
+          scale(ringUp[sample]!, Math.sin(angle) * depthRatio),
+        ));
+        const na = radial(row, a);
+        const nb = radial(row + 1, a);
+        const nc = radial(row + 1, (column + 1) / around * Math.PI * 2);
+        const nd = radial(row, (column + 1) / around * Math.PI * 2);
+        const shade = 0.975 + 0.025 * Math.sin(a * 2 + row * 0.11);
+        smoothQuad(
+          points[row]![column]!, points[row + 1]![column]!,
+          points[row + 1]![next]!, points[row]![next]!,
+          na, nb, nc, nd, tone(color, shade),
+        );
+      }
+    }
+  };
+
+  // Torso y cuello forman una sola superficie continua, con caja torácica estrecha,
+  // cintura definida, pelvis pequeña y transición progresiva hacia la nuca.
+  const torsoProfile: Array<[number, number, number, number]> = [
+    [-0.70, 0.105, 0.105, 0.000],
+    [-0.62, 0.176, 0.145, 0.000],
+    [-0.49, 0.205, 0.154, 0.000],
+    [-0.34, 0.178, 0.132, 0.000],
+    [-0.17, 0.164, 0.128, 0.000],
+    [0.02, 0.190, 0.145, 0.000],
+    [0.20, 0.235, 0.164, 0.000],
+    [0.34, 0.276, 0.155, 0.000],
+    [0.43, 0.238, 0.130, 0.000],
+    [0.53, 0.145, 0.105, 0.000],
+    [0.73, 0.102, 0.094, 0.000],
+    [0.86, 0.116, 0.102, 0.000],
+  ];
+  const torsoRows = 34;
+  addSurface(
+    torsoRows,
+    36,
+    (row, angle) => {
+      const t = row / (torsoRows - 1) * (torsoProfile.length - 1);
+      const index = Math.min(torsoProfile.length - 2, Math.floor(t));
+      const blend = t - index;
+      const [y0, rx0, rz0, z0] = torsoProfile[index]!;
+      const [y1, rx1, rz1, z1] = torsoProfile[index + 1]!;
+      const y = mix(y0, y1, blend);
+      const rx = mix(rx0, rx1, blend);
+      const rz = mix(rz0, rz1, blend);
+      const frontRib = Math.max(0, Math.sin(angle));
+      const organic = 1 + 0.018 * Math.sin(angle * 3 + y * 4) +
+        0.012 * Math.cos(angle * 5 - y * 3);
+      return [
+        Math.cos(angle) * rx * organic,
+        y,
+        z0 + Math.sin(angle) * rz * organic + frontRib * 0.008,
+      ];
+    },
+    (row, angle) => tone(
+      row > 21 && row < 29 && Math.sin(angle) > 0.25 ? skinLight : skin,
+      0.985 + 0.035 * Math.sin(angle + row * 0.05),
+    ),
+  );
+
+  // Cráneo alto y ancho en la coronilla; el mentón se estrecha de forma orgánica.
+  // La superficie tiene más resolución que el modelo anterior y normales suavizadas.
+  const headCenterY = 1.245;
+  const headRadiusX = 0.465;
+  const headRadiusY = 0.690;
+  const headRadiusZ = 0.425;
+  const headRows = 30;
+  addSurface(
+    headRows,
+    44,
+    (row, angle) => {
+      const latitude = -1.505 + row / (headRows - 1) * 3.01;
+      const vertical = Math.sin(latitude);
+      const radial = Math.cos(latitude);
+      const crown = 1 + 0.21 * Math.max(0, vertical) - 0.12 * Math.max(0, -vertical);
+      const cheek = 1 + 0.025 * Math.cos(latitude * 2.0);
+      const x = headRadiusX * radial * crown * cheek * Math.cos(angle);
+      const zDepth = headRadiusZ * radial * (1 + 0.12 * Math.max(0, vertical));
+      const facialFlattening = 1 - 0.055 * Math.max(0, Math.sin(angle)) * Math.max(0, vertical);
+      const surfaceRipple = 0.004 * Math.sin(angle * 7 + latitude * 5) * Math.cos(latitude * 2);
+      const z = zDepth * Math.sin(angle) * facialFlattening + surfaceRipple;
+      return [x, headCenterY + headRadiusY * vertical, z];
+    },
+    (row, angle) => tone(
+      Math.sin(angle) > 0.45 ? skinLight : skin,
+      0.985 + 0.028 * Math.sin(row * 0.12 + angle * 2),
+    ),
+  );
+
+  // Tapas faciales almendradas y hundidas en sus cuencas. No son ojos esféricos:
+  // cada ojo es una superficie de contorno puntiagudo, con párpado y reflejo propio.
+  const almondContour = (
+    cx: number, cy: number, rx: number, ry: number,
+    baseZ: number, slant: number, count: number,
+  ): V3[] => Array.from({ length: count }, (_, index) => {
+    const angle = index / count * Math.PI * 2;
+    const cosine = Math.cos(angle);
+    const sine = Math.sin(angle);
+    const x = rx * cosine;
+    const pointedY = Math.sign(sine) * Math.pow(Math.abs(sine), 0.72);
+    return [
+      cx + x,
+      cy + ry * pointedY + slant * cosine,
+      baseZ + 0.022 * (1 - cosine * cosine) + 0.006 * sine,
+    ];
+  });
+  const addAlmond = (
+    cx: number, cy: number, rx: number, ry: number,
+    baseZ: number, slant: number, color: V3,
+  ) => {
+    const count = 32;
+    const contour = almondContour(cx, cy, rx, ry, baseZ, slant, count);
+    const center: V3 = [cx, cy, baseZ + 0.031];
+    for (let i = 0; i < count; i++) {
+      mesh.triangle(center, contour[i]!, contour[(i + 1) % count]!, color);
+    }
+  };
+  const addAlmondFrame = (cx: number, cy: number, slant: number) => {
+    const outer = almondContour(cx, cy, 0.190, 0.244, 0.382, slant, 32);
+    const inner = almondContour(cx, cy, 0.164, 0.211, 0.397, slant, 32);
+    for (let i = 0; i < 32; i++) {
+      const next = (i + 1) % 32;
+      mesh.quad(outer[i]!, outer[next]!, inner[next]!, inner[i]!, skinShadow);
+    }
+    addAlmond(cx, cy, 0.164, 0.211, 0.399, slant, eyeBlack);
+    // Reflejo fino y desplazado: da profundidad húmeda sin iluminar demasiado el ojo.
+    const glintX = cx - 0.045;
+    const glintY = cy + 0.102 + slant * 0.22;
+    mesh.triangle(
+      [glintX - 0.008, glintY - 0.027, 0.432],
+      [glintX + 0.003, glintY + 0.026, 0.436],
+      [glintX + 0.012, glintY - 0.022, 0.432],
+      eyeGlint,
+    );
+    // Pliegue superior del párpado, casi del mismo tono de la piel.
+    addOrganicTube(
+      [
+        [cx - 0.155, cy + 0.036 + slant, 0.402],
+        [cx - 0.070, cy + 0.168 + slant * 0.45, 0.418],
+        [cx + 0.035, cy + 0.180 - slant * 0.20, 0.418],
+        [cx + 0.155, cy + 0.035 - slant, 0.402],
+      ],
+      [0.010, 0.014, 0.014, 0.008],
+      0.50,
+      skinLight,
+      8,
+      3,
+    );
+  };
+  addAlmondFrame(-0.190, 1.285, 0.026);
+  addAlmondFrame(0.190, 1.285, -0.026);
+
+  // Nariz casi plana, con puente apenas insinuado y dos marcas nasales diminutas.
+  mesh.triangle([-0.034, 1.075, 0.414], [0.000, 1.116, 0.438], [0.034, 1.075, 0.414], skinCool);
+  mesh.triangle([-0.028, 1.048, 0.414], [0.000, 1.020, 0.426], [0.028, 1.048, 0.414], skinMid);
+  mesh.triangle([-0.018, 1.043, 0.419], [-0.006, 1.036, 0.421], [-0.012, 1.031, 0.420], skinShadow);
+  mesh.triangle([0.018, 1.043, 0.419], [0.006, 1.036, 0.421], [0.012, 1.031, 0.420], skinShadow);
+
+  // Boca discreta: una línea fina, levemente curvada, sin labios humanos prominentes.
+  addOrganicTube(
+    [
+      [-0.060, 0.915, 0.394],
+      [-0.030, 0.907, 0.404],
+      [0.000, 0.905, 0.407],
+      [0.030, 0.907, 0.404],
+      [0.060, 0.915, 0.394],
+    ],
+    [0.0045, 0.006, 0.006, 0.006, 0.0045],
+    0.40,
+    mouthColor,
+    7,
+    3,
+  );
+
+  // Brazos largos y finos, unidos visualmente a hombros estrechos.
+  for (const side of [-1, 1]) {
+    addOrganicTube(
+      [
+        [side * 0.245, 0.350, 0.000],
+        [side * 0.365, 0.175, 0.015],
+        [side * 0.465, -0.110, 0.010],
+        [side * 0.555, -0.405, 0.025],
+        [side * 0.615, -0.590, 0.040],
+      ],
+      [0.105, 0.085, 0.068, 0.048, 0.034],
+      0.82,
+      skin,
+      14,
+      6,
+    );
+    // Palma estrecha; el dorso continúa hacia una muñeca larga.
+    addOrganicTube(
+      [
+        [side * 0.615, -0.570, 0.040],
+        [side * 0.650, -0.665, 0.065],
+        [side * 0.660, -0.745, 0.072],
+      ],
+      [0.040, 0.064, 0.050],
+      0.62,
+      skinCool,
+      12,
+      5,
+    );
+    // Cuatro dedos finos y alargados, con ligera curvatura y puntas afiladas.
+    for (let finger = 0; finger < 4; finger++) {
+      const spread = (finger - 1.5) * 0.036;
+      const startX = side * (0.642 + finger * 0.010) + spread;
+      addOrganicTube(
+        [
+          [startX, -0.700, 0.100],
+          [startX + side * 0.016, -0.825, 0.115],
+          [startX + side * 0.022, -0.930 - (finger === 1 || finger === 2 ? 0.025 : 0), 0.095],
+        ],
+        [0.019, 0.013, 0.006],
+        0.82,
+        skinLight,
+        8,
+        4,
+      );
+    }
+    // Pulgar independiente, separado del abanico de dedos.
+    addOrganicTube(
+      [
+        [side * 0.680, -0.685, 0.092],
+        [side * 0.775, -0.755, 0.108],
+        [side * 0.805, -0.850, 0.085],
+      ],
+      [0.024, 0.017, 0.008],
+      0.82,
+      skin,
+      8,
+      4,
+    );
+  }
+
+  // Piernas largas, delgadas y ligeramente desfasadas, con rodillas y tobillos definidos.
+  for (const side of [-1, 1]) {
+    const offset = side > 0 ? 0.018 : -0.010;
+    addOrganicTube(
+      [
+        [side * 0.112, -0.575, 0.000],
+        [side * 0.145, -0.790, -0.008],
+        [side * 0.158 + offset, -1.005, 0.012],
+        [side * 0.166 + offset, -1.230, 0.018],
+        [side * 0.174 + offset, -1.430, 0.018],
+      ],
+      [0.120, 0.105, 0.074, 0.054, 0.039],
+      0.90,
+      skin,
+      14,
+      6,
+    );
+    // Pie alargado con empeine y talón integrados en una forma afinada.
+    addOrganicTube(
+      [
+        [side * 0.174 + offset, -1.405, 0.012],
+        [side * 0.174 + offset, -1.515, 0.075],
+        [side * 0.174 + offset, -1.565, 0.205],
+        [side * 0.174 + offset, -1.565, 0.285],
+      ],
+      [0.045, 0.067, 0.062, 0.024],
+      0.72,
+      skinCool,
+      12,
+      5,
+    );
+    for (let toe = 0; toe < 3; toe++) {
+      const toeX = side * 0.174 + offset + (toe - 1) * 0.032;
+      addOrganicTube(
+        [
+          [toeX, -1.560, 0.210],
+          [toeX + (toe - 1) * 0.010, -1.590, 0.285],
+          [toeX + (toe - 1) * 0.012, -1.585, 0.342],
+        ],
+        [0.020, 0.014, 0.006],
+        0.82,
+        skin,
+        7,
+        4,
+      );
+    }
+  }
+
+  // Microvariaciones cromáticas muy discretas sobre el torso: aspecto de piel,
+  // sin patrones repetidos ni material plástico brillante.
+  const skinMarks: Array<{x:number;y:number;z:number;size:number;color:V3}> = [
+    {x:-0.115,y:0.485,z:0.092,size:0.014,color:skinCool},
+    {x:0.126,y:0.375,z:0.116,size:0.012,color:skinLight},
+    {x:-0.142,y:0.105,z:0.116,size:0.013,color:skinMid},
+    {x:0.105,y:-0.150,z:0.116,size:0.012,color:skinCool},
+    {x:-0.090,y:-0.385,z:0.114,size:0.010,color:skinShadow},
+    {x:0.095,y:-0.465,z:0.105,size:0.010,color:skinLight},
+    {x:-0.290,y:0.170,z:0.056,size:0.010,color:skinCool},
+    {x:0.470,y:-0.045,z:0.020,size:0.008,color:skinMid},
+  ];
+  for (const mark of skinMarks) {
+    const s = mark.size;
+    mesh.triangle(
+      [mark.x - s, mark.y - s * 0.5, mark.z],
+      [mark.x + s * 0.7, mark.y - s * 0.25, mark.z + s * 0.25],
+      [mark.x, mark.y + s, mark.z + s * 0.12],
+      mark.color,
+    );
+  }
+
+  return mesh;
+}
+
+
+function buildCampingAlienCarryArms() {
+  const mesh = new MeshBuilder();
+  const skin = hex("#a77f70");
+  const skinLight = hex("#c39a88");
+
+  const addCarryTube = (
+    points: V3[],
+    radii: number[],
+    color: V3,
+    depthRatio = 0.78,
+    around = 10,
+  ) => {
+    const samples = (points.length - 1) * 5 + 1;
+    const centers: V3[] = [];
+    const radiusAt: number[] = [];
+    for (let i = 0; i < samples; i++) {
+      const t = i / (samples - 1) * (points.length - 1);
+      const segment = Math.min(points.length - 2, Math.floor(t));
+      const local = t - segment;
+      const p0 = points[Math.max(0, segment - 1)]!;
+      const p1 = points[segment]!;
+      const p2 = points[segment + 1]!;
+      const p3 = points[Math.min(points.length - 1, segment + 2)]!;
+      const catmull = (a: number, b: number, c: number, d: number) =>
+        0.5 * (2 * b + (-a + c) * local +
+          (2 * a - 5 * b + 4 * c - d) * local * local +
+          (-a + 3 * b - 3 * c + d) * local * local * local);
+      centers.push([
+        catmull(p0[0], p1[0], p2[0], p3[0]),
+        catmull(p0[1], p1[1], p2[1], p3[1]),
+        catmull(p0[2], p1[2], p2[2], p3[2]),
+      ]);
+      radiusAt.push(mix(radii[segment]!, radii[segment + 1]!, local));
+    }
+    const sides: V3[] = [], ups: V3[] = [];
+    for (let i = 0; i < samples; i++) {
+      const axis = norm(sub(centers[Math.min(samples - 1, i + 1)]!, centers[Math.max(0, i - 1)]!));
+      const reference: V3 = Math.abs(axis[1]) > 0.90 ? [0, 0, 1] : [0, 1, 0];
+      const side = norm(cross(axis, reference));
+      sides.push(side);
+      ups.push(norm(cross(axis, side)));
+    }
+    const ringPoints: V3[][] = Array.from({length:samples},(_,row)=>
+      Array.from({length:around},(_,column)=>{
+        const angle=column/around*Math.PI*2;
+        return add(centers[row]!,add(
+          scale(sides[row]!,Math.cos(angle)*radiusAt[row]!),
+          scale(ups[row]!,Math.sin(angle)*radiusAt[row]!*depthRatio),
+        ));
+      }),
+    );
+    for(let row=0;row<samples-1;row++)for(let column=0;column<around;column++){
+      const next=(column+1)%around;
+      const radial=(i:number,a:number)=>norm(add(
+        scale(sides[i]!,Math.cos(a)),
+        scale(ups[i]!,Math.sin(a)*depthRatio),
+      ));
+      const a0=column/around*Math.PI*2,a1=(column+1)/around*Math.PI*2;
+      const p0=ringPoints[row]![column]!,p1=ringPoints[row+1]![column]!;
+      const p2=ringPoints[row+1]![next]!,p3=ringPoints[row]![next]!;
+      const n0=radial(row,a0),n1=radial(row+1,a0),n2=radial(row+1,a1),n3=radial(row,a1);
+      const addVertex=(p:V3,n:V3)=>mesh.values.push(p[0],p[1],p[2],n[0],n[1],n[2],color[0],color[1],color[2]);
+      addVertex(p0,n0);addVertex(p1,n1);addVertex(p2,n2);
+      addVertex(p0,n0);addVertex(p2,n2);addVertex(p3,n3);
+    }
+  };
+
+  // Antebrazos del protagonista: nacen desde abajo del encuadre y convergen
+  // suavemente hacia el pecho para recibir el peso del cuerpo horizontal.
+  for (const side of [-1, 1]) {
+    addCarryTube(
+      [
+        [side * 0.445, -0.98, -0.27],
+        [side * 0.425, -0.78, -0.03],
+        [side * 0.345, -0.565, 0.245],
+        [side * 0.245, -0.405, 0.505],
+        [side * 0.165, -0.355, 0.655],
+      ],
+      [0.105, 0.092, 0.074, 0.058, 0.048],
+      skin,
+      0.84,
+      12,
+    );
+    // Palmas abiertas hacia arriba y dedos curvados sobre el costado del Grey.
+    addCarryTube(
+      [
+        [side * 0.165, -0.355, 0.635],
+        [side * 0.155, -0.315, 0.715],
+        [side * 0.145, -0.300, 0.770],
+      ],
+      [0.050, 0.075, 0.052],
+      skinLight,
+      0.58,
+      12,
+    );
+    for (let finger = 0; finger < 4; finger++) {
+      const spread = (finger - 1.5) * 0.045;
+      addCarryTube(
+        [
+          [side * (0.135 + finger * 0.014) + spread, -0.305, 0.745],
+          [side * (0.120 + finger * 0.014) + spread * 1.16, -0.285, 0.835],
+          [side * (0.105 + finger * 0.014) + spread * 1.25, -0.325, 0.890],
+        ],
+        [0.021, 0.015, 0.007],
+        skin,
+        0.82,
+        8,
+      );
+    }
+    addCarryTube(
+      [
+        [side * 0.205, -0.345, 0.690],
+        [side * 0.270, -0.390, 0.755],
+        [side * 0.285, -0.455, 0.815],
+      ],
+      [0.026, 0.018, 0.008],
+      skin,
+      0.82,
+      8,
+    );
+  }
+  // El dorso queda apoyado en el terreno cuando la malla gira a posición horizontal.
+  // Este desplazamiento conserva la altura de aparición original sin hundir el cráneo.
+  for (let i = 2; i < mesh.values.length; i += 9) {
+    mesh.values[i] = mesh.values[i]! + 0.17;
+  }
+
+  return mesh;
+}
+
+function buildCampingAlienShipSparks() {
+  const mesh=new MeshBuilder();
+  const ice=hex("#c3e7ef"),amber=hex("#c18a4e");
+  mesh.beam([3.45,0.70,2.62],[3.13,1.05,2.95],0.035,ice);
+  mesh.beam([3.13,1.05,2.95],[3.32,1.18,3.16],0.025,ice);
+  mesh.beam([3.32,1.18,3.16],[3.01,1.42,3.25],0.022,ice);
+  mesh.beam([4.06,0.61,2.28],[4.30,0.88,2.05],0.028,amber);
+  mesh.beam([4.30,0.88,2.05],[4.47,0.98,2.25],0.018,ice);
+  mesh.ellipsoid(3.45,0.70,2.62,0.075,0.06,0.075,ice,8,5);
+  mesh.ellipsoid(4.06,0.61,2.28,0.07,0.05,0.07,amber,8,5);
+  return mesh;
+}
+function buildCampingImpactAshGround(impactX:number,impactZ:number) {
+  const mesh=new MeshBuilder();
+  const random=randomSource(48291);
+  const ashPalette=[hex("#252522"),hex("#393630"),hex("#51483e"),hex("#6b6257"),hex("#343a36")];
+  for(let i=0;i<150;i++){
+    const angle=random()*Math.PI*2;
+    const distance=Math.sqrt(random())*19.5;
+    const x=impactX+Math.cos(angle)*distance;
+    const z=impactZ+Math.sin(angle)*distance;
+    const y=campingGroundHeight(x,z)+0.045+random()*0.018;
+    const size=0.10+random()*0.34;
+    const leafAngle=random()*Math.PI*2;
+    const dx=Math.cos(leafAngle),dz=Math.sin(leafAngle);
+    const sideX=-dz*size*0.28,sideZ=dx*size*0.28;
+    const root:V3=[x-dx*size*0.38,y,z-dz*size*0.38];
+    const tip:V3=[x+dx*size,y+0.012,z+dz*size];
+    const left:V3=[x+sideX,y+0.025,z+sideZ];
+    const right:V3=[x-sideX,y+0.025,z-sideZ];
+    const color=ashPalette[Math.floor(random()*ashPalette.length)]!;
+    mesh.triangle(root,left,tip,color);
+    mesh.triangle(root,tip,right,i%4===0?hex("#79634b"):color);
+    if(i%3===0){
+      const mote=0.025+random()*0.045;
+      mesh.ellipsoid(x+Math.cos(angle+1.1)*0.28,y+0.008,z+Math.sin(angle+1.1)*0.28,mote,0.012,mote*0.72,ashPalette[(i+2)%ashPalette.length]!,5,3);
+    }
+  }
+  return mesh;
+}
+
+function buildCampingAshFlake() {
+  const mesh=new MeshBuilder();
+  mesh.triangle([-0.12,0,-0.035],[0.015,0.035,0.055],[0.15,0,-0.02],hex("#8b877d"));
+  mesh.triangle([-0.065,0.012,0.035],[0.035,0.055,-0.035],[0.12,0.005,0.045],hex("#c0aa88"));
+  mesh.triangle([-0.035,0,0],[0.02,0.025,0.045],[0.075,0,-0.012],hex("#4c514d"));
+  return mesh;
+}
+
+
+function buildCampingTreeShadows(
+  trees: Array<{x:number;z:number;height:number}>,
+  nightProgress: number,
+) {
+  const shadows = new MeshBuilder();
+  const direction = norm([0.82,0,0.57]);
+  const side = norm([-direction[2],0,direction[0]]);
+  const bands = [
+    {inner:0, outer:0.48, color:hex("#17231f")},
+    {inner:0.48, outer:0.92, color:hex("#27332b")},
+    {inner:0.92, outer:1.42, color:hex("#3b4438")},
+  ];
+  for (const tree of trees) {
+    const length = clamp(tree.height * (0.72 + nightProgress * 1.72), 3.8, 30);
+    const baseWidth = clamp(tree.height * 0.052, 0.24, 0.72);
+    const point = (t:number, lateral:number):V3 => {
+      const spread = baseWidth * (0.42 + t * 1.48) * lateral;
+      const x = tree.x + direction[0] * length * t + side[0] * spread;
+      const z = tree.z + direction[2] * length * t + side[2] * spread;
+      return [x,campingGroundHeight(x,z)+0.052,z];
+    };
+    for (let segment=0;segment<5;segment++) {
+      const t0=segment/5,t1=(segment+1)/5;
+      for (const band of bands) {
+        for (const sign of [-1,1]) {
+          const a=point(t0,sign*band.inner);
+          const b=point(t1,sign*band.inner);
+          const c=point(t1,sign*band.outer);
+          const d=point(t0,sign*band.outer);
+          shadows.quad(a,b,c,d,band.color);
+        }
+      }
+    }
+  }
+  return shadows;
+}
+
+function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x:number;z:number;height:number}>, canopyMesh: MeshBuilder) {
+  const mesh = new MeshBuilder();
+  const random = randomSource(4087);
+  const earth = hex("#5a5146");
+  const earthLight = hex("#756653");
+  const earthDark = hex("#403b35");
+  const timber = hex("#624b37");
+  const timberLight = hex("#8a6948");
+  const timberShadow = hex("#392e25");
+  // Mantiene las normales del suelo hacia arriba para una iluminación correcta.
+  // Etiqueta cromática imperceptible: permite aplicar textura procedural solo a estas superficies,
+  // sin sumar vértices, mallas, texturas GPU ni modificar alturas o colisiones.
+  const groundQuad = (a: V3, b: V3, c: V3, d: V3, color: V3, textured = false) => {
+    const materialColor: V3 = textured ? [color[0] + 1.0, color[1] + 0.18, color[2] + 0.32] : color;
+    mesh.quad(a, d, c, b, materialColor);
+  };
+
+
+  const landscapeRandom = randomSource(59381);
+
+  // Terreno natural amplio: ondulaciones suaves y una depresión que recibe el cauce del río.
+  const terrainXSteps = 48;
+  const terrainZSteps = 46;
+  for (let zi = 0; zi < terrainZSteps; zi++) {
+    const z0 = 35 - zi * 12.5;
+    const z1 = z0 - 12.5;
+    for (let xi = 0; xi < terrainXSteps; xi++) {
+      const x0 = -270 + xi * 11.25;
+      const x1 = x0 + 11.25;
+      const a: V3 = [x0, campingGroundHeight(x0, z0), z0];
+      const b: V3 = [x0, campingGroundHeight(x0, z1), z1];
+      const c: V3 = [x1, campingGroundHeight(x1, z1), z1];
+      const d: V3 = [x1, campingGroundHeight(x1, z0), z0];
+      const centerX = (x0 + x1) * 0.5;
+      const centerZ = (z0 + z1) * 0.5;
+      const mountainHeight = campingMountainElevation(centerX, centerZ);
+      const mountainSlope = Math.hypot(
+        campingMountainElevation(centerX + 5.6, centerZ) - campingMountainElevation(centerX - 5.6, centerZ),
+        campingMountainElevation(centerX, centerZ + 6.25) - campingMountainElevation(centerX, centerZ - 6.25),
+      );
+      const meadowPalette = ["#304337", "#374a38", "#3c4b39", "#344638"];
+      const lowerSlopePalette = ["#3b5d3e", "#4c7048", "#58784c", "#68794d"];
+      const upperSlopePalette = ["#294b39", "#355a3d", "#416346", "#4b6849"];
+      const rockyPalette = ["#46534a", "#536052", "#5b6253", "#3f5548"];
+      const palette = mountainHeight < 3
+        ? meadowPalette
+        : mountainSlope > 7.2
+          ? rockyPalette
+          : mountainHeight > 43
+            ? upperSlopePalette
+            : lowerSlopePalette;
+      const shade = 0.91 + landscapeRandom() * 0.16;
+      const base = hex(palette[Math.floor(landscapeRandom() * palette.length)]!);
+      const terrainColor:V3=[base[0]*shade,base[1]*shade,base[2]*shade];
+      if(Math.abs(centerZ-campingRiverCenter(centerX))<20){
+        // El terreno cercano al cauce usa celdas más pequeñas para seguir sus curvas.
+        // Así no quedan caras de pasto grandes por encima de la lámina de agua.
+        const riverSubdivisionsX=3,riverSubdivisionsZ=4;
+        for(let subZ=0;subZ<riverSubdivisionsZ;subZ++){
+          const sz0=mix(z0,z1,subZ/riverSubdivisionsZ);
+          const sz1=mix(z0,z1,(subZ+1)/riverSubdivisionsZ);
+          for(let subX=0;subX<riverSubdivisionsX;subX++){
+            const sx0=mix(x0,x1,subX/riverSubdivisionsX);
+            const sx1=mix(x0,x1,(subX+1)/riverSubdivisionsX);
+            const subA:V3=[sx0,campingGroundHeight(sx0,sz0),sz0];
+            const subB:V3=[sx0,campingGroundHeight(sx0,sz1),sz1];
+            const subC:V3=[sx1,campingGroundHeight(sx1,sz1),sz1];
+            const subD:V3=[sx1,campingGroundHeight(sx1,sz0),sz0];
+            groundQuad(subA,subB,subC,subD,terrainColor,true);
+          }
+        }
+      }else{
+        groundQuad(a,b,c,d,terrainColor,true);
+      }
+    }
+  }
+
+  // Las montañas ya están integradas en el terreno principal como una única malla continua.
+  // Se conserva el avance del generador pseudoaleatorio anterior para mantener la distribución del bosque.
+  for (let mountainCell = 0; mountainCell < 48 * 25; mountainCell++) landscapeRandom();
+
+  // Bosque frondoso en agrupaciones irregulares. Se reservan el estacionamiento,
+  // el camino, el puente, la ribera y una pequeña explanada firme para la carpa.
+  const plantedTrees: CampingObstacle[] = [];
+  let nearForestCount = 0;
+  const tryNearForestTree = (x: number, z: number, height: number, seed: number) => {
+    if (x < -238 || x > 238 || z > 25 || z < -286) return;
+    if (isCampingCrossLookoutTreeReserved(x,z,height)) return;
+    if (z > -74 && Math.abs(x) < 20.5) return;
+    if (Math.abs(z - campingRiverCenter(x)) < 13.8) return;
+    if (isCampingAccessTrail(x, z, 4.2) || isCampingBridgeAccess(x, z, 10.5)) return;
+    if (isCampingTentClearing(x, z, 11.5)) return;
+    if (campingTerrainSlope(x, z) > 0.62) return;
+    for (const tree of plantedTrees) {
+      const dx = x - tree.x, dz = z - tree.z;
+      if (dx * dx + dz * dz < 14.2) return;
+    }
+    const baseY = campingGroundHeight(x, z);
+    plantedTrees.push({ x, z, radius: 1.25 });
+    obstacles.push({ x, z, radius: 1.25 });
+    shadowData.push({x,z,height});
+    addCampingPine(mesh, canopyMesh, x, z, baseY - 0.035, height, seed);
+    nearForestCount++;
+  };
+
+  // Grupos de pinos de tamaño variable, con pequeños claros entre conjuntos.
+  for (let cluster = 0; cluster < 34 && nearForestCount < 285; cluster++) {
+    const centerX = (landscapeRandom() * 2 - 1) * 170;
+    const centerZ = 22 - landscapeRandom() * 278;
+    const members = 6 + Math.floor(landscapeRandom() * 4);
+    for (let member = 0; member < members && nearForestCount < 285; member++) {
+      const offsetX = (landscapeRandom() + landscapeRandom() - 1) * 18;
+      const offsetZ = (landscapeRandom() + landscapeRandom() - 1) * 19;
+      const height = 5.2 + landscapeRandom() * 9.2;
+      tryNearForestTree(
+        centerX + offsetX,
+        centerZ + offsetZ,
+        height,
+        Math.floor(landscapeRandom() * 1000),
+      );
+    }
+  }
+  // Pinos dispersos más allá de los grupos para dar continuidad visual al bosque.
+  for (let attempt = 0; attempt < 520 && nearForestCount < 300; attempt++) {
+    const x = (landscapeRandom() * 2 - 1) * 190;
+    const z = 28 - landscapeRandom() * 282;
+    tryNearForestTree(x, z, 4.8 + landscapeRandom() * 10.8, Math.floor(landscapeRandom() * 1000));
+  }
+
+  // Árboles sobre las laderas: la base usa la altura real del relieve y se descartan
+  // las pendientes demasiado fuertes para evitar troncos suspendidos o enterrados.
+  let mountainTrees = 0;
+  for (let attempt = 0; attempt < 1900 && mountainTrees < 205; attempt++) {
+    const x = (landscapeRandom() * 2 - 1) * 255;
+    const z = -292 - landscapeRandom() * 226;
+    const hill = campingMountainHeight(x, z);
+    if (hill < 7.5 || campingTerrainSlope(x, z) > 0.68) continue;
+    const baseY = campingGroundHeight(x, z);
+    let crowded = false;
+    for (const tree of plantedTrees) {
+      const dx = x - tree.x, dz = z - tree.z;
+      if (dx * dx + dz * dz < 15.5) { crowded = true; break; }
+    }
+    if (crowded) continue;
+    if (isCampingCrossLookoutTreeReserved(x,z,14.0)) continue;
+    const height = 4.4 + landscapeRandom() * 9.6;
+    plantedTrees.push({ x, z, radius: 1.3 });
+    obstacles.push({ x, z, radius: 1.3 });
+    shadowData.push({x,z,height});
+    addCampingPine(mesh, canopyMesh, x, z, baseY - 0.035, height, Math.floor(landscapeRandom() * 1000));
+    mountainTrees++;
+  }
+
+  // Refuerzo del bosque alto: pinos adicionales en las laderas superiores detrás del camping.
+  // Se usa la altura real del relieve, pendiente limitada y la misma malla combinada del bosque.
+  const upperMountainRandom = randomSource(731942);
+  let upperMountainTreeCount = 0;
+  const UPPER_MOUNTAIN_TREE_TARGET = 125;
+  for (let attempt = 0; attempt < 3600 && upperMountainTreeCount < UPPER_MOUNTAIN_TREE_TARGET; attempt++) {
+    const x = (upperMountainRandom() * 2 - 1) * 250;
+    const z = -322 - upperMountainRandom() * 188;
+    const hill = campingMountainHeight(x, z);
+    if (hill < 16.5 || campingTerrainSlope(x, z) > 0.60) continue;
+    if (isCampingCrossLookoutTreeReserved(x,z,13.5)) continue;
+    let crowded = false;
+    for (const tree of plantedTrees) {
+      const dx = x - tree.x, dz = z - tree.z;
+      if (dx * dx + dz * dz < 11.2) { crowded = true; break; }
+    }
+    if (crowded) continue;
+    const baseY = campingGroundHeight(x, z);
+    const height = 5.1 + upperMountainRandom() * 8.4;
+    const seed = Math.floor(upperMountainRandom() * 100000);
+    plantedTrees.push({ x, z, radius: 1.3 });
+    obstacles.push({ x, z, radius: 1.3 });
+    shadowData.push({ x, z, height });
+    addCampingPine(mesh, canopyMesh, x, z, baseY - 0.035, height, seed);
+    upperMountainTreeCount++;
+  }
+
+  // Bosque adicional SOLO en la margen opuesta de la pasarela.
+  // Se reutilizan las mallas combinadas, los obstáculos existentes y el sistema actual de sombras.
+  const farBankRandom = randomSource(93417);
+  let farBankForestCount = 0;
+  const tryFarBankTree = (x: number, z: number, height: number, seed: number) => {
+    if (x < -230 || x > 230 || z < -278) return;
+    if (isCampingCrossLookoutTreeReserved(x,z,height)) return;
+    if (z > campingRiverCenter(x) - 30) return;
+    if (Math.abs(z - campingRiverCenter(x)) < 13.8) return;
+    if (isCampingAccessTrail(x, z, 4.2) || isCampingBridgeAccess(x, z, 10.5)) return;
+    if (isCampingTentClearing(x, z, 11.5)) return;
+    if (campingTerrainSlope(x, z) > 0.68) return;
+    for (const tree of plantedTrees) {
+      const dx = x - tree.x, dz = z - tree.z;
+      if (dx * dx + dz * dz < 14.2) return;
+    }
+    const baseY = campingGroundHeight(x, z);
+    plantedTrees.push({ x, z, radius: 1.25 });
+    obstacles.push({ x, z, radius: 1.25 });
+    shadowData.push({x,z,height});
+    addCampingFarBankPine(mesh, canopyMesh, x, z, baseY - 0.035, height, seed);
+    farBankForestCount++;
+  };
+
+  const FAR_BANK_FOREST_TARGET = 180;
+  // Grupos irregulares concentrados en la zona que se descubre al salir del puente.
+  for (let cluster = 0; cluster < 48 && farBankForestCount < FAR_BANK_FOREST_TARGET; cluster++) {
+    const centerX = -42 + farBankRandom() * 225;
+    const centerZ = campingRiverCenter(centerX) - (48 + farBankRandom() * 82);
+    const members = 4 + Math.floor(farBankRandom() * 4);
+    for (let member = 0; member < members && farBankForestCount < FAR_BANK_FOREST_TARGET; member++) {
+      const offsetX = (farBankRandom() + farBankRandom() - 1) * 17;
+      const offsetZ = (farBankRandom() + farBankRandom() - 1) * 17;
+      const height = 7.1 + farBankRandom() * 6.8;
+      tryFarBankTree(
+        centerX + offsetX,
+        centerZ + offsetZ,
+        height,
+        Math.floor(farBankRandom() * 100000),
+      );
+    }
+  }
+  // Completa los huecos con árboles de tamaños y distancias variables, sin formar filas.
+  for (let attempt = 0; attempt < 2400 && farBankForestCount < FAR_BANK_FOREST_TARGET; attempt++) {
+    const x = -62 + farBankRandom() * 250;
+    const z = campingRiverCenter(x) - (34 + farBankRandom() * 118);
+    const height = 6.8 + farBankRandom() * 7.2;
+    tryFarBankTree(x, z, height, Math.floor(farBankRandom() * 100000));
+  }
+
+  // El río patagónico cruza el valle y se ensancha con curvas suaves.
+  // Las bandas de color imitan profundidad, transparencia y reflejos sin una textura plana.
+  const riverHalfWidth = (x: number) => 9.6 + Math.sin(x * 0.023) * 1.25;
+  const riverBands = [-1, -0.62, -0.14, 0.38, 0.78, 1];
+  const waterPalette = ["#12485a", "#0b3e50", "#0d5362", "#0b4557", "#155b68"];
+  for (let x0 = -260; x0 < 260; x0 += 4.5) {
+    const x1 = x0 + 4.5;
+    const center0 = campingRiverCenter(x0);
+    const center1 = campingRiverCenter(x1);
+    const width0 = riverHalfWidth(x0);
+    const width1 = riverHalfWidth(x1);
+    for (let band = 0; band < riverBands.length - 1; band++) {
+      const t0 = riverBands[band]!;
+      const t1 = riverBands[band + 1]!;
+      const wave0 = Math.sin(x0 * 0.09 + band * 1.7) * 0.025;
+      const wave1 = Math.sin(x1 * 0.09 + band * 1.7) * 0.025;
+      const a: V3 = [x0, -0.62 + wave0, center0 + width0 * t0];
+      const b: V3 = [x1, -0.62 + wave1, center1 + width1 * t0];
+      const c: V3 = [x1, -0.62 + wave1, center1 + width1 * t1];
+      const d: V3 = [x0, -0.62 + wave0, center0 + width0 * t1];
+      groundQuad(a, b, c, d, hex(waterPalette[Math.min(band, waterPalette.length - 1)]!));
+    }
+  }
+
+  // Pequeñas lenguas de agua clara sobre las piedras de las orillas.
+  for (let i = 0; i < 36; i++) {
+    const x = -220 + landscapeRandom() * 440;
+    const side = i % 2 === 0 ? -1 : 1;
+    const z = campingRiverCenter(x) + side * (8.7 + landscapeRandom() * 2.1);
+    const y = -0.53 + Math.sin(x * 0.11 + i) * 0.018;
+    const length = 0.6 + landscapeRandom() * 1.8;
+    mesh.triangle(
+      [x - length, y, z - 0.08],
+      [x + length, y + 0.008, z + 0.05],
+      [x + length * 0.25, y + 0.01, z + 0.24],
+      hex("#216c79"),
+    );
+  }
+
+  // Vegetación ribereña: matorrales, helechos y piedras en las dos orillas.
+  for (let i = 0; i < 42; i++) {
+    const x = -210 + landscapeRandom() * 420;
+    const side = i % 2 === 0 ? -1 : 1;
+    const z = campingRiverCenter(x) + side * (12.5 + landscapeRandom() * 6.5);
+    if (isCampingTentClearing(x, z, 9.0) || isCampingAccessTrail(x, z, 4.0) || isCampingBridgeAccess(x, z)) continue;
+    const y = campingTerrainHeight(x, z);
+    const radius = 0.85 + landscapeRandom() * 1.0;
+    obstacles.push({x,z,radius:radius+0.25});
+    const shrubColor = i % 3 === 0 ? hex("#385941") : i % 3 === 1 ? hex("#496545") : hex("#2b493a");
+    mesh.ellipsoid(x, y + 0.48, z, radius, 0.62 + landscapeRandom() * 0.35, radius * 0.82, shrubColor, 7, 4);
+    if (i % 2 === 0) {
+      for (let frond = 0; frond < 5; frond++) {
+        const angle = frond / 5 * Math.PI * 2;
+        const tip: V3 = [x + Math.cos(angle) * 1.05, y + 0.62 + landscapeRandom() * 0.22, z + Math.sin(angle) * 1.05];
+        mesh.beam([x, y + 0.12, z], tip, 0.075, hex(frond % 2 ? "#56794c" : "#426b45"));
+      }
+    }
+  }
+
+  for (let i = 0; i < 68; i++) {
+    const x = -225 + landscapeRandom() * 450;
+    const side = i % 2 === 0 ? -1 : 1;
+    const z = campingRiverCenter(x) + side * (9.2 + landscapeRandom() * 5.7);
+    if (isCampingTentClearing(x, z, 8.5) || isCampingAccessTrail(x, z, 3.8) || isCampingBridgeAccess(x, z)) continue;
+    const y = campingTerrainHeight(x, z);
+    const radius = 0.28 + landscapeRandom() * 0.72;
+    obstacles.push({x,z,radius:radius+0.42});
+    mesh.ellipsoid(x, y + radius * 0.36, z, radius, radius * 0.58, radius * 0.7,
+      i % 3 === 0 ? hex("#77776c") : i % 3 === 1 ? hex("#626a65") : hex("#4b5c59"), 7, 4);
+  }
+
+  // Pasarela colgante verde de estructura 3D, tablones, barandas, tensores y cables curvos.
+  const bridgeX = CAMPING_BRIDGE_X;
+  const bridgeCenterZ = campingRiverCenter(bridgeX);
+  const bridgeNearZ = bridgeCenterZ + 18;
+  const bridgeFarZ = bridgeCenterZ - 18;
+  const bridgeDeckY = CAMPING_BRIDGE_DECK_CENTER_Y;
+  const bridgeGreen = hex("#28664f");
+  const bridgeHighlight = hex("#438365");
+  const bridgeCable = hex("#1c463b");
+  const bridgeWood = hex("#776248");
+  for (let i = 0; i <= 43; i++) {
+    const t = i / 43;
+    const z = mix(bridgeNearZ, bridgeFarZ, t);
+    mesh.box([bridgeX, bridgeDeckY, z], [2.8, 0.16, 0.78],
+      i % 4 === 0 ? hex("#8a755a") : bridgeWood,
+      hex("#4e5746"));
+  }
+  for (const side of [-1, 1]) {
+    const x = bridgeX + side * 1.48;
+    mesh.beam([x, bridgeDeckY - 0.12, bridgeNearZ], [x, bridgeDeckY - 0.12, bridgeFarZ], 0.2, bridgeCable);
+    mesh.beam([x, 1.25, bridgeNearZ], [x, 1.25, bridgeFarZ], 0.16, bridgeGreen);
+    mesh.beam([x, 0.56, bridgeNearZ], [x, 0.56, bridgeFarZ], 0.1, bridgeHighlight);
+    for (let post = 0; post <= 12; post++) {
+      const t = post / 12;
+      const z = mix(bridgeNearZ, bridgeFarZ, t);
+      mesh.beam([x, bridgeDeckY + 0.04, z], [x, 1.3, z], 0.095, bridgeGreen);
+    }
+    // Curva de los cables superiores segmentada para que no parezcan barras rectas.
+    let previous: V3 = [x, 1.32, bridgeNearZ];
+    for (let segment = 1; segment <= 12; segment++) {
+      const t = segment / 12;
+      const z = mix(bridgeNearZ, bridgeFarZ, t);
+      const y = 1.32 + Math.sin(t * Math.PI) * 0.62;
+      const next: V3 = [x, y, z];
+      mesh.beam(previous, next, 0.07, bridgeCable);
+      previous = next;
+    }
+  }
+  // Accesos de tablones y anclajes sobre ambas márgenes.
+  for (let i = 1; i <= 5; i++) {
+    const nearZ = bridgeNearZ + i * 1.45;
+    const farZ = bridgeFarZ - i * 1.45;
+    mesh.box([bridgeX, bridgeDeckY - 0.03, nearZ], [2.8, 0.12, 1.3], bridgeWood);
+    mesh.box([bridgeX, bridgeDeckY - 0.03, farZ], [2.8, 0.12, 1.3], bridgeWood);
+  }
+  for (const side of [-1, 1]) {
+    mesh.box([bridgeX + side * 1.8, 0.48, bridgeNearZ], [0.28, 1.15, 0.42], bridgeGreen);
+    mesh.box([bridgeX + side * 1.8, 0.48, bridgeFarZ], [0.28, 1.15, 0.42], bridgeGreen);
+  }
+
+
+  // Pinos de borde para que la tranquera ya se perciba dentro de un bosque; la densidad completa queda para la etapa 2.
+  const campingTrees: Array<[number, number, number]> = [
+    [-13, -6, 9.2], [13, -5, 8.4],
+    [-14, -28, 10.1], [14, -30, 9.1],
+    [-14, -47, 10.2], [14, -48, 10.6],
+    [-23, -36, 8.7], [23, -39, 8.9],
+    [-24, -65, 10.8], [24, -67, 10.1],
+  ];
+  for (let i = 0; i < campingTrees.length; i++) {
+    const [x, z, height] = campingTrees[i]!;
+    obstacles.push({x,z,radius:1.15});
+    shadowData.push({x,z,height});
+    const base = -0.17;
+    const bark = i % 2 === 0 ? hex("#45392f") : hex("#514034");
+    mesh.box([x, base + height * 0.13, z], [height * 0.075, height * 0.27, height * 0.075], bark);
+    for (let layer = 0; layer < 3; layer++) {
+      const fraction = layer / 3;
+      const baseY = base + height * (0.22 + fraction * 0.58);
+      const layerHeight = height * (0.48 - fraction * 0.12);
+      const radius = height * (0.31 - fraction * 0.07);
+      const palette = ["#1b302c", "#263a32", "#304239"];
+      const color = hex(palette[(i + layer) % palette.length]!);
+      const highlight = hex(layer === 0 ? "#405244" : "#435747");
+      canopyMesh.cone(x, baseY, z, radius, layerHeight, 5 + (layer % 2), color, highlight);
+    }
+  }
+
+
+  // La malla de terreno ampliada reemplaza las antiguas plataformas rectangulares de césped.
+
+  // Camino de ripio con bordes irregulares, una curva muy suave y una zona de estacionamiento.
+  for (let z = 12; z > -86; z -= 2.5) {
+    const nextZ = z - 2.5;
+    const center0 = campingPathCenter(z);
+    const center1 = campingPathCenter(nextZ);
+    const widening0 = smooth(27, 45, -z) * 1.8;
+    const widening1 = smooth(27, 45, -nextZ) * 1.8;
+    const half0 = 4.25 + widening0;
+    const half1 = 4.25 + widening1;
+    const surface = Math.floor((z + 68) / 2.5) % 4 === 0 ? earthLight : earth;
+    const left0 = campingGroundHeight(center0 - half0, z) + 0.018;
+    const left1 = campingGroundHeight(center1 - half1, nextZ) + 0.018;
+    const right0 = campingGroundHeight(center0 + half0, z) + 0.018;
+    const right1 = campingGroundHeight(center1 + half1, nextZ) + 0.018;
+    groundQuad(
+      [center0 - half0, left0, z],
+      [center1 - half1, left1, nextZ],
+      [center1 + half1, right1, nextZ],
+      [center0 + half0, right0, z],
+      surface,
+      true,
+    );
+    groundQuad(
+      [center0 - half0 - 0.38, left0 - 0.025, z],
+      [center1 - half1 - 0.38, left1 - 0.025, nextZ],
+      [center1 - half1, left1 - 0.025, nextZ],
+      [center0 - half0, left0 - 0.025, z],
+      earthDark,
+      true,
+    );
+    groundQuad(
+      [center0 + half0, right0 - 0.025, z],
+      [center1 + half1, right1 - 0.025, nextZ],
+      [center1 + half1 + 0.38, right1 - 0.025, nextZ],
+      [center0 + half0 + 0.38, right0 - 0.025, z],
+      earthDark,
+      true,
+    );
+  }
+
+  // Huellas suaves y piedras pequeñas, sin obstáculos en la huella de las ruedas.
+  for (let i = 0; i < 42; i++) {
+    const z = 9 - random() * 72;
+    const side = i % 2 === 0 ? -1 : 1;
+    const x = campingPathCenter(z) + side * (5.05 + random() * 5.4);
+    const radius = 0.09 + random() * 0.17;
+    obstacles.push({x,z,radius:radius+0.34});
+    mesh.cone(x, -0.015, z, radius, 0.08 + random() * 0.09, 5,
+      i % 3 === 0 ? hex("#777064") : hex("#49483f"));
+  }
+  for (let i = 0; i < 18; i++) {
+    const z = -8 - random() * 57;
+    const side = i % 2 === 0 ? -1 : 1;
+    const x = campingPathCenter(z) + side * (7.2 + random() * 3.2);
+    obstacles.push({x,z,radius:0.95});
+    mesh.cone(x, -0.02, z, 0.24 + random() * 0.24, 0.28 + random() * 0.3, 5,
+      i % 3 === 0 ? hex("#40513b") : hex("#354638"));
+  }
+
+  // Tranquera rústica abierta hacia los laterales para dejar un paso amplio y creíble.
+  const gateZ = -18;
+  const gateCenter = campingPathCenter(gateZ);
+  for (const side of [-1, 1]) {
+    const postX = gateCenter + side * 5.35;
+    mesh.box([postX, 1.83, gateZ], [0.48, 3.66, 0.48], timber, timberShadow);
+    mesh.box([postX, 3.72, gateZ], [0.68, 0.22, 0.68], timberLight);
+    mesh.box([postX, 0.16, gateZ], [0.86, 0.32, 0.82], earthDark);
+    const tipX = gateCenter + side * 9.15;
+    const tipZ = gateZ + 4.05;
+    const hinge: V3 = [postX, 0, gateZ];
+    const tip: V3 = [tipX, 0, tipZ];
+    mesh.beam([hinge[0], 0.56, hinge[2]], [tip[0], 0.56, tip[2]], 0.24, timber);
+    mesh.beam([hinge[0], 1.42, hinge[2]], [tip[0], 1.42, tip[2]], 0.24, timberLight);
+    mesh.beam([hinge[0], 0.56, hinge[2]], [hinge[0], 1.48, hinge[2]], 0.25, timberShadow);
+    mesh.beam([tip[0], 0.56, tip[2]], [tip[0], 1.48, tip[2]], 0.25, timberShadow);
+    mesh.beam([hinge[0], 1.42, hinge[2]], [tip[0], 0.56, tip[2]], 0.15, timberLight);
+    mesh.beam([hinge[0], 0.56, hinge[2]], [tip[0], 1.42, tip[2]], 0.13, timber);
+    for (let rail = 1; rail <= 2; rail++) {
+      const t = rail / 3;
+      const x = mix(postX, tipX, t);
+      const z = mix(gateZ, tipZ, t);
+      mesh.beam([x, 0.5, z], [x, 1.49, z], 0.18, timber);
+    }
+    // Bisagras y herrajes oscuros visibles sobre el poste.
+    mesh.box([postX - side * 0.28, 1.18, gateZ], [0.11, 0.2, 0.62], hex("#292b28"));
+    mesh.box([postX - side * 0.28, 0.63, gateZ], [0.11, 0.2, 0.62], hex("#292b28"));
+  }
+
+  // La explanada se ensancha después de la tranquera para que el auto pueda detenerse sin quedar sobre el camino.
+  groundQuad([-9.5, 0.012, -35], [-9.5, 0.012, -59], [9.5, 0.012, -59], [9.5, 0.012, -35], hex("#625746"), true);
+  groundQuad([-8.2, 0.025, -38], [-8.2, 0.025, -56], [8.2, 0.025, -56], [8.2, 0.025, -38], hex("#6d5d4a"), true);
+
+  // Cerro Piltriquitrón: macizo low-poly distante, detrás del estacionamiento y del valle.
+  // Se integra en la malla estática del camping: no crea colisiones ni agrega objetos por cuadro.
+  const piltriProfile: Array<[number, number, number]> = [
+    [-258, 48, -394], [-238, 72, -399], [-218, 66, -398],
+    [-198, 91, -405], [-180, 80, -402], [-160, 110, -410],
+    [-142, 102, -407], [-122, 142, -420], [-104, 132, -416],
+    [-86, 108, -410], [-66, 117, -419], [-46, 104, -414],
+    [-22, 136, -424], [0, 120, -419], [24, 108, -413],
+    [48, 126, -422], [71, 114, -417], [94, 96, -409],
+    [116, 105, -414], [138, 132, -424], [158, 113, -418],
+    [180, 99, -410], [202, 86, -404], [224, 70, -398],
+    [247, 50, -393],
+  ];
+  const piltriFront: V3[] = [];
+  const piltriLower: V3[] = [];
+  const piltriShoulder: V3[] = [];
+  const piltriRidge: V3[] = [];
+  const piltriRearShoulder: V3[] = [];
+  const piltriRear: V3[] = [];
+  const interpolatePiltri = (a: V3, b: V3, t: number): V3 => [
+    mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t),
+  ];
+  for (const [x, summitY, summitZ] of piltriProfile) {
+    const frontX = x * 1.12;
+    piltriFront.push([frontX, campingGroundHeight(frontX, -292) + 0.55, -292]);
+
+    const lowerX = x * 1.055;
+    const lowerZ = mix(-292, summitZ, 0.46);
+    piltriLower.push([
+      lowerX,
+      campingGroundHeight(lowerX, lowerZ) + 10 + summitY * 0.075,
+      lowerZ,
+    ]);
+
+    const shoulderX = x * 0.97;
+    const shoulderZ = mix(-292, summitZ, 0.79);
+    piltriShoulder.push([
+      shoulderX,
+      Math.max(campingGroundHeight(shoulderX, shoulderZ) + 22 + summitY * 0.12, summitY * 0.69),
+      shoulderZ,
+    ]);
+
+    piltriRidge.push([x, Math.max(summitY, campingGroundHeight(x, summitZ) + 18), summitZ]);
+
+    const rearX = x * 0.99;
+    const rearZ = mix(summitZ, -510, 0.56);
+    piltriRearShoulder.push([
+      rearX,
+      campingGroundHeight(rearX, rearZ) + 12 + summitY * 0.075,
+      rearZ,
+    ]);
+
+    const backX = x * 1.10;
+    piltriRear.push([backX, campingGroundHeight(backX, -510) + 0.45, -510]);
+  }
+
+  const piltriGreen = [
+    hex("#465c43"), hex("#596a49"), hex("#68764f"), hex("#3d5144"),
+    hex("#77805a"), hex("#526348"),
+  ];
+  const piltriTransition = [
+    hex("#48584e"), hex("#5c6758"), hex("#747565"), hex("#3e514d"),
+    hex("#687466"), hex("#52615b"),
+  ];
+  const piltriRock = [
+    hex("#3f4e60"), hex("#526273"), hex("#667786"), hex("#788893"),
+    hex("#46586a"), hex("#87969d"), hex("#5b6b79"),
+  ];
+  const piltriShadow = [
+    hex("#293744"), hex("#354554"), hex("#465564"), hex("#53616d"),
+  ];
+
+  const addPiltriFrontBand = (near: V3[], far: V3[], palette: V3[], phase: number) => {
+    for (let i = 0; i < piltriProfile.length - 1; i++) {
+      const colorA = palette[(i * 2 + phase) % palette.length]!;
+      const colorB = palette[(i * 3 + phase + 2) % palette.length]!;
+      mesh.triangle(near[i]!, near[i + 1]!, far[i + 1]!, colorA);
+      mesh.triangle(near[i]!, far[i + 1]!, far[i]!, colorB);
+    }
+  };
+  const addPiltriBackBand = (near: V3[], far: V3[], palette: V3[], phase: number) => {
+    for (let i = 0; i < piltriProfile.length - 1; i++) {
+      const colorA = palette[(i * 2 + phase) % palette.length]!;
+      const colorB = palette[(i * 3 + phase + 1) % palette.length]!;
+      mesh.triangle(near[i]!, far[i]!, far[i + 1]!, colorA);
+      mesh.triangle(near[i]!, far[i + 1]!, near[i + 1]!, colorB);
+    }
+  };
+
+  addPiltriFrontBand(piltriFront, piltriLower, piltriGreen, 1);
+  addPiltriFrontBand(piltriLower, piltriShoulder, piltriTransition, 2);
+  addPiltriFrontBand(piltriShoulder, piltriRidge, piltriRock, 0);
+  addPiltriBackBand(piltriRidge, piltriRearShoulder, piltriShadow, 1);
+  addPiltriBackBand(piltriRearShoulder, piltriRear, piltriShadow, 2);
+
+  // Planos claros y oscuros sobre las caras altas para remarcar los filos quebrados de la cumbre.
+  for (let i = 2; i < piltriProfile.length - 2; i += 3) {
+    const leftFace = interpolatePiltri(piltriShoulder[i]!, piltriRidge[i]!, 0.58);
+    const rightFace = interpolatePiltri(piltriShoulder[i + 1]!, piltriRidge[i + 1]!, 0.36);
+    const crestFace = interpolatePiltri(piltriRidge[i]!, piltriRidge[i + 1]!, 0.42);
+    mesh.triangle(leftFace, crestFace, rightFace, hex(i % 2 === 0 ? "#a0adb3" : "#8797a2"));
+  }
+
+  // Altura interpolada sobre los triángulos reales del frente de la montaña.
+  // La altura analítica del terreno queda por debajo de esta malla y enterraba la cruz.
+  const campingPiltriSurfaceHeight = (x:number,z:number):number => {
+    const bands: Array<[V3[],V3[]]> = [
+      [piltriFront,piltriLower],
+      [piltriLower,piltriShoulder],
+      [piltriShoulder,piltriRidge],
+    ];
+    for (const [near,far] of bands) {
+      for (let i=0;i<near.length-1;i++) {
+        const n0=near[i]!, n1=near[i+1]!, f0=far[i]!, f1=far[i+1]!;
+        const minX=Math.min(n0[0],n1[0],f0[0],f1[0])-0.35;
+        const maxX=Math.max(n0[0],n1[0],f0[0],f1[0])+0.35;
+        const minZ=Math.min(n0[2],n1[2],f0[2],f1[2])-0.35;
+        const maxZ=Math.max(n0[2],n1[2],f0[2],f1[2])+0.35;
+        if(x<minX||x>maxX||z<minZ||z>maxZ) continue;
+
+        let u=clamp((x-(n0[0]+f0[0])*0.5)/(((n1[0]+f1[0])-(n0[0]+f0[0]))*0.5),0,1);
+        let v=0.5;
+        for(let iteration=0;iteration<3;iteration++){
+          const nearZ=mix(n0[2],n1[2],u);
+          const farZ=mix(f0[2],f1[2],u);
+          if(Math.abs(farZ-nearZ)<0.001) break;
+          v=clamp((z-nearZ)/(farZ-nearZ),0,1);
+          const nearX=mix(n0[0],f0[0],v);
+          const farX=mix(n1[0],f1[0],v);
+          if(Math.abs(farX-nearX)>0.001) u=clamp((x-nearX)/(farX-nearX),0,1);
+        }
+        const nearZ=mix(n0[2],n1[2],u);
+        const farZ=mix(f0[2],f1[2],u);
+        const actualZ=mix(nearZ,farZ,v);
+        const nearX=mix(n0[0],f0[0],v);
+        const farX=mix(n1[0],f1[0],v);
+        const actualX=mix(nearX,farX,u);
+        if(Math.abs(actualX-x)>0.7||Math.abs(actualZ-z)>0.7) continue;
+
+        // La malla se triangula en (near0, near1, far1) y (near0, far1, far0).
+        if(u>=v) return n0[1]*(1-u)+n1[1]*(u-v)+f1[1]*v;
+        return n0[1]*(1-v)+f1[1]*u+f0[1]*(v-u);
+      }
+    }
+    return campingGroundHeight(x,z);
+  };
+
+  // La cruz y el mirador se apoyan en la superficie visible real, sin añadir draw calls.
+  addCampingCrossLookout(mesh, campingPiltriSurfaceHeight);
+  return mesh;
+}
+
+
+// Vegetación decorativa estática, combinada en una sola malla de bajo costo.
+function buildCampingWildflowers(
+  obstacles: CampingObstacle[] = [],
+  trees: Array<{x:number;z:number;height:number}> = [],
+) {
+  const mesh = new MeshBuilder();
+  const random = randomSource(76123);
+  const sites: Array<{x:number;z:number;radius:number}> = [];
+  const lupinColors: V3[][] = [
+    [hex("#6751a3"),hex("#8a72bb"),hex("#b2a2d5"),hex("#ded4eb")],
+    [hex("#4d6f9e"),hex("#6e91bb"),hex("#a1b9d7"),hex("#d4e0e9")],
+    [hex("#79548e"),hex("#a276b0"),hex("#c2a5d0"),hex("#e2d4e4")],
+  ];
+  const flowers = [
+    {petal:hex("#a58bc5"),center:hex("#e2c477"),leaf:hex("#59734d")},
+    {petal:hex("#e0bf69"),center:hex("#9b7545"),leaf:hex("#60764e")},
+    {petal:hex("#e4dfd0"),center:hex("#c5a45d"),leaf:hex("#526e4a")},
+    {petal:hex("#d18da0"),center:hex("#d3ae70"),leaf:hex("#61784e")},
+    {petal:hex("#8e7ab0"),center:hex("#e0c47b"),leaf:hex("#4f6949")},
+    {petal:hex("#9eb8ce"),center:hex("#d8bd78"),leaf:hex("#58734b")},
+  ];
+
+  const clearSite = (x:number,z:number,radius:number) => {
+    if(x < -232 || x > 232 || z > 18 || z < -238) return false;
+    if(campingMountainElevation(x,z)>4.2 || campingTerrainSlope(x,z)>0.48) return false;
+    const riverWidth=12.2+Math.sin(x*0.023)*1.25;
+    if(Math.abs(z-campingRiverCenter(x))-riverWidth<2.4) return false;
+    if(z>-94 && z<14){
+      const pathWidth=4.25+smooth(27,45,-z)*1.8;
+      if(Math.abs(x-campingPathCenter(z))<pathWidth+1.8) return false;
+      if(z>-62 && z<-33 && Math.abs(x)<12.2) return false;
+    }
+    if(isCampingAccessTrail(x,z,5.3) || isCampingBridgeAccess(x,z,8.2)) return false;
+    if(isCampingTentClearing(x,z,18.5)) return false;
+    for(const obstacle of obstacles){
+      const dx=x-obstacle.x,dz=z-obstacle.z;
+      const gap=obstacle.radius+radius+0.32;
+      if(dx*dx+dz*dz<gap*gap) return false;
+    }
+    for(const site of sites){
+      const dx=x-site.x,dz=z-site.z;
+      const gap=site.radius+radius+0.62;
+      if(dx*dx+dz*dz<gap*gap) return false;
+    }
+    return true;
+  };
+
+  const floret=(x:number,y:number,z:number,r:number,color:V3,phase:number)=>{
+    const root:V3=[x,y-0.006,z];
+    for(let p=0;p<4;p++){
+      const a=phase+p*Math.PI*0.5,dx=Math.cos(a),dz=Math.sin(a);
+      const sx=-dz*r*0.34,sz=dx*r*0.34;
+      const tip:V3=[x+dx*r,y+0.008,z+dz*r];
+      const left:V3=[x+dx*r*0.52+sx,y+0.022,z+dz*r*0.52+sz];
+      const right:V3=[x+dx*r*0.52-sx,y+0.022,z+dz*r*0.52-sz];
+      mesh.triangle(root,left,tip,color);
+      mesh.triangle(root,tip,right,color);
+    }
+  };
+
+  const addLupin=(x:number,z:number,height:number,palette:V3[],phase:number)=>{
+    const y=campingGroundHeight(x,z)+0.018;
+    mesh.cone(x,y,z,0.014,height*0.79,4,hex("#52704a"),hex("#6d8458"));
+    // Hojas palmadas, con siete folíolos estrechos en cada uno de dos niveles.
+    for(let tier=0;tier<2;tier++){
+      const hy=y+height*(0.20+tier*0.18);
+      const length=(0.20+random()*0.045)*(tier===0?1:0.86);
+      const colors=[hex("#58764d"),hex("#668153"),hex("#476844")];
+      const leafColor=colors[(tier+Math.floor(random()*3))%3]!;
+      for(let j=0;j<7;j++){
+        const a=phase+tier*0.38+j/7*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a);
+        const sx=-dz*0.027,sz=dx*0.027;
+        const hub:V3=[x+dx*0.018,hy,z+dz*0.018];
+        const shoulder:V3=[x+dx*length*0.54,hy+0.014,z+dz*length*0.54];
+        const tip:V3=[x+dx*length,hy+0.026,z+dz*length];
+        mesh.triangle(hub,[shoulder[0]+sx,shoulder[1],shoulder[2]+sz],tip,leafColor);
+        mesh.triangle(hub,tip,[shoulder[0]-sx,shoulder[1],shoulder[2]-sz],leafColor);
+      }
+    }
+    // Racimo floral vertical con flores lilas, violetas, azules y algunos ápices pálidos.
+    for(let bloom=0;bloom<9;bloom++){
+      const t=bloom/8;
+      const bx=x+Math.sin(phase+bloom*0.82)*0.018;
+      const bz=z+Math.cos(phase+bloom*0.82)*0.018;
+      const by=y+height*(0.48+t*0.40);
+      const color=bloom===8 && random()>0.38?palette[3]!:palette[bloom%3]!;
+      floret(bx,by,bz,(0.088-t*0.022)*(0.9+random()*0.2),color,phase+bloom*0.31);
+    }
+  };
+
+  const addFlower=(x:number,z:number,palette:{petal:V3;center:V3;leaf:V3})=>{
+    const y=campingGroundHeight(x,z)+0.016;
+    const stem=0.19+random()*0.13;
+    mesh.cone(x,y,z,0.008,stem,4,hex("#55734a"),hex("#6b8455"));
+    for(let leaf=0;leaf<2;leaf++){
+      const a=random()*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a);
+      const base:V3=[x,y+stem*0.28,z];
+      const shoulder:V3=[x+dx*0.095,y+stem*0.38,z+dz*0.095];
+      const tip:V3=[x+dx*0.18,y+stem*0.32,z+dz*0.18];
+      const sx=-dz*0.022,sz=dx*0.022;
+      mesh.triangle(base,[shoulder[0]+sx,shoulder[1],shoulder[2]+sz],tip,palette.leaf);
+      mesh.triangle(base,tip,[shoulder[0]-sx,shoulder[1],shoulder[2]-sz],palette.leaf);
+    }
+    const by=y+stem,r=0.068+random()*0.024,count=4+Math.floor(random()*3),phase=random()*Math.PI*2;
+    const center:V3=[x,by+0.006,z];
+    for(let p=0;p<count;p++){
+      const a=phase+p/count*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a);
+      const sx=-dz*r*0.31,sz=dx*r*0.31;
+      const tip:V3=[x+dx*r,by,z+dz*r];
+      const left:V3=[x+dx*r*0.48+sx,by+0.014,z+dz*r*0.48+sz];
+      const right:V3=[x+dx*r*0.48-sx,by+0.014,z+dz*r*0.48-sz];
+      mesh.triangle(center,left,tip,palette.petal);
+      mesh.triangle(center,tip,right,palette.petal);
+    }
+    mesh.triangle([x-0.009,by+0.012,z],[x,by+0.018,z+0.009],[x+0.009,by+0.012,z],palette.center);
+  };
+
+  const addGreenSprig=(x:number,z:number)=>{
+    const y=campingGroundHeight(x,z)+0.014;
+    const greens=[hex("#526f49"),hex("#668052"),hex("#71865a")];
+    for(let leaf=0;leaf<5;leaf++){
+      const a=leaf/5*Math.PI*2+random()*0.12,dx=Math.cos(a),dz=Math.sin(a);
+      const length=0.12+random()*0.055;
+      const root:V3=[x,y+0.012,z];
+      const mid:V3=[x+dx*length*0.56,y+0.055,z+dz*length*0.56];
+      const tip:V3=[x+dx*length,y+0.105+random()*0.035,z+dz*length];
+      const sx=-dz*0.022,sz=dx*0.022;
+      const color=greens[Math.floor(random()*greens.length)]!;
+      mesh.triangle(root,[mid[0]+sx,mid[1],mid[2]+sz],tip,color);
+      mesh.triangle(root,tip,[mid[0]-sx,mid[1],mid[2]-sz],color);
+    }
+  };
+
+  let lupinGroups=0,lupinPlants=0;
+  const MAX_LUPIN_GROUPS=34,MAX_LUPIN_PLANTS=84;
+  const addLupinGroup=(x:number,z:number)=>{
+    const radius=1.42;
+    if(lupinGroups>=MAX_LUPIN_GROUPS || lupinPlants>=MAX_LUPIN_PLANTS || !clearSite(x,z,radius)) return false;
+    sites.push({x,z,radius});
+    const count=Math.min(MAX_LUPIN_PLANTS-lupinPlants,random()>0.18?(random()>0.64?3:2):1);
+    const palette=lupinColors[Math.floor(random()*lupinColors.length)]!;
+    const offsets: Array<[number,number]> = count===3
+      ? [[-0.43,0.18],[0.43,0.14],[0,-0.46]]
+      : count===2 ? [[-0.38,0.08],[0.40,-0.14]] : [[0,0]];
+    for(let i=0;i<count;i++){
+      const [ox,oz]=offsets[i]!;
+      addLupin(x+ox,z+oz,0.96+random()*0.24,palette,random()*Math.PI*2);
+      lupinPlants++;
+    }
+    lupinGroups++;
+    return true;
+  };
+
+  // Después de cruzar la pasarela hay un claro propio de chochos: grupos visibles
+  // en la margen opuesta, separados del acceso para no tapar el paso.
+  let farBankLupinGroups=0;
+  for(let attempt=0;attempt<1100 && farBankLupinGroups<20 && lupinGroups<MAX_LUPIN_GROUPS;attempt++){
+    const x=-8+random()*100;
+    const z=campingRiverCenter(x)-(34+random()*48);
+    if(addLupinGroup(x,z)) farBankLupinGroups++;
+  }
+
+  // Otros grupos acompañan algunos pinos y claros del resto del camping.
+  for(let i=0;i<trees.length && lupinGroups<28;i++){
+    if(random()>0.36) continue;
+    const tree=trees[i]!,angle=random()*Math.PI*2,distance=3.25+random()*0.75;
+    addLupinGroup(tree.x+Math.cos(angle)*distance,tree.z+Math.sin(angle)*distance);
+  }
+  for(let attempt=0;attempt<360 && lupinGroups<MAX_LUPIN_GROUPS;attempt++){
+    addLupinGroup(-216+random()*432,12-random()*222);
+  }
+
+  let flowerGroups=0,flowerCount=0;
+  const MAX_FLOWER_COUNT=280;
+  const riverHalfWidth=(x:number)=>12.2+Math.sin(x*0.023)*1.25;
+  const bridgeCenter=campingRiverCenter(32);
+  let riverFlowerGroups=0;
+
+  // Flores silvestres en franjas a los dos costados de la orilla.
+  // Se evita el corredor de la pasarela y se mantienen libres el río y sus accesos.
+  for(let attempt=0;attempt<1800 && riverFlowerGroups<48 && flowerCount<248;attempt++){
+    const x=-210+random()*420;
+    const side=riverFlowerGroups%2===0?-1:1;
+    const bankOffset=riverHalfWidth(x)+8.5+random()*4.5;
+    const z=campingRiverCenter(x)+side*bankOffset;
+    if(Math.abs(x-32)<13 && Math.abs(z-bridgeCenter)<36) continue;
+    const radius=1.28;
+    if(!clearSite(x,z,radius)) continue;
+    sites.push({x,z,radius});
+    const count=Math.min(248-flowerCount,4+Math.floor(random()*3));
+    for(let i=0;i<count;i++){
+      const a=random()*Math.PI*2,d=0.18+random()*0.82;
+      addFlower(x+Math.cos(a)*d,z+Math.sin(a)*d,flowers[Math.floor(random()*flowers.length)]!);
+      flowerCount++;
+    }
+    if(riverFlowerGroups%2===0){
+      const a=random()*Math.PI*2;
+      addGreenSprig(x+Math.cos(a)*0.56,z+Math.sin(a)*0.56);
+    }
+    riverFlowerGroups++;
+    flowerGroups++;
+  }
+
+  // Unos pocos ramilletes aislados completan los claros sin quitar protagonismo a la ribera.
+  const backgroundFlowerTarget=riverFlowerGroups+8;
+  for(let attempt=0;attempt<520 && flowerGroups<backgroundFlowerTarget && flowerCount<MAX_FLOWER_COUNT;attempt++){
+    const x=-218+random()*436,z=14-random()*218,radius=0.98;
+    if(!clearSite(x,z,radius)) continue;
+    sites.push({x,z,radius});
+    const count=Math.min(MAX_FLOWER_COUNT-flowerCount,3+Math.floor(random()*3));
+    for(let i=0;i<count;i++){
+      const a=random()*Math.PI*2,d=0.16+random()*0.74;
+      addFlower(x+Math.cos(a)*d,z+Math.sin(a)*d,flowers[Math.floor(random()*flowers.length)]!);
+      flowerCount++;
+    }
+    if(flowerGroups%2===0){
+      const a=random()*Math.PI*2;
+      addGreenSprig(x+Math.cos(a)*0.48,z+Math.sin(a)*0.48);
+    }
+    flowerGroups++;
+  }
+  return mesh;
+}
+
+function buildCarTrunkWell() {
+  const well = new MeshBuilder();
+  well.box([0, 0.817, 1.68], [1.36, 0.045, 0.88], hex("#10171c"));
+  well.box([-0.67, 0.92, 1.68], [0.09, 0.20, 0.9], hex("#303a40"));
+  well.box([0.67, 0.92, 1.68], [0.09, 0.20, 0.9], hex("#303a40"));
+  well.box([0, 0.92, 2.08], [1.34, 0.20, 0.08], hex("#39434a"));
+  well.box([0, 0.91, 1.28], [1.30, 0.17, 0.07], hex("#303a40"));
+  return well;
+}
+
+function buildCarTrunkLid() {
+  const lid = new MeshBuilder();
+  lid.box([0, 0.91, 1.88], [1.47, 0.105, 0.67], hex("#202c33"), hex("#4b5960"));
+  lid.box([0, 0.964, 1.87], [1.18, 0.018, 0.47], hex("#303d43"));
+  lid.beam([-0.63, 0.84, 1.58], [-0.63, 0.98, 1.58], 0.055, hex("#8a9698"));
+  lid.beam([0.63, 0.84, 1.58], [0.63, 0.98, 1.58], 0.055, hex("#8a9698"));
+  return lid;
+}
+
+function buildCampingWoodPile() {
+  const wood = new MeshBuilder();
+  wood.beam([-0.72,0.10,-0.22],[0.48,0.14,0.26],0.16,hex("#624631"));
+  wood.beam([-0.58,0.17,0.25],[0.63,0.11,-0.24],0.145,hex("#79563a"));
+  wood.beam([-0.34,0.24,-0.27],[0.36,0.22,0.28],0.125,hex("#503a2b"));
+  wood.beam([-0.48,0.12,0.02],[0.08,0.31,0.08],0.085,hex("#8a6747"));
+  wood.beam([0.08,0.13,-0.12],[0.65,0.24,0.18],0.075,hex("#9a7650"));
+  wood.beam([-0.63,0.19,0.27],[-0.82,0.34,0.39],0.055,hex("#59402f"));
+  wood.beam([0.41,0.18,-0.22],[0.72,0.34,-0.34],0.052,hex("#735238"));
+  wood.ellipsoid(-0.72,0.10,-0.22,0.075,0.075,0.075,hex("#b08a60"),7,4);
+  wood.ellipsoid(0.48,0.14,0.26,0.075,0.075,0.075,hex("#a98258"),7,4);
+  return wood;
+}
+function buildCampingFirewood() {
+  const wood = new MeshBuilder();
+  wood.beam([-0.54,0.10,-0.28],[0.52,0.12,0.28],0.17,hex("#573e2e"));
+  wood.beam([-0.52,0.11,0.28],[0.52,0.12,-0.28],0.17,hex("#78553a"));
+  wood.beam([-0.36,0.23,0],[0.38,0.22,0],0.135,hex("#634630"));
+  wood.beam([0,0.20,-0.34],[0,0.20,0.34],0.12,hex("#8a6341"));
+  wood.ellipsoid(-0.54,0.10,-0.28,0.08,0.08,0.08,hex("#a07a52"),7,4);
+  wood.ellipsoid(0.52,0.12,0.28,0.08,0.08,0.08,hex("#a07a52"),7,4);
+  return wood;
+}
+function buildCampingFireFlames() {
+  const flame = new MeshBuilder();
+  flame.cone(0,0.13,0,0.34,1.08,8,hex("#d94b1f"));
+  flame.cone(-0.045,0.16,0.015,0.255,0.91,8,hex("#f17a24"));
+  flame.cone(0.035,0.17,-0.025,0.17,0.72,7,hex("#ffc34a"));
+  flame.cone(-0.23,0.10,0.035,0.15,0.58,7,hex("#e85a22"));
+  flame.cone(0.22,0.09,-0.025,0.14,0.62,7,hex("#ed7428"));
+  flame.ellipsoid(0,0.36,0,0.19,0.31,0.16,hex("#ffb33f"),9,6);
+  return flame;
+}
+function buildCampingFireEmber() {
+  const ember = new MeshBuilder();
+  ember.sphere(0,0,0,0.052,hex("#ffc36a"),8,5);
+  return ember;
+}
+function buildCampingFireSmoke() {
+  const smoke = new MeshBuilder();
+  smoke.ellipsoid(0,0,0,0.16,0.21,0.15,hex("#89909a"),8,5);
+  return smoke;
+}
+function buildCampingChair() {
+  const chair = new MeshBuilder();
+  const frame = hex("#353d40"), frameLight = hex("#687176");
+  const fabric = hex("#687b76"), fabricLight = hex("#89968a"), seams = hex("#c1b397");
+  // Asiento y respaldo de tela tensada, orientados hacia el frente local (-Z).
+  chair.quad([-0.38,0.55,-0.34],[-0.38,0.55,0.34],[0.38,0.55,0.34],[0.38,0.55,-0.34],fabric);
+  chair.quad([-0.38,0.59,0.30],[-0.38,1.18,0.50],[0.38,1.18,0.50],[0.38,0.59,0.30],fabricLight);
+  chair.beam([-0.38,0.56,-0.32],[-0.38,1.15,0.50],0.045,frame);
+  chair.beam([0.38,0.56,-0.32],[0.38,1.15,0.50],0.045,frame);
+  // Patas cruzadas y travesaños plegables.
+  for (const side of [-1,1]) {
+    chair.beam([side*0.34,0.52,-0.30],[side*0.43,0.045,0.40],0.045,frame);
+    chair.beam([side*0.34,0.52,0.30],[side*0.43,0.045,-0.40],0.045,frameLight);
+    chair.beam([side*0.39,0.05,-0.39],[side*0.39,0.05,0.39],0.055,frame);
+    chair.beam([side*0.34,0.72,-0.12],[side*0.34,0.72,0.40],0.055,frame);
+    chair.beam([side*0.34,0.72,0.40],[side*0.34,0.79,0.49],0.055,frame);
+    chair.beam([side*0.34,0.73,-0.28],[side*0.34,0.73,0.10],0.035,seams);
+  }
+  chair.beam([-0.38,1.15,0.50],[0.38,1.15,0.50],0.045,frame);
+  chair.beam([-0.38,0.57,-0.34],[0.38,0.57,-0.34],0.035,seams);
+  return chair;
+}
+
+function buildCampingRestHands() {
+  const hands = new MeshBuilder();
+  const sleeve = hex("#343d43"), sleeveLight = hex("#59666c");
+  const skin = hex("#bd8e70"), skinLight = hex("#d4a487"), skinShadow = hex("#986d56");
+  for (const side of [-1, 1]) {
+    const palmX = side === 1 ? 0.17 : -0.33;
+    const elbowX = side === 1 ? 0.43 : -0.52;
+    hands.beam([side * 0.82, -0.79, 0.02], [elbowX, -0.54, 0.29], 0.225, sleeve);
+    hands.beam([elbowX, -0.54, 0.29], [palmX, -0.45, 0.43], 0.145, skin);
+    hands.beam([side * 0.75, -0.72, 0.10], [elbowX + side * 0.035, -0.51, 0.32], 0.018, sleeveLight);
+    hands.ellipsoid(palmX, -0.425, 0.515, 0.122, 0.078, 0.112, skin, 11, 7);
+    hands.ellipsoid(palmX, -0.427, 0.578, 0.082, 0.044, 0.045, skinLight, 9, 5);
+    for (let finger = 0; finger < 4; finger++) {
+      const spread = (finger - 1.5) * 0.046;
+      const base: V3 = [palmX + spread, -0.414, 0.578];
+      const middle: V3 = [palmX + spread * 1.08 - side * 0.009, -0.458, 0.638];
+      const tip: V3 = [palmX + spread * 1.12 - side * 0.014, -0.505 + Math.abs(finger - 1.5) * 0.009, 0.665];
+      hands.beam(base, middle, 0.031, skin);
+      hands.ellipsoid(middle[0], middle[1], middle[2], 0.018, 0.019, 0.021, skinLight, 7, 5);
+      hands.beam(middle, tip, 0.025, skinLight);
+      hands.ellipsoid(tip[0], tip[1], tip[2], 0.014, 0.015, 0.017, skin, 7, 5);
+    }
+    const thumbBase: V3 = [palmX - side * 0.075, -0.405, 0.535];
+    const thumbTip: V3 = [palmX - side * 0.13, -0.466, 0.604];
+    hands.beam(thumbBase, thumbTip, 0.047, skin);
+    hands.ellipsoid(thumbTip[0], thumbTip[1], thumbTip[2], 0.029, 0.027, 0.032, skinLight, 8, 5);
+    hands.beam([palmX - 0.055, -0.49, 0.545], [palmX + 0.055, -0.49, 0.545], 0.012, skinShadow);
+  }
+  return hands;
+}
+
+function buildCampingPinchHand() {
+  const hand = new MeshBuilder();
+  const skin = hex("#bd8e70"), skinLight = hex("#d4a487"), sleeve = hex("#343d43");
+  hand.beam([0,-0.19,-0.05],[0,-0.105,0.005],0.115,sleeve);
+  hand.ellipsoid(0,-0.075,0.018,0.105,0.065,0.092,skin,11,7);
+  // Índice: se curva hacia el punto de pinza desde arriba.
+  hand.beam([-0.055,-0.055,0.052],[-0.038,-0.002,0.102],0.033,skin);
+  hand.ellipsoid(-0.038,-0.002,0.102,0.019,0.018,0.021,skinLight,7,5);
+  hand.beam([-0.038,-0.002,0.102],[-0.012,0.012,0.116],0.026,skinLight);
+  // Pulgar: se opone al índice sin atravesar el material.
+  hand.beam([0.063,-0.082,0.038],[0.044,-0.025,0.089],0.042,skin);
+  hand.ellipsoid(0.044,-0.025,0.089,0.024,0.022,0.025,skinLight,8,5);
+  hand.beam([0.044,-0.025,0.089],[0.012,0.006,0.112],0.030,skin);
+  // Dos dedos restantes, plegados sobre la palma.
+  hand.beam([-0.03,-0.10,0.075],[0.005,-0.075,0.112],0.025,skin);
+  hand.beam([0.005,-0.075,0.112],[0.031,-0.09,0.103],0.022,skinLight);
+  hand.beam([0.014,-0.12,0.069],[0.048,-0.11,0.095],0.023,skin);
+  return hand;
+}
+
+function buildCampingCaseContents() {
+  const contents = new MeshBuilder();
+  const stem = hex("#766b3d");
+  const stemLight = hex("#a09155");
+  const leafDark = hex("#294d30");
+  const leafMid = hex("#426b38");
+  const leafLight = hex("#668b45");
+  const budCore = [hex("#496c36"), hex("#587b3c"), hex("#3e6031"), hex("#688848")];
+  const pistil = hex("#d1aa6d");
+
+  const buds = [
+    { x: -0.041, y: -0.010, z: -0.034, baseX: -0.004, baseZ: -0.006, size: 0.92 },
+    { x: 0.040, y: -0.008, z: -0.030, baseX: 0.004, baseZ: -0.004, size: 0.88 },
+    { x: -0.036, y: -0.009, z: 0.035, baseX: -0.002, baseZ: 0.006, size: 0.90 },
+    { x: 0.038, y: -0.008, z: 0.034, baseX: 0.003, baseZ: 0.006, size: 0.86 },
+  ];
+
+  const addLeaf = (x: number, y: number, z: number, dx: number, dz: number, tone: V3) => {
+    const length = Math.hypot(dx, dz) || 1;
+    const tipX = x + dx;
+    const tipZ = z + dz;
+    contents.beam([x, y, z], [tipX, y + 0.004, tipZ], 0.0045, leafDark);
+    contents.ellipsoid(
+      x + dx * 0.52,
+      y + 0.004,
+      z + dz * 0.52,
+      Math.max(0.006, Math.abs(dx) * 0.63),
+      0.0055,
+      Math.max(0.006, Math.abs(dz) * 0.72),
+      tone,
+      8,
+      4,
+    );
+    contents.beam(
+      [x + dx * 0.12, y + 0.008, z + dz * 0.12],
+      [x + dx * 0.86, y + 0.009, z + dz * 0.86],
+      0.0018,
+      leafLight,
+    );
+    void length;
+  };
+
+  buds.forEach((bud, index) => {
+    const branchStart: V3 = [bud.baseX, -0.040, bud.baseZ];
+    const branchMiddle: V3 = [
+      bud.baseX + (bud.x - bud.baseX) * 0.58,
+      -0.021,
+      bud.baseZ + (bud.z - bud.baseZ) * 0.58,
+    ];
+    const branchEnd: V3 = [bud.x - (bud.x - bud.baseX) * 0.17, -0.012, bud.z - (bud.z - bud.baseZ) * 0.17];
+
+    // Ramita fina visible debajo de cada flor, con dos nudos laterales.
+    contents.beam(branchStart, branchMiddle, 0.008, stem);
+    contents.beam(branchMiddle, branchEnd, 0.006, stemLight);
+    const leafSide = index % 2 === 0 ? 1 : -1;
+    addLeaf(
+      branchStart[0] + (branchMiddle[0] - branchStart[0]) * 0.34,
+      -0.028,
+      branchStart[2] + (branchMiddle[2] - branchStart[2]) * 0.34,
+      leafSide * 0.017,
+      -leafSide * 0.012,
+      leafMid,
+    );
+    addLeaf(
+      branchMiddle[0],
+      -0.020,
+      branchMiddle[2],
+      -leafSide * 0.012,
+      leafSide * 0.014,
+      leafDark,
+    );
+
+    // Núcleo compacto y pequeñas brácteas superpuestas para evitar el aspecto de una esfera lisa.
+    const radius = bud.size;
+    contents.ellipsoid(bud.x, bud.y, bud.z, 0.018 * radius, 0.020 * radius, 0.016 * radius, budCore[index % budCore.length]!, 9, 6);
+    for (let lobe = 0; lobe < 7; lobe++) {
+      const angle = lobe * 2.399 + index * 0.47;
+      const ring = lobe % 2 === 0 ? 0.0105 : 0.0085;
+      const x = bud.x + Math.cos(angle) * ring * radius;
+      const y = bud.y + Math.sin(angle * 1.3) * 0.009 * radius;
+      const z = bud.z + Math.sin(angle) * ring * 0.82 * radius;
+      const tone = budCore[(index + lobe + 1) % budCore.length]!;
+      contents.ellipsoid(x, y, z, 0.010 * radius, 0.011 * radius, 0.009 * radius, tone, 7, 5);
+    }
+    for (let tip = 0; tip < 4; tip++) {
+      const angle = tip * Math.PI * 0.5 + index * 0.36;
+      contents.ellipsoid(
+        bud.x + Math.cos(angle) * 0.010,
+        bud.y + 0.012 + (tip % 2) * 0.002,
+        bud.z + Math.sin(angle) * 0.009,
+        0.0028,
+        0.0065,
+        0.0028,
+        pistil,
+        6,
+        4,
+      );
+    }
+    // Un pequeño brote claro en la unión de la rama y el cogollo.
+    contents.ellipsoid(branchEnd[0], branchEnd[1], branchEnd[2], 0.006, 0.006, 0.006, leafLight, 7, 4);
+  });
+  return contents;
+}
+
+function buildCampingHerbPinch() {
+  const herb = new MeshBuilder();
+  const stem = hex("#857648");
+  const green = hex("#54783a");
+  const greenLight = hex("#78984a");
+  const budCore = hex("#4d7037");
+  const pistil = hex("#d4b174");
+
+  // La pieza que se retira de la latita tiene una ramita reconocible y una flor compacta.
+  herb.beam([-0.050, -0.039, -0.006], [0.026, 0.012, 0.004], 0.009, stem);
+  herb.beam([-0.016, -0.016, -0.002], [-0.041, 0.008, 0.010], 0.0055, green);
+  herb.ellipsoid(-0.030, 0.004, 0.010, 0.017, 0.006, 0.009, greenLight, 8, 4);
+  herb.beam([0.004, -0.001, 0.002], [0.026, -0.019, -0.012], 0.0048, green);
+  herb.ellipsoid(0.017, -0.012, -0.006, 0.014, 0.005, 0.007, green, 8, 4);
+
+  herb.ellipsoid(0.040, 0.023, 0.005, 0.024, 0.027, 0.021, budCore, 9, 6);
+  for (let lobe = 0; lobe < 8; lobe++) {
+    const angle = lobe * 2.399;
+    herb.ellipsoid(
+      0.040 + Math.cos(angle) * 0.012,
+      0.023 + Math.sin(angle * 1.2) * 0.010,
+      0.005 + Math.sin(angle) * 0.011,
+      0.011,
+      0.012,
+      0.010,
+      lobe % 2 === 0 ? green : greenLight,
+      7,
+      5,
+    );
+  }
+  for (let tip = 0; tip < 4; tip++) {
+    const angle = tip * Math.PI * 0.5;
+    herb.ellipsoid(
+      0.040 + Math.cos(angle) * 0.014,
+      0.038 + (tip % 2) * 0.003,
+      0.005 + Math.sin(angle) * 0.013,
+      0.0028,
+      0.0065,
+      0.0028,
+      pistil,
+      6,
+      4,
+    );
+  }
+  return herb;
+}
+
+function buildCampingBong() {
+  const bong = new MeshBuilder();
+  const glass = hex("#8fc4c2"), glassDark = hex("#5e989d"), water = hex("#74c4d0"), waterLight = hex("#b2e7df");
+  const inner = hex("#263d3e");
+  bong.ellipsoid(0,-0.12,0,0.15,0.145,0.125,glass,16,10);
+  bong.beam([0,-0.11,0],[0,0.292,0],0.071,glass);
+  bong.beam([0.015,-0.04,0.012],[-0.065,-0.205,0.012],0.024,glassDark);
+  bong.ellipsoid(0,-0.178,0.018,0.125,0.035,0.098,water,12,7);
+  bong.beam([-0.105,-0.155,0.085],[0.105,-0.155,0.085],0.012,waterLight);
+  bong.beam([0.045,-0.025,0],[0.175,0.045,0],0.046,glassDark);
+  bong.ellipsoid(0.205,0.075,0,0.064,0.063,0.061,glass,11,7);
+  bong.ellipsoid(0.205,0.112,0,0.039,0.012,0.039,inner,9,5);
+  bong.torusXZ(0.205,0.13,0,0.052,0.012,glassDark);
+  bong.torusXZ(0,0.295,0,0.047,0.012,glassDark);
+  bong.torusXZ(0,0.295,0.003,0.034,0.006,waterLight);
+  return bong;
+}
+
+function buildCampingBongContents() {
+  const contents = new MeshBuilder();
+  contents.ellipsoid(0.205,0.151,0,0.028,0.010,0.028,hex("#72924b"),8,5);
+  contents.ellipsoid(0.188,0.154,0.004,0.014,0.009,0.013,hex("#4a6b38"),7,5);
+  contents.ellipsoid(0.221,0.156,-0.004,0.013,0.008,0.012,hex("#91a85a"),7,5);
+  return contents;
+}
+
+function buildCampingBongHighlights() {
+  const highlights = new MeshBuilder();
+  const shine = hex("#e2f2e9"), cool = hex("#9cdee0");
+  highlights.beam([-0.092,-0.205,0.083],[-0.092,-0.105,0.105],0.014,shine);
+  highlights.beam([-0.055,-0.025,0.043],[-0.055,0.225,0.043],0.012,shine);
+  highlights.beam([-0.038,0.238,0.04],[0.015,0.265,0.04],0.009,cool);
+  highlights.ellipsoid(-0.093,-0.10,0.10,0.018,0.035,0.008,shine,7,5);
+  highlights.beam([0.154,0.079,0.047],[0.181,0.111,0.05],0.011,shine);
+  highlights.torusXZ(0,0.295,0.006,0.047,0.006,shine);
+  highlights.torusXZ(0.205,0.13,0.015,0.052,0.005,shine);
+  highlights.beam([-0.11,-0.19,0.018],[0.11,-0.19,0.018],0.008,cool);
+  return highlights;
+}
+
+function buildCampingBongEmber() {
+  const ember = new MeshBuilder();
+  ember.ellipsoid(0.205,0.165,0,0.030,0.010,0.030,hex("#b83d25"),9,5);
+  ember.ellipsoid(0.196,0.168,0.002,0.019,0.008,0.019,hex("#ed6a2d"),8,5);
+  ember.ellipsoid(0.217,0.169,-0.003,0.013,0.007,0.014,hex("#ffb24d"),7,5);
+  ember.ellipsoid(0.205,0.175,0,0.008,0.005,0.009,hex("#ffe09a"),7,4);
+  return ember;
+}
+
+function buildCampingLighter() {
+  const lighter = new MeshBuilder();
+  lighter.box([0,0,0],[0.14,0.23,0.075],hex("#a5a9a7"),hex("#59636a"));
+  lighter.box([0,0.13,0],[0.14,0.045,0.075],hex("#d0d3ca"));
+  lighter.box([0.045,0.17,0],[0.035,0.07,0.05],hex("#737d7f"));
+  lighter.beam([-0.055,-0.03,0.041],[0.055,-0.03,0.041],0.012,hex("#d5bd81"));
+  return lighter;
+}
+
+function buildCampingToolboxOpen() {
+  const box = new MeshBuilder(), steel = hex("#64727b"), bright = hex("#9aa6ad");
+  // Mantiene prácticamente la misma huella que la caja cerrada original.
+  box.box([0,0.035,0],[0.56,0.07,0.49],hex("#202a30"));
+  box.box([-0.255,0.13,0],[0.05,0.10,0.49],steel);
+  box.box([0.255,0.13,0],[0.05,0.10,0.49],bright);
+  box.box([0,0.13,-0.22],[0.56,0.10,0.05],steel);
+  box.box([0,0.13,0.22],[0.56,0.10,0.05],bright);
+  box.box([0,0.075,0],[0.51,0.018,0.42],hex("#111a20"));
+  // La tapa queda levantada en vertical, unida a la bisagra trasera.
+  box.box([0,0.29,-0.25],[0.56,0.24,0.045],steel,hex("#84929a"));
+  box.box([0,0.29,-0.277],[0.48,0.16,0.012],hex("#344149"));
+  box.beam([-0.22,0.18,-0.22],[-0.22,0.39,-0.24],0.035,bright);
+  box.beam([0.22,0.18,-0.22],[0.22,0.39,-0.24],0.035,bright);
+  box.box([0,0.19,0.248],[0.13,0.045,0.025],hex("#b8a16f"));
+  return box;
+}
+function buildCampingFlashlight() {
+  const light = new MeshBuilder();
+  light.beam([-0.18,0.155,0],[0.10,0.155,0],0.075,hex("#242d33"));
+  light.ellipsoid(-0.06,0.155,0,0.14,0.045,0.045,hex("#46545c"),9,5);
+  light.ellipsoid(0.115,0.155,0,0.075,0.075,0.075,hex("#a6b0b4"),9,5);
+  light.ellipsoid(0.17,0.155,0,0.035,0.048,0.048,hex("#e8dba9"),8,5);
+  light.box([-0.12,0.205,0],[0.085,0.02,0.09],hex("#68747a"));
+  return light;
+}
+function buildFirstPersonFlashlight() {
+  const hand = new MeshBuilder();
+  const sleeve = hex("#303a40"), sleeveLight = hex("#59666c");
+  const skin = hex("#bd8e70"), skinLight = hex("#d5a589");
+  const metal = hex("#73818a"), darkMetal = hex("#263139");
+  hand.beam([0.80,-0.76,-0.26],[0.42,-0.49,0.45],0.30,sleeve);
+  hand.beam([0.70,-0.70,-0.10],[0.39,-0.48,0.48],0.035,sleeveLight);
+  hand.beam([0.42,-0.49,0.44],[0.30,-0.40,0.65],0.17,skin);
+  hand.ellipsoid(0.30,-0.34,0.72,0.14,0.095,0.17,skin,10,7);
+  hand.beam([0.30,-0.33,0.54],[0.30,-0.33,1.08],0.105,darkMetal);
+  hand.ellipsoid(0.30,-0.33,0.80,0.073,0.073,0.25,hex("#46545c"),10,7);
+  hand.ellipsoid(0.30,-0.33,1.075,0.105,0.105,0.085,metal,10,7);
+  hand.torusXY(0.30,-0.33,1.105,0.078,0.014,hex("#aab4b8"));
+  hand.ellipsoid(0.30,-0.33,1.145,0.071,0.071,0.025,hex("#f4e7bd"),10,7);
+  hand.box([0.30,-0.245,0.77],[0.065,0.025,0.10],hex("#9aa5aa"));
+  hand.beam([0.18,-0.275,0.66],[0.19,-0.315,0.81],0.037,skin);
+  hand.beam([0.20,-0.405,0.68],[0.21,-0.39,0.82],0.035,skinLight);
+  hand.beam([0.39,-0.285,0.69],[0.39,-0.34,0.84],0.048,skin);
+  hand.ellipsoid(0.39,-0.34,0.84,0.027,0.026,0.035,skinLight,7,5);
+  return hand;
+}
+function buildFlashlightVolumetricBeam() {
+  const beam = new MeshBuilder();
+  beam.cone(0,-31,0,5.4,31,28,hex("#e9e3cf"),hex("#fff4d9"));
+  beam.cone(0,-23,0,2.65,23,24,hex("#fff0cb"),hex("#fff9e7"));
+  return beam;
+}
+function playFlashlightSwitchClick(context?: AudioContext, destination?: AudioNode) {
+  if (!context || context.state === "closed") return;
+  try {
+    const output = destination ?? context.destination, now = context.currentTime, duration = 0.075;
+    const buffer = context.createBuffer(1, Math.max(1, Math.floor(context.sampleRate * duration)), context.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i=0;i<samples.length;i++) samples[i]=(Math.random()*2-1)*(1-i/samples.length);
+    const click=context.createBufferSource(), filter=context.createBiquadFilter(), gain=context.createGain();
+    click.buffer=buffer; filter.type="highpass"; filter.frequency.setValueAtTime(1250,now);
+    gain.gain.setValueAtTime(0.0001,now); gain.gain.exponentialRampToValueAtTime(0.105,now+0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001,now+duration);
+    click.connect(filter);filter.connect(gain);gain.connect(output);
+    click.onended=()=>{click.disconnect();filter.disconnect();gain.disconnect();};
+    click.start(now);click.stop(now+duration);
+  } catch { /* El sonido es opcional. */ }
+}
+function buildCampingMetalCase() {
+  const metalCase = new MeshBuilder();
+  metalCase.box([0,0.075,0],[0.19,0.035,0.20],hex("#4b5962"),hex("#73818a"));
+  metalCase.box([-0.082,0.135,0],[0.026,0.12,0.20],hex("#4b5962"));
+  metalCase.box([0.082,0.135,0],[0.026,0.12,0.20],hex("#73818a"));
+  metalCase.box([0,0.135,-0.087],[0.14,0.12,0.026],hex("#58656d"));
+  metalCase.box([0,0.135,0.087],[0.14,0.12,0.026],hex("#64727b"));
+  return metalCase;
+}
+function buildCampingMetalCaseLid() {
+  const lid = new MeshBuilder();
+  lid.box([0,0.208,0],[0.195,0.018,0.205],hex("#a5afb3"));
+  lid.box([0,0.22,0.105],[0.07,0.032,0.022],hex("#c0a56d"));
+  lid.beam([-0.065,0.22,0.09],[0.065,0.22,0.09],0.018,hex("#414a50"));
+  return lid;
+}
+
+function buildCampingFoldedTent() {
+  const bag = new MeshBuilder();
+  const canvas = hex("#77745c");
+  const shadow = hex("#414b40");
+  bag.ellipsoid(-0.34, 1.075, 1.68, 0.47, 0.19, 0.27, canvas, 10, 6);
+  bag.ellipsoid(-0.34, 1.08, 1.67, 0.37, 0.145, 0.23, hex("#8d896d"), 10, 6);
+  for (const z of [1.48, 1.82]) {
+    bag.box([-0.34, 1.08, z], [0.82, 0.045, 0.075], shadow);
+    bag.box([-0.34, 1.105, z], [0.045, 0.065, 0.09], hex("#b0a27a"));
+  }
+  bag.box([-0.34, 1.25, 1.68], [0.42, 0.055, 0.12], shadow);
+  return bag;
+}
+
+function buildCampingToolbox() {
+  const box = new MeshBuilder();
+  box.box([0.36, 1.035, 1.68], [0.54, 0.34, 0.47], hex("#505d66"), hex("#75818a"));
+  box.box([0.36, 1.213, 1.68], [0.56, 0.045, 0.49], hex("#87939a"));
+  box.box([0.36, 1.24, 1.68], [0.25, 0.07, 0.12], hex("#303940"));
+  box.box([0.36, 1.055, 1.441], [0.12, 0.08, 0.025], hex("#c0aa73"));
+  box.beam([0.12, 1.27, 1.68], [0.60, 1.27, 1.68], 0.035, hex("#aab2b6"));
+  return box;
+}
+
+function buildCampingTent() {
+  const tent = new MeshBuilder();
+  const olive = hex("#696b50");
+  const lit = hex("#85846a");
+  const dark = hex("#343c35");
+  const seam = hex("#b1a783");
+  const leftFront: V3 = [-1.34, 0.07, -1.43];
+  const rightFront: V3 = [1.34, 0.07, -1.43];
+  const leftBack: V3 = [-1.34, 0.07, 1.43];
+  const rightBack: V3 = [1.34, 0.07, 1.43];
+  const frontPeak: V3 = [0, 1.72, -1.43];
+  const backPeak: V3 = [0, 1.72, 1.43];
+  const frontFloor: V3 = [0, 0.075, -1.435];
+
+  tent.quad(leftFront, frontPeak, backPeak, leftBack, olive);
+  tent.quad(frontPeak, rightFront, rightBack, backPeak, lit);
+  tent.triangle(leftBack, backPeak, rightBack, dark);
+  tent.triangle(leftFront, frontPeak, frontFloor, lit);
+  tent.triangle(frontFloor, frontPeak, rightFront, olive);
+  tent.triangle([-0.48, 0.12, -1.448], [0, 1.31, -1.448], [0.48, 0.12, -1.448], dark);
+  tent.beam([-0.49, 0.12, -1.455], [0, 1.34, -1.455], 0.035, seam);
+  tent.beam([0.49, 0.12, -1.455], [0, 1.34, -1.455], 0.035, seam);
+  tent.beam([0, 0.12, -1.46], [0, 1.31, -1.46], 0.018, hex("#c4b58e"));
+  tent.beam(frontPeak, backPeak, 0.075, hex("#3d4541"));
+  tent.beam(leftFront, leftBack, 0.045, seam);
+  tent.beam(rightFront, rightBack, 0.045, seam);
+  tent.beam(leftFront, frontPeak, 0.035, seam);
+  tent.beam(frontPeak, rightFront, 0.035, seam);
+  tent.quad([-1.18, 0.045, -1.25], [-1.18, 0.045, 1.25], [1.18, 0.045, 1.25], [1.18, 0.045, -1.25], dark);
+  for (const side of [-1, 1]) {
+    tent.beam([side * 0.92, 0.7, -0.8], [side * 1.72, 0.08, -1.75], 0.022, seam);
+    tent.beam([side * 0.92, 0.7, 0.8], [side * 1.72, 0.08, 1.75], 0.022, seam);
+    tent.box([side * 1.72, 0.075, -1.75], [0.11, 0.07, 0.18], hex("#51483a"));
+    tent.box([side * 1.72, 0.075, 1.75], [0.11, 0.07, 0.18], hex("#51483a"));
+  }
+  return tent;
+}
+
+function playCampingAssemblySound() {
+  try {
+    const AudioConstructor = window.AudioContext;
+    if (!AudioConstructor) return;
+    const context = new AudioConstructor();
+    void context.resume();
+    const now = context.currentTime;
+    const duration = 2.05;
+    const buffer = context.createBuffer(1, Math.floor(context.sampleRate * duration), context.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) {
+      const fade = 1 - i / samples.length;
+      samples[i] = (Math.random() * 2 - 1) * fade;
+    }
+
+    const fabric = context.createBufferSource();
+    fabric.buffer = buffer;
+    const fabricFilter = context.createBiquadFilter();
+    fabricFilter.type = "bandpass";
+    fabricFilter.frequency.setValueAtTime(620, now);
+    fabricFilter.Q.value = 0.55;
+    const fabricGain = context.createGain();
+    fabricGain.gain.setValueAtTime(0.0001, now);
+    fabricGain.gain.exponentialRampToValueAtTime(0.075, now + 0.12);
+    fabricGain.gain.setValueAtTime(0.052, now + 0.42);
+    fabricGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.95);
+    fabric.connect(fabricFilter);
+    fabricFilter.connect(fabricGain);
+    fabricGain.connect(context.destination);
+    fabric.start(now);
+    fabric.stop(now + duration);
+
+    const rustle = (start: number, length: number, frequency: number, volume: number) => {
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      const filter = context.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(frequency, now + start);
+      filter.Q.value = 0.8;
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(0.0001, now + start);
+      gain.gain.exponentialRampToValueAtTime(volume, now + start + 0.045);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + start + length);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(context.destination);
+      source.start(now + start);
+      source.stop(now + start + length);
+    };
+    rustle(0.18, 0.27, 1050, 0.045);
+    rustle(0.58, 0.32, 1520, 0.035);
+    rustle(1.02, 0.28, 780, 0.045);
+    rustle(1.48, 0.38, 1280, 0.04);
+
+    window.setTimeout(() => { void context.close(); }, 2700);
+  } catch (error) {
+    console.warn("No se pudo reproducir el sonido de armado de la carpa", error);
+  }
+}
+
+
+function playCampingBongBubbles(existingContext?: AudioContext, destination?: AudioNode) {
+  try {
+    const ownsContext = !existingContext;
+    const context = existingContext ?? new window.AudioContext();
+    const output = destination ?? context.destination;
+    if (context.state === "suspended") void context.resume();
+    const now = context.currentTime;
+    for (let i = 0; i < 5; i++) {
+      const start = now + i * 0.105;
+      const oscillator = context.createOscillator();
+      const filter = context.createBiquadFilter();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(205 + (i % 3) * 31, start);
+      oscillator.frequency.exponentialRampToValueAtTime(76 + (i % 2) * 13, start + 0.135);
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(720 - (i % 2) * 110, start);
+      filter.Q.value = 1.6;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.052, start + 0.014);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.17);
+      oscillator.connect(filter);
+      filter.connect(gain);
+      gain.connect(output);
+      oscillator.start(start);
+      oscillator.stop(start + 0.18);
+      oscillator.onended = () => { oscillator.disconnect(); filter.disconnect(); gain.disconnect(); };
+    }
+    if (ownsContext) window.setTimeout(() => { void context.close(); }, 1150);
+  } catch (error) {
+    console.warn("No se pudo reproducir el burbujeo del bong", error);
+  }
+}
+
+function playCampingExhaleSound(existingContext?: AudioContext, destination?: AudioNode) {
+  try {
+    const ownsContext = !existingContext;
+    const context = existingContext ?? new window.AudioContext();
+    const output = destination ?? context.destination;
+    if (context.state === "suspended") void context.resume();
+    const now = context.currentTime;
+    const duration = 0.92;
+    const buffer = context.createBuffer(1, Math.floor(context.sampleRate * duration), context.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) {
+      const fade = 1 - i / samples.length;
+      samples[i] = (Math.random() * 2 - 1) * fade;
+    }
+    const source = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const gain = context.createGain();
+    source.buffer = buffer;
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(760, now);
+    filter.frequency.exponentialRampToValueAtTime(390, now + 0.78);
+    filter.Q.value = 0.48;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.072, now + 0.10);
+    gain.gain.setValueAtTime(0.052, now + 0.24);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(output);
+    source.start(now);
+    source.stop(now + duration);
+    source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
+    if (ownsContext) window.setTimeout(() => { void context.close(); }, 1200);
+  } catch (error) {
+    console.warn("No se pudo reproducir la exhalación", error);
+  }
+}
+
+function playCampingCoughSound(existingContext?: AudioContext, destination?: AudioNode) {
+  try {
+    const ownsContext = !existingContext;
+    const context = existingContext ?? new window.AudioContext();
+    const output = destination ?? context.destination;
+    if (context.state === "suspended") void context.resume();
+    const now = context.currentTime;
+    const coughBurst = (start:number,length:number,frequency:number,volume:number) => {
+      const buffer = context.createBuffer(1,Math.floor(context.sampleRate*length),context.sampleRate);
+      const samples = buffer.getChannelData(0);
+      for(let i=0;i<samples.length;i++){
+        const fade=1-i/samples.length;
+        samples[i]=(Math.random()*2-1)*Math.pow(fade,0.42);
+      }
+      const source=context.createBufferSource();
+      const filter=context.createBiquadFilter();
+      const gain=context.createGain();
+      source.buffer=buffer;
+      filter.type="bandpass";
+      filter.frequency.setValueAtTime(frequency,now+start);
+      filter.frequency.exponentialRampToValueAtTime(frequency*0.64,now+start+length);
+      filter.Q.value=0.82;
+      gain.gain.setValueAtTime(0.0001,now+start);
+      gain.gain.exponentialRampToValueAtTime(volume,now+start+0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001,now+start+length);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(output);
+      source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};
+      source.start(now+start);
+      source.stop(now+start+length);
+    };
+    // Dos expulsiones cortas y ásperas, con una pequeña pausa entre ambas.
+    coughBurst(0,0.22,920,0.105);
+    coughBurst(0.25,0.34,690,0.095);
+    if(ownsContext)window.setTimeout(()=>{void context.close();},1050);
+  } catch(error) {
+    console.warn("No se pudo reproducir la tos",error);
+  }
+}
+
+function playCampingLighterSound(existingContext?: AudioContext, destination?: AudioNode) {
+  try {
+    let context: AudioContext;
+    const ownsContext = !existingContext;
+    if (existingContext) context = existingContext;
+    else {
+      const AudioConstructor = window.AudioContext;
+      if (!AudioConstructor) return;
+      context = new AudioConstructor();
+    }
+    const output = destination ?? context.destination;
+    if (context.state === "suspended") void context.resume();
+    const now = context.currentTime;
+    const buffer = context.createBuffer(1, Math.floor(context.sampleRate * 0.48), context.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i=0;i<samples.length;i++) samples[i]=(Math.random()*2-1)*Math.pow(1-i/samples.length,2);
+    const click=context.createBufferSource(), clickFilter=context.createBiquadFilter(), clickGain=context.createGain();
+    click.buffer=buffer; clickFilter.type="highpass"; clickFilter.frequency.setValueAtTime(1450,now);
+    clickGain.gain.setValueAtTime(0.0001,now); clickGain.gain.exponentialRampToValueAtTime(0.19,now+0.006);
+    clickGain.gain.exponentialRampToValueAtTime(0.0001,now+0.075);
+    click.connect(clickFilter); clickFilter.connect(clickGain); clickGain.connect(output); click.start(now); click.stop(now+0.08);
+    const hiss=context.createBufferSource(), hissFilter=context.createBiquadFilter(), hissGain=context.createGain();
+    hiss.buffer=buffer; hissFilter.type="bandpass"; hissFilter.frequency.setValueAtTime(2250,now+0.045);
+    hissFilter.frequency.exponentialRampToValueAtTime(1250,now+0.34); hissFilter.Q.value=0.72;
+    hissGain.gain.setValueAtTime(0.0001,now+0.045); hissGain.gain.exponentialRampToValueAtTime(0.042,now+0.085);
+    hissGain.gain.exponentialRampToValueAtTime(0.0001,now+0.43);
+    hiss.connect(hissFilter); hissFilter.connect(hissGain); hissGain.connect(output); hiss.start(now+0.045); hiss.stop(now+0.46);
+    const tone=context.createOscillator(), toneGain=context.createGain();
+    tone.type="sine"; tone.frequency.setValueAtTime(132,now+0.065); tone.frequency.exponentialRampToValueAtTime(74,now+0.22);
+    toneGain.gain.setValueAtTime(0.0001,now+0.065); toneGain.gain.exponentialRampToValueAtTime(0.055,now+0.085);
+    toneGain.gain.exponentialRampToValueAtTime(0.0001,now+0.26); tone.connect(toneGain); toneGain.connect(output);
+    tone.start(now+0.065); tone.stop(now+0.28);
+    if (ownsContext) window.setTimeout(() => { void context.close(); }, 1050);
+  } catch (error) {
+    console.warn("No se pudo reproducir el sonido del encendedor", error);
+  }
+}
+
+function buildCar() {
+  const car = new MeshBuilder();
+  car.box([0, 0.48, 0], [1.9, 0.62, 4.45], hex("#252c32"), hex("#465158"));
+  car.box([0, 0.9, -0.18], [1.52, 0.85, 2.2], hex("#192630"), hex("#485b62"));
+  car.box([0, 1.26, -0.2], [1.43, 0.09, 2.05], hex("#293940"));
+  car.box([0, 1.315, -0.18], [1.18, 0.025, 1.52], hex("#3b4850"));
+  car.box([0, 1.33, -0.18], [0.055, 0.018, 1.45], hex("#1b242b"));
+  car.beam([-0.62, 1.34, -0.78], [-0.62, 1.34, 0.48], 0.045, hex("#758087"));
+  car.beam([0.62, 1.34, -0.78], [0.62, 1.34, 0.48], 0.045, hex("#758087"));
+  car.box([0, 1.03, -0.93], [1.44, 0.56, 0.08], hex("#54656a"));
+  car.box([0, 1.03, 0.7], [1.4, 0.56, 0.08], hex("#192a32"));
+  for (const x of [-0.98, 0.98]) {
+    for (const z of [-1.35, 1.35]) {
+      car.box([x, 0.42, z], [0.22, 0.58, 0.86], hex("#090d11"));
+    }
+  }
+  for (const x of [-0.62, 0.62]) {
+    car.box([x, 0.55, 2.2], [0.33, 0.16, 0.1], hex("#a4463d"));
+  }
+  car.box([0, 0.81, 2.18], [1.1, 0.08, 0.12], hex("#171e24"));
+  return car;
+}
+
+function buildRefuelHose() {
+  const hose = new MeshBuilder();
+  const rubber = hex("#171b1e");
+  hose.beam([8.0, 1.95, -2.2], [7.0, 1.35, -1.7], 0.075, rubber);
+  hose.beam([7.0, 1.35, -1.7], [4.6, 0.95, -0.9], 0.065, rubber);
+  hose.beam([4.6, 0.95, -0.9], [1.02, 0.88, 0.78], 0.055, rubber);
+  hose.box([1.02, 0.86, 0.78], [0.15, 0.28, 0.34], hex("#232a2f"));
+  hose.beam([1.02, 0.98, 0.78], [0.91, 1.16, 0.62], 0.045, hex("#8b969b"));
+  return hose;
+}
+
+function buildMoneyHandover() {
+  const money = new MeshBuilder();
+  const sleeve = hex("#222f3a");
+  const skin = hex("#bd896b");
+  const bill = hex("#4e9971");
+  const billLight = hex("#8cc69a");
+  money.beam([-1.15, -0.03, 0], [-0.18, 0.03, 0], 0.24, sleeve);
+  money.box([0.04, 0.05, 0], [0.48, 0.22, 0.2], skin, hex("#9e7058"));
+  money.box([0.63, 0.23, -0.02], [0.88, 0.48, 0.035], bill, hex("#347755"));
+  money.box([0.63, 0.23, 0.012], [0.72, 0.34, 0.018], billLight);
+  money.box([0.63, 0.23, 0.026], [0.16, 0.18, 0.012], hex("#3f855d"));
+  money.beam([0.21, 0.13, -0.02], [0.34, 0.27, -0.02], 0.085, skin);
+  money.beam([0.22, 0.09, 0.04], [0.46, 0.1, 0.04], 0.07, skin);
+  return money;
+}
+
+function buildSteeringAssembly() {
+  const steering = new MeshBuilder();
+  const rim = hex("#090e12");
+  const rimSeam = hex("#51595a");
+  const spoke = hex("#151d22");
+  const hub = hex("#30383b");
+  const hubMetal = hex("#77756a");
+  const sleeve = hex("#202b35");
+  const sleeveLight = hex("#394753");
+  const cuff = hex("#626f78");
+  const skin = hex("#b78364");
+  const skinLight = hex("#c99575");
+  const skinMid = hex("#a87960");
+
+  // Aro y radios del volante, con un perfil menos voluminoso.
+  steering.torusXY(0, 1.03, -0.88, 0.48, 0.064, rim);
+  steering.torusXY(0, 1.03, -0.88, 0.48, 0.014, rimSeam);
+  steering.beam([0, 1.03, -0.87], [0, 0.67, -0.87], 0.085, spoke);
+  steering.beam([0, 1.03, -0.87], [-0.34, 1.21, -0.87], 0.075, spoke);
+  steering.beam([0, 1.03, -0.87], [0.34, 1.21, -0.87], 0.075, spoke);
+  steering.box([0, 1.03, -0.83], [0.27, 0.23, 0.11], hub, hex("#161e22"));
+  steering.box([0, 1.03, -0.755], [0.16, 0.13, 0.03], hubMetal);
+  steering.box([0, 1.03, -0.733], [0.105, 0.085, 0.018], hub);
+
+  for (const side of [-1, 1]) {
+    const shoulder: V3 = [side * 1.42, 0.66, -1.12];
+    const elbow: V3 = [side * 1.02, 0.86, -0.99];
+    const wrist: V3 = [side * 0.66, 1.01, -0.86];
+
+    steering.beam(shoulder, elbow, 0.35, sleeve);
+    steering.beam(elbow, wrist, 0.285, sleeve);
+    steering.ellipsoid(elbow[0], elbow[1], elbow[2], 0.17, 0.16, 0.15, sleeve, 8, 5);
+    steering.beam([side * 1.24, 0.75, -1.075], [side * 0.91, 0.91, -0.965], 0.025, sleeveLight);
+    steering.ellipsoid(side * 0.625, 1.005, -0.845, 0.145, 0.13, 0.12, cuff, 8, 5);
+    steering.beam([side * 0.62, 1.005, -0.84], [side * 0.505, 1.035, -0.79], 0.155, skinMid);
+    steering.ellipsoid(side * 0.405, 1.045, -0.79, 0.15, 0.12, 0.105, skin, 9, 6);
+    steering.ellipsoid(side * 0.415, 1.066, -0.815, 0.105, 0.075, 0.07, skinLight, 8, 5);
+
+    // Índice, medio, anular y meñique: tres falanges cortas y curvadas alrededor del aro.
+    for (let finger = 0; finger < 4; finger++) {
+      const baseY = 1.145 - finger * 0.06;
+      const tipY = baseY - (finger === 3 ? 0.05 : 0.038);
+      const base: V3 = [side * 0.475, baseY, -0.735];
+      const knuckle: V3 = [side * 0.525, baseY - 0.012, -0.795];
+      const joint: V3 = [side * 0.545, baseY - 0.022, -0.865];
+      const tip: V3 = [side * 0.49, tipY, -0.925];
+      steering.beam(base, knuckle, 0.052, skin);
+      steering.ellipsoid(knuckle[0], knuckle[1], knuckle[2], 0.032, 0.031, 0.032, skinLight, 7, 4);
+      steering.beam(knuckle, joint, 0.047, skinLight);
+      steering.ellipsoid(joint[0], joint[1], joint[2], 0.028, 0.027, 0.028, skin, 7, 4);
+      steering.beam(joint, tip, finger === 3 ? 0.038 : 0.041, skin);
+      steering.ellipsoid(tip[0], tip[1], tip[2], 0.025, 0.021, 0.025, skinLight, 7, 4);
+    }
+
+    // Pulgar enfrentado, apoyado en el borde interior del volante.
+    const thumbBase: V3 = [side * 0.32, 1.045, -0.755];
+    const thumbJoint: V3 = [side * 0.34, 1.105, -0.82];
+    const thumbTip: V3 = [side * 0.415, 1.085, -0.905];
+    steering.beam(thumbBase, thumbJoint, 0.072, skin);
+    steering.ellipsoid(thumbJoint[0], thumbJoint[1], thumbJoint[2], 0.039, 0.035, 0.034, skinLight, 7, 4);
+    steering.beam(thumbJoint, thumbTip, 0.061, skinLight);
+    steering.ellipsoid(thumbTip[0], thumbTip[1], thumbTip[2], 0.032, 0.027, 0.027, skin, 7, 4);
+  }
+  return steering;
+}
+
+function buildCockpit() {
+  const cockpit = new MeshBuilder();
+  const dashTop = hex("#252b2e");
+  const dashFace = hex("#34383a");
+  const dashShadow = hex("#151b20");
+  const trim = hex("#64635b");
+  const silver = hex("#879195");
+  const silverDark = hex("#485258");
+  const leather = hex("#292b2a");
+  const glassBlue = hex("#49616a");
+  const amber = hex("#d6a45e");
+  const warmWhite = hex("#dfd1b2");
+  const screenGreen = hex("#9fb49a");
+
+  // Tablero ancho de dos niveles, pensado para enmarcar la vista en horizontal.
+  cockpit.box([0, 0.77, -1.78], [3.68, 0.56, 1.28], dashFace, dashShadow);
+  cockpit.box([0, 1.035, -1.93], [3.72, 0.19, 1.03], dashTop, hex("#353b3c"));
+  cockpit.beam([-1.79, 1.105, -2.08], [1.79, 1.105, -2.08], 0.035, hex("#555b59"));
+  cockpit.beam([-1.7, 0.99, -1.31], [1.7, 0.99, -1.31], 0.025, trim);
+  cockpit.beam([-1.55, 0.58, -1.2], [1.55, 0.58, -1.2], 0.035, dashShadow);
+
+  // Costura superior y pequeñas líneas de textura del tablero.
+  for (let i = 0; i < 28; i++) {
+    const x = -1.55 + i * 0.115;
+    cockpit.beam([x, 1.126, -1.83], [x + 0.035, 1.126, -1.83], 0.012, hex("#77736a"));
+  }
+
+  // Consola central escalonada con radio, pantalla, mandos y climatizador.
+  cockpit.box([0, 0.69, -1.045], [1.08, 0.83, 0.19], dashShadow, hex("#30383c"));
+  cockpit.box([0, 0.91, -0.932], [0.86, 0.31, 0.055], hex("#10171b"));
+  cockpit.box([0, 0.91, -0.895], [0.72, 0.205, 0.025], glassBlue);
+  cockpit.box([0, 0.91, -0.877], [0.58, 0.025, 0.012], screenGreen);
+  cockpit.box([-0.22, 0.965, -0.874], [0.035, 0.025, 0.012], amber);
+  cockpit.box([0.22, 0.965, -0.874], [0.035, 0.025, 0.012], amber);
+
+  // Rejillas de ventilación con láminas metálicas.
+  for (const x of [-0.52, 0.52]) {
+    cockpit.box([x, 1.015, -1.075], [0.32, 0.13, 0.055], dashShadow);
+    for (let slat = 0; slat < 4; slat++) {
+      const y = 0.975 + slat * 0.026;
+      cockpit.beam([x - 0.12, y, -1.04], [x + 0.12, y, -1.04], 0.012, silver);
+    }
+    cockpit.box([x, 0.77, -0.92], [0.14, 0.045, 0.035], silverDark);
+  }
+
+  // Botonera y controles físicos, cada uno separado para dar volumen.
+  cockpit.box([0, 0.68, -0.925], [0.79, 0.12, 0.045], hex("#20282c"));
+  for (let i = 0; i < 5; i++) {
+    const x = -0.29 + i * 0.145;
+    cockpit.box([x, 0.68, -0.895], [0.075, 0.055, 0.025], i === 2 ? amber : silverDark);
+  }
+  for (const x of [-0.24, 0, 0.24]) {
+    cockpit.torusXY(x, 0.47, -0.905, 0.075, 0.018, silverDark);
+    cockpit.disc(x, 0.47, -0.89, 0.054, hex("#20292d"), 20);
+    cockpit.beam([x, 0.47, -0.87], [x + 0.025, 0.515, -0.87], 0.018, warmWhite);
+  }
+  cockpit.box([0, 0.32, -0.98], [0.88, 0.09, 0.34], hex("#171e22"));
+  cockpit.box([-0.35, 0.32, -0.79], [0.12, 0.06, 0.16], silverDark);
+  cockpit.box([0.35, 0.32, -0.79], [0.12, 0.06, 0.16], silverDark);
+
+  // Guantera del acompañante con tapa, bisagra y tirador.
+  cockpit.box([1.12, 0.69, -1.12], [0.91, 0.36, 0.13], hex("#292f32"));
+  cockpit.beam([0.7, 0.49, -1.04], [1.55, 0.49, -1.04], 0.024, dashShadow);
+  cockpit.box([1.16, 0.77, -1.025], [0.22, 0.045, 0.035], silverDark);
+  cockpit.box([1.16, 0.77, -1.002], [0.12, 0.018, 0.018], silver);
+
+  // Panel bajo el volante y zona de encendido.
+  cockpit.box([-1.08, 0.62, -0.99], [0.72, 0.35, 0.2], dashShadow);
+  cockpit.box([-1.23, 0.73, -0.875], [0.18, 0.12, 0.035], hex("#11171b"));
+  cockpit.torusXY(-0.86, 0.62, -0.865, 0.055, 0.014, silverDark);
+  cockpit.box([-0.87, 0.62, -0.842], [0.07, 0.035, 0.018], hex("#8d9a9b"));
+
+  // Instrumental doble: aros, escalas, agujas y testigos iluminados.
+  cockpit.box([0, 1.105, -1.37], [1.86, 0.32, 0.26], dashShadow, hex("#242c30"));
+  for (const x of [-0.72, 0.72]) {
+    cockpit.disc(x, 0.95, -1.105, 0.235, hex("#0a1013"), 32);
+    cockpit.torusXY(x, 0.95, -1.085, 0.205, 0.018, silverDark);
+    cockpit.disc(x, 0.95, -1.07, 0.174, hex("#6b604d"), 32);
+    cockpit.disc(x, 0.95, -1.055, 0.148, hex("#182127"), 32);
+    for (let tick = 0; tick <= 12; tick++) {
+      const angle = 0.2 + (tick / 12) * (Math.PI - 0.4);
+      const outerX = x + Math.cos(angle) * 0.132;
+      const outerY = 0.95 + Math.sin(angle) * 0.132;
+      const innerX = x + Math.cos(angle) * 0.108;
+      const innerY = 0.95 + Math.sin(angle) * 0.108;
+      cockpit.beam([innerX, innerY, -1.035], [outerX, outerY, -1.035], 0.012, warmWhite);
+    }
+    cockpit.beam([x, 0.95, -1.025], [x + (x < 0 ? 0.075 : -0.085), 1.045, -1.02], 0.022, hex("#cf7756"));
+    cockpit.disc(x, 0.95, -1.005, 0.027, silver, 12);
+  }
+  cockpit.box([0, 0.79, -1.105], [0.38, 0.12, 0.035], hex("#0c1317"));
+  cockpit.box([-0.12, 0.79, -1.08], [0.035, 0.035, 0.015], amber);
+  cockpit.box([0, 0.79, -1.08], [0.035, 0.035, 0.015], hex("#a94f42"));
+  cockpit.box([0.12, 0.79, -1.08], [0.035, 0.035, 0.015], hex("#7b9b72"));
+
+  // Puertas interiores anchas, apoyabrazos, manijas y controles de ventanilla.
+  for (const side of [-1, 1]) {
+    cockpit.box([side * 1.69, 0.62, -1.32], [0.27, 0.72, 2.38], hex("#20282c"), hex("#30383b"));
+    cockpit.box([side * 1.64, 0.99, -1.42], [0.25, 0.13, 2.44], hex("#343b3e"));
+    cockpit.beam([side * 1.53, 0.78, -2.35], [side * 1.53, 0.78, -0.34], 0.035, hex("#596267"));
+    cockpit.box([side * 1.48, 0.69, -0.91], [0.38, 0.16, 0.82], hex("#3a4245"));
+    cockpit.beam([side * 1.42, 0.77, -1.1], [side * 1.25, 0.86, -1.1], 0.055, silver);
+    cockpit.box([side * 1.43, 0.88, -0.64], [0.25, 0.055, 0.25], dashShadow);
+    cockpit.box([side * 1.43, 0.92, -0.64], [0.11, 0.025, 0.09], silverDark);
+    cockpit.box([side * 1.51, 0.55, -1.72], [0.13, 0.31, 0.13], dashShadow);
+    cockpit.beam([side * 1.52, 0.96, -2.48], [side * 1.68, 1.7, -3.35], 0.09, hex("#1b2429"));
+    cockpit.beam([side * 1.68, 1.7, -3.35], [side * 1.73, 1.78, -4.15], 0.09, hex("#293337"));
+    cockpit.box([side * 1.92, 1.38, -2.53], [0.12, 0.3, 0.46], dashShadow);
+    cockpit.box([side * 1.99, 1.38, -2.53], [0.035, 0.22, 0.36], glassBlue);
+    cockpit.beam([side * 1.95, 1.19, -2.53], [side * 1.95, 1.57, -2.53], 0.025, silverDark);
+  }
+
+  // Techo interior continuo: cierra el claro entre los paneles delanteros y traseros sin bajar la altura.
+  cockpit.box([0, 2.57, -0.95], [3.62, 0.13, 7.5], hex("#303a40"), hex("#202930"));
+  // Asiento trasero, respaldo, apoyacabezas y bandeja posterior.
+  cockpit.box([0, 0.56, 2.05], [2.95, 0.28, 1.45], leather, hex("#1d2428"));
+  cockpit.box([0, 1.12, 2.63], [2.95, 1.0, 0.34], leather, hex("#343638"));
+  for (const x of [-0.88, 0, 0.88]) {
+    cockpit.box([x, 1.72, 2.55], [0.48, 0.48, 0.26], hex("#252c30"));
+  }
+  cockpit.box([0, 1.13, 3.18], [3.18, 0.12, 0.62], dashShadow);
+  // Paneles de puertas traseras y pilares C.
+  for (const side of [-1, 1]) {
+    cockpit.box([side * 1.69, 0.62, 1.34], [0.27, 0.72, 2.52], hex("#20282c"), hex("#30383b"));
+    cockpit.box([side * 1.64, 0.99, 1.34], [0.25, 0.13, 2.54], hex("#343b3e"));
+    cockpit.beam([side * 1.73, 1.78, -0.15], [side * 1.73, 2.23, -0.2], 0.11, hex("#1b2429"));
+    cockpit.beam([side * 1.52, 0.96, 2.05], [side * 1.74, 2.22, 2.75], 0.13, hex("#1b2429"));
+  }
+  cockpit.beam([-1.74, 2.48, 2.75], [1.74, 2.48, 2.75], 0.13, hex("#182128"));
+  cockpit.beam([-1.68, 2.48, -4.56], [1.68, 2.48, -4.56], 0.11, hex("#182128"));
+  for (const side of [-1, 1]) {
+    cockpit.box([side * 0.94, 2.44, -2.75], [0.72, 0.11, 0.48], hex("#3b454b"));
+    cockpit.box([side * 0.94, 2.37, -2.52], [0.08, 0.08, 0.08], silverDark);
+  }
+  cockpit.box([0, 2.43, -3.02], [0.3, 0.07, 0.42], hex("#8a8170"));
+  cockpit.box([0, 2.38, -3.02], [0.16, 0.045, 0.28], warmWhite);
+  cockpit.beam([0, 2.27, -4.12], [0, 2.14, -4.4], 0.055, silverDark);
+  cockpit.box([0, 2.11, -4.42], [0.68, 0.18, 0.1], hex("#30383c"));
+  cockpit.box([0, 2.11, -4.35], [0.55, 0.13, 0.035], glassBlue);
+
+  // Marcos completos de las ventanillas laterales: ahora se distinguen al mirar a izquierda y derecha.
+  for (const side of [-1, 1]) {
+    const frameX = side * 1.76;
+    cockpit.beam([frameX, 1.18, -2.12], [frameX, 1.18, 2.72], 0.09, hex("#151e25"));
+    cockpit.beam([frameX, 2.19, -4.35], [frameX, 2.19, 2.72], 0.105, hex("#151e25"));
+    cockpit.beam([frameX, 1.18, -0.08], [frameX, 2.47, -0.08], 0.13, hex("#151e25"));
+    cockpit.beam([frameX, 1.18, 2.58], [frameX, 2.47, 2.58], 0.13, hex("#151e25"));
+    // Espejo lateral con carcasa y superficie reflectante.
+    cockpit.beam([side * 1.68, 1.48, -2.35], [side * 2.02, 1.54, -2.5], 0.085, hex("#1b252c"));
+    cockpit.box([side * 2.08, 1.57, -2.52], [0.16, 0.25, 0.42], hex("#202b33"));
+    cockpit.box([side * 2.17, 1.58, -2.52], [0.025, 0.17, 0.31], hex("#6e858c"));
+  }
+
+  // Capó corto y nervaduras delanteras, como referencia visual del propio vehículo.
+  cockpit.box([0, 0.55, -5.08], [3.02, 0.13, 1.62], hex("#202a31"), hex("#111a21"));
+  cockpit.beam([-1.18, 0.64, -4.58], [-1.1, 0.64, -5.75], 0.045, hex("#46525a"));
+  cockpit.beam([1.18, 0.64, -4.58], [1.1, 0.64, -5.75], 0.045, hex("#46525a"));
+  cockpit.beam([-1.12, 0.61, -5.78], [1.12, 0.61, -5.78], 0.06, hex("#38454d"));
+
+  // Marco del parabrisas con sellos de goma y limpiaparabrisas en la base.
+  cockpit.beam([-1.62, 0.92, -2.15], [-1.78, 2.25, -4.65], 0.18, hex("#11181d"));
+  cockpit.beam([1.62, 0.92, -2.15], [1.78, 2.25, -4.65], 0.18, hex("#11181d"));
+  cockpit.beam([-1.78, 2.25, -4.65], [1.78, 2.25, -4.65], 0.17, hex("#11181d"));
+  cockpit.beam([-1.62, 0.94, -2.15], [1.62, 0.94, -2.15], 0.13, hex("#1a2126"));
+  cockpit.beam([-1.58, 1.04, -2.25], [-1.74, 1.62, -3.34], 0.055, hex("#59636a"));
+  cockpit.beam([1.58, 1.04, -2.25], [1.74, 1.62, -3.34], 0.055, hex("#59636a"));
+  cockpit.beam([-1.38, 0.965, -2.19], [-0.27, 0.965, -2.19], 0.032, hex("#090e12"));
+  cockpit.beam([0.27, 0.965, -2.19], [1.38, 0.965, -2.19], 0.032, hex("#090e12"));
+
+  return cockpit;
+}
+function buildWindshield() {
+  const glass = new MeshBuilder();
+  glass.quad(
+    [-1.62, 0.98, -2.18],
+    [1.62, 0.98, -2.18],
+    [1.75, 2.2, -4.58],
+    [-1.75, 2.2, -4.58],
+    hex("#8ca6aa"),
+  );
+  // Reflejos fríos muy tenues sobre el cristal.
+  glass.quad(
+    [-1.48, 1.72, -3.58],
+    [-1.37, 1.76, -3.66],
+    [-0.84, 2.04, -4.28],
+    [-0.97, 2.02, -4.22],
+    hex("#c0b9a0"),
+  );
+  glass.quad(
+    [1.42, 1.78, -3.7],
+    [1.49, 1.82, -3.8],
+    [1.12, 2.04, -4.27],
+    [1.04, 2.01, -4.19],
+    hex("#879b9d"),
+  );
+  // Ventanillas delanteras, traseras y luneta: vidrio tenue para conservar el exterior visible.
+  glass.quad([-1.76, 1.2, -2.18], [-1.76, 2.12, -2.18], [-1.76, 2.12, -0.08], [-1.76, 1.2, -0.08], hex("#81999e"));
+  glass.quad([1.76, 1.2, -2.18], [1.76, 1.2, -0.08], [1.76, 2.12, -0.08], [1.76, 2.12, -2.18], hex("#81999e"));
+  glass.quad([-1.76, 1.2, -0.08], [-1.76, 2.12, -0.08], [-1.76, 2.12, 2.55], [-1.76, 1.2, 2.55], hex("#81999e"));
+  glass.quad([1.76, 1.2, -0.08], [1.76, 1.2, 2.55], [1.76, 2.12, 2.55], [1.76, 2.12, -0.08], hex("#81999e"));
+  glass.quad([-1.62, 1.15, 2.78], [1.62, 1.15, 2.78], [1.58, 2.12, 2.78], [-1.58, 2.12, 2.78], hex("#81999e"));
+  return glass;
+}
+
+function buildWindshieldCracks() {
+  const cracks = new MeshBuilder();
+  const bright = hex("#d8e0dc");
+  const shadow = hex("#91a5aa");
+  const centerX = 0.04;
+  const centerY = 1.56;
+  const glassPoint = (x: number, y: number): V3 => [
+    x,
+    y,
+    -2.18 - ((y - 0.98) / 1.22) * 2.4 + 0.035,
+  ];
+  const origin = glassPoint(centerX, centerY);
+  const rays = [
+    [-0.16, 0.99, 0.48], [0.72, 0.69, 0.55], [0.99, 0.12, 0.44],
+    [0.78, -0.63, 0.5], [0.16, -0.99, 0.4], [-0.7, -0.72, 0.49],
+    [-0.99, -0.08, 0.46], [-0.78, 0.62, 0.52], [0.42, 0.91, 0.38],
+    [-0.43, -0.9, 0.36],
+  ];
+  for (let i = 0; i < rays.length; i++) {
+    const [dx, dy, length] = rays[i]!;
+    const endX = centerX + dx * length;
+    const endY = centerY + dy * length;
+    const kinkX = centerX + dx * length * 0.54 + (i % 2 ? 0.035 : -0.028);
+    const kinkY = centerY + dy * length * 0.54 + (i % 3 ? 0.025 : -0.02);
+    const kink = glassPoint(kinkX, kinkY);
+    const end = glassPoint(endX, endY);
+    cracks.beam(origin, kink, 0.014, bright);
+    cracks.beam(kink, end, 0.01, i % 2 ? bright : shadow);
+    if (i % 2 === 0) {
+      const branchStart = glassPoint(centerX + dx * length * 0.42, centerY + dy * length * 0.42);
+      const branchEnd = glassPoint(
+        centerX + dx * length * 0.35 - dy * 0.12,
+        centerY + dy * length * 0.35 + dx * 0.12,
+      );
+      cracks.beam(branchStart, branchEnd, 0.008, shadow);
+    }
+  }
+  // Dos microfisuras que salen del punto de impacto, sin cubrir la visión frontal.
+  cracks.beam(origin, glassPoint(centerX + 0.19, centerY + 0.17), 0.018, bright);
+  cracks.beam(origin, glassPoint(centerX - 0.2, centerY - 0.14), 0.016, shadow);
+  return cracks;
+}
+
+function makeShader(gl: WebGLRenderingContext, type: number, source: string) {
+  const shader = gl.createShader(type);
+  if (!shader) throw new Error("No se pudo crear el shader");
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    const message = gl.getShaderInfoLog(shader) || "Error de compilación gráfica";
+    gl.deleteShader(shader);
+    throw new Error(message);
+  }
+  return shader;
+}
+
+const VERTEX_SHADER = `
+attribute vec3 aPosition;
+attribute vec3 aNormal;
+attribute vec3 aColor;
+uniform mat4 uViewProjection;
+uniform mat4 uView;
+uniform mat4 uModel;
+uniform float uCampingWindTime;
+uniform float uCampingWind;
+varying vec3 vColor;
+varying vec3 vNormal;
+varying float vDepth;
+varying vec3 vWorldPosition;
+varying vec3 vLocalPosition;
+void main() {
+  vec4 world = uModel * vec4(aPosition, 1.0);
+  if (uCampingWind > 0.001) {
+    float heightWeight = smoothstep(0.25, 4.2, aPosition.y);
+    float treePhase = sin(aPosition.x * 0.173 + aPosition.z * 0.117);
+    float breezeWave = sin(uCampingWindTime * 0.92 + treePhase * 2.1 + aPosition.y * 0.09);
+    float gustWave = sin(uCampingWindTime * 0.46 - treePhase * 1.6 + aPosition.x * 0.035);
+    float windStrength = clamp(uCampingWind, 0.0, 1.35) * heightWeight;
+    world.x += (breezeWave * 0.245 + gustWave * 0.115) * windStrength;
+    world.z += (gustWave * 0.155 + breezeWave * 0.075) * windStrength;
+  }
+  vec4 viewPosition = uView * world;
+  vDepth = length(viewPosition.xyz);
+  vNormal = mat3(uModel) * aNormal;
+  vWorldPosition = world.xyz;
+  vLocalPosition = aPosition;
+  vColor = aColor;
+  gl_Position = uViewProjection * world;
+}
+`;
+
+const FRAGMENT_SHADER = `
+precision mediump float;
+uniform vec2 uResolution;
+uniform float uTime;
+uniform vec3 uFogColor;
+uniform float uFogFar;
+uniform vec3 uHeadlightPosition;
+uniform vec3 uCameraPosition;
+uniform vec3 uFlashlightPosition;
+uniform vec3 uFlashlightDirection;
+uniform float uFlashlightStrength;
+uniform vec3 uCampfirePosition;
+uniform float uCampfireStrength;
+uniform vec3 uMeteorLightPosition;
+uniform float uMeteorLightStrength;
+uniform float uVehicleFinish;
+uniform float uAlienDiscMaterial;
+uniform float uOpacity;
+uniform float uAlienWormMaterial;
+uniform float uCowMaterial;
+uniform float uCampingNightProgress;
+uniform float uCampingSkyPass;
+varying vec3 vColor;
+varying vec3 vNormal;
+varying float vDepth;
+varying vec3 vWorldPosition;
+varying vec3 vLocalPosition;
+float hash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float valueNoise(vec2 p) {
+  vec2 cell = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash(cell);
+  float b = hash(cell + vec2(1.0, 0.0));
+  float c = hash(cell + vec2(0.0, 1.0));
+  float d = hash(cell + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+void main() {
+  vec3 n = normalize(vNormal);
+  float night = clamp(uCampingNightProgress, 0.0, 1.0);
+  vec3 sunsetSun = normalize(vec3(-0.82, mix(0.20, -0.20, night), -0.57));
+  float diffuse = max(dot(n, sunsetSun), 0.0);
+  float goldenHour = 1.0 - smoothstep(0.42, 0.92, night);
+  float ambient = 0.49 + max(n.y, 0.0) * 0.13;
+  vec3 moonDirection = normalize(vec3(0.42, 0.36, 0.83));
+  float moonDiffuse = max(dot(n, moonDirection), 0.0);
+  float dayLight = ambient + diffuse * (0.31 + goldenHour * 0.08) + floor(diffuse * 4.0) * 0.025;
+  float nightLight = 0.245 + max(n.y, 0.0) * 0.065 + moonDiffuse * 0.25;
+  float light = mix(dayLight, nightLight, night);
+
+  // Las superficies marcadas recuperan su color original antes de aplicar el material.
+  // Los tres canales llevan una etiqueta interna que se decodifica antes de iluminar.
+  float groundMaterialMask =
+    step(1.12, vColor.r) * (1.0 - step(1.55, vColor.r)) *
+    step(0.40, vColor.g) * (1.0 - step(0.71, vColor.g)) *
+    step(0.49, vColor.b) * (1.0 - step(0.69, vColor.b));
+  vec3 surfaceColor = vColor;
+  surfaceColor.r = max(0.0, surfaceColor.r - groundMaterialMask * 1.0);
+  surfaceColor.g = max(0.0, surfaceColor.g - groundMaterialMask * 0.18);
+  surfaceColor.b = max(0.0, surfaceColor.b - groundMaterialMask * 0.32);
+  float soilMaterialMask = groundMaterialMask * step(-0.004, surfaceColor.r - surfaceColor.g);
+  float grassMaterialMask = groundMaterialMask * (1.0 - soilMaterialMask);
+
+  if (groundMaterialMask > 0.5) {
+    vec2 groundUV = vWorldPosition.xz;
+    float broadNoise = valueNoise(groundUV * 0.14);
+    float patchNoise = valueNoise(groundUV * 0.58);
+    float fineNoise = valueNoise(groundUV * 2.35);
+    float grainNoise = hash(floor(groundUV * 7.2));
+
+    if (grassMaterialMask > 0.5) {
+      float naturalVariation =
+        (broadNoise - 0.5) * 0.24 +
+        (patchNoise - 0.5) * 0.17 +
+        (fineNoise - 0.5) * 0.085 +
+        (grainNoise - 0.5) * 0.035;
+      surfaceColor.rgb *= 1.0 + naturalVariation;
+      surfaceColor.g += (broadNoise - 0.5) * 0.025;
+      surfaceColor.r += (patchNoise - 0.5) * 0.012;
+
+      // Manchas cálidas muy discretas: hierba seca y zonas menos densas, sin añadir plantas.
+      float dryGrass = smoothstep(0.63, 0.86, broadNoise * 0.58 + patchNoise * 0.42)
+        * (0.62 + fineNoise * 0.38);
+      surfaceColor.rgb = mix(
+        surfaceColor.rgb,
+        surfaceColor.rgb * vec3(1.16, 1.12, 0.79),
+        dryGrass * 0.16
+      );
+
+      // Transición de color de la pradera hacia el ripio, basada en la posición del camino existente.
+      float z = groundUV.y;
+      float entryT = clamp(-z / 18.0, 0.0, 1.0);
+      float entryCurve = step(-18.0, z) * (1.0 - step(0.0, z)) *
+        3.4 * pow(sin(3.14159265 * entryT), 2.0);
+      float pathCenter = sin(z * 0.045) * 1.15 + sin(z * 0.11) * 0.22 + entryCurve;
+      float pathHalfWidth = 4.25 + smoothstep(27.0, 45.0, -z) * 1.8;
+      float parkingArea = 1.0 - smoothstep(12.0, 17.0, abs(z + 47.0));
+      pathHalfWidth = mix(pathHalfWidth, 9.5, parkingArea);
+      float pathRange = smoothstep(-96.0, -82.0, z) * (1.0 - smoothstep(10.0, 16.0, z));
+      float pathDistance = abs(groundUV.x - pathCenter);
+      float pathFringe = (1.0 - smoothstep(pathHalfWidth - 0.25, pathHalfWidth + 3.6, pathDistance)) * pathRange;
+      vec3 soilBlend = vec3(0.31, 0.265, 0.205) * (0.92 + patchNoise * 0.16);
+      surfaceColor.rgb = mix(surfaceColor.rgb, soilBlend, pathFringe * 0.37);
+
+      // La franja exterior de la ribera mezcla pasto, limo y grava sin tocar el agua.
+      float riverCenter = -142.0 + sin(groundUV.x * 0.018) * 11.0 + sin(groundUV.x * 0.047 + 1.1) * 3.8;
+      float riverWidth = 9.6 + sin(groundUV.x * 0.023) * 1.25;
+      float riverDistance = abs(groundUV.y - riverCenter);
+      float bankEdge = smoothstep(riverWidth - 0.35, riverWidth + 0.8, riverDistance)
+        * (1.0 - smoothstep(riverWidth + 0.8, riverWidth + 9.0, riverDistance));
+      vec3 bankColor = mix(vec3(0.29, 0.30, 0.25), vec3(0.39, 0.35, 0.27), patchNoise);
+      surfaceColor.rgb = mix(surfaceColor.rgb, bankColor, bankEdge * (0.20 + fineNoise * 0.12));
+    }
+
+    if (soilMaterialMask > 0.5) {
+      float soilBroad = valueNoise(groundUV * 0.24);
+      float soilFine = valueNoise(groundUV * 2.8);
+      float gravelGrain = hash(floor(groundUV * 6.4));
+      float soilVariation = (soilBroad - 0.5) * 0.20 + (soilFine - 0.5) * 0.13;
+      surfaceColor.rgb *= 0.89 + soilVariation;
+      surfaceColor.rgb += vec3(0.018, 0.014, 0.009) * (soilBroad - 0.5);
+      surfaceColor.rgb += vec3(0.05, 0.043, 0.031) * step(0.91, gravelGrain) * 0.20;
+    }
+  }
+
+  // Haz cálido de los faros: ilumina el asfalto, la vegetación cercana y los bordes del camino.
+  vec3 fromHeadlight = vWorldPosition - uHeadlightPosition;
+  float ahead = max(0.0, -fromHeadlight.z);
+  float beamWidth = 0.58 + ahead * 0.12;
+  float beamSide = 1.0 - smoothstep(beamWidth * 0.64, beamWidth, abs(fromHeadlight.x));
+  float beamDistance = 1.0 - smoothstep(4.0, 41.0, ahead);
+  float beamHeight = 1.0 - smoothstep(0.65, 4.9, fromHeadlight.y);
+  float headlight = beamSide * beamDistance * beamHeight * smoothstep(0.0, 3.0, ahead);
+  light += headlight * 0.92;
+  vec3 fromFlashlight = vWorldPosition - uFlashlightPosition;
+  float flashlightDistance = length(fromFlashlight);
+  vec3 flashlightRay = fromFlashlight / max(flashlightDistance, 0.001);
+  float flashlightCone = dot(normalize(uFlashlightDirection), flashlightRay);
+  float flashlightSpot = smoothstep(0.80, 0.94, flashlightCone);
+  float flashlightRange = 1.0 - smoothstep(2.0, 42.0, flashlightDistance);
+  float flashlightDiffuse = max(dot(n, -flashlightRay), 0.0);
+  float flashlightLight = flashlightSpot * flashlightRange * uFlashlightStrength;
+  light += flashlightLight * (0.22 + flashlightDiffuse * 1.75);
+
+  vec3 daylightTone = mix(vec3(1.08, 0.95, 0.86), vec3(1.14, 0.84, 0.67), goldenHour * 0.72);
+  vec3 moonlightTone = vec3(0.77, 0.86, 1.08);
+  vec3 color = surfaceColor * light * mix(daylightTone, moonlightTone, night);
+  color += surfaceColor * vec3(1.0, 0.38, 0.13) * diffuse * goldenHour * 0.045;
+  color += vec3(1.0, 0.78, 0.52) * headlight * 0.30;
+  color += vec3(1.0, 0.91, 0.73) * flashlightLight * 0.075;
+  if (uCowMaterial > 0.5) {
+    float coatGrain = valueNoise(vWorldPosition.xz * 12.0);
+    float fineGrain = valueNoise(vWorldPosition.xy * 27.0);
+    float furStrand = sin(dot(vWorldPosition, vec3(17.3, 31.7, 23.1))) * 0.5 + 0.5;
+    color *= 1.0 + (coatGrain - 0.5) * 0.075 + (fineGrain - 0.5) * 0.045 + (furStrand - 0.5) * 0.018;
+  }
+  if (uAlienWormMaterial > 0.5) {
+    vec3 eyeDirection = normalize(uCameraPosition - vWorldPosition);
+    vec3 halfDirection = normalize(eyeDirection - flashlightRay);
+    float wetSpecular = pow(max(dot(n, halfDirection), 0.0), 42.0);
+    float subtleRim = pow(1.0 - max(dot(n, eyeDirection), 0.0), 3.2);
+    color += vec3(0.27, 0.62, 0.72) * wetSpecular * flashlightLight * 2.15;
+    color += vec3(0.025, 0.095, 0.12) * subtleRim * (0.025 + flashlightLight * 0.12);
+  }
+  vec3 fromCampfire = uCampfirePosition - vWorldPosition;
+  float campfireDistance = length(fromCampfire);
+  vec3 campfireDirection = fromCampfire / max(campfireDistance, 0.001);
+  float campfireFalloff = 1.0 - smoothstep(1.5, 13.5, campfireDistance);
+  float campfireDiffuse = max(dot(n, campfireDirection), 0.0);
+  float campfireLight = campfireFalloff * (0.20 + campfireDiffuse * 0.80) * uCampfireStrength;
+  color += surfaceColor * vec3(1.0, 0.46, 0.19) * campfireLight * 0.92;
+  color += vec3(1.0, 0.30, 0.075) * campfireFalloff * uCampfireStrength * 0.035;
+  vec3 fromMeteorLight = uMeteorLightPosition - vWorldPosition;
+  float meteorDistance = length(fromMeteorLight);
+  float meteorFalloff = (1.0 - smoothstep(3.5, 68.0, meteorDistance)) * uMeteorLightStrength;
+  float meteorDiffuse = max(dot(n, fromMeteorLight / max(meteorDistance, 0.001)), 0.0);
+  color += surfaceColor * vec3(1.0, 0.38, 0.14) * meteorFalloff * (0.28 + meteorDiffuse * 1.05);
+  color += vec3(1.0, 0.26, 0.075) * meteorFalloff * 0.045;
+  float emissive = smoothstep(0.70, 0.96, max(max(surfaceColor.r, surfaceColor.g), surfaceColor.b));
+  color += surfaceColor * emissive * 0.28;
+
+  // Acabado exterior opcional del auto: brillos metálicos y reflejos de cielo solo al explorar a pie.
+  vec3 viewDirection = normalize(uCameraPosition - vWorldPosition);
+  float viewFacing = max(dot(n, viewDirection), 0.0);
+  float moonGlint = pow(max(dot(reflect(-moonDirection, n), viewDirection), 0.0), 18.0) * night;
+  color += vec3(0.14, 0.2, 0.34) * moonGlint * 0.28 * (1.0 - groundMaterialMask);
+  float paintRim = pow(1.0 - viewFacing, 3.2);
+  float sunGlint = pow(max(dot(reflect(-sunsetSun, n), viewDirection), 0.0), 22.0) * (1.0 - night);
+  if(uAlienDiscMaterial>0.5){
+    float microRoughness=0.20+valueNoise(vLocalPosition.xz*17.0)*0.13;
+    float flashlightSpecular=pow(max(dot(reflect(flashlightRay,n),viewDirection),0.0),mix(68.0,24.0,microRoughness))*flashlightLight;
+    float moonSpecular=pow(max(dot(reflect(-moonDirection,n),viewDirection),0.0),mix(34.0,15.0,microRoughness))*night;
+    float sunSpecular=pow(max(dot(reflect(-sunsetSun,n),viewDirection),0.0),mix(46.0,20.0,microRoughness))*(1.0-night);
+    float fresnel=pow(1.0-max(dot(n,viewDirection),0.0),4.2);
+    float brushed=valueNoise(vLocalPosition.xy*42.0)*0.030;
+    float scratch=step(0.986,hash(floor(vLocalPosition.xz*91.0)))*0.11;
+    vec3 reflectedEnvironment=mix(vec3(0.025,0.034,0.045),vec3(0.20,0.25,0.30),0.22+max(n.y,0.0)*0.34);
+    vec3 metalBase=surfaceColor*(0.38+light*0.42)+reflectedEnvironment*(0.32+fresnel*0.45);
+    metalBase*=1.0-brushed+scratch;
+    vec3 metallicReflection=vec3(0.76,0.84,0.90)*flashlightSpecular*1.75
+      +vec3(0.34,0.43,0.51)*moonSpecular*0.42
+      +vec3(0.86,0.76,0.62)*sunSpecular*0.28;
+    color=mix(color,metalBase+metallicReflection+reflectedEnvironment*fresnel*0.30,uAlienDiscMaterial);
+  }
+  float paintMask = uVehicleFinish
+    * step(0.055, vColor.r) * (1.0 - step(0.39, vColor.r))
+    * step(0.065, vColor.g) * (1.0 - step(0.44, vColor.g))
+    * step(0.075, vColor.b) * (1.0 - step(0.47, vColor.b));
+  float glassMask = uVehicleFinish
+    * step(0.27, vColor.r) * step(0.34, vColor.g)
+    * step(0.36, vColor.b) * (1.0 - step(0.48, vColor.b));
+  vec3 paintReflection = color * 0.84
+    + vec3(0.08, 0.13, 0.17) * paintRim * 0.34
+    + vec3(1.0, 0.76, 0.52) * sunGlint * 0.42
+    + vec3(0.12, 0.18, 0.23) * max(n.y, 0.0) * 0.12;
+  color = mix(color, paintReflection, paintMask);
+  vec3 glassReflection = color * 0.58
+    + vec3(0.09, 0.17, 0.23) * 0.58
+    + vec3(0.58, 0.68, 0.76) * paintRim * 0.38
+    + vec3(1.0, 0.78, 0.55) * sunGlint * 0.16;
+  color = mix(color, glassReflection, glassMask);
+
+  // Agua del camping: corriente longitudinal, pequeñas ondas cruzadas y reflejos discretos.
+  // Se reutilizan las caras y el reloj del shader; no se crea una segunda superficie.
+  float waterMask = step(vColor.r, 0.10) * step(0.20, vColor.g) * step(0.30, vColor.b);
+  if (waterMask > 0.5) {
+    vec2 riverLocal = vLocalPosition.xz;
+    float flowA = sin(riverLocal.x * 0.31 - uTime * 1.22 + riverLocal.y * 0.12);
+    float flowB = sin(riverLocal.x * 0.67 - uTime * 1.78 + sin(riverLocal.y * 0.31) * 0.72);
+    float crossRipple = sin(riverLocal.y * 0.82 + uTime * 0.63 + riverLocal.x * 0.08);
+    float current = flowA * 0.48 + flowB * 0.34 + crossRipple * 0.18;
+    float ripple = smoothstep(0.12, 0.82, current);
+    float fineRipple = pow(0.5 + 0.5 * sin(riverLocal.x * 0.92 - uTime * 2.05 + riverLocal.y * 0.2), 9.0);
+    float skyReflection = pow(0.5 + 0.5 * sin(riverLocal.x * 0.095 + uTime * 0.12), 8.0);
+    float mountainReflection = pow(0.5 + 0.5 * sin(riverLocal.y * 0.105 + sin(riverLocal.x * 0.021) * 0.85), 7.0);
+    float forestReflection = pow(0.5 + 0.5 * sin(riverLocal.x * 0.071 + sin(riverLocal.y * 0.046) * 1.7), 10.0);
+
+    float riverCenter = -142.0 + sin(riverLocal.x * 0.018) * 11.0 + sin(riverLocal.x * 0.047 + 1.1) * 3.8;
+    float riverHalfWidth = 9.6 + sin(riverLocal.x * 0.023) * 1.25;
+    float shoreDistance = abs(riverLocal.y - riverCenter);
+    float shallowEdge = smoothstep(riverHalfWidth - 2.55, riverHalfWidth - 0.3, shoreDistance);
+    float foamBand = smoothstep(riverHalfWidth - 2.0, riverHalfWidth - 0.35, shoreDistance);
+    float foamWave = sin(riverLocal.x * 0.29 - uTime * 1.38 + sin(riverLocal.y * 0.42) * 1.1)
+      * cos(riverLocal.x * 0.61 + uTime * 0.74 + riverLocal.y * 0.12);
+    float brokenFoam = foamBand * smoothstep(0.48, 0.9, 0.5 + 0.5 * foamWave);
+
+    color += vec3(0.026, 0.105, 0.13) * ripple;
+    color += vec3(0.055, 0.085, 0.095) * fineRipple * 0.48;
+    color += vec3(0.14, 0.1, 0.052) * skyReflection * 0.25;
+    color += vec3(0.045, 0.09, 0.13) * mountainReflection * 0.24;
+    color -= vec3(0.012, 0.045, 0.038) * forestReflection * 0.72;
+    // La franja somera aclara los bordes y simula el fondo visible bajo poca profundidad,
+    // sin transparencia real ni problemas de ordenamiento de superficies.
+    color += vec3(0.018, 0.052, 0.052) * shallowEdge;
+    color += vec3(0.20, 0.29, 0.30) * brokenFoam * 0.22;
+
+    float moonWaterReflection = smoothstep(0.5, 0.94, night);
+    float moonWaterGlitter = pow(0.5 + 0.5 * sin(riverLocal.x * 0.18 + riverLocal.y * 0.055 - uTime * 0.24), 14.0);
+    color += vec3(0.13, 0.22, 0.42) * moonWaterReflection * (0.14 + moonWaterGlitter * 0.72);
+  }
+  if (uCampingSkyPass > 0.5 && uCampingSkyPass < 1.5) {
+    float horizon = smoothstep(0.12, 0.72, vColor.r);
+    vec3 nightZenith = vec3(0.006, 0.012, 0.034);
+    vec3 nightHorizon = vec3(0.022, 0.033, 0.073);
+    vec3 nightSky = mix(nightZenith, nightHorizon, horizon);
+    color = mix(vColor, nightSky, night);
+    vec3 sunsetHaze = vec3(0.30, 0.085, 0.035) * pow(horizon, 1.7) * (1.0 - night) * 0.42;
+    color += sunsetHaze;
+  } else if (uCampingSkyPass > 1.5 && uCampingSkyPass < 2.5) {
+    color = vColor;
+  } else if (uCampingSkyPass > 2.5 && uCampingSkyPass < 3.5) {
+    vec3 nightCloud = vColor * vec3(0.34, 0.42, 0.68);
+    color = mix(vColor, nightCloud, night);
+  } else if (uCampingSkyPass > 3.5) {
+    vec3 nightNebula = vColor * vec3(0.68, 0.75, 1.08);
+    color = mix(vColor, nightNebula, night);
+  }
+  vec3 highlights = max(color - vec3(0.52, 0.56, 0.62), vec3(0.0));
+  color += highlights * 0.18;
+  float fog = smoothstep(58.0, uFogFar, vDepth);
+  if (uCampingSkyPass > 0.5) fog = 0.0;
+  color = mix(color, uFogColor, fog);
+  float scan = 1.0 - 0.022 * (0.5 + 0.5 * sin(gl_FragCoord.y * 3.14159));
+  float grain = (hash(floor(gl_FragCoord.xy * 0.72) + floor(uTime * 8.0)) - 0.5) * 0.022;
+  float tearSeed = hash(vec2(floor(uTime * 0.82), 19.0));
+  float tear = step(0.992, tearSeed) * step(0.0, 2.0 - abs(gl_FragCoord.y - mod(uTime * 53.0, max(uResolution.y, 1.0))));
+  color = color * scan + grain + tear * 0.035;
+  vec2 uv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
+  float vignette = 1.0 - smoothstep(0.2, 0.94, length((uv - 0.5) * vec2(1.0, 0.82)));
+  color *= mix(0.72, 1.0, vignette);
+  color += vec3(0.003, 0.006, 0.014);
+  gl_FragColor = vec4(color, uOpacity);
+}
+`;
+
+function perspective(fov: number, aspect: number, near: number, far: number) {
+  const f = 1 / Math.tan(fov / 2);
+  const nf = 1 / (near - far);
+  return new Float32Array([
+    f / aspect, 0, 0, 0,
+    0, f, 0, 0,
+    0, 0, (far + near) * nf, -1,
+    0, 0, 2 * far * near * nf, 0,
+  ]);
+}
+
+function lookAt(eye: V3, target: V3, up: V3) {
+  const z = norm(sub(eye, target));
+  const x = norm(cross(up, z));
+  const y = cross(z, x);
+  return new Float32Array([
+    x[0], y[0], z[0], 0,
+    x[1], y[1], z[1], 0,
+    x[2], y[2], z[2], 0,
+    -dot(x, eye), -dot(y, eye), -dot(z, eye), 1,
+  ]);
+}
+
+function multiply(a: Float32Array, b: Float32Array) {
+  const out = new Float32Array(16);
+  for (let column = 0; column < 4; column++) {
+    for (let row = 0; row < 4; row++) {
+      out[column * 4 + row] =
+        a[row]! * b[column * 4]! +
+        a[4 + row]! * b[column * 4 + 1]! +
+        a[8 + row]! * b[column * 4 + 2]! +
+        a[12 + row]! * b[column * 4 + 3]!;
+    }
+  }
+  return out;
+}
+
+function projectToViewport(point: V3, viewProjection: Float32Array, width: number, height: number) {
+  const clipX = viewProjection[0]! * point[0] + viewProjection[4]! * point[1] + viewProjection[8]! * point[2] + viewProjection[12]!;
+  const clipY = viewProjection[1]! * point[0] + viewProjection[5]! * point[1] + viewProjection[9]! * point[2] + viewProjection[13]!;
+  const clipW = viewProjection[3]! * point[0] + viewProjection[7]! * point[1] + viewProjection[11]! * point[2] + viewProjection[15]!;
+  if (clipW <= 0.001) return null;
+  const ndcX = clipX / clipW;
+  const ndcY = clipY / clipW;
+  if (Math.abs(ndcX) > 1.5 || Math.abs(ndcY) > 1.5) return null;
+  return {
+    x: (ndcX * 0.5 + 0.5) * width,
+    y: (1 - (ndcY * 0.5 + 0.5)) * height,
+  };
+}
+
+function translation(x: number, y: number, z: number) {
+  const matrix = new Float32Array(16);
+  matrix[0] = 1; matrix[5] = 1; matrix[10] = 1; matrix[15] = 1;
+  matrix[12] = x; matrix[13] = y; matrix[14] = z;
+  return matrix;
+}
+
+function rotationY(angle: number) {
+  const matrix = new Float32Array(16);
+  const cosine = Math.cos(angle), sine = Math.sin(angle);
+  matrix[0]=cosine;matrix[2]=-sine;matrix[5]=1;matrix[8]=sine;matrix[10]=cosine;matrix[15]=1;
+  return matrix;
+}
+function rotationX(angle:number){const m=new Float32Array(16),c=Math.cos(angle),q=Math.sin(angle);m[0]=1;m[5]=c;m[6]=q;m[9]=-q;m[10]=c;m[15]=1;return m;}
+function rotationZ(angle:number){const m=new Float32Array(16),c=Math.cos(angle),q=Math.sin(angle);m[0]=c;m[1]=q;m[4]=-q;m[5]=c;m[10]=1;m[15]=1;return m;}
+function scaling(x:number,y:number,z:number){
+  const matrix=new Float32Array(16);
+  matrix[0]=x;matrix[5]=y;matrix[10]=z;matrix[15]=1;
+  return matrix;
+}
+
+function createMesh(gl: WebGLRenderingContext, builder: MeshBuilder): Mesh {
+  const data = builder.data();
+  const buffer = gl.createBuffer();
+  if (!buffer) throw new Error("No se pudo reservar la geometría 3D");
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  return { buffer, count: data.length / 9 };
+}
+
+function bindMesh(
+  gl: WebGLRenderingContext,
+  program: WebGLProgram,
+  mesh: Mesh,
+  viewProjection: Float32Array,
+  view: Float32Array,
+  model: Float32Array,
+  opacity = 1,
+  vehicleFinish = 0,
+  skyPass = 0,
+  alienWormMaterial = 0,
+  cowMaterial = 0,
+) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
+  const stride = 9 * Float32Array.BYTES_PER_ELEMENT;
+  const position = gl.getAttribLocation(program, "aPosition");
+  const normal = gl.getAttribLocation(program, "aNormal");
+  const color = gl.getAttribLocation(program, "aColor");
+  gl.enableVertexAttribArray(position);
+  gl.vertexAttribPointer(position, 3, gl.FLOAT, false, stride, 0);
+  gl.enableVertexAttribArray(normal);
+  gl.vertexAttribPointer(normal, 3, gl.FLOAT, false, stride, 3 * Float32Array.BYTES_PER_ELEMENT);
+  gl.enableVertexAttribArray(color);
+  gl.vertexAttribPointer(color, 3, gl.FLOAT, false, stride, 6 * Float32Array.BYTES_PER_ELEMENT);
+  gl.uniformMatrix4fv(gl.getUniformLocation(program, "uViewProjection"), false, viewProjection);
+  gl.uniformMatrix4fv(gl.getUniformLocation(program, "uView"), false, view);
+  gl.uniformMatrix4fv(gl.getUniformLocation(program, "uModel"), false, model);
+  gl.uniform1f(gl.getUniformLocation(program, "uOpacity"), opacity);
+  gl.uniform1f(gl.getUniformLocation(program, "uVehicleFinish"), vehicleFinish);
+  gl.uniform1f(gl.getUniformLocation(program, "uCampingSkyPass"), skyPass);
+  gl.uniform1f(gl.getUniformLocation(program, "uAlienWormMaterial"), alienWormMaterial);
+  gl.uniform1f(gl.getUniformLocation(program, "uCowMaterial"), cowMaterial);
+  gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+}
+
+
+function playAlienTechnologyPulse(context:AudioContext|undefined,destination:AudioNode|undefined){
+  if(!context||!destination||context.state!=="running")return;
+  const start=context.currentTime+0.025;
+  const low=context.createOscillator(),high=context.createOscillator();
+  const filter=context.createBiquadFilter(),gain=context.createGain();
+  low.type="triangle";high.type="sine";filter.type="bandpass";
+  filter.frequency.setValueAtTime(420,start);
+  filter.frequency.exponentialRampToValueAtTime(960,start+0.34);
+  filter.frequency.exponentialRampToValueAtTime(260,start+1.35);
+  filter.Q.value=2.2;
+  low.frequency.setValueAtTime(74,start);
+  low.frequency.exponentialRampToValueAtTime(48,start+1.25);
+  high.frequency.setValueAtTime(238,start);
+  high.frequency.exponentialRampToValueAtTime(412,start+0.42);
+  high.frequency.exponentialRampToValueAtTime(176,start+1.25);
+  gain.gain.setValueAtTime(0.0001,start);
+  gain.gain.exponentialRampToValueAtTime(0.012,start+0.12);
+  gain.gain.setValueAtTime(0.008,start+0.38);
+  gain.gain.exponentialRampToValueAtTime(0.0001,start+1.38);
+  low.connect(filter);high.connect(filter);filter.connect(gain);gain.connect(destination);
+  const cleanup=()=>{try{low.disconnect();high.disconnect();filter.disconnect();gain.disconnect();}catch{/* nodos ya liberados */}};
+  low.onended=cleanup;high.onended=cleanup;
+  low.start(start);high.start(start);low.stop(start+1.42);high.stop(start+1.42);
+}
+
+
+/** Golpe subgrave y grito sintético breve; sonido distinto del MP3 del repositorio. */
+function playCampingForestGreyStinger(context:AudioContext|undefined,destination:AudioNode|undefined){
+  if(!context||!destination||context.state==="closed")return;
+  if(context.state!=="running")void context.resume().catch(()=>{});
+  try{
+    const start=context.currentTime+0.025;
+    const noiseBuffer=context.createBuffer(1,Math.floor(context.sampleRate*0.62),context.sampleRate);
+    const samples=noiseBuffer.getChannelData(0);
+    for(let i=0;i<samples.length;i++){
+      const t=i/samples.length;
+      samples[i]=(Math.random()*2-1)*Math.pow(1-t,1.65);
+    }
+    const noise=context.createBufferSource(),lowpass=context.createBiquadFilter(),noiseGain=context.createGain();
+    noise.buffer=noiseBuffer;lowpass.type="lowpass";
+    lowpass.frequency.setValueAtTime(980,start);
+    lowpass.frequency.exponentialRampToValueAtTime(145,start+0.58);
+    lowpass.Q.value=0.82;
+    noiseGain.gain.setValueAtTime(0.0001,start);
+    noiseGain.gain.exponentialRampToValueAtTime(0.105,start+0.014);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001,start+0.62);
+    noise.connect(lowpass);lowpass.connect(noiseGain);noiseGain.connect(destination);
+
+    const sub=context.createOscillator(),subGain=context.createGain();
+    sub.type="sine";sub.frequency.setValueAtTime(78,start);
+    sub.frequency.exponentialRampToValueAtTime(29,start+0.58);
+    subGain.gain.setValueAtTime(0.0001,start);
+    subGain.gain.exponentialRampToValueAtTime(0.16,start+0.018);
+    subGain.gain.exponentialRampToValueAtTime(0.0001,start+0.66);
+    sub.connect(subGain);subGain.connect(destination);
+
+    const voiceA=context.createOscillator(),voiceB=context.createOscillator();
+    const bandpass=context.createBiquadFilter(),voiceGain=context.createGain();
+    voiceA.type="sawtooth";voiceB.type="triangle";bandpass.type="bandpass";
+    bandpass.frequency.setValueAtTime(480,start+0.045);
+    bandpass.frequency.exponentialRampToValueAtTime(1450,start+0.31);
+    bandpass.frequency.exponentialRampToValueAtTime(260,start+0.82);
+    bandpass.Q.value=2.6;
+    voiceA.frequency.setValueAtTime(265,start+0.045);
+    voiceA.frequency.exponentialRampToValueAtTime(910,start+0.30);
+    voiceA.frequency.exponentialRampToValueAtTime(138,start+0.82);
+    voiceB.frequency.setValueAtTime(292,start+0.045);
+    voiceB.frequency.exponentialRampToValueAtTime(690,start+0.28);
+    voiceB.frequency.exponentialRampToValueAtTime(116,start+0.82);
+    voiceGain.gain.setValueAtTime(0.0001,start);
+    voiceGain.gain.exponentialRampToValueAtTime(0.036,start+0.09);
+    voiceGain.gain.setValueAtTime(0.026,start+0.28);
+    voiceGain.gain.exponentialRampToValueAtTime(0.0001,start+0.88);
+    voiceA.connect(bandpass);voiceB.connect(bandpass);
+    bandpass.connect(voiceGain);voiceGain.connect(destination);
+
+    const cleanup=()=>{
+      try{
+        noise.disconnect();lowpass.disconnect();noiseGain.disconnect();
+        sub.disconnect();subGain.disconnect();
+        voiceA.disconnect();voiceB.disconnect();bandpass.disconnect();voiceGain.disconnect();
+      }catch{/* Nodos finalizados. */}
+    };
+    noise.onended=cleanup;sub.onended=cleanup;voiceA.onended=cleanup;voiceB.onended=cleanup;
+    noise.start(start);noise.stop(start+0.64);
+    sub.start(start);sub.stop(start+0.68);
+    voiceA.start(start+0.04);voiceA.stop(start+0.90);
+    voiceB.start(start+0.04);voiceB.stop(start+0.90);
+  }catch(error){console.warn("No se pudo sintetizar el segundo efecto del Grey",error);}
+}
+
+function playCampingMeteorSequenceAudio(context: AudioContext, destination: AudioNode) {
+  if (context.state === "closed") return;
+  if (context.state !== "running") void context.resume();
+  const start = context.currentTime + 0.06;
+  const noiseBuffer = context.createBuffer(1, Math.floor(context.sampleRate * 9.2), context.sampleRate);
+  const noiseData = noiseBuffer.getChannelData(0);
+  for (let i=0;i<noiseData.length;i++) noiseData[i]=(Math.random()*2-1)*0.72;
+  const scheduleNoise = (offset:number,duration:number,filterType:BiquadFilterType,from:number,to:number,peak:number,q=0.72) => {
+    const at=start+offset, source=context.createBufferSource(); source.buffer=noiseBuffer;
+    const filter=context.createBiquadFilter(); filter.type=filterType; filter.Q.value=q;
+    filter.frequency.setValueAtTime(Math.max(25,from),at);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(25,to),at+duration*0.82);
+    const gain=context.createGain(); gain.gain.setValueAtTime(0.0001,at);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak),at+Math.min(0.065,duration*0.16));
+    gain.gain.setValueAtTime(Math.max(0.0002,peak*0.62),at+duration*0.34);
+    gain.gain.exponentialRampToValueAtTime(0.0001,at+duration);
+    source.connect(filter); filter.connect(gain); gain.connect(destination);
+    source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};
+    source.start(at); source.stop(at+duration);
+  };
+  const scheduleTone = (offset:number,duration:number,from:number,to:number,peak:number,type:OscillatorType="sine") => {
+    const at=start+offset, oscillator=context.createOscillator(); oscillator.type=type;
+    oscillator.frequency.setValueAtTime(Math.max(18,from),at);
+    oscillator.frequency.exponentialRampToValueAtTime(Math.max(18,to),at+duration*0.86);
+    const filter=context.createBiquadFilter(); filter.type="lowpass"; filter.frequency.value=240;
+    const gain=context.createGain(); gain.gain.setValueAtTime(0.0001,at);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak),at+0.035);
+    gain.gain.exponentialRampToValueAtTime(0.0001,at+duration);
+    oscillator.connect(filter);filter.connect(gain);gain.connect(destination);
+    oscillator.onended=()=>{oscillator.disconnect();filter.disconnect();gain.disconnect();};
+    oscillator.start(at);oscillator.stop(at+duration);
+  };
+  // Estrépito sónico previo a la aparición.
+  scheduleNoise(1.28,1.45,"lowpass",1900,78,0.52,0.62);
+  scheduleTone(1.28,1.55,76,27,0.34);
+  scheduleTone(1.42,1.02,132,42,0.15,"triangle");
+  // Fuego y fricción atmosférica durante el cruce del cielo.
+  scheduleNoise(2.35,5.35,"bandpass",260,1450,0.24,0.58);
+  scheduleNoise(2.48,5.10,"lowpass",620,155,0.18,0.68);
+  scheduleNoise(4.10,3.10,"highpass",2100,620,0.095,0.82);
+  // Golpe grave, crujido de aire, ecos y fragmentos del impacto.
+  scheduleNoise(7.55,2.45,"lowpass",2600,72,0.76,0.58);
+  scheduleNoise(7.57,1.88,"bandpass",1900,230,0.48,0.84);
+  scheduleTone(7.55,2.85,62,21,0.66);
+  scheduleTone(7.72,1.65,112,34,0.24,"triangle");
+  scheduleNoise(7.88,3.35,"highpass",2300,480,0.15,0.9);
+  scheduleNoise(8.02,4.8,"lowpass",360,48,0.16,0.62);
+  scheduleNoise(8.34,4.2,"bandpass",520,110,0.105,0.7);
+  // El incendio permanece audible después del estruendo principal.
+  scheduleNoise(9.08,8.9,"bandpass",1850,680,0.065,1.05);
+  scheduleNoise(9.18,8.4,"lowpass",240,92,0.055,0.8);
+}
+
+type EngineAudio = {
+  context: AudioContext; master: GainNode; oscillator: OscillatorNode; secondOscillator: OscillatorNode;
+  filter: BiquadFilterNode; gain: GainNode;
+  roadNoise: AudioBufferSourceNode; roadFilter: BiquadFilterNode; roadGain: GainNode;
+  setVolume: (value: number) => void; setThrottle: (value: number) => void; setRoadSpeed: (value: number) => void;
+  setRoadWind: (amount: number) => void; setCampingAmbience: (active: boolean) => void; setCampingAmbienceDucked: (ducked: boolean) => void;
+  setGreySignalInterference: (intensity: number) => void;
+  setCampingMusic: (active: boolean) => void; setAfterMeteorMusic: (active: boolean) => void;
+  startRadio: (trackIndex: number) => void; nextRadio: () => void; stopRadio: () => void;
+  pauseRadio: () => void; resumeRadio: () => void; getRadioBands: () => number[];
+  playTrunkSound: () => void; playGrassStep: () => void; stop: () => void; destroy: () => void;
+};
+function createEngineAudio(onRadioState: (trackIndex: number | null, playing: boolean) => void = () => {}): EngineAudio {
+  const context = new window.AudioContext();
+  const master = context.createGain();
+  master.gain.value = 1;
+  master.connect(context.destination);
+  const filter = context.createBiquadFilter();
+  filter.type = "lowpass"; filter.frequency.value = 185; filter.Q.value = 0.7;
+  const gain = context.createGain(); gain.gain.value = 0;
+  filter.connect(gain); gain.connect(master);
+  const oscillator = context.createOscillator();
+  oscillator.type = "sawtooth"; oscillator.frequency.value = 52;
+  oscillator.connect(filter); oscillator.start();
+  const secondOscillator = context.createOscillator();
+  secondOscillator.type = "triangle"; secondOscillator.frequency.value = 34;
+  const secondGain = context.createGain(); secondGain.gain.value = 0.24;
+  secondOscillator.connect(secondGain); secondGain.connect(filter); secondOscillator.start();
+
+  const roadFilter = context.createBiquadFilter();
+  roadFilter.type = "lowpass"; roadFilter.frequency.value = 280;
+  const roadGain = context.createGain(); roadGain.gain.value = 0;
+  roadFilter.connect(roadGain); roadGain.connect(master);
+  const noiseBuffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
+  const noiseData = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < noiseData.length; i++) noiseData[i] = (Math.random() * 2 - 1) * 0.22;
+  const roadNoise = context.createBufferSource();
+  roadNoise.buffer = noiseBuffer; roadNoise.loop = true; roadNoise.connect(roadFilter); roadNoise.start();
+
+  // Capa única y reutilizable de estática del Grey: reutiliza el buffer de ruido existente.
+  const greySignalNoiseSource = context.createBufferSource();
+  greySignalNoiseSource.buffer = noiseBuffer;
+  greySignalNoiseSource.loop = true;
+  const greySignalNoiseFilter = context.createBiquadFilter();
+  greySignalNoiseFilter.type = "bandpass";
+  greySignalNoiseFilter.frequency.value = 1450;
+  greySignalNoiseFilter.Q.value = 0.8;
+  const greySignalNoiseGain = context.createGain();
+  greySignalNoiseGain.gain.value = 0;
+  greySignalNoiseSource.connect(greySignalNoiseFilter);
+  greySignalNoiseFilter.connect(greySignalNoiseGain);
+  greySignalNoiseGain.connect(master);
+  greySignalNoiseSource.start();
+  let greySignalCurrentLevel = 0;
+
+  const roadWindSource = context.createBufferSource();
+  roadWindSource.buffer = noiseBuffer; roadWindSource.loop = true;
+  const roadWindFilter = context.createBiquadFilter();
+  roadWindFilter.type = "bandpass"; roadWindFilter.frequency.value = 720; roadWindFilter.Q.value = 0.38;
+  const roadWindGain = context.createGain(); roadWindGain.gain.value = 0;
+  roadWindSource.connect(roadWindFilter); roadWindFilter.connect(roadWindGain); roadWindGain.connect(master); roadWindSource.start();
+
+  const campingWindSource = context.createBufferSource();
+  campingWindSource.buffer = noiseBuffer; campingWindSource.loop = true;
+  const campingWindFilter = context.createBiquadFilter();
+  campingWindFilter.type = "lowpass"; campingWindFilter.frequency.value = 680; campingWindFilter.Q.value = 0.42;
+  const campingWindGain = context.createGain(); campingWindGain.gain.value = 0;
+  campingWindSource.connect(campingWindFilter); campingWindFilter.connect(campingWindGain); campingWindGain.connect(master); campingWindSource.start();
+  const windPulse = context.createOscillator();
+  windPulse.type = "sine"; windPulse.frequency.value = 0.095;
+  const windPulseGain = context.createGain(); windPulseGain.gain.value = 0;
+  windPulse.connect(windPulseGain); windPulseGain.connect(campingWindGain.gain); windPulse.start();
+
+  const riverSource = context.createBufferSource();
+  riverSource.buffer = noiseBuffer; riverSource.loop = true;
+  const riverFilter = context.createBiquadFilter();
+  riverFilter.type = "lowpass"; riverFilter.frequency.value = 1480; riverFilter.Q.value = 0.48;
+  const riverGain = context.createGain(); riverGain.gain.value = 0;
+  riverSource.connect(riverFilter); riverFilter.connect(riverGain); riverGain.connect(master); riverSource.start();
+
+  // Música ambiental del camping: entra al llegar desde la curva y sale antes de la cinemática.
+  const campingMusicAudio = new Audio("/imagens/No%20Friends.mp3");
+  campingMusicAudio.preload = "auto";
+  campingMusicAudio.loop = true;
+  const campingMusicSource = context.createMediaElementSource(campingMusicAudio);
+  const campingMusicGain = context.createGain();
+  campingMusicGain.gain.value = 0;
+  campingMusicSource.connect(campingMusicGain);
+  campingMusicGain.connect(master);
+  const createMusicReverbSend = (source: MediaElementAudioSourceNode, wetLevel: number) => {
+    const convolver = context.createConvolver();
+    const impulseLength = Math.floor(context.sampleRate * 2.15);
+    const impulse = context.createBuffer(2, impulseLength, context.sampleRate);
+    for (let channel = 0; channel < 2; channel++) {
+      const data = impulse.getChannelData(channel);
+      for (let i = 0; i < impulseLength; i++) {
+        const progress = i / impulseLength;
+        const stereoSpread = channel === 0 ? 0.92 : 1.0;
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - progress, 3.15) * stereoSpread * 0.42;
+      }
+    }
+    convolver.buffer = impulse;
+    const wet = context.createGain();
+    wet.gain.value = 0;
+    source.connect(convolver);
+    convolver.connect(wet);
+    wet.connect(master);
+    return { wet, wetLevel };
+  };
+  const campingMusicReverb = createMusicReverbSend(campingMusicSource, 0.018);
+  const shadowedAudio = new Audio("/imagens/Shadowed.mp3");
+  shadowedAudio.preload = "auto";
+  shadowedAudio.loop = true;
+  const shadowedSource = context.createMediaElementSource(shadowedAudio);
+  const shadowedGain = context.createGain();
+  shadowedGain.gain.value = 0;
+  shadowedSource.connect(shadowedGain);
+  shadowedGain.connect(master);
+  const shadowedReverb = createMusicReverbSend(shadowedSource, 0.026);
+  let afterMeteorMusicEnabled = false;
+  let afterMeteorMusicRequestId = 0;
+  let afterMeteorMusicStopTimer: number | null = null;
+  let campingMusicEnabled = false;
+  let campingMusicRequestId = 0;
+  let campingMusicStopTimer: number | null = null;
+  const setCampingMusic = (active: boolean) => {
+    if (campingMusicEnabled === active) return;
+    campingMusicEnabled = active;
+    const requestId = ++campingMusicRequestId;
+    if (campingMusicStopTimer !== null) {
+      window.clearTimeout(campingMusicStopTimer);
+      campingMusicStopTimer = null;
+    }
+    const now = context.currentTime;
+    campingMusicGain.gain.cancelScheduledValues(now);
+    if (active) {
+      if (campingMusicAudio.ended) {
+        try { campingMusicAudio.currentTime = 0; } catch { /* Se reinicia cuando el recurso esté listo. */ }
+      }
+      campingMusicGain.gain.setValueAtTime(0, now);
+      void context.resume();
+      void campingMusicAudio.play().then(() => {
+        if (!campingMusicEnabled || requestId !== campingMusicRequestId) return;
+        const start = context.currentTime;
+        campingMusicGain.gain.cancelScheduledValues(start);
+        campingMusicGain.gain.setValueAtTime(0, start);
+        campingMusicGain.gain.linearRampToValueAtTime(0.064, start + 1.8);
+        campingMusicReverb.wet.gain.cancelScheduledValues(start);
+        campingMusicReverb.wet.gain.setValueAtTime(0, start);
+        campingMusicReverb.wet.gain.linearRampToValueAtTime(campingMusicReverb.wetLevel, start + 2.0);
+      }).catch((error) => {
+        if (requestId === campingMusicRequestId) {
+          campingMusicGain.gain.setValueAtTime(0, context.currentTime);
+          console.warn("No se pudo reproducir No Friends.mp3 en el camping", error);
+        }
+      });
+    } else {
+      campingMusicGain.gain.setTargetAtTime(0, now, 0.22);
+      campingMusicReverb.wet.gain.setTargetAtTime(0, now, 0.24);
+      campingMusicStopTimer = window.setTimeout(() => {
+        campingMusicStopTimer = null;
+        if (campingMusicEnabled || requestId !== campingMusicRequestId) return;
+        campingMusicAudio.pause();
+        try { campingMusicAudio.currentTime = 0; } catch { /* Se reinicia en la próxima llegada. */ }
+      }, 900);
+    }
+  };
+
+  const setAfterMeteorMusic = (active: boolean) => {
+    if (afterMeteorMusicEnabled === active) return;
+    afterMeteorMusicEnabled = active;
+    const requestId = ++afterMeteorMusicRequestId;
+    if (afterMeteorMusicStopTimer !== null) {
+      window.clearTimeout(afterMeteorMusicStopTimer);
+      afterMeteorMusicStopTimer = null;
+    }
+    const now = context.currentTime;
+    shadowedGain.gain.cancelScheduledValues(now);
+    shadowedReverb.wet.gain.cancelScheduledValues(now);
+    if (active) {
+      if (shadowedAudio.ended) {
+        try { shadowedAudio.currentTime = 0; } catch { /* Se reinicia cuando el recurso esté listo. */ }
+      }
+      shadowedGain.gain.setValueAtTime(0, now);
+      shadowedReverb.wet.gain.setValueAtTime(0, now);
+      void context.resume();
+      void shadowedAudio.play().then(() => {
+        if (!afterMeteorMusicEnabled || requestId !== afterMeteorMusicRequestId) return;
+        const start = context.currentTime;
+        shadowedGain.gain.cancelScheduledValues(start);
+        shadowedGain.gain.setValueAtTime(0, start);
+        shadowedGain.gain.linearRampToValueAtTime(0.078, start + 2.1);
+        shadowedReverb.wet.gain.cancelScheduledValues(start);
+        shadowedReverb.wet.gain.setValueAtTime(0, start);
+        shadowedReverb.wet.gain.linearRampToValueAtTime(shadowedReverb.wetLevel, start + 2.4);
+      }).catch((error) => {
+        if (requestId === afterMeteorMusicRequestId) {
+          shadowedGain.gain.setValueAtTime(0, context.currentTime);
+          shadowedReverb.wet.gain.setValueAtTime(0, context.currentTime);
+          console.warn("No se pudo reproducir Shadowed.mp3 después del impacto", error);
+        }
+      });
+    } else {
+      shadowedGain.gain.setTargetAtTime(0, now, 0.22);
+      shadowedReverb.wet.gain.setTargetAtTime(0, now, 0.25);
+      afterMeteorMusicStopTimer = window.setTimeout(() => {
+        afterMeteorMusicStopTimer = null;
+        if (afterMeteorMusicEnabled || requestId !== afterMeteorMusicRequestId) return;
+        shadowedAudio.pause();
+        try { shadowedAudio.currentTime = 0; } catch { /* Se reinicia en la siguiente activación. */ }
+      }, 1000);
+    }
+  };
+
+  const radioTracks = [
+    { src: "/imagens/Franky%20Style%2C%20C.R.O%20-%20Claro%20Que%20Si.mp3" },
+    { src: "/imagens/Canserbero%20-%20Llov%C3%ADa%20%5BMuerte%5D.mp3" },
+  ];
+  const radioAudio = new Audio();
+  radioAudio.preload = "auto"; radioAudio.loop = false;
+  radioAudio.setAttribute("playsinline","true");
+  const radioSource = context.createMediaElementSource(radioAudio);
+  const radioAnalyser = context.createAnalyser();
+  radioAnalyser.fftSize = 128; radioAnalyser.smoothingTimeConstant = 0.78;
+  const radioGain = context.createGain(); radioGain.gain.value = 0;
+  radioSource.connect(radioAnalyser); radioAnalyser.connect(radioGain); radioGain.connect(master);
+  const radioFrequencyData = new Uint8Array(radioAnalyser.frequencyBinCount);
+  let currentRadioTrack: number | null = null;
+  let radioRequestId = 0, radioWasPlayingBeforePause = false;
+  let campingAmbienceEnabled = false, campingAmbienceDucked = false, roadWindTarget = -1;
+
+  const startRadio = (trackIndex: number) => {
+    const selected = ((trackIndex % radioTracks.length) + radioTracks.length) % radioTracks.length;
+    const requestId = ++radioRequestId;
+    currentRadioTrack = selected;
+    radioWasPlayingBeforePause = false;
+    radioAudio.pause();
+    try { radioAudio.currentTime = 0; } catch { /* El recurso todavía puede estar cargando. */ }
+    radioAudio.src = radioTracks[selected]!.src;
+    radioAudio.load();
+    const now = context.currentTime;
+    radioGain.gain.cancelScheduledValues(now);
+    radioGain.gain.setValueAtTime(0, now);
+    onRadioState(selected, false);
+
+    // Ambas llamadas nacen en el mismo gesto del jugador para respetar las políticas del navegador.
+    const resumeRequest = context.state === "suspended" ? context.resume() : Promise.resolve();
+    const playRequest = radioAudio.play();
+    void Promise.all([resumeRequest, playRequest]).then(() => {
+      if (requestId !== radioRequestId) return;
+      const start = context.currentTime;
+      radioGain.gain.cancelScheduledValues(start);
+      radioGain.gain.setValueAtTime(0, start);
+      radioGain.gain.linearRampToValueAtTime(0.038, start + 0.34);
+      onRadioState(selected, true);
+    }).catch((error) => {
+      if (requestId !== radioRequestId) return;
+      radioGain.gain.cancelScheduledValues(context.currentTime);
+      radioGain.gain.setValueAtTime(0, context.currentTime);
+      onRadioState(selected, false);
+      console.warn("No se pudo iniciar la radio del auto; se conserva la pista para reintentar", error);
+    });
+  };
+  const nextRadio = () => startRadio(currentRadioTrack === null ? 0 : (currentRadioTrack + 1) % radioTracks.length);
+  const stopRadio = () => {
+    radioRequestId++; radioWasPlayingBeforePause = false;
+    radioAudio.pause();
+    try { radioAudio.currentTime = 0; } catch { /* Se limpia aunque el audio aún no haya iniciado. */ }
+    currentRadioTrack = null;
+    const now = context.currentTime;
+    radioGain.gain.cancelScheduledValues(now); radioGain.gain.setValueAtTime(0, now);
+    onRadioState(null, false);
+  };
+  const pauseRadio = () => {
+    radioWasPlayingBeforePause = !radioAudio.paused && currentRadioTrack !== null;
+    if (!radioWasPlayingBeforePause) return;
+    radioAudio.pause(); onRadioState(currentRadioTrack, false);
+  };
+  const resumeRadio = () => {
+    if (!radioWasPlayingBeforePause || currentRadioTrack === null) return;
+    radioWasPlayingBeforePause = false;
+    const requestId = radioRequestId;
+    const resumeRequest = context.state === "suspended" ? context.resume() : Promise.resolve();
+    const playRequest = radioAudio.play();
+    void Promise.all([resumeRequest, playRequest]).then(() => {
+      if (requestId !== radioRequestId) return;
+      const now = context.currentTime;
+      radioGain.gain.cancelScheduledValues(now);
+      radioGain.gain.setTargetAtTime(0.038, now, 0.12);
+      onRadioState(currentRadioTrack, true);
+    }).catch((error) => console.warn("No se pudo reanudar la radio del auto", error));
+  };
+  const onRadioEnded = () => {
+    if (currentRadioTrack === null) return;
+    // La canción se deja terminar; el siguiente tema empieza sin un corte artificial.
+    startRadio((currentRadioTrack + 1) % radioTracks.length);
+  };
+  radioAudio.addEventListener("ended", onRadioEnded);
+  const getRadioBands = () => {
+    if (radioAudio.paused || currentRadioTrack === null) return [0, 0, 0, 0, 0];
+    radioAnalyser.getByteFrequencyData(radioFrequencyData);
+    const ranges: Array<[number, number]> = [[1, 2], [3, 4], [5, 7], [8, 11], [12, 16]];
+    return ranges.map(([first, last]) => {
+      let total = 0;
+      for (let index = first; index <= last; index++) total += radioFrequencyData[index] ?? 0;
+      return total / ((last - first + 1) * 255);
+    });
+  };
+
+  const setRoadWind = (amount: number) => {
+    const level = clamp(amount, 0, 1);
+    const target = level < 0.025 ? 0.0001 : 0.002 + level * 0.008;
+    if (Math.abs(target - roadWindTarget) < 0.008) return;
+    roadWindTarget = target; roadWindGain.gain.setTargetAtTime(target, context.currentTime, 0.28);
+  };
+  // Sonidos ambientales compartidos: el contexto se crea una sola vez y se reutiliza en cada escena.
+  const setCampingAmbience = (active: boolean) => {
+    if (campingAmbienceEnabled === active) return;
+    campingAmbienceEnabled = active;
+    const now = context.currentTime;
+    const ambienceScale = campingAmbienceDucked ? 0.64 : 1;
+    riverGain.gain.setTargetAtTime(active ? 0.021 * ambienceScale : 0.0001, now, active ? 1.2 : 0.65);
+    campingWindGain.gain.setTargetAtTime(active ? 0.011 * ambienceScale : 0.0001, now, active ? 1.35 : 0.7);
+    windPulseGain.gain.setTargetAtTime(active ? 0.0045 * ambienceScale : 0, now, active ? 1.3 : 0.45);
+  };
+  const setCampingAmbienceDucked = (ducked: boolean) => {
+    if (campingAmbienceDucked === ducked) return;
+    campingAmbienceDucked = ducked;
+    if (!campingAmbienceEnabled) return;
+    const now = context.currentTime;
+    const ambienceScale = ducked ? 0.64 : 1;
+    riverGain.gain.setTargetAtTime(0.021 * ambienceScale, now, 0.38);
+    campingWindGain.gain.setTargetAtTime(0.011 * ambienceScale, now, 0.38);
+    windPulseGain.gain.setTargetAtTime(0.0045 * ambienceScale, now, 0.38);
+  };
+  const setGreySignalInterference = (intensity: number) => {
+    const level = clamp(intensity, 0, 1);
+    if (level === greySignalCurrentLevel || (level > 0 && Math.abs(level - greySignalCurrentLevel) < 0.025)) return;
+    greySignalCurrentLevel = level;
+    const now = context.currentTime;
+    greySignalNoiseGain.gain.setTargetAtTime(level * 0.034, now, level > 0 ? 0.065 : 0.22);
+    greySignalNoiseFilter.frequency.setTargetAtTime(1050 + level * 2050, now, 0.085);
+    greySignalNoiseFilter.Q.setTargetAtTime(0.72 + level * 0.92, now, 0.095);
+  };
+
+  const playNoiseBurst = (duration: number, frequency: number, volume: number, q = 0.8) => {
+    const now = context.currentTime;
+    const source = context.createBufferSource(); source.buffer = noiseBuffer; source.loop = true;
+    const band = context.createBiquadFilter(); band.type = "bandpass"; band.frequency.setValueAtTime(frequency, now); band.Q.value = q;
+    const envelope = context.createGain();
+    envelope.gain.setValueAtTime(0.0001, now);
+    envelope.gain.exponentialRampToValueAtTime(volume, now + 0.018);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    source.connect(band); band.connect(envelope); envelope.connect(master);
+    source.onended = () => { source.disconnect(); band.disconnect(); envelope.disconnect(); };
+    source.start(now); source.stop(now + duration + 0.025);
+  };
+  const playGrassStep = () => {
+    playNoiseBurst(0.14, 1320 + Math.random() * 260, 0.024, 0.72);
+    const now = context.currentTime;
+    const thump = context.createOscillator(); const thumpGain = context.createGain();
+    thump.type = "sine"; thump.frequency.setValueAtTime(112, now); thump.frequency.exponentialRampToValueAtTime(66, now + 0.095);
+    thumpGain.gain.setValueAtTime(0.0001, now); thumpGain.gain.exponentialRampToValueAtTime(0.012, now + 0.012);
+    thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+    thump.connect(thumpGain); thumpGain.connect(master);
+    thump.onended = () => { thump.disconnect(); thumpGain.disconnect(); };
+    thump.start(now); thump.stop(now + 0.12);
+  };
+  const playTrunkSound = () => {
+    playNoiseBurst(0.32, 430, 0.048, 0.62); playNoiseBurst(0.18, 1580, 0.024, 0.9);
+    const now = context.currentTime;
+    const hinge = context.createOscillator(); const hingeGain = context.createGain();
+    hinge.type = "triangle"; hinge.frequency.setValueAtTime(138, now); hinge.frequency.exponentialRampToValueAtTime(78, now + 0.24);
+    hingeGain.gain.setValueAtTime(0.0001, now); hingeGain.gain.exponentialRampToValueAtTime(0.018, now + 0.045);
+    hingeGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.29);
+    hinge.connect(hingeGain); hingeGain.connect(master);
+    hinge.onended = () => { hinge.disconnect(); hingeGain.disconnect(); };
+    hinge.start(now); hinge.stop(now + 0.31);
+  };
+
+  return {
+    context, master, oscillator, secondOscillator, filter, gain, roadNoise, roadFilter, roadGain,
+    setVolume(value: number) { master.gain.setTargetAtTime(clamp(value, 0, 1), context.currentTime, 0.035); },
+    setThrottle(value: number) {
+      const amount = clamp(value, 0, 1.22), now = context.currentTime;
+      oscillator.frequency.setTargetAtTime(48 + amount * 74, now, 0.09);
+      secondOscillator.frequency.setTargetAtTime(31 + amount * 25, now, 0.12);
+      filter.frequency.setTargetAtTime(150 + amount * 620, now, 0.14);
+      gain.gain.setTargetAtTime(amount > 0 ? 0.035 + amount * 0.055 : 0, now, 0.18);
+    },
+    setRoadSpeed(value: number) {
+      const amount = clamp(value, 0, 2), now = context.currentTime;
+      const normalSpeed = Math.min(amount, 1), overdrive = Math.max(0, amount - 1);
+      roadFilter.frequency.setTargetAtTime(220 + normalSpeed * 680 + overdrive * 300, now, 0.2);
+      roadGain.gain.setTargetAtTime(amount > 0.025 ? 0.003 + normalSpeed * 0.014 + overdrive * 0.004 : 0, now, 0.24);
+    },
+    setRoadWind, setCampingAmbience, setCampingAmbienceDucked, setGreySignalInterference, setCampingMusic, setAfterMeteorMusic, startRadio, nextRadio, stopRadio, pauseRadio, resumeRadio, getRadioBands, playTrunkSound, playGrassStep,
+    stop() {
+      const now = context.currentTime;
+      gain.gain.setTargetAtTime(0, now, 0.24); roadGain.gain.setTargetAtTime(0, now, 0.24); setRoadWind(0);
+    },
+    destroy() {
+      radioRequestId++; radioAudio.pause();
+      campingMusicRequestId++; campingMusicEnabled = false; campingMusicAudio.pause();
+      if (campingMusicStopTimer !== null) window.clearTimeout(campingMusicStopTimer);
+      campingMusicStopTimer = null;
+      afterMeteorMusicRequestId++; afterMeteorMusicEnabled = false; shadowedAudio.pause();
+      if (afterMeteorMusicStopTimer !== null) window.clearTimeout(afterMeteorMusicStopTimer);
+      afterMeteorMusicStopTimer = null;
+      radioAudio.removeEventListener("ended", onRadioEnded);
+      try { oscillator.stop(); } catch { /* Ya detenido */ }
+      try { secondOscillator.stop(); } catch { /* Ya detenido */ }
+      try { roadNoise.stop(); } catch { /* Ya detenido */ }
+      try { greySignalNoiseSource.stop(); } catch { /* Ya detenido */ }
+      try { roadWindSource.stop(); } catch { /* Ya detenido */ }
+      try { campingWindSource.stop(); } catch { /* Ya detenido */ }
+      try { riverSource.stop(); } catch { /* Ya detenido */ }
+      try { windPulse.stop(); } catch { /* Ya detenido */ }
+      void context.close();
+    },
+  };
+}
+
+function playNpcImpactSequence(context: AudioContext, destination: AudioNode = context.destination) {
+  if (context.state === "suspended") void context.resume();
+  const now = context.currentTime;
+
+  // Golpe seco con un pequeño crujido de vidrio.
+  const noiseBuffer = context.createBuffer(1, Math.floor(context.sampleRate * 0.24), context.sampleRate);
+  const noiseData = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < noiseData.length; i++) {
+    const fade = 1 - i / noiseData.length;
+    noiseData[i] = (Math.random() * 2 - 1) * fade;
+  }
+  const impactNoise = context.createBufferSource();
+  impactNoise.buffer = noiseBuffer;
+  const impactFilter = context.createBiquadFilter();
+  impactFilter.type = "bandpass";
+  impactFilter.frequency.setValueAtTime(760, now);
+  impactFilter.Q.value = 0.72;
+  const impactGain = context.createGain();
+  impactGain.gain.setValueAtTime(0.0001, now);
+  impactGain.gain.exponentialRampToValueAtTime(0.2, now + 0.012);
+  impactGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.23);
+  impactNoise.connect(impactFilter);
+  impactFilter.connect(impactGain);
+  impactGain.connect(destination);
+  impactNoise.onended = () => {
+    impactNoise.disconnect();
+    impactFilter.disconnect();
+    impactGain.disconnect();
+  };
+  impactNoise.start(now);
+
+  const thump = context.createOscillator();
+  const thumpGain = context.createGain();
+  thump.type = "sine";
+  thump.frequency.setValueAtTime(112, now);
+  thump.frequency.exponentialRampToValueAtTime(43, now + 0.2);
+  thumpGain.gain.setValueAtTime(0.0001, now);
+  thumpGain.gain.exponentialRampToValueAtTime(0.22, now + 0.008);
+  thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+  thump.connect(thumpGain);
+  thumpGain.connect(destination);
+  thump.onended = () => {
+    thump.disconnect();
+    thumpGain.disconnect();
+  };
+  thump.start(now);
+  thump.stop(now + 0.25);
+
+  // Quejido breve sintetizado con armónicos y formantes para sugerir una exclamación de dolor.
+  const cry = context.createOscillator();
+  const cryFormant = context.createBiquadFilter();
+  const cryGain = context.createGain();
+  cry.type = "sawtooth";
+  cry.frequency.setValueAtTime(196, now + 0.035);
+  cry.frequency.exponentialRampToValueAtTime(142, now + 0.25);
+  cry.frequency.exponentialRampToValueAtTime(118, now + 0.48);
+  cryFormant.type = "bandpass";
+  cryFormant.frequency.setValueAtTime(690, now + 0.035);
+  cryFormant.frequency.exponentialRampToValueAtTime(505, now + 0.45);
+  cryFormant.Q.value = 1.15;
+  cryGain.gain.setValueAtTime(0.0001, now + 0.035);
+  cryGain.gain.exponentialRampToValueAtTime(0.075, now + 0.085);
+  cryGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.56);
+  cry.connect(cryFormant);
+  cryFormant.connect(cryGain);
+  cryGain.connect(destination);
+  cry.onended = () => {
+    cry.disconnect();
+    cryFormant.disconnect();
+    cryGain.disconnect();
+  };
+  cry.start(now + 0.035);
+  cry.stop(now + 0.58);
+
+  const cryHarmonic = context.createOscillator();
+  const harmonicFilter = context.createBiquadFilter();
+  const harmonicGain = context.createGain();
+  cryHarmonic.type = "triangle";
+  cryHarmonic.frequency.setValueAtTime(392, now + 0.035);
+  cryHarmonic.frequency.exponentialRampToValueAtTime(236, now + 0.49);
+  harmonicFilter.type = "bandpass";
+  harmonicFilter.frequency.value = 1180;
+  harmonicFilter.Q.value = 1.35;
+  harmonicGain.gain.setValueAtTime(0.0001, now + 0.035);
+  harmonicGain.gain.exponentialRampToValueAtTime(0.018, now + 0.09);
+  harmonicGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
+  cryHarmonic.connect(harmonicFilter);
+  harmonicFilter.connect(harmonicGain);
+  harmonicGain.connect(destination);
+  cryHarmonic.onended = () => {
+    cryHarmonic.disconnect();
+    harmonicFilter.disconnect();
+    harmonicGain.disconnect();
+  };
+  cryHarmonic.start(now + 0.035);
+  cryHarmonic.stop(now + 0.5);
+}
+
+export function Route40LowPolyOpening() {
+  const gameRootRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const titleRef = useRef<HTMLDivElement | null>(null);
+  const npcDialogueRef = useRef<HTMLDivElement | null>(null);
+  const npcDialogueTextRef = useRef<HTMLSpanElement | null>(null);
+  const locationRef = useRef<HTMLDivElement | null>(null);
+  const openingThoughtRef = useRef<HTMLDivElement | null>(null);
+  const driverDialogueRef = useRef<HTMLDivElement | null>(null);
+  const campingArrivalThoughtRef = useRef<HTMLDivElement | null>(null);
+  const campingAfterSmokeRef = useRef<HTMLDivElement | null>(null);
+  const campingMeteorDialogueRef = useRef<HTMLDivElement | null>(null);
+  const campingAfterMeteorDialogueRef = useRef<HTMLDivElement | null>(null);
+  const campingAlienEndingFadeRef = useRef<HTMLDivElement | null>(null);
+  const campingAlienContinueRef = useRef<HTMLDivElement | null>(null);
+  const campingMeteorFlashRef = useRef<HTMLDivElement | null>(null);
+  const campingMeteorFadeRef = useRef<HTMLDivElement | null>(null);
+  const campingMeteorEndingRef = useRef(false);
+  const driverReactionRef = useRef<HTMLDivElement | null>(null);
+  const timeJumpRef = useRef<HTMLDivElement | null>(null);
+  const campingFadeRef = useRef<HTMLDivElement | null>(null);
+  const gameHudRef = useRef<HTMLDivElement | null>(null);
+  const progressRef = useRef<HTMLDivElement | null>(null);
+  const radioPanelRef = useRef<HTMLDivElement | null>(null);
+  const vehicleSpeedValueRef = useRef<HTMLSpanElement | null>(null);
+  const vehicleSpeedArcRef = useRef<SVGPathElement | null>(null);
+  const nitroGaugeRef = useRef<HTMLDivElement | null>(null);
+  const nitroHudStatusRef = useRef<HTMLSpanElement | null>(null);
+  const nitroHudProgressRef = useRef<HTMLDivElement | null>(null);
+  const nitroLightningRef = useRef<HTMLDivElement | null>(null);
+  const speedFxRef = useRef<HTMLDivElement | null>(null);
+  const nitroRedBoostFxRef = useRef<HTMLDivElement | null>(null);
+  const nitroRedFlashRef = useRef<HTMLDivElement | null>(null);
+  const magneticInterferenceRef = useRef<HTMLDivElement | null>(null);
+  const magneticInterferenceBandRef = useRef<HTMLDivElement | null>(null);
+  const greySignalVignetteRef = useRef<HTMLDivElement | null>(null);
+  const greySignalNoiseRef = useRef<HTMLDivElement | null>(null);
+  const nitroEdgeFxRef = useRef<HTMLDivElement | null>(null);
+  const nitroButtonRef = useRef<HTMLButtonElement | null>(null);
+  const nitroMobileStatusRef = useRef<HTMLSpanElement | null>(null);
+  const nitroActivateRef = useRef<(() => void) | null>(null);
+  const exitVehicleActionRef = useRef<(() => void) | null>(null);
+  const openTrunkActionRef = useRef<(() => void) | null>(null);
+  const takeTentActionRef = useRef<(() => void) | null>(null);
+  const assembleTentActionRef = useRef<(() => void) | null>(null);
+  const takeToolboxActionRef = useRef<(() => void) | null>(null);
+  const placeToolboxActionRef = useRef<(() => void) | null>(null);
+  const collectWoodActionRef = useRef<(() => void) | null>(null);
+  const lightCampfireActionRef = useRef<(() => void) | null>(null);
+  const openToolboxActionRef = useRef<(() => void) | null>(null);
+  const takeFlashlightActionRef = useRef<(() => void) | null>(null);
+  const takeMetalCaseActionRef = useRef<(() => void) | null>(null);
+  const sitRestActionRef = useRef<(() => void) | null>(null);
+  const openRestCaseActionRef = useRef<(() => void) | null>(null);
+  const smokeActionRef = useRef<(() => void) | null>(null);
+  const standUpActionRef = useRef<(() => void) | null>(null);
+  const flashlightToggleActionRef = useRef<(() => void) | null>(null);
+  const liftAlienActionRef = useRef<(() => void) | null>(null);
+  const flashlightEnabledRef = useRef(false);
+  const flashlightObjectiveRevealedRef = useRef(false);
+  const [flashlightEnabled, setFlashlightEnabled] = useState(false);
+  const [flashlightHintVisible, setFlashlightHintVisible] = useState(false);
+  const [campingPrompt, setCampingPrompt] = useState<CampingPrompt>("none");
+  const [campingObjective, setCampingObjective] = useState<CampingObjective>("none");
+  const [campingObjectiveVisible, setCampingObjectiveVisible] = useState(false);
+  const [campingObjectiveCompleted, setCampingObjectiveCompleted] = useState(false);
+  const campingObjectiveRef = useRef<CampingObjective>("none");
+  const objectiveTransitionTimeoutRef = useRef<number | null>(null);
+  const [wantedStarsVisible, setWantedStarsVisible] = useState(false);
+  const revealCampingObjective = (next: CampingObjective) => {
+    if (objectiveTransitionTimeoutRef.current !== null) {
+      window.clearTimeout(objectiveTransitionTimeoutRef.current);
+      objectiveTransitionTimeoutRef.current = null;
+    }
+    campingObjectiveRef.current = next;
+    setCampingObjective(next);
+    setCampingObjectiveCompleted(false);
+    setCampingObjectiveVisible(next !== "none");
+  };
+  const completeCampingObjective = (next: CampingObjective) => {
+    if (campingObjectiveRef.current === "none") {
+      revealCampingObjective(next);
+      return;
+    }
+    if (objectiveTransitionTimeoutRef.current !== null) window.clearTimeout(objectiveTransitionTimeoutRef.current);
+    setCampingObjectiveCompleted(true);
+    objectiveTransitionTimeoutRef.current = window.setTimeout(() => {
+      setCampingObjectiveVisible(false);
+      objectiveTransitionTimeoutRef.current = window.setTimeout(() => {
+        campingObjectiveRef.current = next;
+        setCampingObjective(next);
+        setCampingObjectiveCompleted(false);
+        setCampingObjectiveVisible(next !== "none");
+        objectiveTransitionTimeoutRef.current = null;
+      }, 420);
+    }, 900);
+  };
+  const mouseSensitivityRef = useRef(0.00235);
+  const [menuVisible, setMenuVisible] = useState(true);
+  const [menuPanel, setMenuPanel] = useState<"main" | "controls" | "volume">("main");
+  const [pauseVisible, setPauseVisible] = useState(false);
+  const [pausePanel, setPausePanel] = useState<"main" | "controls" | "volume">("main");
+  const pausedRef = useRef(false);
+  const pauseResumeActionRef = useRef<(() => void) | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fullscreenNotice, setFullscreenNotice] = useState("");
+  const [gameVolume, setGameVolume] = useState(1);
+  const [radioTrackIndex, setRadioTrackIndex] = useState<number | null>(null);
+  const [radioPlaying, setRadioPlaying] = useState(false);
+  const [nitroHintDismissed, setNitroHintDismissed] = useState(false);
+  const [radioHintDismissed, setRadioHintDismissed] = useState(false);
+  const radioBarsRef = useRef<HTMLDivElement | null>(null);
+  const gameStartedRef = useRef(false);
+  const gameVolumeRef = useRef(1);
+  const keysRef = useRef<Set<string>>(new Set());
+  const mobileWalkStickRef = useRef<MobileStick>({ x: 0, y: 0 });
+  const mobileDriveStickRef = useRef<MobileStick>({ x: 0, y: 0 });
+  const mobileWalkPointerRef = useRef<number | null>(null);
+  const mobileDrivePointerRef = useRef<number | null>(null);
+  const mobileRunPointerRef = useRef<number | null>(null);
+  const mobileCrouchPointerRef = useRef<number | null>(null);
+  const mobileThrottlePointerRef = useRef<number | null>(null);
+  const mobileBrakePointerRef = useRef<number | null>(null);
+  const mobileRunRef = useRef(false);
+  const mobileCrouchRef = useRef(false);
+  const mobileDriveThrottleRef = useRef(false);
+  const mobileDriveBrakeRef = useRef(false);
+  const [walkStickVisual, setWalkStickVisual] = useState<MobileStick>({ x: 0, y: 0 });
+  const [driveStickVisual, setDriveStickVisual] = useState<MobileStick>({ x: 0, y: 0 });
+  const [mobileRunActive, setMobileRunActive] = useState(false);
+  const [mobileCrouchActive, setMobileCrouchActive] = useState(false);
+  const [mobileThrottleActive, setMobileThrottleActive] = useState(false);
+  const [mobileBrakeActive, setMobileBrakeActive] = useState(false);
+  const [supportsTouchControls, setSupportsTouchControls] = useState(false);
+  useEffect(() => {
+    setSupportsTouchControls(
+      navigator.maxTouchPoints > 0 && window.matchMedia("(pointer: coarse)").matches,
+    );
+  }, []);
+  const resetMobileTouchControls = () => {
+    mobileWalkPointerRef.current = null; mobileDrivePointerRef.current = null;
+    mobileRunPointerRef.current = null; mobileCrouchPointerRef.current = null;
+    mobileThrottlePointerRef.current = null; mobileBrakePointerRef.current = null;
+    mobileWalkStickRef.current = { x: 0, y: 0 }; mobileDriveStickRef.current = { x: 0, y: 0 };
+    mobileRunRef.current = false; mobileCrouchRef.current = false;
+    mobileDriveThrottleRef.current = false; mobileDriveBrakeRef.current = false;
+    setWalkStickVisual({ x: 0, y: 0 }); setDriveStickVisual({ x: 0, y: 0 });
+    setMobileRunActive(false); setMobileCrouchActive(false);
+    setMobileThrottleActive(false); setMobileBrakeActive(false);
+  };
+  const stageRef = useRef<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed">("driving");
+  const engineAudioRef = useRef<EngineAudio | null>(null);
+  const cowVoiceAudioRef = useRef<HTMLAudioElement | null>(null);
+  const cowVoicePannerRef = useRef<PannerNode | null>(null);
+  const cowVoiceGraphRef = useRef<{source:MediaElementAudioSourceNode|null;gain:GainNode|null}|null>(null);
+  const forestFootstepsAudioRef = useRef<HTMLAudioElement | null>(null);
+  const forestFootstepsPannerRef = useRef<PannerNode | null>(null);
+  const forestFootstepsGraphRef = useRef<{source:MediaElementAudioSourceNode|null;gain:GainNode|null}|null>(null);
+  const forestGreyAppearanceAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [interactionStage, setInteractionStage] = useState<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed">("driving");
+  const [fallback, setFallback] = useState(false);
+  const setStage = (next: "driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed") => {
+    resetMobileTouchControls();
+    stageRef.current = next;
+    setInteractionStage(next);
+    const audio = engineAudioRef.current;
+    if (audio) {
+      const inCarSequence = ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(next);
+      const inCampingScene = ["campingArrival", "campingParked", "campingExit", "campingOnFoot", "campingAssembly", "campingResting", "campingCinematic", "campingAfterMeteor"].includes(next);
+      const inCampingMusic = ["campingArrival", "campingParked", "campingExit", "campingOnFoot", "campingAssembly", "campingResting"].includes(next);
+      const inAfterMeteorMusic = next === "campingAfterMeteor";
+      if (!inCarSequence) audio.stopRadio();
+      audio.setCampingAmbience(inCampingScene);
+      audio.setCampingMusic(inCampingMusic);
+      audio.setAfterMeteorMusic(inAfterMeteorMusic);
+      if (!inCarSequence) audio.setRoadWind(0);
+    }
+  };
+  const initializeCampingEncounterAudio = (audioEngine:EngineAudio) => {
+    const createSpatialMedia=(src:string,volume:number)=>{
+      const element=new Audio(src);
+      element.preload="auto";
+      element.loop=false;
+      let panner:PannerNode|null=null,source:MediaElementAudioSourceNode|null=null,gain:GainNode|null=null;
+      try{
+        source=audioEngine.context.createMediaElementSource(element);
+        panner=audioEngine.context.createPanner();
+        panner.panningModel="HRTF";panner.distanceModel="inverse";
+        panner.refDistance=5;panner.maxDistance=42;panner.rolloffFactor=0.82;
+        gain=audioEngine.context.createGain();gain.gain.value=volume;
+        source.connect(panner);panner.connect(gain);gain.connect(audioEngine.master);
+      }catch(error){
+        console.warn("El audio espacial del encuentro no está disponible; se usará volumen normal",error);
+        try{source?.disconnect();panner?.disconnect();gain?.disconnect();}catch{}
+        source=null;panner=null;gain=null;element.volume=volume;
+      }
+      return {element,panner,source,gain};
+    };
+    if(!cowVoiceAudioRef.current){
+      const graph=createSpatialMedia("/imagens/alien%20sonido.mp3",0.34);
+      cowVoiceAudioRef.current=graph.element;cowVoicePannerRef.current=graph.panner;
+      cowVoiceGraphRef.current={source:graph.source,gain:graph.gain};
+    }
+    if(!forestFootstepsAudioRef.current){
+      const graph=createSpatialMedia("/imagens/pisadas.mp3",0.23);
+      forestFootstepsAudioRef.current=graph.element;forestFootstepsPannerRef.current=graph.panner;
+      forestFootstepsGraphRef.current={source:graph.source,gain:graph.gain};
+    }
+    if(!forestGreyAppearanceAudioRef.current){
+      const appearanceAudio=new Audio("/imagens/sonido%20aparicion%20del%20alien%20en%20el%20bosque%20corriendo.mp3");
+      appearanceAudio.preload="auto";
+      appearanceAudio.volume=0.96;
+      forestGreyAppearanceAudioRef.current=appearanceAudio;
+      appearanceAudio.load();
+    }
+  };
+  const setSpatialAudioPosition=(panner:PannerNode|null,position:V3,context:AudioContext)=>{
+    if(!panner)return;
+    const now=context.currentTime;
+    panner.positionX.setTargetAtTime(position[0],now,0.075);
+    panner.positionY.setTargetAtTime(position[1],now,0.075);
+    panner.positionZ.setTargetAtTime(position[2],now,0.075);
+  };
+
+  const ensureEngineAudio = () => {
+    if (!engineAudioRef.current) {
+      engineAudioRef.current = createEngineAudio((track, playing) => {
+        setRadioTrackIndex(track);
+        setRadioPlaying(playing);
+      });
+    }
+    initializeCampingEncounterAudio(engineAudioRef.current);
+    engineAudioRef.current.setVolume(gameVolumeRef.current);
+    void engineAudioRef.current.context.resume();
+    return engineAudioRef.current;
+  };
+  const startCarRadio = (trackIndex = 0) => {
+    try {
+      const audio = ensureEngineAudio();
+      audio.setRoadWind(0.72);
+      audio.startRadio(trackIndex);
+    } catch (error) {
+      console.warn("La radio del auto no está disponible en este navegador", error);
+    }
+  };
+  const startEngineAudio = () => {
+    try {
+      ensureEngineAudio().setThrottle(0.32);
+    } catch (error) {
+      console.warn("El sonido del motor no está disponible en este navegador", error);
+    }
+  };
+
+  const toggleGameFullscreen = async () => {
+    const root = gameRootRef.current;
+    if (!root) return;
+    const fullscreenDocument = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    const fullscreenRoot = root as HTMLDivElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    const currentFullscreenElement = fullscreenDocument.fullscreenElement ?? fullscreenDocument.webkitFullscreenElement ?? null;
+
+    try {
+      if (currentFullscreenElement) {
+        if (fullscreenDocument.exitFullscreen) await fullscreenDocument.exitFullscreen();
+        else if (fullscreenDocument.webkitExitFullscreen) await fullscreenDocument.webkitExitFullscreen();
+        else setFullscreenNotice("Este navegador no permite salir del modo de pantalla completa desde el juego.");
+        return;
+      }
+
+      if (root.requestFullscreen) await root.requestFullscreen();
+      else if (fullscreenRoot.webkitRequestFullscreen) await fullscreenRoot.webkitRequestFullscreen();
+      else {
+        setFullscreenNotice("Este navegador no ofrece pantalla completa para juegos web. Probá abrir el juego en un navegador compatible o agregarlo a la pantalla de inicio si tu dispositivo lo permite.");
+        return;
+      }
+      setFullscreenNotice("");
+    } catch {
+      setFullscreenNotice("No se pudo activar la pantalla completa. Revisá los permisos del navegador e intentá nuevamente.");
+    }
+  };
+
+  useEffect(() => {
+    const syncFullscreenState = () => {
+      const fullscreenDocument = document as Document & { webkitFullscreenElement?: Element | null };
+      setIsFullscreen(Boolean(fullscreenDocument.fullscreenElement ?? fullscreenDocument.webkitFullscreenElement));
+    };
+    document.addEventListener("fullscreenchange", syncFullscreenState);
+    document.addEventListener("webkitfullscreenchange", syncFullscreenState);
+    syncFullscreenState();
+    return () => {
+      document.removeEventListener("fullscreenchange", syncFullscreenState);
+      document.removeEventListener("webkitfullscreenchange", syncFullscreenState);
+    };
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const gl = canvas?.getContext("webgl", {
+      alpha: true,
+      antialias: false,
+      depth: true,
+      powerPreference: "low-power",
+      preserveDrawingBuffer: false,
+    });
+    if (!canvas || !gl) {
+      setFallback(true);
+      return;
+    }
+
+    let active = true;
+    let frame = 0;
+    let startedAt = 0;
+    let pauseStartedAt = 0;
+    let started = false;
+    let previousFrame = 0;
+    let driveElapsed = 0;
+    let climbElapsed = 0;
+    let travelled = 0;
+    let signalEncounterStartedAt=0,signalAimStartedAt=0,escapeStartedAt=0,npcImpactAt=0;
+    let campingFadeStartedAt=0,campingSceneStartedAt=0,campingOriginX=0,campingOriginZ=0,campingGroundY=0,campingProgress=0;
+    let campingExitStartedAt=0,campingExitFromX=0,campingExitToX=0;
+    let campingPlayerX=0,campingPlayerZ=0,onFootYaw=0,onFootPitch=0;
+    let onFootRunBlend=0,onFootStepPhase=0,onFootMoving=false,onFootCrouchBlend=0,onFootCameraLean=0;
+    let lastGrassStepIndex=0;
+    let campingPlayerStartX=0,campingPlayerStartZ=0,campingMaxExploreDistance=0,campingNightProgress=0;
+    let campingTrunkOpenedAt=0,campingTentAssemblyStartedAt=0;
+    let campingTentTaken=false,campingTentCarried=false,campingTentPlaced=false;
+    let campingTentX=0,campingTentZ=0;
+    let campingToolboxTaken=false,campingToolboxPlaced=false,campingToolboxX=0,campingToolboxZ=0;
+    let campingWoodTaken=false;
+    let campingCampfireLit=false,campingCampfireX=0,campingCampfireZ=0;
+    let campingCampfireIgnitionStartedAt=0,campingCampfireSoundPlayed=false;
+    let campingToolboxOpened=false,campingFlashlightTaken=false,campingMetalCaseTaken=false;
+    let campingChairPlaced=false,campingChairX=0,campingChairZ=0,campingChairYaw=0;
+    let campingRestStartedAt=0,campingSunsetStartedAt=0,campingRestFinishedAt=0,campingRestStartEye:V3=[0,0,0],campingRestSeatEye:V3=[0,0,0];
+    let campingMeteorSequenceStartedAt=0,campingMeteorImpactLocalX=66,campingMeteorImpactLocalZ=-198;
+    let campingAfterMeteorStartedAt=0;
+    let campingAfterMeteorCameraStartEye:V3=[0,0,0],campingAfterMeteorCameraStartTarget:V3=[0,0,0];
+    let campingMeteorBurnTrees:Array<{x:number;z:number;height:number}> = [];
+    let campingAlienShipX=0,campingAlienShipZ=0,campingAlienShipYaw=0.34;
+    let campingAlienX=0,campingAlienZ=0,campingAlienYaw=-Math.PI/2;
+    let campingCowX=0,campingCowZ=0,campingCowYaw=0.48;
+    let campingCowWormsLastUpdatedAt=0;
+    let campingCowVoiceTriggered=false,campingCowVoicePlaysRemaining=0;
+    let campingCowVoiceStopAt=0,campingCowVoiceNextAt=0;
+    let campingFootstepsNextAt=0,campingFootstepsStopAt=0,campingFootstepsSampleStart=0;
+    let campingFootstepsPlaying=false,campingFootstepsPanSide=0,campingFootstepsPanBack=5.2;
+    let campingAlienPickupStartedAt=0,campingAlienCarried=false,campingAlienEndingStartedAt=0;
+    let campingAlienSoundNextAt=0;
+    let campingForestGreyCinematicStartedAt=0,campingForestGreyCinematicFinished=false,campingForestGreyStingerPlayed=false;
+    let campingForestGreyStartYaw=0,campingForestGreyStartPitch=0;
+    let campingForestGreyTree:{x:number;z:number;height:number}|null=null;
+    let campingRestStartYaw=0,campingRestStartPitch=0,campingRestCameraYaw=0,campingRestTargetYaw=0,campingRestCaseOpened=false,campingRestPrepStartedAt=0;
+    let campingPipePrepared=false,campingSmokingCount=0,campingSmokeStartedAt=0,campingSmokeVariation=0,campingRestFinished=false;
+    let campingBubbleSoundPlayed=false,campingExhaleSoundPlayed=false,campingCoughSoundPlayed=false;
+    let activeCampingPrompt: CampingPrompt = "none";
+    const campingObstacles:CampingObstacle[]=[];
+    const campingAlienObstacles:CampingObstacle[]=[];
+    let npcImpactX=0,npcImpactZ=THREAT_Z;
+    let impactEffectsPlayed=false;
+    let nitroStartedAt = 0;
+    let nitroCooldownUntil = 0;
+    let nitroVisualFadeStartedAt = 0;
+    let nitroBurstStartedAt = 0;
+    let hudSmoothedSpeed = 0;
+    const NITRO_DURATION_MS = 12000;
+    const NITRO_VISUAL_FADE_MS = 420;
+    const NITRO_COOLDOWN_MS = 5000;
+    // El nitro pasa de x2 a x2.6: un 30% más de velocidad que el impulso anterior.
+    const getNitroPulse = (now: number) => {
+      const age = now - nitroStartedAt;
+      if (nitroStartedAt <= 0 || age < 0 || age >= NITRO_DURATION_MS) return 0;
+      return age < 260 ? smooth(0, 260, age) : 1;
+    };
+    const getNitroVisualPulse = (now: number) => {
+      if (nitroStartedAt > 0) {
+        const age = now - nitroStartedAt;
+        if (age < 0 || age >= NITRO_DURATION_MS) return 0;
+        return age < 260 ? smooth(0, 260, age) : 1;
+      }
+      if (nitroVisualFadeStartedAt > 0) {
+        return 1 - smooth(0, NITRO_VISUAL_FADE_MS, now - nitroVisualFadeStartedAt);
+      }
+      return 0;
+    };
+    const canUseNitro = () =>
+      (stageRef.current === "driving" && performance.now() - startedAt >= DURATION * 1000) ||
+      stageRef.current === "climbing";
+    const activateNitro = () => {
+      const at = performance.now();
+      if (!canUseNitro() || nitroStartedAt > 0 || at < nitroCooldownUntil) return;
+      nitroStartedAt = at;
+      setNitroHintDismissed(true);
+      nitroCooldownUntil = 0;
+      nitroVisualFadeStartedAt = 0;
+      nitroBurstStartedAt = at;
+    };
+    nitroActivateRef.current = activateNitro;
+    const requestVehicleExit = () => {
+      if (stageRef.current !== "campingParked") return;
+      const localCarX = campingPathCenter(-campingProgress);
+      campingExitFromX = localCarX + 0.95;
+      campingExitToX = localCarX + 2.35;
+      campingPlayerX = campingExitFromX;
+      campingPlayerZ = -campingProgress + 0.15;
+      onFootYaw = 0;
+      onFootPitch = 0;
+      onFootRunBlend = 0;
+      onFootStepPhase = 0;
+      lastGrassStepIndex = 0;
+      onFootMoving = false;
+      onFootCameraLean = 0;
+      campingExitStartedAt = performance.now();
+      keys.clear();
+      if (document.pointerLockElement) document.exitPointerLock();
+      setStage("campingExit");
+    };
+    exitVehicleActionRef.current = requestVehicleExit;
+    const trunkLocalPoint = () => ({
+      x: campingPathCenter(-campingProgress),
+      z: -campingProgress + 2.35,
+    });
+    const isPlayerNearTrunk = () => {
+      const trunk = trunkLocalPoint();
+      return Math.hypot(campingPlayerX - trunk.x, campingPlayerZ - trunk.z) <= 3.55;
+    };
+    const campingWoodLocalPoint = () => ({ x: 36.4, z: campingRiverCenter(32) + 22.8 });
+    const campingFlashlightLocalPoint = () => ({ x: campingToolboxX - 0.12, z: campingToolboxZ });
+    const campingMetalCaseLocalPoint = () => ({ x: campingToolboxX + 0.13, z: campingToolboxZ + 0.015 });
+    const isPlayerNearTent = () => Math.hypot(campingPlayerX - campingTentX, campingPlayerZ - campingTentZ) <= 4.7;
+    const isPlayerNearPlacedToolbox = () => Math.hypot(campingPlayerX - campingToolboxX, campingPlayerZ - campingToolboxZ) <= 3.35;
+    const isPlayerNearChair = () => campingChairPlaced && Math.hypot(campingPlayerX-campingChairX,campingPlayerZ-campingChairZ)<=2.35;
+    const isPlayerNearWood = () => {
+      const wood = campingWoodLocalPoint();
+      return Math.hypot(campingPlayerX - wood.x, campingPlayerZ - wood.z) <= 3.25;
+    };
+    openTrunkActionRef.current = () => {
+      if (stageRef.current !== "campingOnFoot" || campingTrunkOpenedAt > 0 || !isPlayerNearTrunk()) return;
+      campingTrunkOpenedAt = performance.now();
+      engineAudioRef.current?.playTrunkSound();
+      activeCampingPrompt = "none";
+      setCampingPrompt("none");
+    };
+    takeTentActionRef.current = () => {
+      if (stageRef.current !== "campingOnFoot" || campingTrunkOpenedAt <= 0 ||
+        performance.now() - campingTrunkOpenedAt < 680 || campingTentTaken || !isPlayerNearTrunk()) return;
+      campingTentTaken = true;
+      campingTentCarried = true;
+      revealCampingObjective("assembleTent");
+      activeCampingPrompt = "none";
+      setCampingPrompt("none");
+    };
+    assembleTentActionRef.current = () => {
+      if (stageRef.current !== "campingOnFoot" || !campingTentCarried || campingTentPlaced) return;
+      const spot = {
+        x: campingPlayerX + Math.sin(onFootYaw) * 2.35,
+        z: campingPlayerZ - Math.cos(onFootYaw) * 2.35,
+      };
+      if (!campingTentLocationIsValid(spot.x, spot.z, campingObstacles)) return;
+      const toolboxSpot = campingToolboxSpotNearTent(spot.x, spot.z, campingObstacles);
+      if (!toolboxSpot) return;
+      campingTentX = spot.x;
+      campingTentZ = spot.z;
+      campingToolboxX = toolboxSpot.x;
+      campingToolboxZ = toolboxSpot.z;
+      campingTentAssemblyStartedAt = performance.now();
+      campingSunsetStartedAt = campingTentAssemblyStartedAt;
+      keys.clear();
+      if (document.pointerLockElement) document.exitPointerLock();
+      activeCampingPrompt = "none";
+      setCampingPrompt("none");
+      playCampingAssemblySound();
+      setStage("campingAssembly");
+    };
+    takeToolboxActionRef.current = () => {
+      if (stageRef.current !== "campingOnFoot" || !campingTentPlaced ||
+        campingToolboxTaken || campingToolboxPlaced || campingTrunkOpenedAt <= 0 ||
+        performance.now() - campingTrunkOpenedAt < 680 || !isPlayerNearTrunk()) return;
+      campingToolboxTaken = true;
+      completeCampingObjective("placeToolbox");
+      activeCampingPrompt = "none";
+      setCampingPrompt("none");
+    };
+    placeToolboxActionRef.current = () => {
+      if (stageRef.current !== "campingOnFoot" || !campingToolboxTaken ||
+        campingToolboxPlaced || !campingTentPlaced) return;
+      if (Math.hypot(campingPlayerX - campingTentX, campingPlayerZ - campingTentZ) > 4.4) return;
+      const toolboxSpot = campingToolboxSpotNearTent(campingTentX, campingTentZ, campingObstacles);
+      if (!toolboxSpot) return;
+      campingToolboxX = toolboxSpot.x;
+      campingToolboxZ = toolboxSpot.z;
+      campingToolboxPlaced = true;
+      completeCampingObjective("collectWood");
+      activeCampingPrompt = "none";
+      setCampingPrompt("none");
+    };
+    collectWoodActionRef.current = () => {
+      if (stageRef.current !== "campingOnFoot" || !campingToolboxPlaced || campingWoodTaken || !isPlayerNearWood()) return;
+      campingWoodTaken=true; completeCampingObjective("none"); activeCampingPrompt="none"; setCampingPrompt("none");
+    };
+    lightCampfireActionRef.current = () => {
+      if (stageRef.current !== "campingOnFoot" || !campingWoodTaken || campingCampfireLit ||
+        campingCampfireIgnitionStartedAt>0 || !isPlayerNearTent()) return;
+      const spot=campingCampfireSpotNearTent(campingTentX,campingTentZ,campingToolboxX,campingToolboxZ,campingObstacles);
+      if(!spot)return;
+      campingCampfireX=spot.x; campingCampfireZ=spot.z;
+      campingCampfireIgnitionStartedAt=performance.now(); campingCampfireSoundPlayed=false;
+      activeCampingPrompt="none"; setCampingPrompt("none");
+      keys.clear(); if(document.pointerLockElement)document.exitPointerLock();
+    };
+    openToolboxActionRef.current = () => {
+      if(stageRef.current!=="campingOnFoot"||!campingCampfireLit||!campingToolboxPlaced||
+        campingToolboxOpened||!isPlayerNearPlacedToolbox())return;
+      campingToolboxOpened=true; completeCampingObjective("none"); activeCampingPrompt="none"; setCampingPrompt("none");
+    };
+    takeFlashlightActionRef.current = () => {
+      const flashlight=campingFlashlightLocalPoint(), metalCase=campingMetalCaseLocalPoint();
+      const fd=Math.hypot(campingPlayerX-flashlight.x,campingPlayerZ-flashlight.z);
+      const md=Math.hypot(campingPlayerX-metalCase.x,campingPlayerZ-metalCase.z);
+      if(stageRef.current!=="campingOnFoot"||!campingToolboxOpened||campingFlashlightTaken||
+        activeCampingPrompt!=="takeFlashlight"||fd>2.2||(!campingMetalCaseTaken&&fd>md+0.015))return;
+      campingFlashlightTaken=true; activeCampingPrompt="none"; setCampingPrompt("none");
+      if(campingMetalCaseTaken&&campingCampfireLit&&campingChairPlaced)revealCampingObjective("sitRest");
+    };
+    takeMetalCaseActionRef.current = () => {
+      const flashlight=campingFlashlightLocalPoint(), metalCase=campingMetalCaseLocalPoint();
+      const fd=Math.hypot(campingPlayerX-flashlight.x,campingPlayerZ-flashlight.z);
+      const md=Math.hypot(campingPlayerX-metalCase.x,campingPlayerZ-metalCase.z);
+      if(stageRef.current!=="campingOnFoot"||!campingToolboxOpened||campingMetalCaseTaken||
+        activeCampingPrompt!=="takeMetalCase"||md>2.2||(!campingFlashlightTaken&&md>=fd))return;
+      campingMetalCaseTaken=true; activeCampingPrompt="none"; setCampingPrompt("none");
+      if(campingFlashlightTaken&&campingCampfireLit&&campingChairPlaced)revealCampingObjective("sitRest");
+    };
+    sitRestActionRef.current = () => {
+      if(stageRef.current!=="campingOnFoot"||!campingCampfireLit||!campingChairPlaced||
+        !campingToolboxOpened||!campingFlashlightTaken||!campingMetalCaseTaken||
+        campingRestStartedAt>0||!isPlayerNearChair())return;
+      const ground=campingWalkingHeight(campingPlayerX,campingPlayerZ);
+      const startGroundY=campingGroundY+ground;
+      campingRestStartEye=[
+        campingOriginX+campingPlayerX,
+        startGroundY+1.58-onFootCrouchBlend*0.46,
+        campingOriginZ+campingPlayerZ,
+      ];
+      campingRestStartYaw=onFootYaw; campingRestStartPitch=onFootPitch;
+      campingRestSeatEye=[
+        campingOriginX+campingChairX,
+        campingGroundY+campingGroundHeight(campingChairX,campingChairZ)+1.02,
+        campingOriginZ+campingChairZ,
+      ];
+      campingRestCameraYaw=-campingChairYaw; campingRestTargetYaw=-campingChairYaw;
+      campingRestStartedAt=performance.now();
+      campingRestCaseOpened=false; campingRestPrepStartedAt=0; campingPipePrepared=false;
+      campingSmokingCount=0; campingSmokeStartedAt=0; campingRestFinishedAt=0; campingRestFinished=false;
+      campingBubbleSoundPlayed=false; campingExhaleSoundPlayed=false; campingCoughSoundPlayed=false;
+      activeCampingPrompt="none"; setCampingPrompt("none"); completeCampingObjective("none");
+      keys.clear(); onFootMoving=false; onFootCrouchBlend=0;
+      if(document.pointerLockElement)document.exitPointerLock();
+      setStage("campingResting");
+    };
+    openRestCaseActionRef.current = () => {
+      if(stageRef.current!=="campingResting"||activeCampingPrompt!=="openRestCase"||
+        !campingMetalCaseTaken||campingRestCaseOpened||campingRestStartedAt<=0)return;
+      campingRestCaseOpened=true;
+      campingRestPrepStartedAt=performance.now();
+      activeCampingPrompt="none"; setCampingPrompt("none");
+    };
+    smokeActionRef.current = () => {
+      if(stageRef.current!=="campingResting"||!campingPipePrepared||campingRestFinished||
+        campingSmokeStartedAt>0||campingSmokingCount>=4||activeCampingPrompt!=="smoke")return;
+      campingSmokeVariation=campingSmokingCount;
+      campingSmokingCount++;
+      campingSmokeStartedAt=performance.now();
+      campingBubbleSoundPlayed=false; campingExhaleSoundPlayed=false; campingCoughSoundPlayed=false;
+      activeCampingPrompt="none"; setCampingPrompt("none");
+    };
+    standUpActionRef.current = () => {
+      if(stageRef.current!=="campingResting"||!campingRestFinished||campingSmokingCount!==4||campingMeteorSequenceStartedAt>0||activeCampingPrompt!=="standUp")return;
+      campingMeteorSequenceStartedAt=performance.now(); campingMeteorEndingRef.current=false;
+      activeCampingPrompt="none"; setCampingPrompt("none"); revealCampingObjective("none");
+      keys.clear(); onFootMoving=false; onFootRunBlend=0; onFootCrouchBlend=0;
+      if(document.pointerLockElement)document.exitPointerLock();
+      if(!engineAudioRef.current)startEngineAudio(); engineAudioRef.current?.stop();
+      const audio=engineAudioRef.current;
+      if(audio){try{playCampingMeteorSequenceAudio(audio.context,audio.master);}catch(error){console.warn("No se pudo iniciar el audio de la cinemática",error);}}
+      setStage("campingCinematic");
+    };
+    const toggleFlashlight = () => {
+      if (stageRef.current !== "campingAfterMeteor") return;
+      const next = !flashlightEnabledRef.current;
+      flashlightEnabledRef.current = next;
+      setFlashlightEnabled(next);
+      setFlashlightHintVisible(false);
+      if (next && !flashlightObjectiveRevealedRef.current) {
+        flashlightObjectiveRevealedRef.current = true;
+        revealCampingObjective("exploreImpact");
+      }
+      const audio = engineAudioRef.current;
+      playFlashlightSwitchClick(audio?.context, audio?.master);
+    };
+    flashlightToggleActionRef.current = toggleFlashlight;
+    const liftAlien=()=>{
+      if(stageRef.current!=="campingAfterMeteor"||activeCampingPrompt!=="liftAlien"||
+        campingAlienPickupStartedAt>0||campingAlienCarried||campingAlienEndingStartedAt>0)return;
+      campingAlienPickupStartedAt=performance.now();campingAlienCarried=false;
+      activeCampingPrompt="none";setCampingPrompt("none");
+      keys.clear();onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;
+    };
+    liftAlienActionRef.current=liftAlien;
+    // La cinemática entrega el vehículo ya rodando; no necesita que el jugador lo arranque desde cero.
+    let driveSpeed = 4.15;
+    let laneOffset = 2.15;
+    let steeringAngle = 0;
+    let steeringTarget = 0;
+    let lookYaw = 0;
+    let lookPitch = 0;
+    let crashStartedAt = 0;
+    let crashExplosionMesh: Mesh | null = null;
+    const keys = keysRef.current;
+  const startCampingForestGreyEncounter=(now:number)=>{
+    if(campingForestGreyCinematicStartedAt>0||campingForestGreyCinematicFinished||!campingForestGreyTree)return;
+    campingForestGreyCinematicStartedAt=now;
+    campingForestGreyCinematicFinished=false;
+    campingForestGreyStingerPlayed=false;
+    campingForestGreyStartYaw=onFootYaw;
+    campingForestGreyStartPitch=onFootPitch;
+    keys.clear();
+    resetMobileTouchControls();
+    onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+    activeCampingPrompt="none";setCampingPrompt("none");
+    revealCampingObjective("none");
+    setFlashlightHintVisible(false);
+    setInteractionStage("campingCinematic");
+    canvas.style.cursor="none";
+    engineAudioRef.current?.setCampingAmbienceDucked(true);
+    const footsteps=forestFootstepsAudioRef.current;
+    if(footsteps){footsteps.pause();try{footsteps.currentTime=0;}catch{}}
+    campingFootstepsPlaying=false;campingFootstepsStopAt=0;campingFootstepsNextAt=0;
+    const appearanceAudio=forestGreyAppearanceAudioRef.current;
+    if(appearanceAudio){
+      appearanceAudio.loop=false;
+      appearanceAudio.pause();
+      try{appearanceAudio.currentTime=0;}catch{}
+      void appearanceAudio.play().catch(error=>{
+        console.warn("No se pudo reproducir el MP3 original de aparición del Grey",error);
+      });
+    }else{
+      console.warn("No está disponible el MP3 original de aparición del Grey");
+    }
+  };
+    keys.clear();
+    stageRef.current = "driving";
+    setInteractionStage("driving");
+    const resumeGame = () => {
+      if (!pausedRef.current) return;
+      const pauseDuration = Math.max(0, performance.now() - pauseStartedAt);
+      const shiftTimer = (value: number) => value > 0 ? value + pauseDuration : value;
+      startedAt = shiftTimer(startedAt);
+      signalEncounterStartedAt = shiftTimer(signalEncounterStartedAt);
+      signalAimStartedAt = shiftTimer(signalAimStartedAt);
+      escapeStartedAt = shiftTimer(escapeStartedAt);
+      npcImpactAt = shiftTimer(npcImpactAt);
+      campingFadeStartedAt = shiftTimer(campingFadeStartedAt);
+      campingSceneStartedAt = shiftTimer(campingSceneStartedAt);
+      campingExitStartedAt = shiftTimer(campingExitStartedAt);
+      campingTrunkOpenedAt = shiftTimer(campingTrunkOpenedAt);
+      campingTentAssemblyStartedAt = shiftTimer(campingTentAssemblyStartedAt);
+      campingCampfireIgnitionStartedAt = shiftTimer(campingCampfireIgnitionStartedAt);
+      campingRestStartedAt = shiftTimer(campingRestStartedAt);
+      campingRestPrepStartedAt = shiftTimer(campingRestPrepStartedAt);
+      campingMeteorSequenceStartedAt = shiftTimer(campingMeteorSequenceStartedAt);
+      campingAfterMeteorStartedAt = shiftTimer(campingAfterMeteorStartedAt);
+      campingAlienPickupStartedAt = shiftTimer(campingAlienPickupStartedAt);
+      campingAlienEndingStartedAt = shiftTimer(campingAlienEndingStartedAt);
+      campingSmokeStartedAt = shiftTimer(campingSmokeStartedAt);
+      campingSunsetStartedAt = shiftTimer(campingSunsetStartedAt);
+      campingRestFinishedAt = shiftTimer(campingRestFinishedAt);
+      nitroStartedAt = shiftTimer(nitroStartedAt);
+      nitroCooldownUntil = shiftTimer(nitroCooldownUntil);
+      nitroVisualFadeStartedAt = shiftTimer(nitroVisualFadeStartedAt);
+      nitroBurstStartedAt = shiftTimer(nitroBurstStartedAt);
+      crashStartedAt = shiftTimer(crashStartedAt);
+      previousFrame = performance.now();
+      pauseStartedAt = 0;
+      pausedRef.current = false;
+      keys.clear();
+      resetMobileTouchControls();
+      setPauseVisible(false);
+      const audioContext = engineAudioRef.current?.context;
+      if (audioContext && audioContext.state !== "running" && audioContext.state !== "closed") void audioContext.resume();
+      engineAudioRef.current?.resumeRadio();
+    };
+    pauseResumeActionRef.current = resumeGame;
+    const pauseGame = () => {
+      if (pausedRef.current || stageRef.current === "crashed" || stageRef.current === "finished" || stageRef.current === "campingCinematic" || (campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)) return;
+      pausedRef.current = true;
+      pauseStartedAt = performance.now();
+      keys.clear();
+      resetMobileTouchControls();
+      setPausePanel("main");
+      setPauseVisible(true);
+      if (document.pointerLockElement) document.exitPointerLock();
+      engineAudioRef.current?.pauseRadio();
+      const audioContext = engineAudioRef.current?.context;
+      if (audioContext?.state === "running") void audioContext.suspend();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!gameStartedRef.current) return;
+      const key = event.key.toLowerCase();
+      if (key === "escape" && !event.repeat) {
+        event.preventDefault();
+        if(stageRef.current==="campingCinematic" || (campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished))return;
+        if (pausedRef.current) resumeGame();
+        else pauseGame();
+        return;
+      }
+      if (pausedRef.current) return;
+      if(stageRef.current==="campingCinematic" || (campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)){event.preventDefault();return;}
+      if(stageRef.current==="campingAfterMeteor"&&campingAlienEndingStartedAt>0){event.preventDefault();return;}
+      if (key === "f" && !event.repeat && stageRef.current === "campingAfterMeteor") {
+        event.preventDefault(); flashlightToggleActionRef.current?.(); return;
+      }
+      if (key === "t" && !event.repeat && ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(stageRef.current)) {
+        event.preventDefault();
+        setRadioHintDismissed(true);
+        engineAudioRef.current?.nextRadio();
+        return;
+      }
+      if(keys.has("control")&&["w","a","s","d","r","e"].includes(key))event.preventDefault();
+      if (key === "e" && !event.repeat) {
+        if (stageRef.current === "campingParked") {
+          event.preventDefault();
+          requestVehicleExit();
+          return;
+        }
+        if(stageRef.current==="campingAfterMeteor"&&activeCampingPrompt==="liftAlien"){
+          event.preventDefault();liftAlienActionRef.current?.();return;
+        }
+        if (stageRef.current === "campingOnFoot" && activeCampingPrompt !== "none") {
+          event.preventDefault();
+          switch (activeCampingPrompt) {
+            case "openTrunk": openTrunkActionRef.current?.(); break;
+            case "takeTent": takeTentActionRef.current?.(); break;
+            case "assembleTent": assembleTentActionRef.current?.(); break;
+            case "takeToolbox": takeToolboxActionRef.current?.(); break;
+            case "placeToolbox": placeToolboxActionRef.current?.(); break;
+            case "collectWood": collectWoodActionRef.current?.(); break;
+            case "lightCampfire": lightCampfireActionRef.current?.(); break;
+            case "openToolbox": openToolboxActionRef.current?.(); break;
+            case "takeFlashlight": takeFlashlightActionRef.current?.(); break;
+            case "takeMetalCase": takeMetalCaseActionRef.current?.(); break;
+            case "sitRest": sitRestActionRef.current?.(); break;
+          }
+          return;
+        }
+        if(stageRef.current==="campingResting"&&activeCampingPrompt!=="none"){
+          event.preventDefault();
+          if(activeCampingPrompt==="openRestCase")openRestCaseActionRef.current?.();
+          else if(activeCampingPrompt==="smoke")smokeActionRef.current?.();
+          else if(activeCampingPrompt==="standUp")standUpActionRef.current?.();
+          return;
+        }
+      }
+      if(key==="control"&&(stageRef.current==="campingOnFoot"||stageRef.current==="campingAfterMeteor")){event.preventDefault();keys.add("control");return;}
+      if (key === "r" && !event.repeat) {
+        if (stageRef.current === "campingOnFoot" || stageRef.current === "campingAfterMeteor") {
+          keys.add("r"); return;
+        }
+        activateNitro();
+        return;
+      }
+      if (["w", "a", "s", "d", "arrowleft", "arrowright", "arrowup", "arrowdown", "q"].includes(key)) {
+        if (stageRef.current === "campingOnFoot" && campingCampfireIgnitionStartedAt > 0) return;
+        if (stageRef.current === "campingResting") return;
+        if (key.startsWith("arrow")) event.preventDefault();
+        keys.add(key);
+      }
+      if (key === "w" && (stageRef.current === "driving" || stageRef.current === "climbing") &&
+        (stageRef.current === "climbing" || performance.now() - startedAt >= DURATION * 1000)) startEngineAudio();
+    };
+    const onKeyUp = (event: KeyboardEvent) => { if (!pausedRef.current) keys.delete(event.key.toLowerCase()); };
+    const onBlur = () => {
+      keys.clear();
+      resetMobileTouchControls();
+      engineAudioRef.current?.pauseRadio();
+    };
+    const onVisibilityChange = () => { if (document.hidden) onBlur(); };
+    const onFocus = () => {
+      if (!pausedRef.current && !["campingFade", "campingArrival", "campingParked", "campingExit", "campingOnFoot", "campingAssembly", "campingResting", "campingCinematic", "campingAfterMeteor", "finished", "crashed"].includes(stageRef.current)) {
+        engineAudioRef.current?.resumeRadio();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("pagehide", onBlur);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("focus", onFocus);
+
+    let dragging = false;
+    let pointerX = 0;
+    let pointerY = 0;
+    let pointerLocked = false;
+    let pointerLockFallback = false;
+    let lookYawTarget = 0;
+    let lookPitchTarget = 0;
+    const onPointerLockChange = () => {
+      pointerLocked = document.pointerLockElement === canvas;
+      if (pointerLocked) dragging = false;
+      canvas.style.cursor = pointerLocked ? "none" : "crosshair";
+    };
+    const onPointerLockError = () => { pointerLockFallback = true; };
+    const onPointerDown = (event: PointerEvent) => {
+      if(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished){event.preventDefault();return;}
+      dragging = true;
+      pointerX = event.clientX;
+      pointerY = event.clientY;
+      if (event.pointerType === "mouse") {
+        if ((stageRef.current === "driving" && performance.now() - startedAt >= DURATION * 1000) || stageRef.current === "climbing" || stageRef.current === "escape" || stageRef.current === "campingArrival" || stageRef.current === "campingParked" || stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAfterMeteor") {
+          if(stageRef.current==="driving" || stageRef.current==="climbing" || stageRef.current==="escape" || stageRef.current==="campingArrival") startEngineAudio();
+          const requestLock = (canvas as HTMLCanvasElement & { requestPointerLock?: () => void | Promise<void> }).requestPointerLock;
+          if (requestLock) {
+            try {
+              const result = requestLock.call(canvas);
+              if (result && typeof (result as Promise<void>).catch === "function") {
+                void (result as Promise<void>).catch(() => { pointerLockFallback = true; });
+              }
+            } catch {
+              pointerLockFallback = true;
+            }
+          } else {
+            pointerLockFallback = true;
+          }
+        }
+      } else {
+        try { canvas.setPointerCapture(event.pointerId); } catch { /* Captura táctil opcional */ }
+      }
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      let dx = 0, dy = 0;
+      if (document.pointerLockElement === canvas && event.pointerType === "mouse") {
+        dx = event.movementX;
+        dy = event.movementY;
+      } else if (dragging && (event.pointerType !== "mouse" || pointerLockFallback)) {
+        dx = event.clientX - pointerX;
+        dy = event.clientY - pointerY;
+        pointerX = event.clientX;
+        pointerY = event.clientY;
+      } else {
+        return;
+      }
+      if(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)return;
+      if(stageRef.current==="campingExit" || stageRef.current==="campingOnFoot" || stageRef.current==="campingAssembly" || stageRef.current==="campingAfterMeteor"){
+        onFootYaw += dx * mouseSensitivityRef.current;
+        onFootPitch = clamp(onFootPitch - dy * 0.0021, -0.38, 0.44);
+      }else{
+        lookYawTarget += dx * mouseSensitivityRef.current;
+        lookPitchTarget = clamp(lookPitchTarget - dy * 0.0021, -0.48, 0.48);
+      }
+    };
+    const onPointerUp = () => { dragging = false; };
+    canvas.style.touchAction = "none";
+    canvas.style.cursor = "crosshair";
+    document.addEventListener("pointerlockchange", onPointerLockChange);
+    document.addEventListener("pointerlockerror", onPointerLockError);
+    canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("pointermove", onPointerMove);
+    canvas.addEventListener("pointerup", onPointerUp);
+    canvas.addEventListener("pointercancel", onPointerUp);
+    let worldMesh: Mesh | null = null;
+    let destinationSignMesh: Mesh | null = null;
+    let skyMesh: Mesh | null = null;
+    let carMesh: Mesh | null = null;
+    let cockpitMesh: Mesh | null = null;
+    let steeringAssemblyMesh: Mesh | null = null;
+    let windshieldMesh: Mesh | null = null;
+    let windshieldCracksMesh: Mesh | null = null;
+    let windLeafMeshes: Mesh[] = [];
+    let campingApproachMesh: Mesh | null = null;
+    let campingTreeCanopyMesh: Mesh | null = null;
+    let campingWildflowersMesh: Mesh | null = null;
+    let campingTreeShadowMesh: Mesh | null = null;
+    let campingRiverGlintsMesh: Mesh | null = null;
+    let campingSkyMesh: Mesh | null = null;
+    let campingStarsMesh: Mesh | null = null;
+    let campingCloudsMesh: Mesh | null = null;
+    let campingNebulaMesh: Mesh | null = null;
+    const campingTreeShadowData: Array<{x:number;z:number;height:number}> = [];
+    let lastCampingShadowProgress = -1;
+    let campingSunMesh: Mesh | null = null;
+    let campingSunGlowMesh: Mesh | null = null;
+    let campingMoonMesh: Mesh | null = null;
+    let campingMoonGlowMesh: Mesh | null = null;
+    let campingTrunkWellMesh: Mesh | null = null;
+    let campingTrunkLidMesh: Mesh | null = null;
+    let campingFoldedTentMesh: Mesh | null = null;
+    let campingToolboxMesh: Mesh | null = null;
+    let campingToolboxOpenMesh: Mesh | null = null;
+    let campingFlashlightMesh: Mesh | null = null;
+    let flashlightHandMesh: Mesh | null = null;
+    let flashlightBeamMesh: Mesh | null = null;
+    let campingMetalCaseMesh: Mesh | null = null;
+    let campingMetalCaseLidMesh: Mesh | null = null;
+    let campingChairMesh: Mesh | null = null;
+    let campingRestHandsMesh: Mesh | null = null;
+    let campingRestCaseContentsMesh: Mesh | null = null;
+    let campingRestPinchHandMesh: Mesh | null = null;
+    let campingRestHerbMesh: Mesh | null = null;
+    let campingRestBongMesh: Mesh | null = null;
+    let campingRestBongContentsMesh: Mesh | null = null;
+    let campingRestBongHighlightsMesh: Mesh | null = null;
+    let campingRestBongEmberMesh: Mesh | null = null;
+    let campingRestLighterMesh: Mesh | null = null;
+    let campingWoodPileMesh: Mesh | null = null;
+    let campingFirewoodMesh: Mesh | null = null;
+    let campingFireFlameMesh: Mesh | null = null;
+    let campingFireEmberMesh: Mesh | null = null;
+    let campingFireSmokeMesh: Mesh | null = null;
+    let campingMeteoriteMesh: Mesh | null = null;
+    let campingMeteorTrailMesh: Mesh | null = null;
+    let campingMeteorSmokeMesh: Mesh | null = null;
+    let campingMeteorScorchedTreesMesh: Mesh | null = null;
+    let campingMeteorAshGroundMesh: Mesh | null = null;
+    let campingAlienShipMesh: Mesh | null = null;
+    let campingCowMesh: Mesh | null = null;
+    let campingCowWormMesh: Mesh | null = null;
+    let campingAlienShipGlowMesh: Mesh | null = null;
+    let campingAlienShipSparksMesh: Mesh | null = null;
+    let campingAlienShipDebrisMesh: Mesh | null = null;
+    let campingAlienVaporMesh: Mesh | null = null;
+    let campingGreyAlienMesh: Mesh | null = null;
+    let campingAlienCarryArmsMesh: Mesh | null = null;
+    let campingAshFlakeMesh: Mesh | null = null;
+    let campingMeteorShockwaveMesh: Mesh | null = null;
+    let campingPlacedTentMesh: Mesh | null = null;
+    let windLeaves: Array<{meshIndex:number;phase:number;side:number;speed:number;size:number;lift:number;flutter:number}> = [];
+    let campingWindLeaves: Array<{meshIndex:number;phase:number;speed:number;size:number;lift:number;flutter:number}> = [];
+    let pathActors: Array<{mesh:Mesh;baseZ:number;speed:number;lateral:number;reverse:boolean}> = [];
+    let trafficActors: Array<{mesh:Mesh;baseZ:number;speed:number}> = [];
+    let footballActors: Array<{mesh:Mesh;baseX:number;baseZ:number;phase:number;speed:number;radiusX:number;radiusZ:number}> = [];
+    let footballBallMesh: Mesh | null = null;
+    let armedThreatBodyMesh: Mesh | null = null;
+    let armedThreatArmsMesh: Mesh | null = null;
+    let threatAngryBrowsMesh: Mesh | null = null;
+    let signalRedMesh: Mesh | null = null;
+    let bloodMesh: Mesh | null = null;
+    let program: WebGLProgram | null = null;
+
+    try {
+      const vertex = makeShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
+      const fragment = makeShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+      program = gl.createProgram();
+      if (!program) throw new Error("No se pudo iniciar el renderizador 3D");
+      gl.attachShader(program, vertex);
+      gl.attachShader(program, fragment);
+      gl.linkProgram(program);
+      gl.deleteShader(vertex);
+      gl.deleteShader(fragment);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        throw new Error(gl.getProgramInfoLog(program) || "No se pudo enlazar el renderizador 3D");
+      }
+
+      worldMesh = createMesh(gl, buildWorld());
+      destinationSignMesh = createMesh(gl, buildDestinationSign());
+      skyMesh = createMesh(gl, buildSkyDressing());
+      carMesh = createMesh(gl, buildCar());
+      campingTrunkWellMesh = createMesh(gl, buildCarTrunkWell());
+      campingTrunkLidMesh = createMesh(gl, buildCarTrunkLid());
+      campingFoldedTentMesh = createMesh(gl, buildCampingFoldedTent());
+      campingToolboxMesh = createMesh(gl, buildCampingToolbox());
+      campingToolboxOpenMesh = createMesh(gl, buildCampingToolboxOpen());
+      campingFlashlightMesh = createMesh(gl, buildCampingFlashlight());
+      campingMetalCaseMesh = createMesh(gl, buildCampingMetalCase());
+      campingMetalCaseLidMesh = createMesh(gl, buildCampingMetalCaseLid());
+      campingChairMesh = createMesh(gl, buildCampingChair());
+      campingRestHandsMesh = createMesh(gl, buildCampingRestHands());
+       flashlightHandMesh = createMesh(gl, buildFirstPersonFlashlight());
+       flashlightBeamMesh = createMesh(gl, buildFlashlightVolumetricBeam());
+      campingRestCaseContentsMesh = createMesh(gl, buildCampingCaseContents());
+      campingRestPinchHandMesh = createMesh(gl, buildCampingPinchHand());
+      campingRestHerbMesh = createMesh(gl, buildCampingHerbPinch());
+      campingRestBongMesh = createMesh(gl, buildCampingBong());
+      campingRestBongContentsMesh = createMesh(gl, buildCampingBongContents());
+      campingRestBongHighlightsMesh = createMesh(gl, buildCampingBongHighlights());
+      campingRestBongEmberMesh = createMesh(gl, buildCampingBongEmber());
+      campingRestLighterMesh = createMesh(gl, buildCampingLighter());
+      campingWoodPileMesh = createMesh(gl, buildCampingWoodPile());
+      campingFirewoodMesh = createMesh(gl, buildCampingFirewood());
+      campingFireFlameMesh = createMesh(gl, buildCampingFireFlames());
+      campingFireEmberMesh = createMesh(gl, buildCampingFireEmber());
+      campingFireSmokeMesh = createMesh(gl, buildCampingFireSmoke());
+      campingMeteoriteMesh = createMesh(gl, buildCampingMeteorite());
+      campingMeteorTrailMesh = createMesh(gl, buildCampingMeteorTrail());
+      campingMeteorSmokeMesh = createMesh(gl, buildCampingMeteorSmoke());
+      campingAshFlakeMesh = createMesh(gl, buildCampingAshFlake());
+      campingMeteorShockwaveMesh = createMesh(gl, buildCampingMeteorShockwave());
+      campingPlacedTentMesh = createMesh(gl, buildCampingTent());
+      cockpitMesh = createMesh(gl, buildCockpit());
+      steeringAssemblyMesh = createMesh(gl, buildSteeringAssembly());
+      windshieldMesh = createMesh(gl, buildWindshield());
+      windshieldCracksMesh = createMesh(gl, buildWindshieldCracks());
+      const leafPalettes: Array<[string,string,string]> = [
+        ["#c16f49","#e4a15c","#79503d"],
+        ["#d39a50","#f0bd70","#82603d"],
+        ["#a85e48","#d88a5d","#68483b"],
+      ];
+      windLeafMeshes = leafPalettes.map(([base,highlight,vein]) =>
+        createMesh(gl,buildWindLeaf(hex(base),hex(highlight),hex(vein))),
+      );
+      const leafRandom = randomSource(7319);
+      windLeaves = Array.from({length:12},(_,index)=>({
+        meshIndex:index%windLeafMeshes.length,
+        phase:leafRandom()*42,
+        side:index%2===0?1:-1,
+        speed:.72+leafRandom()*.58,
+        size:.58+leafRandom()*.62,
+        lift:.55+leafRandom()*1.1,
+        flutter:leafRandom()*Math.PI*2,
+      }));
+      // Siete hojas reutilizan los mismos modelos de la carretera; no se crean objetos durante el juego.
+      const campingLeafRandom = randomSource(19407);
+      campingWindLeaves = Array.from({length:7},(_,index)=>({
+        meshIndex:index%windLeafMeshes.length,
+        phase:campingLeafRandom()*18,
+        speed:0.58+campingLeafRandom()*0.48,
+        size:1.08+campingLeafRandom()*0.52,
+        lift:0.85+campingLeafRandom()*1.2,
+        flutter:campingLeafRandom()*Math.PI*2,
+      }));
+      const people=[
+        // Bicicletas: circulación pausada, más lenta que la gente a pie.
+        {kind:"bike" as const,baseZ:-112,speed:.28,lateral:-.34,reverse:false,color:"#bb653f"},
+        {kind:"bike" as const,baseZ:-181,speed:-.32,lateral:.34,reverse:true,color:"#6d8297"},
+        {kind:"bike" as const,baseZ:-237,speed:.24,lateral:-.18,reverse:false,color:"#668a70"},
+        // Caminantes y corredores en más tramos de la bicisenda.
+        {kind:"walk" as const,baseZ:-91,speed:.62,lateral:.2,reverse:false,color:"#9271a4"},
+        {kind:"walk" as const,baseZ:-136,speed:-.58,lateral:-.3,reverse:true,color:"#4e8491"},
+        {kind:"walk" as const,baseZ:-169,speed:.55,lateral:.28,reverse:false,color:"#c17e55"},
+        {kind:"walk" as const,baseZ:-214,speed:-.64,lateral:-.22,reverse:true,color:"#788f9d"},
+        {kind:"walk" as const,baseZ:-247,speed:.57,lateral:.22,reverse:false,color:"#b8a16b"},
+        {kind:"run" as const,baseZ:-155,speed:.88,lateral:-.18,reverse:false,color:"#d1a34f"},
+        {kind:"run" as const,baseZ:-224,speed:-.82,lateral:.16,reverse:true,color:"#a85e54"},
+      ];
+      pathActors=people.map(p=>({mesh:createMesh(gl,p.kind==="bike"?buildPathCyclist(p.color):buildPathPedestrian(p.kind,p.color,"#c99576")),baseZ:p.baseZ,speed:p.speed,lateral:p.lateral,reverse:p.reverse}));
+      const traffic=[
+        {baseZ:-165,speed:6,body:"#b85d45",cabin:"#596e75",style:"sedan" as const},
+        {baseZ:-232,speed:5.6,body:"#d5d1bf",cabin:"#526b78",style:"hatchback" as const},
+        {baseZ:-292,speed:6.5,body:"#4d7181",cabin:"#374c5a",style:"suv" as const},
+        {baseZ:-122,speed:5.4,body:"#b8a36f",cabin:"#42565e",style:"sedan" as const},
+        {baseZ:-74,speed:6.2,body:"#d7d2c3",cabin:"#586d78",style:"suv" as const},
+        {baseZ:-196,speed:5.9,body:"#647f68",cabin:"#354d58",style:"hatchback" as const},
+        {baseZ:-264,speed:6.4,body:"#b68c58",cabin:"#425b68",style:"sedan" as const},
+        {baseZ:-318,speed:5.8,body:"#a8afb0",cabin:"#394f5a",style:"hatchback" as const},
+      ];
+      trafficActors=traffic.map(c=>({mesh:createMesh(gl,buildOncomingCar(c.body,c.cabin,c.style)),baseZ:c.baseZ,speed:c.speed}));
+      const players=[
+        {x:-121,z:-179,phase:.2,speed:.72,rx:2.4,rz:3.2,team:0},
+        {x:-112,z:-174,phase:1.3,speed:.83,rx:2.8,rz:3.7,team:1},
+        {x:-96,z:-178,phase:2.1,speed:.68,rx:2.3,rz:3.4,team:0},
+        {x:-119,z:-153,phase:3.0,speed:.77,rx:2.8,rz:3.1,team:1},
+        {x:-105,z:-157,phase:4.1,speed:.91,rx:3.0,rz:3.6,team:0},
+        {x:-91,z:-164,phase:5.0,speed:.73,rx:2.6,rz:3.4,team:1},
+      ];
+      footballActors=players.map((p,i)=>({
+        mesh:createMesh(gl,buildFootballPlayer(p.team===0?"#b94e3f":"#e4dfce",p.team===0?"#263a58":"#4b3431",i)),
+        baseX:p.x+FIELD_X_OFFSET,baseZ:p.z+FIELD_Z_OFFSET,phase:p.phase,speed:p.speed,radiusX:p.rx,radiusZ:p.rz,
+      }));
+      footballBallMesh=createMesh(gl,buildFootballBall());
+      armedThreatBodyMesh=createMesh(gl,buildArmedThreatBody());
+      armedThreatArmsMesh=createMesh(gl,buildArmedThreatArms());
+      threatAngryBrowsMesh=createMesh(gl,buildThreatAngryBrows());
+      signalRedMesh=createMesh(gl,buildSignalLens());
+      bloodMesh=createMesh(gl,buildStylizedBlood());
+      crashExplosionMesh=createMesh(gl,buildCrashExplosion());
+    } catch (error) {
+      console.error("No se pudo iniciar la escena low poly de PATAGONIA UNKNOWN", error);
+      if (program) gl.deleteProgram(program);
+      setFallback(true);
+      return;
+    }
+
+    gl.useProgram(program);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.disable(gl.CULL_FACE);
+    gl.clearColor(0, 0, 0, 0);
+
+    const fogLocation = gl.getUniformLocation(program, "uFogColor");
+    const fogFarLocation = gl.getUniformLocation(program, "uFogFar");
+    gl.uniform3fv(fogLocation, new Float32Array([0.57, 0.36, 0.32]));
+    gl.uniform1f(fogFarLocation, 238.0);
+    const resolutionLocation = gl.getUniformLocation(program, "uResolution");
+    const timeLocation = gl.getUniformLocation(program, "uTime");
+    const headlightLocation = gl.getUniformLocation(program, "uHeadlightPosition");
+    const cameraPositionLocation = gl.getUniformLocation(program, "uCameraPosition");
+    const campfirePositionLocation = gl.getUniformLocation(program, "uCampfirePosition");
+    const campfireStrengthLocation = gl.getUniformLocation(program, "uCampfireStrength");
+    const meteorLightPositionLocation = gl.getUniformLocation(program, "uMeteorLightPosition");
+    const meteorLightStrengthLocation = gl.getUniformLocation(program, "uMeteorLightStrength");
+    const flashlightPositionLocation = gl.getUniformLocation(program, "uFlashlightPosition");
+    const flashlightDirectionLocation = gl.getUniformLocation(program, "uFlashlightDirection");
+    const flashlightStrengthLocation = gl.getUniformLocation(program, "uFlashlightStrength");
+    const campingWindLocation = gl.getUniformLocation(program, "uCampingWind");
+    const campingWindTimeLocation = gl.getUniformLocation(program, "uCampingWindTime");
+    const alienDiscMaterialLocation=gl.getUniformLocation(program,"uAlienDiscMaterial");
+    gl.useProgram(program);
+    gl.uniform1f(alienDiscMaterialLocation,0);
+
+    setFallback(false);
+
+    const animate = (now: number) => {
+      if (!active || !program || !worldMesh || !carMesh || !cockpitMesh || !steeringAssemblyMesh || !windshieldMesh) return;
+      if (pausedRef.current) {
+        previousFrame = now;
+        frame = window.requestAnimationFrame(animate);
+        return;
+      }
+      if (!started) {
+        if (!gameStartedRef.current) {
+          frame = window.requestAnimationFrame(animate);
+          return;
+        }
+        startedAt = now;
+        previousFrame = now;
+        started = true;
+      }
+      const elapsed = Math.max(0, (now - startedAt) / 1000);
+      const dt = clamp((now - previousFrame) / 1000, 0, 0.05);
+      previousFrame = now;
+      if (nitroStartedAt > 0 && now - nitroStartedAt >= NITRO_DURATION_MS) {
+        nitroVisualFadeStartedAt = nitroStartedAt + NITRO_DURATION_MS;
+        nitroCooldownUntil = nitroVisualFadeStartedAt + NITRO_COOLDOWN_MS;
+        nitroStartedAt = 0;
+      }
+      const nitroStage = (stageRef.current === "driving" && elapsed >= DURATION) || stageRef.current === "climbing";
+      let nitroPulse = nitroStage ? getNitroPulse(now) : 0;
+      let nitroVisualPulse = nitroStage ? getNitroVisualPulse(now) : 0;
+      // La curva de activación original (260 ms) se conserva; solo aumenta el pico de velocidad x2.6.
+      let nitroMultiplier = 1 + nitroPulse * 1.6;
+      const roadZForPhysics = elapsed < DURATION ? -elapsed * 4.1 : -DURATION * 4.1 - travelled;
+      const vehicleControlsEnabled = ["driving", "climbing", "escape"].includes(stageRef.current);
+      if (vehicleControlsEnabled) {
+        const steeringInput = clamp((keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0) + mobileDriveStickRef.current.x,-1,1);
+        steeringTarget = steeringInput * 0.13;
+        steeringAngle = mix(steeringAngle, steeringTarget, 1 - Math.exp(-dt * 7.5));
+      } else {
+        // A/D pertenecen exclusivamente al personaje cuando ya no está conduciendo.
+        steeringTarget = 0;
+        steeringAngle = 0;
+      }
+
+      if (elapsed >= DURATION && stageRef.current === "driving") {
+        const braking = keys.has("s") || mobileDriveBrakeRef.current;
+        const throttle = (keys.has("w") || mobileDriveThrottleRef.current) && !braking;
+        const downhillAssist = clamp((roadHeightAt(roadZForPhysics + 3) - roadHeightAt(roadZForPhysics - 3)) * 0.12, 0, 0.5);
+        if (throttle) {
+          driveSpeed = Math.min(5.4, driveSpeed + dt * ((2.55 + downhillAssist) * 1.69));
+        } else if (braking) {
+          driveSpeed = Math.max(0, driveSpeed - dt * 8.2);
+        } else {
+          // Crucero automático: mantiene marcha y recupera suavemente velocidad al soltar el freno.
+          driveSpeed = Math.min(5.1, driveSpeed + dt * 1.25);
+        }
+        const actualDriveSpeed = driveSpeed * nitroMultiplier;
+        driveElapsed += dt * clamp(actualDriveSpeed / 5.1, 0, 1);
+        const steeringInput = clamp((keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0) + mobileDriveStickRef.current.x,-1,1);
+        laneOffset = clamp(laneOffset + steeringInput * dt * 2.15, -2.35, 2.35);
+        if (keys.has("arrowleft") || keys.has("q")) lookYawTarget -= dt * 1.15;
+        if (keys.has("arrowright")) lookYawTarget += dt * 1.15;
+        if (keys.has("arrowup")) lookPitchTarget = clamp(lookPitchTarget + dt * 0.7, -0.48, 0.48);
+        if (keys.has("arrowdown")) lookPitchTarget = clamp(lookPitchTarget - dt * 0.7, -0.48, 0.48);
+        lookYaw = mix(lookYaw, lookYawTarget, 1 - Math.exp(-dt * 18));
+        lookPitch = mix(lookPitch, lookPitchTarget, 1 - Math.exp(-dt * 18));
+        travelled += actualDriveSpeed * dt;
+        if (driveElapsed >= 20) {
+          // La YPF queda como paisaje: el auto pasa de largo y sigue hacia la subida.
+          climbElapsed = 0;
+          setStage("climbing");
+        }
+      }
+      if(stageRef.current==="climbing"){
+        const braking=keys.has("s")||mobileDriveBrakeRef.current;
+        const throttle=(keys.has("w")||mobileDriveThrottleRef.current)&&!braking;
+        const uphillPenalty=clamp((roadHeightAt(roadZForPhysics-3)-roadHeightAt(roadZForPhysics+3))*.09,0,.6);
+        const distanceToStop=(-DURATION*4.1-travelled)-SIGNAL_STOP_Z;
+        const approachSpeed = driveSpeed * nitroMultiplier;
+        const brakingDistance=(approachSpeed*approachSpeed)/(2*2.7)+1.0;
+        const automaticBrake=distanceToStop<=brakingDistance;
+        if(automaticBrake)driveSpeed=Math.max(0,driveSpeed-dt*2.7);
+        else if(throttle)driveSpeed=Math.min(5.4,driveSpeed+dt*((2.25-uphillPenalty)*1.69));
+        else if(braking)driveSpeed=Math.max(0,driveSpeed-dt*8.2);
+        else driveSpeed=Math.min(5.1,driveSpeed+dt*Math.max(.45,1.2-uphillPenalty));
+        const actualClimbSpeed=driveSpeed*nitroMultiplier;
+        climbElapsed+=dt*clamp(actualClimbSpeed/5.1,0,1);
+        const steeringInput=clamp((keys.has("d")?1:0)-(keys.has("a")?1:0)+mobileDriveStickRef.current.x,-1,1);
+        laneOffset=clamp(laneOffset+steeringInput*dt*1.85,-2.35,2.35);
+        if(keys.has("arrowleft")||keys.has("q"))lookYawTarget-=dt*1.1;
+        if(keys.has("arrowright"))lookYawTarget+=dt*1.1;
+        lookYaw=mix(lookYaw,lookYawTarget,1-Math.exp(-dt*18));
+        lookPitch=mix(lookPitch,lookPitchTarget,1-Math.exp(-dt*18));
+        travelled+=actualClimbSpeed*dt;
+        const approachingCarZ=-DURATION*4.1-travelled;
+        if((automaticBrake&&driveSpeed<=.05)||approachingCarZ<=SIGNAL_STOP_Z){
+          driveSpeed=0;signalEncounterStartedAt=now;keys.clear();
+          lookYawTarget=0;lookYaw=0;lookPitchTarget=0;lookPitch=0;
+          engineAudioRef.current?.stop();setStage("signalEncounter");
+        }
+      }
+      if(stageRef.current==="signalEncounter"){
+        driveSpeed=0;
+        if(now-signalEncounterStartedAt>=NPC_NERVOUS_MS){
+          signalAimStartedAt=now;
+          setStage("signalAim");
+        }
+      }
+      if(stageRef.current==="signalAim"){
+        driveSpeed=0;
+        if(now-signalAimStartedAt>=NPC_AIM_HOLD_MS){
+          escapeStartedAt=now;
+          npcImpactZ=THREAT_Z;
+          npcImpactX=roadCenter(THREAT_Z)+laneOffset;
+          driveSpeed=0;keys.clear();
+          startEngineAudio();engineAudioRef.current?.setThrottle(.98);setStage("escape");
+        }
+      }
+      if(stageRef.current==="escape"){
+        const braking=keys.has("s")||mobileDriveBrakeRef.current;
+        const accelerating=(keys.has("w")||mobileDriveThrottleRef.current)&&!braking;
+        if(braking)driveSpeed=Math.max(0,driveSpeed-dt*8.2);
+        else if(accelerating)driveSpeed=Math.min(9.4,driveSpeed+dt*8.619);
+        else driveSpeed=Math.min(9.4,driveSpeed+dt*4.2);
+        const steeringInput=clamp((keys.has("d")?1:0)-(keys.has("a")?1:0)+mobileDriveStickRef.current.x,-1,1);
+        laneOffset=clamp(laneOffset+steeringInput*dt*1.85,-2.35,2.35);
+        if(keys.has("arrowleft")||keys.has("q"))lookYawTarget-=dt*1.1;
+        if(keys.has("arrowright"))lookYawTarget+=dt*1.1;
+        if(keys.has("arrowup"))lookPitchTarget=clamp(lookPitchTarget+dt*.7,-.48,.48);
+        if(keys.has("arrowdown"))lookPitchTarget=clamp(lookPitchTarget-dt*.7,-.48,.48);
+        lookYaw=mix(lookYaw,lookYawTarget,1-Math.exp(-dt*18));
+        lookPitch=mix(lookPitch,lookPitchTarget,1-Math.exp(-dt*18));
+        travelled+=driveSpeed*dt;
+        const movingCarZ=-DURATION*4.1-travelled;
+        if(npcImpactAt===0&&movingCarZ<=npcImpactZ+2.35){
+          npcImpactAt=now;
+          setWantedStarsVisible(true);
+          if(!impactEffectsPlayed){
+            impactEffectsPlayed=true;
+            const audioContext=engineAudioRef.current?.context;
+            if(audioContext)playNpcImpactSequence(audioContext, engineAudioRef.current?.master ?? audioContext.destination);
+          }
+        }
+        // Se conserva la salida narrativa, pero recién después de mostrar el salto temporal completo.
+        if(npcImpactAt>0&&now-npcImpactAt>=15500){
+          const arrivalZ = -DURATION * 4.1 - travelled;
+          campingOriginX = roadCenter(arrivalZ) + laneOffset;
+          campingOriginZ = arrivalZ;
+          campingGroundY = roadHeightAt(arrivalZ) - 0.18;
+          campingProgress = 0;
+          campingFadeStartedAt = now;
+          driveSpeed=0;laneOffset=0;steeringAngle=0;steeringTarget=0;keys.clear();
+          lookYawTarget=0;lookYaw=0;lookPitchTarget=0;lookPitch=0;
+          if(document.pointerLockElement)document.exitPointerLock();
+          engineAudioRef.current?.stop();setStage("campingFade");
+        }
+      }
+      if(stageRef.current==="campingFade"){
+        driveSpeed=0;
+        if(now-campingFadeStartedAt>=820){
+          try{
+            campingObstacles.length=0;
+            const treeCanopyBuilder = new MeshBuilder();
+            campingApproachMesh=createMesh(gl,buildCampingApproach(campingObstacles,campingTreeShadowData,treeCanopyBuilder));
+            campingForestGreyTree = campingTreeShadowData.find(tree =>
+              Math.hypot(tree.x - CAMPING_GREY_TREE_ANCHOR.x, tree.z - CAMPING_GREY_TREE_ANCHOR.z) < 0.025 &&
+              Math.abs(tree.height - CAMPING_GREY_TREE_ANCHOR.height) < 0.025
+            ) ?? null;
+            if (!campingForestGreyTree) {
+              console.warn("No se encontró el pino fijo del encuentro Grey en la geometría real del bosque");
+            }
+            try {
+              campingTreeCanopyMesh = treeCanopyBuilder.values.length > 0
+                ? createMesh(gl, treeCanopyBuilder)
+                : null;
+            } catch (canopyError) {
+              console.warn("No se pudo preparar la animación de las copas; se conserva el camping",canopyError);
+              campingTreeCanopyMesh = null;
+            }
+            try {
+              campingWildflowersMesh=createMesh(gl,buildCampingWildflowers(campingObstacles,campingTreeShadowData));
+            } catch (vegetationError) {
+              console.warn("No se pudo preparar la vegetación decorativa del camping",vegetationError);
+              campingWildflowersMesh=null;
+            }
+            campingTreeShadowMesh=createMesh(gl,buildCampingTreeShadows(campingTreeShadowData,0));
+            lastCampingShadowProgress=0;
+            const bridgeFarEdge = campingRiverCenter(CAMPING_BRIDGE_X) - CAMPING_BRIDGE_HALF_LENGTH;
+            const impactCandidates = campingTreeShadowData
+              .filter(tree => tree.x > 82 && tree.x < 195 && tree.z < bridgeFarEdge - 5 && tree.z > -278 && tree.z < -210)
+              .sort((a,b) => Math.hypot(a.x - 128, a.z + 242) - Math.hypot(b.x - 128, b.z + 242));
+            const rightForestFallbacks = campingTreeShadowData
+              .filter(tree => tree.x > CAMPING_BRIDGE_X + 8 && tree.z < bridgeFarEdge - 5 && tree.z > -280 && tree.z < -190)
+              .sort((a,b) => Math.hypot(a.x - 128, a.z + 242) - Math.hypot(b.x - 128, b.z + 242));
+            const impactAnchor = impactCandidates[0] ?? rightForestFallbacks[0] ?? {x:128,z:-242,height:9};
+            campingMeteorImpactLocalX = clamp(impactAnchor.x + 4.2, CAMPING_BRIDGE_X + 48, 192);
+            campingMeteorImpactLocalZ = clamp(impactAnchor.z - 3.6, -282, bridgeFarEdge - 6);
+            campingMeteorBurnTrees = campingTreeShadowData
+              .filter(tree => tree.x > CAMPING_BRIDGE_X + 3 && tree.z < bridgeFarEdge - 3 && Math.hypot(tree.x - campingMeteorImpactLocalX, tree.z - campingMeteorImpactLocalZ) < 26)
+              .sort((a,b) => Math.hypot(a.x - campingMeteorImpactLocalX, a.z - campingMeteorImpactLocalZ) - Math.hypot(b.x - campingMeteorImpactLocalX, b.z - campingMeteorImpactLocalZ))
+              .slice(0,8);
+            const scorchedTreeBuilder=new MeshBuilder();
+            for(const tree of campingMeteorBurnTrees){
+              addCampingScorchedPine(scorchedTreeBuilder,tree.x,tree.z,campingGroundHeight(tree.x,tree.z)-0.035,tree.height,Math.floor(tree.x*31+tree.z*17));
+            }
+            campingMeteorScorchedTreesMesh=scorchedTreeBuilder.values.length>0?createMesh(gl,scorchedTreeBuilder):null;
+            campingMeteorAshGroundMesh=createMesh(gl,buildCampingImpactAshGround(campingMeteorImpactLocalX,campingMeteorImpactLocalZ));
+            try {
+              const shipOffsets=[[0,0],[6,0],[-6,0],[0,6],[0,-6],[6,5],[-6,5],[6,-5],[-6,-5],[10,0],[-10,0]] as const;
+              let bestShip={x:campingMeteorImpactLocalX+1.2,z:campingMeteorImpactLocalZ+0.8};
+              let bestClearance=-Infinity;
+              for(const offset of shipOffsets){
+                const x=campingMeteorImpactLocalX+offset[0]+1.2,z=campingMeteorImpactLocalZ+offset[1]+0.8;
+                let clearance=100;
+                for(const tree of campingTreeShadowData)clearance=Math.min(clearance,Math.hypot(x-tree.x,z-tree.z)-4.8);
+                if(clearance>bestClearance){bestClearance=clearance;bestShip={x,z};}
+              }
+              campingAlienShipX=bestShip.x;campingAlienShipZ=bestShip.z;campingAlienShipYaw=0.34;
+              const alienCandidates=[
+                {x:campingAlienShipX-8.8,z:campingAlienShipZ+2.8},
+                {x:campingAlienShipX-8.4,z:campingAlienShipZ-3.2},
+                {x:campingAlienShipX+8.7,z:campingAlienShipZ+2.6},
+                {x:campingAlienShipX+8.5,z:campingAlienShipZ-3.0},
+                {x:campingAlienShipX-6.6,z:campingAlienShipZ+5.2},
+                {x:campingAlienShipX+6.8,z:campingAlienShipZ+5.0},
+              ];
+              let bestAlien=alienCandidates[0]!,bestAlienClearance=-Infinity;
+              for(const candidate of alienCandidates){
+                let clearance=100;
+                for(const obstacle of campingObstacles)clearance=Math.min(clearance,Math.hypot(candidate.x-obstacle.x,candidate.z-obstacle.z)-obstacle.radius);
+                if(clearance>bestAlienClearance){bestAlienClearance=clearance;bestAlien=candidate;}
+              }
+              campingAlienX=bestAlien.x;campingAlienZ=bestAlien.z;campingAlienYaw=-Math.PI/2;
+              campingAlienObstacles.length=0;
+              campingAlienObstacles.push({x:campingAlienShipX,z:campingAlienShipZ,radius:4.35});
+              const axisX=Math.cos(campingAlienShipYaw),axisZ=-Math.sin(campingAlienShipYaw);
+              campingAlienObstacles.push({x:campingAlienShipX-axisX*3.5,z:campingAlienShipZ-axisZ*3.5,radius:2.7});
+              campingAlienObstacles.push({x:campingAlienShipX+axisX*3.5,z:campingAlienShipZ+axisZ*3.5,radius:2.7});
+              campingAlienObstacles.push({x:campingAlienX,z:campingAlienZ,radius:0.48});
+              const bridgeFarBankZ=campingRiverCenter(CAMPING_BRIDGE_X)-CAMPING_BRIDGE_HALF_LENGTH;
+              // El claro se busca entre 15 y 25 m después del extremo de salida de la pasarela.
+              const cowBaseX=CAMPING_BRIDGE_X+11,cowBaseZ=bridgeFarBankZ-19.5;
+              let bestCow={x:cowBaseX,z:cowBaseZ},bestCowClearance=-Infinity;
+              for(const dx of [-4,-2,0,2,4])for(const dz of [-4,-2,0,2,4]){
+                const x=cowBaseX+dx,z=cowBaseZ+dz;
+                const depthAfterBridge=bridgeFarBankZ-z;
+                const bridgeDistance=Math.hypot(x-CAMPING_BRIDGE_X,z-bridgeFarBankZ);
+                const craftDistance=Math.hypot(x-campingAlienShipX,z-campingAlienShipZ);
+                const alienDistance=Math.hypot(x-campingAlienX,z-campingAlienZ);
+                const riverClearance=Math.abs(z-campingRiverCenter(x))-(9.6+Math.sin(x*.023)*1.25);
+                if(depthAfterBridge<15||depthAfterBridge>25||bridgeDistance<15||craftDistance<18||alienDistance<5.5||
+                  riverClearance<3.2||campingTerrainSlope(x,z)>0.92)continue;
+                let treeClearance=100;
+                for(const tree of campingTreeShadowData)
+                  treeClearance=Math.min(treeClearance,Math.hypot(x-tree.x,z-tree.z)-(tree.height>8?4.5:3.0));
+                const score=treeClearance-Math.hypot(dx,dz)*0.10;
+                if(score>bestCowClearance){bestCowClearance=score;bestCow={x,z};}
+              }
+              campingCowX=bestCow.x;campingCowZ=bestCow.z;
+              campingAlienObstacles.push({x:campingCowX-0.94,z:campingCowZ,radius:0.58});
+              campingAlienObstacles.push({x:campingCowX,z:campingCowZ,radius:0.72});
+              campingAlienObstacles.push({x:campingCowX+0.94,z:campingCowZ,radius:0.58});
+              campingCowWormsLastUpdatedAt=0;
+              try{
+                campingCowMesh=createMesh(gl,buildCampingDeadCow());
+                const wormData=buildCampingCowWorms(0,campingCowX,campingCowZ,campingGroundHeight(campingCowX,campingCowZ),campingCowYaw).data();
+                const wormBuffer=gl.createBuffer();
+                if(wormBuffer){
+                  gl.bindBuffer(gl.ARRAY_BUFFER,wormBuffer);
+                  gl.bufferData(gl.ARRAY_BUFFER,wormData,gl.DYNAMIC_DRAW);
+                  campingCowWormMesh={buffer:wormBuffer,count:wormData.length/9};
+                }
+              }catch(cowError){
+                console.warn("No se pudo preparar el cadáver de la vaca; el resto de la escena extraterrestre sigue disponible",cowError);
+                campingCowMesh=null;
+                if(campingCowWormMesh)gl.deleteBuffer(campingCowWormMesh.buffer);
+                campingCowWormMesh=null;
+              }
+              campingAlienShipMesh=createMesh(gl,buildCampingAlienCraft());
+              campingAlienShipGlowMesh=createMesh(gl,buildCampingAlienCraftGlow());
+              campingAlienShipDebrisMesh=createMesh(gl,buildCampingAlienCrashDebris());
+              campingAlienShipSparksMesh=createMesh(gl,buildCampingAlienShipSparks());
+              campingAlienVaporMesh=createMesh(gl,buildCampingAlienVapor());
+               const greyAlienBase=buildCampingGreyAlien();
+               campingGreyAlienMesh=createMesh(gl,greyAlienBase);
+               campingAlienCarryArmsMesh=createMesh(gl,buildCampingAlienCarryArms());
+            }catch(alienSceneError){
+              console.warn("No se pudo preparar la escena extraterrestre; se conserva el escenario del impacto",alienSceneError);
+              campingAlienShipMesh=null;campingAlienShipGlowMesh=null;campingAlienShipDebrisMesh=null;
+              campingAlienShipSparksMesh=null;
+              campingAlienVaporMesh=null;campingGreyAlienMesh=null;campingAlienCarryArmsMesh=null;
+            }
+            campingRiverGlintsMesh=createMesh(gl,buildCampingRiverGlints());
+            campingSkyMesh=createMesh(gl,buildCampingSkyDome());
+            campingStarsMesh=createMesh(gl,buildCampingStarfield());
+            campingCloudsMesh=createMesh(gl,buildCampingSunsetClouds());
+            campingNebulaMesh=createMesh(gl,buildCampingMilkyWayNebulae());
+            campingSunMesh=createMesh(gl,buildCampingSun());
+            campingSunGlowMesh=createMesh(gl,buildCampingSunGlow());
+            campingMoonGlowMesh=createMesh(gl,buildCampingMoonGlow());
+            campingMoonMesh=createMesh(gl,buildCampingMoon());
+            campingProgress=0;
+            campingTrunkOpenedAt=0;
+            campingTentAssemblyStartedAt=0;
+            campingTentTaken=false;
+            campingTentCarried=false;
+            campingTentPlaced=false;
+            campingTentX=0;campingTentZ=0;
+            campingToolboxTaken=false;campingToolboxPlaced=false;campingToolboxX=0;campingToolboxZ=0;
+            campingWoodTaken=false;
+            campingCampfireLit=false;campingCampfireX=0;campingCampfireZ=0;
+            campingCampfireIgnitionStartedAt=0;campingCampfireSoundPlayed=false;
+            campingToolboxOpened=false;campingFlashlightTaken=false;campingMetalCaseTaken=false;
+            campingChairPlaced=false;campingChairX=0;campingChairZ=0;campingChairYaw=0;
+            campingRestStartedAt=0;campingSunsetStartedAt=0;campingRestFinishedAt=0;campingRestStartEye=[0,0,0];campingRestSeatEye=[0,0,0];
+            campingMeteorSequenceStartedAt=0;campingMeteorEndingRef.current=false;
+             campingAfterMeteorStartedAt=0; campingAlienPickupStartedAt=0; campingAlienCarried=false; campingAlienEndingStartedAt=0; campingAlienSoundNextAt=0;
+             campingForestGreyCinematicStartedAt=0;campingForestGreyCinematicFinished=false;campingForestGreyStingerPlayed=false;
+             flashlightEnabledRef.current=false; flashlightObjectiveRevealedRef.current=false;
+             setFlashlightEnabled(false); setFlashlightHintVisible(false);
+            campingRestStartYaw=0;campingRestStartPitch=0;campingRestCameraYaw=0;campingRestTargetYaw=0;campingRestCaseOpened=false;campingRestPrepStartedAt=0;
+            campingPipePrepared=false;campingSmokingCount=0;campingSmokeStartedAt=0;campingSmokeVariation=0;campingRestFinished=false;
+            onFootCrouchBlend=0;
+            setCampingPrompt("none");
+            revealCampingObjective("none");
+            campingPlayerStartX=0;
+            campingPlayerStartZ=-48;
+            campingMaxExploreDistance=0;
+            campingNightProgress=0;
+            campingSceneStartedAt=now;
+            driveSpeed=0;
+            setStage("campingArrival");
+          }catch(error){
+            console.error("No se pudo preparar la llegada al camping",error);
+            setStage("finished");
+          }
+        }
+      }
+      if(stageRef.current==="campingArrival"){
+        const remaining=Math.max(0,48-campingProgress);
+        const desiredSpeed=Math.min(4.1,Math.sqrt(2*1.15*remaining));
+        const response=desiredSpeed<driveSpeed?2.15:1.15;
+        driveSpeed=mix(driveSpeed,desiredSpeed,1-Math.exp(-dt*response));
+        campingProgress+=Math.min(remaining,driveSpeed*dt);
+        if(campingProgress>=47.96&&driveSpeed<=0.22){
+          campingProgress=48;driveSpeed=0;keys.clear();
+          setWantedStarsVisible(false);
+          engineAudioRef.current?.stop();setStage("campingParked");
+        }
+      }
+      if(stageRef.current==="campingParked"){driveSpeed=0;}
+      if(stageRef.current==="campingExit"){
+        const exitProgress=smooth(0,1120,now-campingExitStartedAt);
+        campingPlayerX=mix(campingExitFromX,campingExitToX,exitProgress);
+        if(exitProgress>=.999){
+          campingPlayerStartX=campingExitToX;
+          campingPlayerStartZ=-campingProgress+0.15;
+          setStage("campingOnFoot");
+        }
+      }
+      if(stageRef.current==="campingAssembly"){
+        if(now-campingTentAssemblyStartedAt>=2000){
+          campingTentPlaced=true;
+          campingTentCarried=false;
+          if(!campingChairPlaced){
+            const chairSpot=campingChairSpotNearTent(campingTentX,campingTentZ,campingObstacles);
+            campingChairX=chairSpot.x; campingChairZ=chairSpot.z; campingChairPlaced=true;
+          }
+          completeCampingObjective("findToolbox");
+          setStage("campingOnFoot");
+        }
+      }
+      if(campingCampfireIgnitionStartedAt>0){
+        const ignitionAge=now-campingCampfireIgnitionStartedAt;
+        if(ignitionAge>=680&&!campingCampfireSoundPlayed){
+          campingCampfireSoundPlayed=true;
+          playCampingLighterSound(engineAudioRef.current?.context,engineAudioRef.current?.master);
+        }
+        if(ignitionAge>=2760){
+          campingCampfireLit=true;
+          campingCampfireIgnitionStartedAt=0;
+          const riverViewTargetZ=campingRiverCenter(campingChairX)-4.5;
+          campingChairYaw=Math.atan2(0,-(riverViewTargetZ-campingChairZ));
+          revealCampingObjective("openToolbox");
+        }
+      }
+      if((stageRef.current==="campingOnFoot"||stageRef.current==="campingAfterMeteor")&&campingCampfireIgnitionStartedAt<=0){
+        const alienPickupLock=campingAlienPickupStartedAt>0&&!campingAlienCarried;
+        const forestGreyMovementLock=campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished;
+        const alienMovementLock=alienPickupLock||campingAlienEndingStartedAt>0||forestGreyMovementLock;
+        const forward=alienMovementLock?0:clamp((keys.has("w")?1:0)-(keys.has("s")?1:0)-mobileWalkStickRef.current.y,-1,1);
+        const strafe=alienMovementLock?0:clamp((keys.has("d")?1:0)-(keys.has("a")?1:0)+mobileWalkStickRef.current.x,-1,1);
+        const magnitude=Math.hypot(forward,strafe);
+        const wantsRun=!campingAlienCarried&&!alienMovementLock&&(keys.has("r")||mobileRunRef.current);
+        onFootRunBlend=mix(onFootRunBlend,wantsRun?1:0,1-Math.exp(-dt*8.5));
+        onFootCrouchBlend=mix(onFootCrouchBlend,(!campingAlienCarried&&!alienMovementLock&&(keys.has("control")||mobileCrouchRef.current))?1:0,1-Math.exp(-dt*11));
+        onFootMoving=magnitude>.001;
+        const lateralLeanTarget=clamp((keys.has("a")?-1:0)+(keys.has("d")?1:0)+mobileWalkStickRef.current.x,-1,1);
+        onFootCameraLean=mix(onFootCameraLean,-lateralLeanTarget*(0.009+onFootRunBlend*0.016),1-Math.exp(-dt*7.2));
+        if(onFootMoving){
+          onFootStepPhase+=dt*(7.8+onFootRunBlend*9.3)*clamp(magnitude,0,1);
+          const grassStepIndex=Math.floor(onFootStepPhase/Math.PI);
+          if(grassStepIndex>lastGrassStepIndex){
+            for(let step=0;step<Math.min(2,grassStepIndex-lastGrassStepIndex);step++)engineAudioRef.current?.playGrassStep();
+            lastGrassStepIndex=grassStepIndex;
+          }
+          const fx=Math.sin(onFootYaw),fz=-Math.cos(onFootYaw);
+          const rx=Math.cos(onFootYaw),rz=Math.sin(onFootYaw);
+          const dirX=(fx*forward+rx*strafe)/magnitude;
+          const dirZ=(fz*forward+rz*strafe)/magnitude;
+          const footSpeed=campingAlienCarried?0.92:mix(2.35,6.375,onFootRunBlend);
+          const distance=footSpeed*dt*clamp(magnitude,0,1);
+          const currentGround=campingWalkingHeight(campingPlayerX,campingPlayerZ);
+          const canWalkTo=(nextX:number,nextZ:number)=>{
+            // Límites coincidentes con el terreno generado: el jugador no sale de la malla.
+            if(nextX < -266 || nextX > 266 || nextZ > 28 || nextZ < -532)return false;
+            const carLocalX=campingPathCenter(-campingProgress);
+            if(Math.abs(nextX-carLocalX)<1.45 && Math.abs(nextZ+campingProgress)<2.65)return false;
+            const nextOnBridge=isCampingOnBridge(nextX,nextZ);
+            const nextGround=campingWalkingHeight(nextX,nextZ);
+            // Sobre las tablas se usa la cota plana del puente; el resto conserva el control de pendientes.
+            if((!nextOnBridge&&campingTerrainSlope(nextX,nextZ)>0.96) ||
+              Math.abs(nextGround-currentGround)>.42)return false;
+            if(campingTentPlaced&&isInsideCampingTentCollider(nextX,nextZ,campingTentX,campingTentZ))return false;
+            const riverCenter=campingRiverCenter(nextX);
+            const riverWidth=9.6+Math.sin(nextX*.023)*1.25;
+            if(Math.abs(nextZ-riverCenter)<riverWidth+.62&&!nextOnBridge)return false;
+            // La entrada y la pasarela se reservan libres de objetos pequeños; fuera de ellas
+            // todas las colisiones originales contra pinos, rocas y arbustos siguen activas.
+            if(!isCampingBridgeAccess(nextX,nextZ)){
+              for(const obstacle of campingObstacles){
+                const dx=nextX-obstacle.x,dz=nextZ-obstacle.z;
+                if(dx*dx+dz*dz < (obstacle.radius+.48)*(obstacle.radius+.48))return false;
+              }
+            }
+            if(stageRef.current==="campingAfterMeteor"){
+              for(const obstacle of campingAlienObstacles){
+                const dx=nextX-obstacle.x,dz=nextZ-obstacle.z;
+                if(dx*dx+dz*dz < (obstacle.radius+.48)*(obstacle.radius+.48))return false;
+              }
+            }
+            return true;
+          };
+          const nextX=campingPlayerX+dirX*distance;
+          const nextZ=campingPlayerZ+dirZ*distance;
+          if(canWalkTo(nextX,nextZ)){
+            campingPlayerX=nextX;campingPlayerZ=nextZ;
+          }else{
+            if(canWalkTo(nextX,campingPlayerZ))campingPlayerX=nextX;
+            if(canWalkTo(campingPlayerX,nextZ))campingPlayerZ=nextZ;
+          }
+          // La cámara permanece anclada al protagonista; la orientación se controla con el ratón.
+        }
+        const distanceFromStart = Math.hypot(
+          campingPlayerX - campingPlayerStartX,
+          campingPlayerZ - campingPlayerStartZ,
+        );
+        campingMaxExploreDistance = Math.max(campingMaxExploreDistance, distanceFromStart);
+        // El día permanece estable mientras se explora; el atardecer comienza al fumar.
+
+        if(stageRef.current==="campingOnFoot"){
+        let nextPrompt: CampingPrompt = "none";
+        const nearTrunk = isPlayerNearTrunk();
+        if (!campingTentTaken) {
+          if (campingTrunkOpenedAt <= 0 && nearTrunk) {
+            nextPrompt = "openTrunk";
+          } else if (campingTrunkOpenedAt > 0 &&
+            now - campingTrunkOpenedAt >= 680 && nearTrunk) {
+            nextPrompt = "takeTent";
+          }
+        } else if (campingTentPlaced && !campingToolboxTaken && !campingToolboxPlaced && nearTrunk) {
+          if (campingTrunkOpenedAt <= 0) nextPrompt = "openTrunk";
+          else if (now - campingTrunkOpenedAt >= 680) nextPrompt = "takeToolbox";
+        }
+        if (campingTentCarried && !campingTentPlaced) {
+          const candidate = {
+            x: campingPlayerX + Math.sin(onFootYaw) * 2.35,
+            z: campingPlayerZ - Math.cos(onFootYaw) * 2.35,
+          };
+          if (campingTentLocationIsValid(candidate.x, candidate.z, campingObstacles)) {
+            nextPrompt = "assembleTent";
+          }
+        }
+        if (campingToolboxTaken && !campingToolboxPlaced && campingTentPlaced &&
+          Math.hypot(campingPlayerX - campingTentX, campingPlayerZ - campingTentZ) <= 4.4) {
+          nextPrompt = "placeToolbox";
+        }
+        if (campingToolboxPlaced && !campingWoodTaken && isPlayerNearWood()) nextPrompt = "collectWood";
+        else if (campingToolboxPlaced && campingWoodTaken && !campingCampfireLit && isPlayerNearTent()) nextPrompt = "lightCampfire";
+        else if (campingToolboxPlaced && campingCampfireLit && !campingToolboxOpened && isPlayerNearPlacedToolbox()) nextPrompt = "openToolbox";
+        else if (campingToolboxOpened && (!campingFlashlightTaken || !campingMetalCaseTaken)) {
+          const flashlight=campingFlashlightLocalPoint(), metalCase=campingMetalCaseLocalPoint();
+          const fd=Math.hypot(campingPlayerX-flashlight.x,campingPlayerZ-flashlight.z);
+          const md=Math.hypot(campingPlayerX-metalCase.x,campingPlayerZ-metalCase.z);
+          if(!campingFlashlightTaken&&fd<=2.2&&(campingMetalCaseTaken||fd<=md+0.015)) nextPrompt="takeFlashlight";
+          else if(!campingMetalCaseTaken&&md<=2.2) nextPrompt="takeMetalCase";
+        }
+        if(campingCampfireLit&&campingChairPlaced&&campingToolboxOpened&&campingFlashlightTaken&&campingMetalCaseTaken&&
+          campingRestStartedAt<=0&&isPlayerNearChair())nextPrompt="sitRest";
+        if (nextPrompt !== activeCampingPrompt) {
+          activeCampingPrompt = nextPrompt;
+          setCampingPrompt(nextPrompt);
+        }
+        } else if(stageRef.current==="campingAfterMeteor"){
+          let nextPrompt:CampingPrompt="none";
+          if(campingAlienShipMesh&&campingGreyAlienMesh&&!campingAlienCarried&&campingAlienPickupStartedAt<=0&&campingAlienEndingStartedAt<=0){
+            if(Math.hypot(campingPlayerX-campingAlienX,campingPlayerZ-campingAlienZ)<=2.85)nextPrompt="liftAlien";
+          }
+          if(nextPrompt!==activeCampingPrompt){activeCampingPrompt=nextPrompt;setCampingPrompt(nextPrompt);}
+        }
+      } else if(stageRef.current!=="campingResting") {
+        onFootRunBlend=mix(onFootRunBlend,0,1-Math.exp(-dt*8.5));
+        onFootCrouchBlend=mix(onFootCrouchBlend,0,1-Math.exp(-dt*8.5));
+        onFootCameraLean=mix(onFootCameraLean,0,1-Math.exp(-dt*7.2));
+        onFootMoving=false;
+        if(activeCampingPrompt!=="none"){
+          activeCampingPrompt="none";
+          setCampingPrompt("none");
+        }
+      }
+      if(stageRef.current==="campingAfterMeteor"&&campingAlienPickupStartedAt>0){
+        const pickupAge=now-campingAlienPickupStartedAt;
+        if(pickupAge>=3000)campingAlienCarried=true;
+        if(campingAlienCarried&&campingAlienEndingStartedAt<=0&&pickupAge>=9800){
+          campingAlienEndingStartedAt=now;keys.clear();resetMobileTouchControls();
+          activeCampingPrompt="none";setCampingPrompt("none");
+        }
+      }
+      if(stageRef.current==="campingAfterMeteor"&&campingAlienShipMesh&&campingAlienEndingStartedAt<=0){
+        const distanceToCraft=Math.hypot(campingPlayerX-campingAlienShipX,campingPlayerZ-campingAlienShipZ);
+        if(distanceToCraft<46&&now>=campingAlienSoundNextAt){
+          const audio=engineAudioRef.current;
+          playAlienTechnologyPulse(audio?.context,audio?.master);
+          campingAlienSoundNextAt=now+5600+Math.random()*1900;
+        }
+      }
+      if(stageRef.current==="campingResting"){
+        const seatedAge=now-campingRestStartedAt;
+        if(seatedAge>=2200&&campingRestPrepStartedAt<=0&&!campingPipePrepared&&campingSmokingCount===0&&
+          !campingRestCaseOpened&&activeCampingPrompt==="none"){
+          activeCampingPrompt="openRestCase"; setCampingPrompt("openRestCase");
+        }
+        if(campingRestPrepStartedAt>0&&now-campingRestPrepStartedAt>=5900){
+          campingPipePrepared=true; campingRestPrepStartedAt=0;
+          activeCampingPrompt="smoke"; setCampingPrompt("smoke");
+        }
+        if(campingSmokeStartedAt>0){
+          const smokeAudioAge=now-campingSmokeStartedAt;
+          if(smokeAudioAge>=610&&!campingBubbleSoundPlayed){
+            campingBubbleSoundPlayed=true;
+            playCampingBongBubbles(engineAudioRef.current?.context,engineAudioRef.current?.master);
+          }
+          if(smokeAudioAge>=1640&&!campingExhaleSoundPlayed){
+            campingExhaleSoundPlayed=true;
+            playCampingExhaleSound(engineAudioRef.current?.context,engineAudioRef.current?.master);
+          }
+          if(smokeAudioAge>=1900&&!campingCoughSoundPlayed){
+            campingCoughSoundPlayed=true;
+            playCampingCoughSound(engineAudioRef.current?.context,engineAudioRef.current?.master);
+          }
+        }
+        if(campingSmokeStartedAt>0&&now-campingSmokeStartedAt>=2500){
+          campingSmokeStartedAt=0;
+          if(campingSmokingCount<4){activeCampingPrompt="smoke";setCampingPrompt("smoke");}
+          else{campingRestFinished=true;campingRestFinishedAt=now;activeCampingPrompt="standUp";setCampingPrompt("standUp");}
+        }
+      }
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.max(1, rect.width);
+      const height = Math.max(1, rect.height);
+      const dpr = Math.min(1.25, window.devicePixelRatio || 1);
+      const pixelWidth = Math.max(1, Math.round(width * dpr));
+      const pixelHeight = Math.max(1, Math.round(height * dpr));
+      if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+        canvas.width = pixelWidth;
+        canvas.height = pixelHeight;
+      }
+      gl.viewport(0, 0, pixelWidth, pixelHeight);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.uniform2f(resolutionLocation, pixelWidth, pixelHeight);
+      gl.uniform1f(timeLocation, elapsed);
+      gl.useProgram(program);
+
+      const campingStage = stageRef.current === "campingArrival" || stageRef.current === "campingParked" || stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAssembly" || stageRef.current === "campingResting" || stageRef.current === "campingCinematic" || stageRef.current === "campingAfterMeteor";
+      if(campingStage){
+        if(campingSunsetStartedAt>0){
+          // Desde que se arma la carpa, el sol baja lentamente durante el resto de la preparación.
+          // Las cuatro pitadas completan el recorrido; la última lo oculta totalmente tras la montaña.
+          const setupProgress=smooth(0,180000,now-campingSunsetStartedAt)*0.48;
+          const smokingProgress=campingSmokeStartedAt>0
+            ? (campingSmokingCount-1+clamp((now-campingSmokeStartedAt)/2500,0,1))/4
+            : campingSmokingCount/4;
+          campingNightProgress=campingRestFinished
+            ? 1
+            : clamp(setupProgress+smokingProgress*(1-setupProgress),0,1);
+        }else{
+          campingNightProgress=0;
+        }
+      }
+      const meteorSequenceAge=campingMeteorSequenceStartedAt>0?now-campingMeteorSequenceStartedAt:-1;
+      const meteorImpactAge=meteorSequenceAge-7600;
+      const meteorImpactWorld:V3=[campingOriginX+campingMeteorImpactLocalX,campingGroundY+campingGroundHeight(campingMeteorImpactLocalX,campingMeteorImpactLocalZ),campingOriginZ+campingMeteorImpactLocalZ];
+      let meteorLightWorldPosition:V3=[meteorImpactWorld[0],meteorImpactWorld[1]+2.5,meteorImpactWorld[2]];
+      let meteorLightStrength=0;
+      if(stageRef.current==="campingCinematic"&&meteorSequenceAge>=2200&&meteorSequenceAge<7600){
+        const lightStart:V3=[meteorImpactWorld[0]-145,meteorImpactWorld[1]+164,meteorImpactWorld[2]+124];
+        const lightControl:V3=[meteorImpactWorld[0]-70,meteorImpactWorld[1]+112,meteorImpactWorld[2]+56];
+        meteorLightWorldPosition=bezierPoint3(lightStart,lightControl,[meteorImpactWorld[0],meteorImpactWorld[1]+2.4,meteorImpactWorld[2]],smooth(0,5400,meteorSequenceAge-2200));
+        meteorLightStrength=0.86+Math.sin(meteorSequenceAge*0.018)*0.10;
+      }else if(stageRef.current==="campingCinematic"&&meteorImpactAge>=0){
+        meteorLightStrength=(0.7+1.5*(1-smooth(250,1900,meteorImpactAge)))*(1-smooth(14500,19000,meteorImpactAge));
+      }
+      gl.uniform3f(meteorLightPositionLocation,meteorLightWorldPosition[0],meteorLightWorldPosition[1],meteorLightWorldPosition[2]);
+      gl.uniform1f(meteorLightStrengthLocation,meteorLightStrength);
+      const campingWindStrength = campingStage
+        ? clamp(
+            0.78
+              + Math.sin(elapsed * 0.29 + 0.7) * 0.16
+              + Math.sin(elapsed * 0.73 + 1.9) * 0.13
+              + Math.pow(Math.max(0, Math.sin(elapsed * 0.22 - 1.1)), 4) * 0.30,
+            0.42,
+            1.30,
+          )
+        : 0;
+      if(campingStage&&campingTreeShadowMesh&&Math.abs(campingNightProgress-lastCampingShadowProgress)>=0.055){
+        const updatedShadows=buildCampingTreeShadows(campingTreeShadowData,campingNightProgress);
+        gl.bindBuffer(gl.ARRAY_BUFFER,campingTreeShadowMesh.buffer);
+        gl.bufferData(gl.ARRAY_BUFFER,updatedShadows.data(),gl.DYNAMIC_DRAW);
+        campingTreeShadowMesh.count=updatedShadows.values.length/9;
+        lastCampingShadowProgress=campingNightProgress;
+      }
+      gl.uniform1f(fogFarLocation, campingStage ? 470.0 : 238.0);
+      gl.uniform3f(
+        fogLocation,
+        campingStage ? mix(0.34, 0.035, campingNightProgress) : 0.57,
+        campingStage ? mix(0.30, 0.055, campingNightProgress) : 0.36,
+        campingStage ? mix(0.38, 0.105, campingNightProgress) : 0.32,
+      );
+      gl.uniform1f(gl.getUniformLocation(program, "uCampingNightProgress"), campingStage ? campingNightProgress : 0);
+      const carZ = campingStage ? campingOriginZ - campingProgress : elapsed < DURATION ? -elapsed * 4.1 : -DURATION * 4.1 - travelled;
+      const carX = campingStage ? campingOriginX + campingPathCenter(-campingProgress) : roadCenter(carZ) + laneOffset;
+      const carY = campingStage ? campingGroundY : roadHeightAt(carZ) - 0.18;
+      const activeRoadHeight = carY + 0.18;
+      gl.uniform3f(headlightLocation, carX, carY + 0.48, carZ - 2.08);
+      const campfireEnabled=campingStage&&campingCampfireLit;
+      const campfireGroundForLight=campfireEnabled?campingGroundHeight(campingCampfireX,campingCampfireZ):0;
+      const campfireFlicker=campfireEnabled?1.28+Math.sin(now*0.014)*0.17+Math.sin(now*0.027+0.8)*0.085:0;
+      gl.uniform3f(campfirePositionLocation,campingOriginX+campingCampfireX,campingGroundY+campfireGroundForLight+0.68,campingOriginZ+campingCampfireZ);
+      gl.uniform1f(campfireStrengthLocation,campfireFlicker);
+
+      // Choque por volumen de ambos autos: invadir el carril contrario puede terminar en accidente.
+      if (crashStartedAt === 0 && elapsed >= DURATION &&
+        (stageRef.current === "driving" || stageRef.current === "climbing")) {
+        const collision = trafficActors.some((traffic) => {
+          const span = 534;
+          const raw = traffic.baseZ + elapsed * traffic.speed;
+          const trafficZ = -520 + (((raw + 520) % span) + span) % span;
+          // La separación lateral se mide contra el eje local de la ruta para no generar falsos choques en curvas.
+          const laneOverlap = Math.abs(laneOffset + 2.15) < 1.88;
+          return Math.abs(trafficZ - carZ) < 4.15 && laneOverlap;
+        });
+        if (collision) {
+          crashStartedAt = now;
+          driveSpeed = 0;
+          keys.clear();
+          if (document.pointerLockElement) document.exitPointerLock();
+          if (engineAudioRef.current) engineAudioRef.current.stop();
+          setStage("crashed");
+        }
+      }
+      const transition = smooth(4.48, 5.95, elapsed);
+      const aerialEye: V3 = [0, 38 + roadHeightAt(carZ), carZ + 13];
+      const aerialTarget: V3 = [0, roadHeightAt(carZ), carZ - 1.5];
+      const outsideStage = false;
+      const crashAge = stageRef.current === "crashed" ? (now - crashStartedAt) / 1000 : 0;
+      const crashShake = stageRef.current === "crashed" ? (1 - smooth(0, 0.72, crashAge)) * 0.055 : 0;
+      const hitShake=npcImpactAt>0?(1-smooth(0,.72,(now-npcImpactAt)/1000))*.085:0;
+      const shake = transition * (0.005 + driveSpeed * 0.0021) * (outsideStage ? 0 : 1) + crashShake + hitShake;
+      const shakeX = Math.sin(now * 0.024) * shake;
+      const shakeY = Math.sin(now * 0.039) * shake * 0.62;
+      const suspensionBounce = (Math.sin(elapsed * 13.5) + Math.sin(elapsed * 22.0) * 0.32) * (driveSpeed / 5.4) * 0.018;
+      const uphillGrade=campingStage?0:clamp((roadHeightAt(carZ-18)-roadHeightAt(carZ+2))/20,0,.48);
+      const uphillPitch=Math.atan(uphillGrade)*.96;
+      const driverEye: V3 = [carX+shakeX,activeRoadHeight+1.43+shakeY+suspensionBounce+uphillPitch*.52,carZ+.56];
+      const driverTarget: V3 = elapsed < DURATION
+        ? [roadCenter(carZ - 39) + laneOffset + shakeX * 0.7, roadHeightAt(carZ - 39) + 2.6 + shakeY + uphillPitch*16, carZ - 39]
+        : campingStage
+          ? [campingOriginX + campingPathCenter(-campingProgress - 39) + shakeX, campingGroundY + 2.78 + lookPitch * 18 + shakeY, carZ - 39]
+          : [
+              carX + Math.sin(lookYaw + steeringAngle) * 39 + shakeX,
+              roadHeightAt(carZ - 39) + 2.6 + lookPitch * 18 + shakeY + uphillPitch*16,
+              carZ + 0.56 - Math.cos(lookYaw + steeringAngle) * 39,
+            ];
+      const cockpitEye: V3 = [
+        mix(aerialEye[0], driverEye[0], transition),
+        mix(aerialEye[1], driverEye[1], transition),
+        mix(aerialEye[2], driverEye[2], transition),
+      ];
+      const cockpitTarget: V3 = [
+        mix(aerialTarget[0], driverTarget[0], transition),
+        mix(aerialTarget[1], driverTarget[1], transition),
+        mix(aerialTarget[2], driverTarget[2], transition),
+      ];
+      let eye:V3=cockpitEye;
+      let target:V3=cockpitTarget;
+      let fov = mix(49, 66, transition) * Math.PI / 180;
+      if(stageRef.current==="campingExit" || stageRef.current==="campingOnFoot" || stageRef.current==="campingAssembly" || stageRef.current==="campingAfterMeteor"){
+        const playerGround=campingWalkingHeight(campingPlayerX,campingPlayerZ);
+        const playerWorldX=campingOriginX+campingPlayerX;
+        const playerWorldY=campingGroundY+playerGround;
+        const playerWorldZ=campingOriginZ+campingPlayerZ;
+        const runWeight=onFootMoving?onFootRunBlend:0;
+        const stepBob=(Math.abs(Math.sin(onFootStepPhase*2))*0.058+Math.sin(onFootStepPhase)*0.008)*runWeight;
+        const sideSway=Math.sin(onFootStepPhase)*0.021*runWeight;
+        const rightX=Math.cos(onFootYaw),rightZ=Math.sin(onFootYaw);
+        const pickupCameraProgress=campingAlienPickupStartedAt>0&&!campingAlienCarried?smooth(0,3000,now-campingAlienPickupStartedAt):0;
+        const pickupCrouch=Math.sin(pickupCameraProgress*Math.PI)*0.44;
+        const desiredEye:V3=[
+          playerWorldX+rightX*sideSway,
+          playerWorldY+1.58-onFootCrouchBlend*0.48+stepBob-pickupCrouch,
+          playerWorldZ+rightZ*sideSway,
+        ];
+        const horizontalLook=Math.cos(onFootPitch);
+        const desiredTarget:V3=[
+          desiredEye[0]+Math.sin(onFootYaw)*horizontalLook*28,
+          desiredEye[1]+Math.sin(onFootPitch)*28-pickupCrouch*1.15,
+          desiredEye[2]-Math.cos(onFootYaw)*horizontalLook*28,
+        ];
+        if(stageRef.current==="campingExit"){
+          const blend=smooth(0,1120,now-campingExitStartedAt);
+          eye=[
+            mix(cockpitEye[0],desiredEye[0],blend),
+            mix(cockpitEye[1],desiredEye[1],blend),
+            mix(cockpitEye[2],desiredEye[2],blend),
+          ];
+          target=[
+            mix(cockpitTarget[0],desiredTarget[0],blend),
+            mix(cockpitTarget[1],desiredTarget[1],blend),
+            mix(cockpitTarget[2],desiredTarget[2],blend),
+          ];
+          fov=mix(fov,66*Math.PI/180,blend);
+        }else if(stageRef.current==="campingAfterMeteor"){
+          const riseProgress=smooth(0,1550,now-campingAfterMeteorStartedAt);
+          eye=[
+            mix(campingAfterMeteorCameraStartEye[0],desiredEye[0],riseProgress),
+            mix(campingAfterMeteorCameraStartEye[1],desiredEye[1],riseProgress),
+            mix(campingAfterMeteorCameraStartEye[2],desiredEye[2],riseProgress),
+          ];
+          target=[
+            mix(campingAfterMeteorCameraStartTarget[0],desiredTarget[0],riseProgress),
+            mix(campingAfterMeteorCameraStartTarget[1],desiredTarget[1],riseProgress),
+            mix(campingAfterMeteorCameraStartTarget[2],desiredTarget[2],riseProgress),
+          ];
+          const standingFov=mix(66,70,onFootMoving?onFootRunBlend:0);
+          fov=mix(62,standingFov,riseProgress)*Math.PI/180;
+        }else{
+          eye=desiredEye;
+          target=desiredTarget;
+          fov=mix(66,70,onFootMoving?onFootRunBlend:0)*Math.PI/180;
+        }
+        if(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished&&campingForestGreyTree){
+          const forestAge=now-campingForestGreyCinematicStartedAt;
+          const treeWorldX=campingOriginX+campingForestGreyTree.x;
+          const treeWorldY=campingGroundY+campingGroundHeight(campingForestGreyTree.x,campingForestGreyTree.z);
+          const treeWorldZ=campingOriginZ+campingForestGreyTree.z;
+          const dx=treeWorldX-eye[0],dz=treeWorldZ-eye[2];
+          const horizontalDistance=Math.max(0.001,Math.hypot(dx,dz));
+          const targetYaw=Math.atan2(dx,-dz);
+          const yawDelta=Math.atan2(Math.sin(targetYaw-campingForestGreyStartYaw),Math.cos(targetYaw-campingForestGreyStartYaw));
+          const targetPitch=Math.atan2(treeWorldY+2.08-eye[1],horizontalDistance);
+          const turnProgress=clamp(forestAge/690,0,1);
+          const panIn=1-Math.pow(1-turnProgress,4);
+          const panOut=1-smooth(2050,2650,forestAge);
+          const panBlend=clamp(panIn*panOut,0,1);
+          const turnShake=1-smooth(120,920,forestAge);
+          const eyeShock=smooth(700,820,forestAge)*(1-smooth(930,1050,forestAge));
+          const shakeYaw=(Math.sin(forestAge*0.056)*0.026+Math.sin(forestAge*0.103+1.1)*0.008)*turnShake;
+          const shakePitch=Math.sin(forestAge*0.071+0.6)*0.012*turnShake+
+            Math.sin(forestAge*0.112)*0.006*eyeShock;
+          const cinematicYaw=campingForestGreyStartYaw+yawDelta*panBlend+shakeYaw*panBlend;
+          const cinematicPitch=mix(campingForestGreyStartPitch,targetPitch,panBlend)+shakePitch*panBlend;
+          const horizontal=Math.cos(cinematicPitch);
+          target=[
+            eye[0]+Math.sin(cinematicYaw)*horizontal*28,
+            eye[1]+Math.sin(cinematicPitch)*28,
+            eye[2]-Math.cos(cinematicYaw)*horizontal*28,
+          ];
+          fov=mix(fov,60*Math.PI/180,panBlend*0.78);
+        }
+      }else if(stageRef.current==="campingResting"){
+        const seatedProgress=smooth(0,2200,now-campingRestStartedAt);
+        const yawDelta=Math.atan2(Math.sin(campingRestTargetYaw-campingRestStartYaw),Math.cos(campingRestTargetYaw-campingRestStartYaw));
+        const seatedYaw=campingRestStartYaw+yawDelta*seatedProgress;
+        const startTarget:V3=[
+          campingRestStartEye[0]+Math.sin(campingRestStartYaw)*Math.cos(campingRestStartPitch)*28,
+          campingRestStartEye[1]+Math.sin(campingRestStartPitch)*28,
+          campingRestStartEye[2]-Math.cos(campingRestStartYaw)*Math.cos(campingRestStartPitch)*28,
+        ];
+        const seatedPitch=0.025;
+        const seatedTarget:V3=[
+          campingRestSeatEye[0]+Math.sin(seatedYaw)*Math.cos(seatedPitch)*28,
+          campingRestSeatEye[1]+Math.sin(seatedPitch)*28,
+          campingRestSeatEye[2]-Math.cos(seatedYaw)*Math.cos(seatedPitch)*28,
+        ];
+        eye=[
+          mix(campingRestStartEye[0],campingRestSeatEye[0],seatedProgress),
+          mix(campingRestStartEye[1],campingRestSeatEye[1],seatedProgress),
+          mix(campingRestStartEye[2],campingRestSeatEye[2],seatedProgress),
+        ];
+        target=[mix(startTarget[0],seatedTarget[0],seatedProgress),mix(startTarget[1],seatedTarget[1],seatedProgress),mix(startTarget[2],seatedTarget[2],seatedProgress)];
+        campingRestCameraYaw=seatedYaw;
+        fov=66*Math.PI/180;
+      }else if(stageRef.current==="campingCinematic"){
+        const cinematicAge=now-campingMeteorSequenceStartedAt;
+        const lift=0;
+        const standEye:V3=[campingRestSeatEye[0],campingRestSeatEye[1]+0.58,campingRestSeatEye[2]];
+        const impactWorld:V3=[campingOriginX+campingMeteorImpactLocalX,campingGroundY+campingGroundHeight(campingMeteorImpactLocalX,campingMeteorImpactLocalZ),campingOriginZ+campingMeteorImpactLocalZ];
+        const meteorStart:V3=[impactWorld[0]-145,impactWorld[1]+164,impactWorld[2]+124];
+        const meteorControl:V3=[impactWorld[0]-70,impactWorld[1]+112,impactWorld[2]+56];
+        const flightProgress=smooth(0,5400,cinematicAge-2200);
+        const meteorFocus=bezierPoint3(meteorStart,meteorControl,[impactWorld[0],impactWorld[1]+2.4,impactWorld[2]],flightProgress);
+        const forward:V3=[Math.sin(campingRestCameraYaw),0,-Math.cos(campingRestCameraYaw)];
+        const lookUp=smooth(760,2500,cinematicAge);
+        const initialTarget:V3=[standEye[0]+forward[0]*27,standEye[1]+8.5+lookUp*7.5,standEye[2]+forward[2]*27];
+        const trackingBlend=smooth(2150,2920,cinematicAge);
+        let cinematicTarget:V3=[mix(initialTarget[0],meteorFocus[0],trackingBlend),mix(initialTarget[1],meteorFocus[1],trackingBlend),mix(initialTarget[2],meteorFocus[2],trackingBlend)];
+        if(cinematicAge>=7600){
+          const afterImpact=smooth(7600,9300,cinematicAge);
+          const smokeFocus:V3=[impactWorld[0]+2,impactWorld[1]+25,impactWorld[2]];
+          cinematicTarget=[mix(meteorFocus[0],smokeFocus[0],afterImpact),mix(meteorFocus[1],smokeFocus[1],afterImpact),mix(meteorFocus[2],smokeFocus[2],afterImpact)];
+        }
+        const impactAge=cinematicAge-7600;
+        const shakeEnvelope=impactAge>=0?(1-smooth(0,1750,impactAge))*(1-smooth(1500,2600,impactAge)):0;
+        const shakeX=(Math.sin(now*0.047)*0.62+Math.sin(now*0.083)*0.18)*shakeEnvelope;
+        const shakeY=Math.sin(now*0.061)*0.48*shakeEnvelope;
+        eye=[mix(campingRestSeatEye[0],standEye[0],lift)+shakeX,mix(campingRestSeatEye[1],standEye[1],lift)+shakeY,standEye[2]];
+        target=[cinematicTarget[0]+shakeX*0.42,cinematicTarget[1]+shakeY*0.55,cinematicTarget[2]];
+        fov=mix(66,62,smooth(1200,3000,cinematicAge))*Math.PI/180;
+      }
+      const projection = perspective(fov, width / height, 0.1, 520);
+      const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
+      const cameraLean=onFootMoving?onFootCameraLean:0;
+      const cameraUp: V3 = [
+        Math.sin(now * 0.021) * shake * 0.16 + runRoll + cameraLean,
+        1,
+        Math.sin(now * 0.017) * shake * 0.12 - runRoll,
+      ];
+      const view = lookAt(eye, target, cameraUp);
+      const viewProjection = multiply(projection, view);
+      const flashlightForward = norm(sub(target, eye));
+      const flashlightRight = norm(cross(flashlightForward, [0,1,0]));
+      const flashlightUp = norm(cross(flashlightRight, flashlightForward));
+      const spatialAudioEngine=engineAudioRef.current;
+      if(spatialAudioEngine&&spatialAudioEngine.context.state==="running"){
+        const listener=spatialAudioEngine.context.listener,audioNow=spatialAudioEngine.context.currentTime;
+        listener.positionX.setTargetAtTime(eye[0],audioNow,0.08);
+        listener.positionY.setTargetAtTime(eye[1],audioNow,0.08);
+        listener.positionZ.setTargetAtTime(eye[2],audioNow,0.08);
+        listener.forwardX.setTargetAtTime(flashlightForward[0],audioNow,0.08);
+        listener.forwardY.setTargetAtTime(flashlightForward[1],audioNow,0.08);
+        listener.forwardZ.setTargetAtTime(flashlightForward[2],audioNow,0.08);
+        listener.upX.setTargetAtTime(0,audioNow,0.08);
+        listener.upY.setTargetAtTime(1,audioNow,0.08);
+        listener.upZ.setTargetAtTime(0,audioNow,0.08);
+      }
+      const flashlightBasis = new Float32Array([
+        flashlightRight[0],flashlightRight[1],flashlightRight[2],0,
+        flashlightUp[0],flashlightUp[1],flashlightUp[2],0,
+        flashlightForward[0],flashlightForward[1],flashlightForward[2],0,
+        0,0,0,1,
+      ]);
+      const flashlightHandSway = stageRef.current==="campingAfterMeteor"
+        ? (onFootMoving ? Math.sin(onFootStepPhase)*0.025*(0.7+onFootRunBlend*0.9) : Math.sin(now*0.0017)*0.006) : 0;
+      const flashlightHandLift = stageRef.current==="campingAfterMeteor"
+        ? (onFootMoving ? Math.abs(Math.sin(onFootStepPhase*2))*0.014*(0.6+onFootRunBlend) : Math.sin(now*0.00135)*0.006) : 0;
+      const flashlightHandOrigin = add(eye,add(scale(flashlightRight,0.025+flashlightHandSway),add(scale(flashlightUp,-0.055+flashlightHandLift),scale(flashlightForward,0.34))));
+      const flashlightLensPosition = add(flashlightHandOrigin,add(scale(flashlightRight,0.30),add(scale(flashlightUp,-0.33),scale(flashlightForward,1.145))));
+      const flashlightActive = stageRef.current==="campingAfterMeteor" && flashlightEnabledRef.current;
+      gl.uniform3f(flashlightPositionLocation,flashlightLensPosition[0],flashlightLensPosition[1],flashlightLensPosition[2]);
+      gl.uniform3f(flashlightDirectionLocation,flashlightForward[0],flashlightForward[1],flashlightForward[2]);
+      gl.uniform1f(flashlightStrengthLocation,flashlightActive?1:0);
+      gl.uniform3f(cameraPositionLocation, eye[0], eye[1], eye[2]);
+      const identity = translation(0, 0, 0);
+      if(campingStage){
+        if(campingApproachMesh){
+          const campingModel=translation(campingOriginX,campingGroundY,campingOriginZ);
+          // La malla del paisaje se dibuja como superficie opaca y con escritura de profundidad activa.
+          gl.disable(gl.BLEND);
+          gl.depthMask(true);
+          bindMesh(gl,program,campingApproachMesh,viewProjection,view,campingModel);
+        }
+        if(campingTreeCanopyMesh){
+          const canopyModel=translation(campingOriginX,campingGroundY,campingOriginZ);
+          gl.uniform1f(campingWindTimeLocation,elapsed);
+          gl.uniform1f(campingWindLocation,campingWindStrength);
+          bindMesh(gl,program,campingTreeCanopyMesh,viewProjection,view,canopyModel);
+          gl.uniform1f(campingWindLocation,0);
+        }
+        if(campingTreeShadowMesh){
+          const shadowOpacity=0.29*(1-smooth(0.72,0.98,campingNightProgress));
+          if(shadowOpacity>0.002){
+            const shadowModel=translation(campingOriginX,campingGroundY,campingOriginZ);
+            gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+            bindMesh(gl,program,campingTreeShadowMesh,viewProjection,view,shadowModel,shadowOpacity);
+            gl.depthMask(true); gl.disable(gl.BLEND);
+          }
+        }
+        if(campingWildflowersMesh){
+          const vegetationModel=translation(campingOriginX,campingGroundY,campingOriginZ);
+          bindMesh(gl,program,campingWildflowersMesh,viewProjection,view,vegetationModel);
+        }
+        if(campingRiverGlintsMesh){
+          const riverDriftX=Math.sin(now*0.00042)*0.62;
+          const riverDriftZ=Math.cos(now*0.00068)*0.11;
+          const shimmerModel=translation(campingOriginX+riverDriftX,campingGroundY,campingOriginZ+riverDriftZ);
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+          gl.depthMask(false);
+          bindMesh(gl,program,campingRiverGlintsMesh,viewProjection,view,shimmerModel,0.24+Math.sin(now*0.003)*0.035);
+          gl.depthMask(true);
+          gl.disable(gl.BLEND);
+        }
+        if(campingWindLeaves.length>0&&windLeafMeshes.length>0){
+          const viewForward=norm(sub(target,eye));
+          const viewRight=norm(cross(viewForward,[0,1,0]));
+          for(let i=0;i<campingWindLeaves.length;i++){
+            const leaf=campingWindLeaves[i]!;
+            const leafPhase=elapsed*leaf.speed+leaf.phase;
+            const cycle=((leafPhase%18)+18)%18/18;
+            const flutter=elapsed*(1.55+campingWindStrength*0.75)*leaf.speed+leaf.flutter;
+            const forwardDistance=-8+cycle*34;
+            const lateral=Math.sin(flutter*0.48)* (5.2+(i%3)*1.35)
+              +Math.cos(flutter*0.31+leaf.phase)*1.35;
+            const leafX=eye[0]+viewForward[0]*forwardDistance+viewRight[0]*lateral
+              +campingWindStrength*0.42;
+            const leafZ=eye[2]+viewForward[2]*forwardDistance+viewRight[2]*lateral
+              +campingWindStrength*0.18;
+            const localX=clamp(leafX-campingOriginX,-258,258);
+            const localZ=clamp(leafZ-campingOriginZ,-520,24);
+            const groundY=campingGroundY+campingGroundHeight(localX,localZ);
+            const nearGround=i%3===0;
+            const lift=nearGround?0.25+leaf.lift*0.12:leaf.lift;
+            const gustLift=Math.max(0,campingWindStrength-0.7)*(nearGround?0.22:0.56);
+            const leafY=groundY+lift
+              +Math.sin(flutter*1.18)*(nearGround?0.12:0.34)+gustLift;
+            const rotation=multiply(
+              rotationY(flutter*0.62),
+              multiply(rotationX(Math.sin(flutter*0.72)*0.52),rotationZ(flutter*0.86)),
+            );
+            const leafModel=multiply(
+              translation(leafX,leafY,leafZ),
+              multiply(rotation,scaling(leaf.size,leaf.size,leaf.size)),
+            );
+            const leafMesh=windLeafMeshes[leaf.meshIndex];
+            if(leafMesh)bindMesh(gl,program,leafMesh,viewProjection,view,leafModel,0.96);
+          }
+        }
+      }else{
+      bindMesh(gl, program, worldMesh, viewProjection, view, identity);
+      const signReveal = smooth(
+        DESTINATION_SIGN_TRIGGER_DISTANCE,
+        DESTINATION_SIGN_TRIGGER_DISTANCE + 1.8,
+        travelled,
+      );
+      if (destinationSignMesh && signReveal > 0.001) {
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        bindMesh(gl, program, destinationSignMesh, viewProjection, view, identity, signReveal);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+      }
+      // Ciclistas, peatones y corredores recorren la bicisenda en ambos sentidos.
+      for(const actor of pathActors){
+        const span=168,raw=actor.baseZ+elapsed*actor.speed,z=-252+(((raw+252)%span)+span)%span;
+        const x=roadCenter(z)-12.1+actor.lateral,y=terrainSurfaceY(x,z)+.035;
+        const model=multiply(translation(x,y,z),rotationY(actor.reverse?Math.PI:0));
+        bindMesh(gl,program,actor.mesh,viewProjection,view,model);
+      }
+      // Autos que vienen de frente por el carril opuesto.
+      for(const traffic of trafficActors){
+        const span=534,raw=traffic.baseZ+elapsed*traffic.speed,z=-520+(((raw+520)%span)+span)%span;
+        const x=roadCenter(z)-2.15,y=roadHeightAt(z)-.16;
+        const model=multiply(translation(x,y,z),rotationY(Math.PI));
+        bindMesh(gl,program,traffic.mesh,viewProjection,view,model);
+      }
+      // Hojas otoñales que el viento arrastra desde las banquinas hacia el camino.
+      const windSceneActive = elapsed >= DURATION &&
+        ["driving","climbing","escape"].includes(stageRef.current);
+      if(windSceneActive){
+        for(const leaf of windLeaves){
+          const flow=(leaf.phase+elapsed*(1.15+driveSpeed*.18)*leaf.speed)%42;
+          const sweep=flow/42;
+          const z=carZ-44+flow;
+          const x=roadCenter(z)+leaf.side*(8.6-sweep*12.2)+Math.sin(elapsed*2.5*leaf.speed+leaf.flutter)*.8;
+          const y=terrainSurfaceY(x,z)+leaf.lift+Math.sin(elapsed*3.1*leaf.speed+leaf.flutter)*.44;
+          const flutter=elapsed*3.4*leaf.speed+leaf.flutter;
+          const rotation=multiply(
+            rotationY(flutter*.55),
+            multiply(rotationX(Math.sin(flutter*.7)*.62),rotationZ(flutter)),
+          );
+          const model=multiply(
+            translation(x,y,z),
+            multiply(rotation,scaling(leaf.size,leaf.size,leaf.size)),
+          );
+          const leafMesh=windLeafMeshes[leaf.meshIndex];
+          if(leafMesh)bindMesh(gl,program,leafMesh,viewProjection,view,model,.88);
+        }
+      }
+      // Partido informal de dos equipos, con jugadores que se mueven por el campo.
+      for(const player of footballActors){
+        const phase=elapsed*player.speed+player.phase;
+        const x=player.baseX+Math.sin(phase)*player.radiusX;
+        const z=player.baseZ+Math.cos(phase*.82)*player.radiusZ;
+        const y=terrainSurfaceY(x,z)-.05;
+        const facing=Math.atan2(Math.cos(phase)*player.radiusX,-Math.sin(phase*.82)*player.radiusZ*.82);
+        const model=multiply(translation(x,y,z),rotationY(facing));
+        bindMesh(gl,program,player.mesh,viewProjection,view,model);
+      }
+      // Pelota que rueda y da pequeños saltos durante el partido.
+      if(footballBallMesh){
+        const ballX=-30+Math.sin(elapsed*1.08)*5.5;
+        const ballZ=-315+Math.cos(elapsed*1.42)*8.5;
+        const ballY=terrainSurfaceY(ballX,ballZ)+.24+Math.abs(Math.sin(elapsed*4.8))*.12;
+        const ballModel=multiply(translation(ballX,ballY,ballZ),rotationY(elapsed*3.1));
+        bindMesh(gl,program,footballBallMesh,viewProjection,view,ballModel);
+      }
+      }
+      if (campingStage) {
+        const skyAnchor = translation(eye[0], eye[1], eye[2]);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        if (campingSkyMesh) {
+          bindMesh(gl, program, campingSkyMesh, viewProjection, view, skyAnchor, 1, 0, 1);
+        }
+        const cloudOpacity = 1 - smooth(0.38, 0.94, campingNightProgress);
+        if (campingCloudsMesh && cloudOpacity > 0.002) {
+          bindMesh(gl, program, campingCloudsMesh, viewProjection, view, skyAnchor, cloudOpacity, 0, 3);
+        }
+        const nebulaOpacity = smooth(0.34, 0.84, campingNightProgress) * 0.36;
+        if (campingNebulaMesh && nebulaOpacity > 0.002) {
+          bindMesh(gl, program, campingNebulaMesh, viewProjection, view, skyAnchor, nebulaOpacity, 0, 4);
+        }
+        const starOpacity = smooth(0.26, 0.92, campingNightProgress);
+        if (campingStarsMesh && starOpacity > 0.002) {
+          bindMesh(gl, program, campingStarsMesh, viewProjection, view, skyAnchor, starOpacity, 0, 2);
+        }
+        // Desde la silla, el sol sigue la línea visual hacia la cumbre central del Piltriquitrón.
+        // El desplazamiento vertical pasa de estar sobre la cresta a quedar detrás de ella.
+        const piltriPeakTarget:V3=[
+          campingOriginX - 122,
+          campingGroundY + 142,
+          campingOriginZ - 420,
+        ];
+        const peakVector=sub(piltriPeakTarget,eye);
+        const sunAbovePeak=mix(55,-115,campingNightProgress);
+        const sunDirection=norm([
+          peakVector[0],
+          peakVector[1]+sunAbovePeak,
+          peakVector[2],
+        ]);
+        const sunPosition = add(eye, scale(sunDirection, 466));
+        const sunModel = multiply(
+          translation(sunPosition[0], sunPosition[1], sunPosition[2]),
+          multiply(
+            rotationY(Math.atan2(-sunDirection[0], -sunDirection[2])),
+            rotationX(Math.asin(clamp(sunDirection[1], -1, 1))),
+          ),
+        );
+        const sunGlowOpacity = 0.24 * (1 - smooth(0.93, 1.0, campingNightProgress));
+        if(campingSunGlowMesh&&sunGlowOpacity>0.002){
+          gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+          bindMesh(gl,program,campingSunGlowMesh,viewProjection,view,sunModel,sunGlowOpacity,0,2);
+          gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+        }
+        // El disco no se desvanece: desciende por debajo del horizonte y el relieve lo oculta.
+        if (campingSunMesh) {
+          bindMesh(gl, program, campingSunMesh, viewProjection, view, sunModel, 1, 0, 2);
+        }
+        const moonDirection = norm([0.42, 0.36, 0.83]);
+        const moonPosition = add(eye, scale(moonDirection, 466));
+        const moonModel = multiply(
+          translation(moonPosition[0], moonPosition[1], moonPosition[2]),
+          multiply(
+            rotationY(Math.atan2(-moonDirection[0], -moonDirection[2])),
+            rotationX(Math.asin(moonDirection[1])),
+          ),
+        );
+        const moonOpacity = smooth(0.65, 0.98, campingNightProgress);
+        if (campingMoonGlowMesh && moonOpacity > 0.002) {
+          bindMesh(gl, program, campingMoonGlowMesh, viewProjection, view, moonModel, moonOpacity * 0.34, 0, 2);
+        }
+        if (campingMoonMesh && moonOpacity > 0.002) {
+          bindMesh(gl, program, campingMoonMesh, viewProjection, view, moonModel, moonOpacity, 0, 2);
+        }
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+      } else if (skyMesh) {
+        bindMesh(gl, program, skyMesh, viewProjection, view, identity);
+      }
+
+      if(stageRef.current==="campingCinematic"&&campingMeteorSequenceStartedAt>0){
+        const cinematicAge=now-campingMeteorSequenceStartedAt;
+        const impactWorld:V3=[campingOriginX+campingMeteorImpactLocalX,campingGroundY+campingGroundHeight(campingMeteorImpactLocalX,campingMeteorImpactLocalZ),campingOriginZ+campingMeteorImpactLocalZ];
+        const meteorStart:V3=[impactWorld[0]-145,impactWorld[1]+164,impactWorld[2]+124];
+        const meteorControl:V3=[impactWorld[0]-70,impactWorld[1]+112,impactWorld[2]+56];
+        const meteorEnd:V3=[impactWorld[0],impactWorld[1]+2.4,impactWorld[2]];
+        if(cinematicAge>=2200&&cinematicAge<7600&&campingMeteoriteMesh&&campingMeteorTrailMesh){
+          const flightProgress=smooth(0,5400,cinematicAge-2200);
+          const meteorPosition=bezierPoint3(meteorStart,meteorControl,meteorEnd,flightProgress);
+          const previousPosition=bezierPoint3(meteorStart,meteorControl,meteorEnd,Math.max(0,flightProgress-0.055));
+          const trailDirection=norm(sub(previousPosition,meteorPosition));
+          const pulse=0.94+Math.sin(cinematicAge*0.021)*0.06;
+          const trailModel=multiply(translation(meteorPosition[0],meteorPosition[1],meteorPosition[2]),multiply(rotationAlignY(trailDirection),scaling(1.3*pulse,1.55,1.3*pulse)));
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+          bindMesh(gl,program,campingMeteorTrailMesh,viewProjection,view,trailModel,0.88);
+          const heatAuraModel=multiply(translation(meteorPosition[0],meteorPosition[1],meteorPosition[2]),multiply(rotationAlignY(trailDirection),scaling(0.48*pulse,0.42,0.48*pulse)));
+          bindMesh(gl,program,campingMeteorTrailMesh,viewProjection,view,heatAuraModel,0.38);
+          gl.depthMask(true);gl.disable(gl.BLEND);
+          const rockModel=multiply(translation(meteorPosition[0],meteorPosition[1],meteorPosition[2]),multiply(rotationY(cinematicAge*0.0014),multiply(rotationZ(0.18),scaling(1.9,1.65,2.1))));
+          bindMesh(gl,program,campingMeteoriteMesh,viewProjection,view,rockModel,1);
+          if(campingFireEmberMesh){
+            gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+            for(let i=0;i<5;i++){
+              const sparkPhase=cinematicAge*0.0024+i*1.71;
+              const sparkPosition:V3=[meteorPosition[0]+Math.sin(sparkPhase)*(3+i*0.42),meteorPosition[1]+Math.cos(sparkPhase*0.82)*(1.8+i*0.24),meteorPosition[2]+Math.cos(sparkPhase*1.13)*(2.8+i*0.3)];
+              const sparkModel=multiply(translation(sparkPosition[0],sparkPosition[1],sparkPosition[2]),scaling(0.62,0.9,0.62));
+              bindMesh(gl,program,campingFireEmberMesh,viewProjection,view,sparkModel,0.86);
+            }
+            gl.depthMask(true);gl.disable(gl.BLEND);
+          }
+          if(campingMeteorSmokeMesh&&flightProgress>0.045){
+            gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+            for(let i=0;i<4;i++){
+              const trailProgress=clamp(flightProgress-0.055-i*0.072,0,1);
+              if(trailProgress<=0)continue;
+              const smokePoint=bezierPoint3(meteorStart,meteorControl,meteorEnd,trailProgress);
+              const drift=cinematicAge*0.0012+i*1.47;
+              const smokePosition:V3=[smokePoint[0]+Math.sin(drift)*1.25,smokePoint[1]+1.5+i*0.72,smokePoint[2]+Math.cos(drift*0.8)*1.1];
+              const smokeScale=1.8+i*0.48;
+              const smokeModel=multiply(translation(smokePosition[0],smokePosition[1],smokePosition[2]),scaling(smokeScale,smokeScale*1.22,smokeScale*0.9));
+              bindMesh(gl,program,campingMeteorSmokeMesh,viewProjection,view,smokeModel,0.22-i*0.025);
+            }
+            gl.depthMask(true);gl.disable(gl.BLEND);
+          }
+        }
+        const impactAge=cinematicAge-7600;
+        if(impactAge>=0){
+          const blastFade=1-smooth(1550,3850,impactAge), blastSize=4.4+smooth(0,420,impactAge)*12.8;
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+          if(campingMeteorShockwaveMesh){
+            const waveRadius=1.8+smooth(120,1650,impactAge)*33;
+            const waveModel=multiply(translation(impactWorld[0],impactWorld[1]+0.28,impactWorld[2]),scaling(waveRadius,1,waveRadius));
+            bindMesh(gl,program,campingMeteorShockwaveMesh,viewProjection,view,waveModel,0.72*(1-smooth(900,2350,impactAge)));
+          }
+          const blastModel=multiply(translation(impactWorld[0],impactWorld[1]+2.2,impactWorld[2]),scaling(blastSize,blastSize*1.12,blastSize));
+          if(crashExplosionMesh&&blastFade>0.001)bindMesh(gl,program,crashExplosionMesh,viewProjection,view,blastModel,blastFade*0.94);
+          if(campingFireFlameMesh&&blastFade>0.001){
+            const flameModel=multiply(translation(impactWorld[0],impactWorld[1]+1.1,impactWorld[2]),scaling(blastSize*0.78,blastSize*1.1,blastSize*0.78));
+            bindMesh(gl,program,campingFireFlameMesh,viewProjection,view,flameModel,blastFade*0.88);
+          }
+          if(campingMeteorSmokeMesh){
+            gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+            const columnGrowth=smooth(0,6800,impactAge), columnHeight=12+columnGrowth*30;
+            for(let i=0;i<6;i++){
+              const layer=i/5, drift=impactAge*0.00034+i*1.18;
+              const smokeX=impactWorld[0]+Math.sin(drift)*(1.4+layer*4.6), smokeZ=impactWorld[2]+Math.cos(drift*0.82)*(1.3+layer*3.2);
+              const smokeY=impactWorld[1]+4+layer*columnHeight, smokeSize=4.6+layer*5.8+columnGrowth*1.8;
+              const smokeModel=multiply(translation(smokeX,smokeY,smokeZ),scaling(smokeSize,smokeSize*(1.1+layer*0.1),smokeSize*0.88));
+              const smokeOpacity=(0.42-layer*0.045)*(1-smooth(14500,19000,cinematicAge));
+              bindMesh(gl,program,campingMeteorSmokeMesh,viewProjection,view,smokeModel,smokeOpacity);
+            }
+          }
+          const burnScarOpacity=smooth(240,1500,impactAge);
+          const burnScarModel=translation(campingOriginX,campingGroundY,campingOriginZ);
+          if(campingMeteorScorchedTreesMesh&&burnScarOpacity>0.001){
+            bindMesh(gl,program,campingMeteorScorchedTreesMesh,viewProjection,view,burnScarModel,burnScarOpacity);
+          }
+          if(campingMeteorAshGroundMesh&&burnScarOpacity>0.001){
+            bindMesh(gl,program,campingMeteorAshGroundMesh,viewProjection,view,burnScarModel,burnScarOpacity*0.96);
+          }
+          gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+          if(campingFireFlameMesh){
+            const treeIgnition=smooth(120,1250,impactAge);
+            for(let i=0;i<campingMeteorBurnTrees.length;i++){
+              const tree=campingMeteorBurnTrees[i]!, baseY=campingGroundY+campingGroundHeight(tree.x,tree.z), flicker=0.88+Math.sin(now*0.017+i*1.9)*0.12;
+              const flameX=campingOriginX+tree.x, flameZ=campingOriginZ+tree.z;
+              const lowerFlame=multiply(translation(flameX,baseY+0.18,flameZ),multiply(rotationY(i*1.7+now*0.00035),scaling(1.5*flicker,2.0*flicker,1.5*flicker)));
+              bindMesh(gl,program,campingFireFlameMesh,viewProjection,view,lowerFlame,treeIgnition*0.96);
+              const upperFlame=multiply(translation(flameX+0.34,baseY+tree.height*0.15,flameZ-0.28),scaling(0.92*flicker,1.32*flicker,0.92*flicker));
+              bindMesh(gl,program,campingFireFlameMesh,viewProjection,view,upperFlame,treeIgnition*0.62);
+              if(campingMeteorSmokeMesh&&i<4){
+                gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+                const treeSmoke=multiply(translation(flameX+Math.sin(now*0.0004+i)*1.5,baseY+tree.height*0.48,flameZ+Math.cos(now*0.00035+i)*1.2),scaling(2.8,4.5,2.8));
+                bindMesh(gl,program,campingMeteorSmokeMesh,viewProjection,view,treeSmoke,treeIgnition*0.42);
+                gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+              }
+            }
+          }
+          if(campingMeteoriteMesh){
+            for(let i=0;i<8;i++){
+              const angle=i*2.399, travel=2+Math.min(13,impactAge*0.006)*(0.55+(i%3)*0.22), fall=impactAge/1000;
+              const debrisX=impactWorld[0]+Math.cos(angle)*travel, debrisZ=impactWorld[2]+Math.sin(angle)*travel*0.72;
+              const debrisY=impactWorld[1]+2+Math.sin(angle*1.7)*travel*0.28-fall*fall*2.2;
+              if(debrisY>impactWorld[1]+0.12&&impactAge<3000){
+                const debrisModel=multiply(translation(debrisX,debrisY,debrisZ),multiply(rotationY(now*0.002+i),scaling(0.34,0.3,0.38)));
+                bindMesh(gl,program,campingMeteoriteMesh,viewProjection,view,debrisModel,1-smooth(1900,3000,impactAge));
+              }
+            }
+          }
+          gl.depthMask(true);gl.disable(gl.BLEND);
+        }
+      }
+      if(stageRef.current==="campingAfterMeteor"){
+        const ix=campingOriginX+campingMeteorImpactLocalX, iz=campingOriginZ+campingMeteorImpactLocalZ;
+        const iy=campingGroundY+campingGroundHeight(campingMeteorImpactLocalX,campingMeteorImpactLocalZ);
+        if(campingMeteoriteMesh) bindMesh(gl,program,campingMeteoriteMesh,viewProjection,view,multiply(translation(ix,iy+0.55,iz),multiply(rotationY(0.38),scaling(1.45,1.18,1.42))));
+        if(campingMeteorSmokeMesh){
+          // La columna conserva la misma forma y evolución del impacto y permanece visible durante la exploración.
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+          // Continuar el crecimiento del humo desde el instante real del choque, sin reiniciarlo al cambiar de etapa.
+          const afterImpactAge=Math.max(0,now-(campingMeteorSequenceStartedAt+7600));
+          const columnGrowth=smooth(0,6800,afterImpactAge), columnHeight=12+columnGrowth*30;
+          for(let i=0;i<6;i++){
+            const layer=i/5, drift=afterImpactAge*0.00034+i*1.18;
+            const smokeX=ix+Math.sin(drift)*(1.4+layer*4.6), smokeZ=iz+Math.cos(drift*0.82)*(1.3+layer*3.2);
+            const smokeY=iy+4+layer*columnHeight, smokeSize=4.6+layer*5.8+columnGrowth*1.8;
+            const smokeModel=multiply(translation(smokeX,smokeY,smokeZ),scaling(smokeSize,smokeSize*(1.1+layer*0.1),smokeSize*0.88));
+            bindMesh(gl,program,campingMeteorSmokeMesh,viewProjection,view,smokeModel,0.42-layer*0.045);
+          }
+          gl.depthMask(true);gl.disable(gl.BLEND);
+        }
+        const afterImpactAge=Math.max(0,now-campingAfterMeteorStartedAt);
+        const burnPulse=0.82+Math.sin(now*0.012)*0.10+Math.sin(now*0.021+1.4)*0.06;
+        const localBurnModel=translation(campingOriginX,campingGroundY,campingOriginZ);
+        if(campingMeteorScorchedTreesMesh){
+          bindMesh(gl,program,campingMeteorScorchedTreesMesh,viewProjection,view,localBurnModel,1);
+        }
+        if(campingMeteorAshGroundMesh){
+          bindMesh(gl,program,campingMeteorAshGroundMesh,viewProjection,view,localBurnModel,0.96);
+        }
+        // Pinos próximos continuam ardiendo con fuego localizado; no hay propagación al resto del bosque.
+        if(campingFireFlameMesh&&campingMeteorBurnTrees.length){
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+          for(let i=0;i<campingMeteorBurnTrees.length;i++){
+            const tree=campingMeteorBurnTrees[i]!;
+            const baseY=campingGroundY+campingGroundHeight(tree.x,tree.z);
+            const flameX=campingOriginX+tree.x,flameZ=campingOriginZ+tree.z;
+            const flicker=burnPulse+Math.sin(now*0.017+i*2.2)*0.07;
+            const trunkFire=multiply(translation(flameX,baseY+0.42,flameZ),multiply(rotationY(now*0.00045+i*1.6),scaling(1.05*flicker,1.8*flicker,1.05*flicker)));
+            bindMesh(gl,program,campingFireFlameMesh,viewProjection,view,trunkFire,0.76);
+            const crownFire=multiply(translation(flameX+Math.sin(now*0.001+i)*0.34,baseY+tree.height*0.20,flameZ-0.24),scaling(0.72*flicker,1.18*flicker,0.72*flicker));
+            bindMesh(gl,program,campingFireFlameMesh,viewProjection,view,crownFire,0.47);
+            if(campingMeteorSmokeMesh&&i<4){
+              gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+              const drift=now*0.00036+i*1.53;
+              const treeSmoke=multiply(translation(flameX+Math.sin(drift)*0.8,baseY+tree.height*0.42,flameZ+Math.cos(drift)*0.7),scaling(1.55,2.65,1.45));
+              bindMesh(gl,program,campingMeteorSmokeMesh,viewProjection,view,treeSmoke,0.20);
+              gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+            }
+          }
+          gl.depthMask(true);gl.disable(gl.BLEND);
+        }
+        // Cenizas que ascienden y derivan con el viento, solo dentro del área del impacto.
+        if(campingAshFlakeMesh){
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+          const ashWind=afterImpactAge*0.00042;
+          for(let i=0;i<18;i++){
+            const phase=i*2.399+ashWind*(0.72+(i%4)*0.12);
+            const rise=((afterImpactAge*0.00135+i*1.71)%11.5);
+            const radius=2.5+(i%6)*1.65;
+            const ashX=ix+Math.sin(phase)*radius+Math.sin(ashWind*0.48+i)*1.6;
+            const ashZ=iz+Math.cos(phase*0.83)*radius*0.78;
+            const ashY=iy+0.65+rise;
+            const size=0.34+(i%4)*0.13;
+            const ashModel=multiply(translation(ashX,ashY,ashZ),multiply(rotationY(phase*1.7),multiply(rotationX(Math.sin(phase)*0.7),scaling(size,size,size))));
+            bindMesh(gl,program,campingAshFlakeMesh,viewProjection,view,ashModel,0.36+(i%3)*0.06);
+          }
+          gl.depthMask(true);gl.disable(gl.BLEND);
+        }
+      }
+      const campingLocalZ = -campingProgress;
+      const campingPathSlope = (campingPathCenter(campingLocalZ + 0.35) - campingPathCenter(campingLocalZ - 0.35)) / 0.7;
+      const campingHeading = campingStage ? Math.atan2(campingPathSlope, 1) : 0;
+      const carRotation=multiply(rotationY(steeringAngle + campingHeading),rotationX(uphillPitch));
+      const carModel=multiply(translation(carX,carY,carZ),carRotation);
+      const aerialVisibility = 1 - smooth(5.1, 5.95, elapsed);
+      const carVisibility = stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAssembly" || stageRef.current === "campingResting" || stageRef.current === "campingCinematic" || stageRef.current === "campingAfterMeteor" ? 1 : aerialVisibility;
+      const signalZ=SIGNAL_Z,signalX=roadCenter(signalZ)+3.55,signalGround=roadHeightAt(signalZ)-.18;
+      const signalActive=["climbing","signalEncounter","signalAim","escape"].includes(stageRef.current);
+      if(signalActive&&signalRedMesh){
+        const redModel=multiply(translation(signalX,signalGround+6.12,signalZ+.39),scaling(2.55,2.55,2.55));
+        bindMesh(gl,program,signalRedMesh,viewProjection,view,redModel);
+      }
+      if((stageRef.current==="signalEncounter"||stageRef.current==="signalAim"||stageRef.current==="escape")&&armedThreatBodyMesh){
+        let npcX=roadCenter(THREAT_Z)+laneOffset,npcZ=THREAT_Z;
+        let npcY=roadHeightAt(npcZ)-.02,impactFall=0;
+        if(stageRef.current==="escape"&&npcImpactAt>0){
+          const hitAge=(now-npcImpactAt)/1000;
+          impactFall=smooth(0,.48,hitAge);
+          npcX=npcImpactX+2.0*impactFall;
+          npcZ=npcImpactZ+.8*impactFall;
+          const airborne=1-smooth(.28,.9,hitAge);
+          npcY=roadHeightAt(npcZ)-.02+Math.sin(Math.min(hitAge,.62)/.62*Math.PI)*1.2*airborne;
+        }
+        const threatAge=stageRef.current==="signalEncounter"
+          ? clamp((now-signalEncounterStartedAt)/1000,0,3)
+          : 3;
+        const aimStartSeconds=(NPC_NERVOUS_MS-NPC_AIM_RAISE_MS)/1000;
+        const aimProgress=stageRef.current==="signalEncounter"
+          ? smooth(aimStartSeconds,NPC_NERVOUS_MS/1000,threatAge)
+          : 1;
+        const nervousness=stageRef.current==="signalEncounter"?1-aimProgress:0;
+        const anger=stageRef.current==="signalEncounter"?smooth(1.1,2.8,threatAge):1;
+        const bodySway=stageRef.current==="escape"&&npcImpactAt>0
+          ? 0
+          : Math.sin(now*.021)*.018*nervousness + Math.sin(now*.037)*.009*nervousness + anger*.025;
+        const bodyBob=stageRef.current==="escape"&&npcImpactAt>0
+          ? 0
+          : Math.sin(now*.028)*.035*nervousness;
+        const fallRotation=rotationZ(1.48*impactFall);
+        const npcRoot=multiply(translation(npcX,npcY+bodyBob,npcZ),fallRotation);
+        const bodyModel=multiply(npcRoot,rotationZ(bodySway));
+        if(npcDialogueRef.current&&npcDialogueTextRef.current){
+          const warningAge=stageRef.current==="signalEncounter"
+            ? clamp((now-signalEncounterStartedAt)/1000,0,3)
+            : stageRef.current==="signalAim"
+              ? 3+clamp((now-signalAimStartedAt)/1000,0,1)
+              : -1;
+          if(warningAge>=0){
+            const firstLineEnd=1.34;
+            const firstLine=warningAge<firstLineEnd;
+            const activeText=firstLine?NPC_FIRST_WARNING_TEXT:NPC_SECOND_WARNING_TEXT;
+            const lineAge=firstLine?warningAge:warningAge-firstLineEnd;
+            const lineDuration=firstLine?firstLineEnd:4-firstLineEnd;
+            const typeDuration=firstLine?0.72:1.28;
+            const reveal=smooth(0.035,typeDuration,lineAge);
+            const visibleCharacters=Math.min(activeText.length,Math.ceil(activeText.length*reveal));
+            npcDialogueTextRef.current.textContent=activeText.slice(0,visibleCharacters);
+            const opacity=smooth(0.035,0.19,lineAge)*(1-smooth(lineDuration-0.18,lineDuration,lineAge));
+            const headX=npcX-Math.sin(bodySway)*2.82;
+            const headY=npcY+bodyBob+Math.cos(bodySway)*2.82;
+            const anchor=projectToViewport([headX,headY,npcZ],viewProjection,rect.width,rect.height);
+            if(anchor){
+              const panelWidth=Math.min(320,Math.max(220,rect.width-24));
+              const halfPanel=panelWidth*.5;
+              const screenX=clamp(anchor.x,halfPanel+8,rect.width-halfPanel-8);
+              const screenY=clamp(anchor.y,92,rect.height-28);
+              npcDialogueRef.current.style.transform=
+                `translate3d(${rect.left+screenX}px,${rect.top+screenY}px,0) translate(-50%,calc(-100% - 14px))`;
+              npcDialogueRef.current.style.opacity=String(opacity);
+              npcDialogueRef.current.style.visibility=opacity>.005?"visible":"hidden";
+            }else{
+              npcDialogueRef.current.style.opacity="0";
+              npcDialogueRef.current.style.visibility="hidden";
+            }
+          }else{
+            npcDialogueRef.current.style.opacity="0";
+            npcDialogueRef.current.style.visibility="hidden";
+            npcDialogueTextRef.current.textContent="";
+          }
+        }
+        bindMesh(gl,program,armedThreatBodyMesh,viewProjection,view,bodyModel);
+        if(armedThreatArmsMesh){
+          const jitterGain=stageRef.current==="escape"?0:(.035+.105*smooth(0,2.7,threatAge))*nervousness;
+          const weaponPitch=.72*(1-aimProgress)
+            +(Math.sin(now*.031)+Math.sin(now*.047+.8)*.42)*jitterGain;
+          const weaponYaw=(Math.sin(now*.019+.6)+Math.sin(now*.041)*.32)*jitterGain*.85;
+          const shoulderPivot=multiply(bodyModel,translation(0,1.43,0));
+          const armsModel=multiply(
+            multiply(
+              multiply(shoulderPivot,rotationY(weaponYaw)),
+              rotationX(weaponPitch),
+            ),
+            translation(0,-1.43,0),
+          );
+          bindMesh(gl,program,armedThreatArmsMesh,viewProjection,view,armsModel);
+        }
+        if(threatAngryBrowsMesh&&anger>.01){
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+          bindMesh(gl,program,threatAngryBrowsMesh,viewProjection,view,bodyModel,anger);
+          gl.depthMask(true);gl.disable(gl.BLEND);
+        }
+      }
+      if(npcImpactAt>0&&bloodMesh){
+        const bloodAge=(now-npcImpactAt)/1000,opacity=1-smooth(.7,2.1,bloodAge);
+        if(opacity>.01){
+          const bloodX=npcImpactX+1.0,bloodZ=npcImpactZ+.5;
+          const bloodModel=multiply(translation(bloodX,roadHeightAt(bloodZ)+.13,bloodZ),scaling(1.45,.7,1.45));
+          bindMesh(gl,program,bloodMesh,viewProjection,view,bloodModel,opacity*.72);
+        }
+      }
+      if (stageRef.current === "crashed" && crashExplosionMesh) {
+        const age = Math.max(0, (now - crashStartedAt) / 1000);
+        const flare = smooth(0, 0.12, age) * (1 - smooth(1.25, 2.0, age));
+        const size = 0.8 + smooth(0, 0.25, age) * 1.55;
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        const explosionModel = multiply(
+          translation(carX, carY + 0.08, carZ - 1.9),
+          scaling(size, size * 1.28, size),
+        );
+        bindMesh(gl, program, crashExplosionMesh, viewProjection, view, explosionModel, flare);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+      }
+      if (stageRef.current !== "crashed" && carVisibility > 0.01) {
+        const exteriorFinish = stageRef.current === "campingOnFoot" || stageRef.current === "campingAfterMeteor" ? 1 : 0;
+        bindMesh(gl, program, carMesh, viewProjection, view, carModel, 1, exteriorFinish);
+      }
+      if (campingStage && campingTrunkOpenedAt > 0 && campingTrunkLidMesh) {
+        const trunkProgress = smooth(0, 900, now - campingTrunkOpenedAt);
+        if (trunkProgress > 0.16 && campingTrunkWellMesh) {
+          bindMesh(gl, program, campingTrunkWellMesh, viewProjection, view, carModel);
+        }
+        if (trunkProgress > 0.28 && !campingTentTaken && campingFoldedTentMesh) {
+          bindMesh(gl, program, campingFoldedTentMesh, viewProjection, view, carModel);
+        }
+        if (trunkProgress > 0.28 && !campingToolboxTaken && campingToolboxMesh) {
+          bindMesh(gl, program, campingToolboxMesh, viewProjection, view, carModel);
+        }
+        const hingeY = 0.91, hingeZ = 1.55;
+        const lidModel = multiply(
+          carModel,
+          multiply(
+            translation(0, hingeY, hingeZ),
+            multiply(rotationX(-1.16 * trunkProgress), translation(0, -hingeY, -hingeZ)),
+          ),
+        );
+        bindMesh(gl, program, campingTrunkLidMesh, viewProjection, view, lidModel);
+      }
+      if (campingStage && campingTentPlaced && campingPlacedTentMesh) {
+        const tentGround = campingGroundHeight(campingTentX, campingTentZ);
+        const tentModel = multiply(
+          translation(campingOriginX + campingTentX, campingGroundY + tentGround - 0.035, campingOriginZ + campingTentZ),
+          rotationY(0.06),
+        );
+        bindMesh(gl, program, campingPlacedTentMesh, viewProjection, view, tentModel);
+      }
+      if(campingStage&&campingChairPlaced&&campingChairMesh){
+        const chairGround=campingGroundHeight(campingChairX,campingChairZ);
+        const chairModel=multiply(
+          translation(campingOriginX+campingChairX,campingGroundY+chairGround,campingOriginZ+campingChairZ),
+          rotationY(campingChairYaw),
+        );
+        bindMesh(gl,program,campingChairMesh,viewProjection,view,chairModel);
+      }
+      if (campingStage && campingToolboxPlaced && campingToolboxMesh) {
+        const toolboxGround=campingGroundHeight(campingToolboxX,campingToolboxZ);
+        if(campingToolboxOpened&&campingToolboxOpenMesh){
+          const openBoxModel=translation(campingOriginX+campingToolboxX,campingGroundY+toolboxGround,campingOriginZ+campingToolboxZ);
+          bindMesh(gl,program,campingToolboxOpenMesh,viewProjection,view,openBoxModel);
+          if(!campingFlashlightTaken&&campingFlashlightMesh){
+            const p=campingFlashlightLocalPoint();
+            const flashlightModel=multiply(translation(campingOriginX+p.x,campingGroundY+toolboxGround,campingOriginZ+p.z),rotationY(Math.PI/2));
+            bindMesh(gl,program,campingFlashlightMesh,viewProjection,view,flashlightModel);
+          }
+          if(!campingMetalCaseTaken&&campingMetalCaseMesh){
+            const p=campingMetalCaseLocalPoint();
+            const caseModel=translation(campingOriginX+p.x,campingGroundY+toolboxGround,campingOriginZ+p.z);
+            bindMesh(gl,program,campingMetalCaseMesh,viewProjection,view,caseModel);
+            if(campingMetalCaseLidMesh)bindMesh(gl,program,campingMetalCaseLidMesh,viewProjection,view,caseModel);
+          }
+        }else{
+          const toolboxModel=translation(campingOriginX+campingToolboxX-0.36,campingGroundY+toolboxGround-0.855,campingOriginZ+campingToolboxZ-1.68);
+          bindMesh(gl,program,campingToolboxMesh,viewProjection,view,toolboxModel);
+        }
+      }
+      if(campingStage&&campingToolboxPlaced&&!campingWoodTaken&&campingWoodPileMesh){
+        const p=campingWoodLocalPoint();
+        const model=translation(campingOriginX+p.x,campingGroundY+campingGroundHeight(p.x,p.z),campingOriginZ+p.z);
+        bindMesh(gl,program,campingWoodPileMesh,viewProjection,view,model);
+      }
+      if(campingStage&&campingCampfireLit&&campingFirewoodMesh&&campingFireFlameMesh){
+        const ground=campingGroundHeight(campingCampfireX,campingCampfireZ);
+        const fx=campingOriginX+campingCampfireX, fy=campingGroundY+ground, fz=campingOriginZ+campingCampfireZ;
+        bindMesh(gl,program,campingFirewoodMesh,viewProjection,view,translation(fx,fy,fz));
+        const sway=Math.sin(now*0.012)*0.045+Math.sin(now*0.023)*0.022;
+        const flameModel=multiply(translation(fx,fy,fz),multiply(rotationY(sway),scaling(0.94+Math.sin(now*0.017)*0.075,0.96+Math.sin(now*0.021+0.7)*0.11,0.94+Math.cos(now*0.016)*0.055)));
+        gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+        bindMesh(gl,program,campingFireFlameMesh,viewProjection,view,flameModel,0.97);
+        if(campingFireEmberMesh)for(let i=0;i<7;i++){
+          const life=((now*0.00115+i*0.37)%1.55)/1.55, angle=i*2.399+now*0.0014;
+          const x=fx+Math.sin(angle)*(0.10+life*0.25),y=fy+0.52+life*1.42,z=fz+Math.cos(angle)*(0.10+life*0.22);
+          const size=0.72+(1-life)*0.34;
+          bindMesh(gl,program,campingFireEmberMesh,viewProjection,view,multiply(translation(x,y,z),scaling(size,size,size)),1-smooth(0.72,1,life));
+        }
+        if(campingFireSmokeMesh)for(let i=0;i<4;i++){
+          const life=((now*0.00062+i*0.29)%1.8)/1.8, drift=now*0.0008+i*1.7;
+          const x=fx+Math.sin(drift)*(0.12+life*0.24),y=fy+1.02+life*1.52,z=fz+Math.cos(drift*0.83)*(0.10+life*0.18);
+          const size=0.74+life*1.38;
+          bindMesh(gl,program,campingFireSmokeMesh,viewProjection,view,multiply(translation(x,y,z),scaling(size,0.86+life*0.58,size)),(1-life)*0.19);
+        }
+        gl.depthMask(true); gl.disable(gl.BLEND);
+      }
+      if(stageRef.current==="campingResting"&&campingRestStartedAt>0&&!campingRestFinished){
+        const restAge=now-campingRestStartedAt;
+        const prepAge=campingRestPrepStartedAt>0?now-campingRestPrepStartedAt:0;
+        const smokeAge=campingSmokeStartedAt>0?now-campingSmokeStartedAt:0;
+        const cameraForward:V3=[Math.sin(campingRestCameraYaw),0,-Math.cos(campingRestCameraYaw)];
+        const cameraRight:V3=[Math.cos(campingRestCameraYaw),0,Math.sin(campingRestCameraYaw)];
+        const cameraProp=(x:number,y:number,depth:number,angle=0):Float32Array=>{
+          const position:V3=[
+            eye[0]+cameraRight[0]*x+cameraForward[0]*depth,
+            eye[1]+y,
+            eye[2]+cameraRight[2]*x+cameraForward[2]*depth,
+          ];
+          return multiply(translation(position[0],position[1],position[2]),rotationY(angle-campingRestCameraYaw));
+        };
+        const seatedFade=smooth(900,1850,restAge);
+        if(campingRestHandsMesh&&seatedFade>0.001){
+          const prepHandMotion=prepAge>0?smooth(120,850,prepAge)*(1-smooth(3900,5200,prepAge))*0.075:0;
+          const smokeHandMotion=smokeAge>0?Math.sin(smokeAge*0.0055+campingSmokeVariation*0.9)*0.026:0;
+          const handReach=smokeAge>0?smooth(120,520,smokeAge)*(1-smooth(980,1480,smokeAge)):0;
+          const handsModel=multiply(cameraProp(-handReach*0.035,-0.10+prepHandMotion+handReach*0.025+Math.max(0,smokeHandMotion),1.12),rotationZ(smokeHandMotion*0.35-prepHandMotion*0.2-handReach*0.025));
+          const activePinchBlend=prepAge>0?smooth(1450,2550,prepAge)*(1-smooth(4450,5100,prepAge)):0;
+          gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+          bindMesh(gl,program,campingRestHandsMesh,viewProjection,view,handsModel,seatedFade*(1-activePinchBlend*0.92));
+        }
+        if(prepAge>0&&prepAge<5550){
+          const caseOpacity=seatedFade*(1-smooth(4850,5550,prepAge));
+          const caseModel=multiply(cameraProp(-0.25,-0.49,0.88),scaling(2.05,2.05,2.05));
+          if(campingMetalCaseMesh){
+            bindMesh(gl,program,campingMetalCaseMesh,viewProjection,view,caseModel,caseOpacity);
+          }
+          const lidProgress=smooth(180,980,prepAge);
+          if(campingMetalCaseLidMesh){
+            const lidPivot=multiply(
+              translation(0,0.208,-0.085),
+              multiply(rotationX(-1.18*lidProgress),translation(0,-0.208,0.085)),
+            );
+            const lidModel=multiply(caseModel,lidPivot);
+            bindMesh(gl,program,campingMetalCaseLidMesh,viewProjection,view,lidModel,caseOpacity);
+          }
+          const transfer=smooth(2550,4550,prepAge);
+          const release=smooth(4250,4750,prepAge);
+          if(campingRestHerbMesh&&prepAge<4900){
+            const herbX=mix(-0.25,0.575,transfer);
+            const herbY=mix(-0.22,-0.205,transfer)-release*0.025;
+            const herbDepth=mix(0.87,0.82,transfer);
+            const herbModel=multiply(cameraProp(herbX,herbY,herbDepth),scaling(0.78,0.78,0.78));
+            bindMesh(gl,program,campingRestHerbMesh,viewProjection,view,herbModel,caseOpacity*(1-smooth(4480,4900,prepAge)));
+          }
+          if(campingRestPinchHandMesh&&prepAge>1450&&prepAge<5100){
+            const pinchReach=smooth(1450,2550,prepAge)*(1-smooth(4450,5100,prepAge));
+            const pinchX=mix(-0.31,0.49,transfer);
+            const pinchY=mix(-0.22,-0.205,transfer);
+            const pinchDepth=mix(0.91,0.78,transfer);
+            const pinchModel=multiply(
+              cameraProp(pinchX,pinchY,pinchDepth),
+              multiply(rotationZ(-0.18+release*0.14),scaling(1.08,1.08,1.08)),
+            );
+            gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+            bindMesh(gl,program,campingRestPinchHandMesh,viewProjection,view,pinchModel,caseOpacity*pinchReach);
+            gl.depthMask(true); gl.disable(gl.BLEND);
+          }
+        }
+        if((campingPipePrepared||prepAge>3300)&&campingRestBongMesh){
+          const prepBongProgress=campingPipePrepared?1:smooth(3300,5050,prepAge);
+          const variation=campingSmokeVariation;
+          const reach=smokeAge>0?smooth(100+variation*22,580+variation*28,smokeAge)*(1-smooth(1180+variation*22,1580+variation*30,smokeAge)):0;
+          const bongX=mix(0.35+variation*0.012,0.012-variation*0.006,reach);
+          const bongY=mix(-0.36,-0.47,reach);
+          const bongDepth=mix(0.84,0.62,reach);
+          const bongTilt=-0.13*reach+Math.sin(smokeAge*0.004+variation)*0.006*reach;
+          const bongOpacity=seatedFade*prepBongProgress;
+          const bongRotation=multiply(rotationX(-0.12*reach),rotationZ(bongTilt));
+          const bongModel=multiply(cameraProp(bongX,bongY,bongDepth),multiply(bongRotation,scaling(1.12,1.12,1.12)));
+          bindMesh(gl,program,campingRestBongMesh,viewProjection,view,bongModel,bongOpacity*0.42);
+          const bowlLoadOpacity=campingPipePrepared?1:smooth(4380,5100,prepAge);
+          if(campingRestBongContentsMesh&&bowlLoadOpacity>0.001){
+            bindMesh(gl,program,campingRestBongContentsMesh,viewProjection,view,bongModel,bongOpacity*bowlLoadOpacity);
+          }
+          if(campingRestBongHighlightsMesh){
+            bindMesh(gl,program,campingRestBongHighlightsMesh,viewProjection,view,bongModel,bongOpacity*0.80);
+          }
+          const emberStrength=smooth(520+variation*18,780+variation*24,smokeAge)*(1-smooth(1220+variation*24,1500+variation*20,smokeAge));
+          if(campingRestBongEmberMesh&&emberStrength>0.001){
+            const heatPulse=0.82+Math.sin(now*0.041+variation*1.8)*0.18;
+            const emberModel=multiply(bongModel,scaling(1+heatPulse*0.08,1+heatPulse*0.12,1+heatPulse*0.08));
+            bindMesh(gl,program,campingRestBongEmberMesh,viewProjection,view,emberModel,emberStrength*heatPulse*0.94);
+          }
+        }
+        if(smokeAge>0&&campingRestLighterMesh&&smokeAge<1050){
+          const lighterModel=multiply(cameraProp(0.39,-0.34,0.73),scaling(1.12,1.12,1.12));
+          bindMesh(gl,program,campingRestLighterMesh,viewProjection,view,lighterModel,seatedFade);
+        }
+        const exhaleAge=smokeAge-(1640+campingSmokeVariation*8);
+        if(exhaleAge>0&&exhaleAge<1120&&campingFireSmokeMesh){
+          const variation=campingSmokeVariation;
+          const puffCount=6;
+          gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+          for(let i=0;i<puffCount;i++){
+            const start=i*(54+variation*3);
+            const life=clamp((exhaleAge-start)/(760+variation*22),0,1);
+            if(life<=0||life>=1)continue;
+            const drift=exhaleAge*0.0017+i*1.37+variation*0.63;
+            const x=Math.sin(drift)*0.095+Math.sin(drift*0.57+i)*0.035+life*(i%2?0.065:-0.035);
+            const y=-0.15+life*(0.62+variation*0.018);
+            const depth=0.61+life*0.13;
+            const size=0.22+life*(0.48+variation*0.018);
+            const smokeModel=multiply(cameraProp(x,y,depth),scaling(size,size*1.22,size*0.92));
+            bindMesh(gl,program,campingFireSmokeMesh,viewProjection,view,smokeModel,(1-life)*0.17);
+            const innerModel=multiply(cameraProp(x-0.012,y+0.018,depth+0.012),scaling(size*0.70,size*0.82,size*0.70));
+            bindMesh(gl,program,campingFireSmokeMesh,viewProjection,view,innerModel,(1-life)*0.11);
+          }
+          gl.depthMask(true); gl.disable(gl.BLEND);
+        }
+        gl.depthMask(true); gl.disable(gl.BLEND);
+      }
+      if(stageRef.current==="campingAfterMeteor"&&campingAlienShipMesh){
+        const shipWorldX=campingOriginX+campingAlienShipX;
+        const shipWorldY=campingGroundY+campingGroundHeight(campingAlienShipX,campingAlienShipZ)+0.01;
+        const shipWorldZ=campingOriginZ+campingAlienShipZ;
+        const shipModel=multiply(translation(shipWorldX,shipWorldY,shipWorldZ),multiply(rotationY(campingAlienShipYaw),rotationZ(0.075)));
+        const shipDistanceToPlayer=Math.hypot(campingPlayerX-campingAlienShipX,campingPlayerZ-campingAlienShipZ);
+        gl.uniform1f(alienDiscMaterialLocation,1);
+        if(campingAlienShipDebrisMesh)bindMesh(gl,program,campingAlienShipDebrisMesh,viewProjection,view,shipModel,0.96);
+        bindMesh(gl,program,campingAlienShipMesh,viewProjection,view,shipModel,1);
+        gl.uniform1f(alienDiscMaterialLocation,0);
+        if(campingAlienShipGlowMesh){
+          const energyPulse=0.66+Math.sin(now*0.0031)*0.12+Math.sin(now*0.0067+1.2)*0.08;
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+          const glowModel=multiply(shipModel,scaling(1,1+Math.sin(now*0.004)*0.012,1));
+          bindMesh(gl,program,campingAlienShipGlowMesh,viewProjection,view,glowModel,energyPulse);
+          gl.depthMask(true);gl.disable(gl.BLEND);
+        }
+        if(campingAlienVaporMesh){
+          // Plumas de humo oscuro salen de dos roturas del casco y se elevan con deriva lenta.
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+          for(let i=0;i<5;i++){
+            const plume=i<3?0:1,layer=i%3;
+            const drift=now*0.00024+i*1.83;
+            const sourceX=plume===0?3.86:2.85;
+            const sourceZ=plume===0?2.55:3.04;
+            const yawCos=Math.cos(campingAlienShipYaw),yawSin=Math.sin(campingAlienShipYaw);
+            const riseCycle=(now*0.00016+i*0.19)%1;
+            const vaporX=shipWorldX+yawCos*sourceX+yawSin*sourceZ+Math.sin(drift)*(0.32+layer*0.20);
+            const vaporY=shipWorldY+0.83+layer*0.62+riseCycle*0.42+Math.sin(drift*1.25)*0.12;
+            const vaporZ=shipWorldZ-yawSin*sourceX+yawCos*sourceZ+Math.cos(drift*0.76)*(0.25+layer*0.14);
+            const vaporSize=0.52+layer*0.23+(i===4?0.12:0);
+            const opacity=(0.105-layer*0.014)*(0.82+0.18*Math.sin(drift*0.6))*(1.0-riseCycle*0.38);
+            const vaporModel=multiply(translation(vaporX,vaporY,vaporZ),scaling(vaporSize,vaporSize*1.52,vaporSize*0.88));
+            bindMesh(gl,program,campingAlienVaporMesh,viewProjection,view,vaporModel,opacity);
+          }
+          gl.depthMask(true);gl.disable(gl.BLEND);
+        }
+        // Cortocircuitos muy breves en la abertura, sin convertir la nave en un foco RGB.
+        if(campingAlienShipSparksMesh){
+          const sparkPulse=Math.pow(Math.max(0,Math.sin(now*0.0038+0.7)),17);
+          if(sparkPulse>0.012){
+            gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+            bindMesh(gl,program,campingAlienShipSparksMesh,viewProjection,view,shipModel,Math.min(0.82,sparkPulse*0.9));
+            gl.depthMask(true);gl.disable(gl.BLEND);
+          }
+        }
+      }
+      if(stageRef.current==="campingAfterMeteor"&&campingCowMesh){
+        const cowGround=campingGroundHeight(campingCowX,campingCowZ);
+        const cowWorldX=campingOriginX+campingCowX;
+        const cowWorldY=campingGroundY+cowGround;
+        const cowWorldZ=campingOriginZ+campingCowZ;
+        const cowModel=multiply(translation(cowWorldX,cowWorldY,cowWorldZ),
+          multiply(rotationY(campingCowYaw),rotationX(0.035)));
+        bindMesh(gl,program,campingCowMesh,viewProjection,view,cowModel,1,0,0,0,1);
+        const cowDistance=Math.hypot(campingPlayerX-campingCowX,campingPlayerZ-campingCowZ);
+        if(campingCowWormMesh&&cowDistance<22){
+          if(now-campingCowWormsLastUpdatedAt>=75){
+            const wormData=buildCampingCowWorms(now*0.001,campingCowX,campingCowZ,cowGround,campingCowYaw).data();
+            if(wormData.length/9===campingCowWormMesh.count){
+              gl.bindBuffer(gl.ARRAY_BUFFER,campingCowWormMesh.buffer);
+              gl.bufferSubData(gl.ARRAY_BUFFER,0,wormData);
+              campingCowWormsLastUpdatedAt=now;
+            }
+          }
+          bindMesh(gl,program,campingCowWormMesh,viewProjection,view,cowModel,1,0,0,1,0);
+        }
+      }
+      if(stageRef.current==="campingAfterMeteor"&&campingGreyAlienMesh){
+        const alienGroundX=campingOriginX+campingAlienX;
+        const alienGroundY=campingGroundY+campingGroundHeight(campingAlienX,campingAlienZ)+0.18;
+        const alienGroundZ=campingOriginZ+campingAlienZ;
+        const breath=1+Math.sin(now*0.0021)*0.012;
+        const headTremor=Math.sin(now*0.00115)*0.018;
+        if(campingAlienPickupStartedAt>0){
+          const pickupAge=now-campingAlienPickupStartedAt;
+          const pickupProgress=smooth(0,3000,pickupAge);
+          const liftProgress=smooth(650,3000,pickupAge);
+          const carryPoseProgress=smooth(820,2700,pickupAge);
+          const bodyBob=onFootMoving?Math.sin(onFootStepPhase*2)*0.014:Math.sin(now*0.0018)*0.004;
+          const carryAnchor=add(eye,add(scale(flashlightForward,0.94),add(scale(flashlightUp,-0.72+bodyBob),scale(flashlightRight,0))));
+          const alienX=mix(alienGroundX,carryAnchor[0],liftProgress);
+          const alienY=mix(alienGroundY,carryAnchor[1],liftProgress);
+          const alienZ=mix(alienGroundZ,carryAnchor[2],liftProgress);
+          // El eje largo permanece horizontal: la cabeza se orienta hacia el costado del jugador.
+          const carriedYaw=Math.atan2(-flashlightRight[0],-flashlightRight[2]);
+          const alienYaw=mix(campingAlienYaw,carriedYaw,carryPoseProgress);
+          const layAngle=-Math.PI/2-0.065*carryPoseProgress;
+          const headTilt=headTremor*(1-carryPoseProgress)+Math.sin(carryPoseProgress*Math.PI)*0.045;
+          const alienScale=mix(0.72,0.56,liftProgress);
+          const alienModel=multiply(translation(alienX,alienY,alienZ),multiply(rotationY(alienYaw),multiply(rotationX(layAngle),multiply(rotationZ(headTilt),scaling(alienScale,alienScale*breath,alienScale)))));
+          if(campingAlienCarryArmsMesh){
+            // Los antebrazos aparecen al iniciar el levantamiento y quedan por delante del torso.
+            const armProgress=smooth(0.18,0.84,pickupProgress);
+            const handsAnchor=add(eye,add(scale(flashlightForward,0.25+liftProgress*0.05),scale(flashlightUp,-0.57-liftProgress*0.08)));
+            const carryArmSway=Math.sin(now*0.0024)*0.006+(onFootMoving?Math.sin(onFootStepPhase)*0.009:0);
+            const handsModel=multiply(translation(handsAnchor[0],handsAnchor[1],handsAnchor[2]),multiply(flashlightBasis,multiply(rotationZ(carryArmSway),scaling(0.91,0.91,0.91))));
+            gl.disable(gl.DEPTH_TEST);
+            bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,alienModel,1);
+            gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+            bindMesh(gl,program,campingAlienCarryArmsMesh,viewProjection,view,handsModel,armProgress);
+            gl.depthMask(true);gl.disable(gl.BLEND);
+            gl.enable(gl.DEPTH_TEST);
+          }else{
+            gl.disable(gl.DEPTH_TEST);bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,alienModel,1);gl.enable(gl.DEPTH_TEST);
+          }
+        }else{
+          const distanceToPlayer=Math.hypot(campingPlayerX-campingAlienX,campingPlayerZ-campingAlienZ);
+          const weakReaction=0.10*(1-smooth(2.6,5.2,distanceToPlayer))*Math.sin(now*0.0013);
+          const alienModel=multiply(translation(alienGroundX,alienGroundY,alienGroundZ),multiply(rotationY(campingAlienYaw+headTremor+weakReaction),multiply(rotationX(-Math.PI/2),scaling(0.72,0.72*breath,0.72))));
+          bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,alienModel,1);
+        }
+      }
+
+      if(stageRef.current==="campingAfterMeteor"&&campingForestGreyCinematicStartedAt>0&&
+        !campingForestGreyCinematicFinished&&campingForestGreyTree&&campingGreyAlienMesh){
+        const forestAge=now-campingForestGreyCinematicStartedAt;
+        if(forestAge<5750){
+          const revealProgress=0.74+0.26*smooth(0,180,forestAge);
+          const retreatProgress=smooth(560,1220,forestAge);
+          const towardX=campingForestGreyTree.x-campingPlayerX;
+          const towardZ=campingForestGreyTree.z-campingPlayerZ;
+          const directionLength=Math.max(0.001,Math.hypot(towardX,towardZ));
+          const forwardX=towardX/directionLength;
+          const forwardZ=towardZ/directionLength;
+          const sideX=-forwardZ,sideZ=forwardX;
+          const behindDistance=1.10+retreatProgress*0.92;
+          const lateralOffset=0.98*revealProgress*(1-retreatProgress);
+          const greyX=campingForestGreyTree.x+forwardX*behindDistance+sideX*lateralOffset;
+          const greyZ=campingForestGreyTree.z+forwardZ*behindDistance+sideZ*lateralOffset;
+          const greyGround=campingGroundY+campingGroundHeight(greyX,greyZ);
+          const greyScale=0.81;
+          const footAnchor=1.59*greyScale;
+          const faceYaw=Math.atan2(campingPlayerX-greyX,campingPlayerZ-greyZ);
+          const profileTurn=smooth(720,1280,forestAge);
+          const alienYaw=faceYaw+profileTurn*0.64;
+          const quietLean=(1-retreatProgress)*0.036*smooth(150,360,forestAge);
+          const breath=1+Math.sin(now*0.0017)*0.006;
+          const forestGreyModel=multiply(
+            translation(campingOriginX+greyX,greyGround+footAnchor,campingOriginZ+greyZ),
+            multiply(rotationY(alienYaw),multiply(rotationZ(quietLean),scaling(greyScale,greyScale*breath,greyScale))),
+          );
+          gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.depthMask(true);
+          bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,forestGreyModel,1);
+        }
+      }
+      if(stageRef.current==="campingAfterMeteor"&&campingAlienEndingStartedAt<=0){
+        const cowDistanceToPlayer=Math.hypot(campingPlayerX-campingCowX,campingPlayerZ-campingCowZ);
+        const voiceAudio=cowVoiceAudioRef.current,audioContext=engineAudioRef.current?.context;
+        if(!campingCowVoiceTriggered&&voiceAudio&&cowDistanceToPlayer<8.2){
+          campingCowVoiceTriggered=true;campingCowVoicePlaysRemaining=2;campingCowVoiceNextAt=now;
+          const voicePosition:V3=[
+            campingOriginX+campingCowX+6.2,
+            campingGroundY+campingGroundHeight(campingCowX,campingCowZ)+1.5,
+            campingOriginZ+campingCowZ+3.8,
+          ];
+          if(audioContext)setSpatialAudioPosition(cowVoicePannerRef.current,voicePosition,audioContext);
+        }
+        if(voiceAudio){
+          if(campingCowVoiceStopAt>0&&
+            (voiceAudio.currentTime>=5||voiceAudio.ended||now>=campingCowVoiceStopAt)){
+            voiceAudio.pause();voiceAudio.currentTime=0;campingCowVoiceStopAt=0;
+            if(campingCowVoicePlaysRemaining>0)campingCowVoiceNextAt=now+720;
+          }
+          if(campingCowVoiceNextAt>0&&now>=campingCowVoiceNextAt&&campingCowVoicePlaysRemaining>0){
+            voiceAudio.pause();try{voiceAudio.currentTime=0;}catch{}
+            campingCowVoicePlaysRemaining--;campingCowVoiceNextAt=0;campingCowVoiceStopAt=now+7200;
+            void voiceAudio.play().catch(error=>{
+              console.warn("No se pudo reproducir la vocalización del cow",error);
+              campingCowVoiceStopAt=0;campingCowVoicePlaysRemaining=0;
+            });
+          }
+        }
+
+        const forestGreyTriggerDistance=Math.hypot(
+          campingPlayerX-CAMPING_GREY_TRIGGER_POINT.x,
+          campingPlayerZ-CAMPING_GREY_TRIGGER_POINT.z,
+        );
+        if(campingForestGreyCinematicStartedAt<=0&&!campingForestGreyCinematicFinished&&
+          campingForestGreyTree&&forestGreyTriggerDistance<=CAMPING_GREY_TRIGGER_RADIUS){
+          startCampingForestGreyEncounter(now);
+        }
+        if(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished){
+          const forestAge=now-campingForestGreyCinematicStartedAt;
+          if(forestAge>=1300&&!campingForestGreyStingerPlayed){
+            campingForestGreyStingerPlayed=true;
+            playCampingForestGreyStinger(audioContext,engineAudioRef.current?.master);
+          }
+          if(forestAge>=CAMPING_GREY_EVENT_DURATION_MS){
+            campingForestGreyCinematicFinished=true;
+            engineAudioRef.current?.setGreySignalInterference(0);
+            engineAudioRef.current?.setCampingAmbienceDucked(false);
+            keys.clear();resetMobileTouchControls();
+            onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+            activeCampingPrompt="none";setCampingPrompt("none");
+            setInteractionStage("campingAfterMeteor");
+            canvas.style.cursor=pointerLocked?"none":"crosshair";
+          }
+        }
+
+        const footstepsAudio=forestFootstepsAudioRef.current;
+        if(footstepsAudio&&audioContext){
+          if(campingFootstepsPlaying&&
+            (footstepsAudio.currentTime-campingFootstepsSampleStart>=5||footstepsAudio.ended||now>=campingFootstepsStopAt)){
+            footstepsAudio.pause();footstepsAudio.currentTime=0;campingFootstepsPlaying=false;
+            campingFootstepsStopAt=0;campingFootstepsNextAt=now+9500+Math.random()*11500;
+          }
+          if(onFootMoving&&!campingFootstepsPlaying&&campingFootstepsNextAt<=0){
+            campingFootstepsNextAt=now+6500+Math.random()*10500;
+          }
+          if(onFootMoving&&!campingFootstepsPlaying&&campingFootstepsNextAt>0&&now>=campingFootstepsNextAt&&
+            Number.isFinite(footstepsAudio.duration)&&footstepsAudio.duration>0){
+            const maxStart=Math.max(0,footstepsAudio.duration-5);
+            campingFootstepsSampleStart=Math.random()*maxStart;
+            campingFootstepsPanSide=(Math.random()-0.5)*5.4;campingFootstepsPanBack=4.2+Math.random()*3;
+            try{footstepsAudio.pause();footstepsAudio.currentTime=campingFootstepsSampleStart;}
+            catch{campingFootstepsNextAt=now+1800;}
+            const behindX=-Math.sin(onFootYaw),behindZ=Math.cos(onFootYaw);
+            const rightX=Math.cos(onFootYaw),rightZ=Math.sin(onFootYaw);
+            setSpatialAudioPosition(forestFootstepsPannerRef.current,[
+              campingOriginX+campingPlayerX+behindX*campingFootstepsPanBack+rightX*campingFootstepsPanSide,
+              campingGroundY+campingWalkingHeight(campingPlayerX,campingPlayerZ)+0.65,
+              campingOriginZ+campingPlayerZ+behindZ*campingFootstepsPanBack+rightZ*campingFootstepsPanSide,
+            ],audioContext);
+            campingFootstepsNextAt=0;campingFootstepsStopAt=now+7000;campingFootstepsPlaying=true;
+            void footstepsAudio.play().catch(error=>{
+              console.warn("No se pudieron reproducir las pisadas lejanas",error);
+              campingFootstepsPlaying=false;campingFootstepsStopAt=0;
+              campingFootstepsNextAt=now+9000+Math.random()*10000;
+            });
+          }
+          if(campingFootstepsPlaying){
+            const behindX=-Math.sin(onFootYaw),behindZ=Math.cos(onFootYaw);
+            const rightX=Math.cos(onFootYaw),rightZ=Math.sin(onFootYaw);
+            setSpatialAudioPosition(forestFootstepsPannerRef.current,[
+              campingOriginX+campingPlayerX+behindX*campingFootstepsPanBack+rightX*campingFootstepsPanSide,
+              campingGroundY+campingWalkingHeight(campingPlayerX,campingPlayerZ)+0.65,
+              campingOriginZ+campingPlayerZ+behindZ*campingFootstepsPanBack+rightZ*campingFootstepsPanSide,
+            ],audioContext);
+          }
+        }
+      }else{
+        if(cowVoiceAudioRef.current&&campingCowVoiceStopAt>0){
+          cowVoiceAudioRef.current.pause();cowVoiceAudioRef.current.currentTime=0;
+          campingCowVoiceStopAt=0;campingCowVoiceNextAt=0;
+        }
+        if(forestFootstepsAudioRef.current&&campingFootstepsPlaying){
+          forestFootstepsAudioRef.current.pause();forestFootstepsAudioRef.current.currentTime=0;
+          campingFootstepsPlaying=false;campingFootstepsStopAt=0;
+        }
+      }
+      if(campingAlienEndingStartedAt>0){
+        const endingAge=now-campingAlienEndingStartedAt;
+        if(campingAlienEndingFadeRef.current){campingAlienEndingFadeRef.current.style.opacity=String(smooth(0,2150,endingAge));campingAlienEndingFadeRef.current.style.pointerEvents="auto";}
+        if(campingAlienContinueRef.current)campingAlienContinueRef.current.style.opacity=String(smooth(1850,2650,endingAge));
+      }else{
+        if(campingAlienEndingFadeRef.current){campingAlienEndingFadeRef.current.style.opacity="0";campingAlienEndingFadeRef.current.style.pointerEvents="none";}
+        if(campingAlienContinueRef.current)campingAlienContinueRef.current.style.opacity="0";
+      }
+      if(stageRef.current==="campingAfterMeteor" && flashlightHandMesh && !(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)){
+        const handModel=multiply(translation(flashlightHandOrigin[0],flashlightHandOrigin[1],flashlightHandOrigin[2]),multiply(flashlightBasis,rotationZ(flashlightHandSway*0.42)));
+        if(flashlightActive&&flashlightBeamMesh){
+          const beamModel=multiply(translation(flashlightLensPosition[0],flashlightLensPosition[1],flashlightLensPosition[2]),multiply(flashlightBasis,rotationX(-Math.PI/2)));
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+          bindMesh(gl,program,flashlightBeamMesh,viewProjection,view,beamModel,0.045);
+          gl.depthMask(true);gl.disable(gl.BLEND);
+        }
+        gl.disable(gl.DEPTH_TEST);bindMesh(gl,program,flashlightHandMesh,viewProjection,view,handModel);gl.enable(gl.DEPTH_TEST);
+      }
+      const lightVisibility = smooth(4.8, 5.65, elapsed);
+      if (stageRef.current !== "crashed" && lightVisibility > 0.01) {
+        const showCockpit = stageRef.current !== "campingOnFoot" && stageRef.current !== "campingAssembly" && stageRef.current !== "campingResting" && stageRef.current !== "campingCinematic" && stageRef.current !== "campingAfterMeteor" &&
+          (stageRef.current !== "campingExit" || now-campingExitStartedAt < 430);
+        if(showCockpit){
+          bindMesh(gl, program, cockpitMesh, viewProjection, view, carModel);
+        const steeringModel = multiply(
+          multiply(
+            multiply(carModel, translation(0, 1.03, -0.88)),
+            rotationZ(steeringAngle * 2.25),
+          ),
+          translation(0, -1.03, 0.88),
+        );
+        bindMesh(gl, program, steeringAssemblyMesh, viewProjection, view, steeringModel);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        bindMesh(gl, program, windshieldMesh, viewProjection, view, carModel, 0.19);
+        if(npcImpactAt>0&&windshieldCracksMesh){
+          bindMesh(gl,program,windshieldCracksMesh,viewProjection,view,carModel,.88);
+        }
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+        }
+      }
+
+      if (engineAudioRef.current) {
+        const vehicleAudioStage = ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(stageRef.current);
+        engineAudioRef.current.setRoadWind(vehicleAudioStage ? driveSpeed / 5.4 : 0);
+        if ((stageRef.current === "driving" || stageRef.current === "climbing" || stageRef.current === "escape" || stageRef.current === "campingArrival") &&
+          (stageRef.current === "climbing" || stageRef.current === "escape" || stageRef.current === "campingArrival" || elapsed >= DURATION)) {
+          const brakingInput = keys.has("s") || mobileDriveBrakeRef.current;
+          const accelerating = (keys.has("w") || mobileDriveThrottleRef.current) && !brakingInput;
+          const throttle = stageRef.current === "escape" ? 0.98 : stageRef.current === "campingArrival"
+            ? 0.22 + (driveSpeed / 4.1) * 0.34
+            : accelerating
+              ? 0.24 + (driveSpeed / 5.4) * 0.76
+              : brakingInput ? 0.1 : 0.14 + (driveSpeed / 5.4) * 0.24;
+          const soundBoost = (stageRef.current === "driving" || stageRef.current === "climbing") ? nitroPulse : 0;
+          const soundSpeed = driveSpeed * (1 + soundBoost);
+          engineAudioRef.current.setThrottle(Math.min(1.22, throttle + soundBoost * 0.22));
+          const roadNoiseSpeed = soundBoost > 0
+            ? Math.min(2, soundSpeed / 5.4)
+            : Math.min(1, driveSpeed / 5.4);
+          engineAudioRef.current.setRoadSpeed(roadNoiseSpeed);
+        } else {
+          engineAudioRef.current.stop();
+        }
+      }
+
+      if (titleRef.current) {
+        titleRef.current.style.opacity = String(smooth(0.28, 0.9, elapsed) * (1 - smooth(4.1, 4.7, elapsed)));
+      }
+      if (locationRef.current) {
+        const locationOpacity = smooth(DURATION + 0.02, DURATION + 0.42, elapsed) *
+          (1 - smooth(DURATION + 4.6, DURATION + 5.2, elapsed));
+        locationRef.current.style.opacity = String(locationOpacity);
+      }
+      const impactElapsed = npcImpactAt > 0 ? (now - npcImpactAt) / 1000 : -1;
+      if(openingThoughtRef.current){
+        const opacity=smooth(6.1,6.6,elapsed)*(1-smooth(10.4,11.0,elapsed));
+        openingThoughtRef.current.style.opacity=String(opacity);
+      }
+      if(driverDialogueRef.current){
+        const escapeAge=escapeStartedAt>0?now-escapeStartedAt:-1;
+        let opacity=stageRef.current==="escape"&&escapeAge>=0
+          ? smooth(70,240,escapeAge)*(1-smooth(1450,1820,escapeAge))
+          : 0;
+        if(impactElapsed>=0)opacity*=1-smooth(0,0.24,impactElapsed);
+        driverDialogueRef.current.style.opacity=String(opacity);
+      }
+      if(campingArrivalThoughtRef.current){
+        const arrivalAge=campingSceneStartedAt>0?now-campingSceneStartedAt:-1;
+        const opacity=stageRef.current==="campingArrival"&&arrivalAge>=0
+          ? smooth(360,850,arrivalAge)*(1-smooth(4700,5350,arrivalAge))
+          : 0;
+        campingArrivalThoughtRef.current.style.opacity=String(opacity);
+      }
+      if(campingAfterSmokeRef.current){
+        const finishedAge=campingRestFinishedAt>0?now-campingRestFinishedAt:-1;
+        const opacity=stageRef.current==="campingResting"&&finishedAge>=0
+          ? smooth(120,500,finishedAge)*(1-smooth(3900,4550,finishedAge))
+          : 0;
+        campingAfterSmokeRef.current.style.opacity=String(opacity);
+      }
+      const cinematicAge=campingMeteorSequenceStartedAt>0?now-campingMeteorSequenceStartedAt:-1;
+      if(campingMeteorDialogueRef.current){
+        const opacity=stageRef.current==="campingCinematic"&&cinematicAge>=0?smooth(2350,2750,cinematicAge)*(1-smooth(4920,5550,cinematicAge)):0;
+        campingMeteorDialogueRef.current.style.opacity=String(opacity);
+      }
+      if(campingAfterMeteorDialogueRef.current){
+        const afterMeteorAge=campingAfterMeteorStartedAt>0?now-campingAfterMeteorStartedAt:-1;
+        const opacity=stageRef.current==="campingAfterMeteor"&&afterMeteorAge>=0
+          ? smooth(1500,1850,afterMeteorAge)*(1-smooth(4300,4900,afterMeteorAge))
+          : 0;
+        campingAfterMeteorDialogueRef.current.style.opacity=String(opacity);
+      }
+      if(campingMeteorFlashRef.current){
+        const impactAge=cinematicAge-7600;
+        const opacity=stageRef.current==="campingCinematic"&&impactAge>=0?0.92*(1-smooth(80,720,impactAge))+0.18*(1-smooth(820,1900,impactAge)):0;
+        campingMeteorFlashRef.current.style.opacity=String(clamp(opacity,0,0.96));
+      }
+      if(campingMeteorFadeRef.current){
+        // La transición continúa en el mismo camping: no se coloca una capa negra al terminar.
+        campingMeteorFadeRef.current.style.opacity="0";
+      }
+      // Mantener la cinemática hasta que terminen el seguimiento de cámara, la onda expansiva,
+      // el destello, los fragmentos y el primer estallido de llamas (12 s desde el inicio).
+      if(stageRef.current==="campingCinematic"&&cinematicAge>=12000&&!campingMeteorEndingRef.current){
+        campingMeteorEndingRef.current=true; campingAfterMeteorStartedAt=now;
+        // La cámara cinematográfica termina en la posición sentada; se usa como inicio del levantamiento.
+        campingAfterMeteorCameraStartEye=[eye[0],eye[1],eye[2]];
+        campingAfterMeteorCameraStartTarget=[target[0],target[1],target[2]];
+        // El personaje se incorpora desde el mismo punto en el que estaba sentado.
+        campingPlayerX=campingChairX; campingPlayerZ=campingChairZ;
+        campingAlienYaw=Math.atan2(campingPlayerX-campingAlienX,campingPlayerZ-campingAlienZ);
+        onFootYaw=Math.atan2(campingMeteorImpactLocalX-campingPlayerX,-(campingMeteorImpactLocalZ-campingPlayerZ));
+        onFootPitch=-0.025; onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+        flashlightEnabledRef.current=false;flashlightObjectiveRevealedRef.current=false;
+        setFlashlightEnabled(false);setFlashlightHintVisible(true);
+        campingMeteorEndingRef.current=false;setStage("campingAfterMeteor");
+      }
+      if (driverReactionRef.current) {
+        const reactionOpacity = impactElapsed >= 0
+          ? smooth(0.08, 0.28, impactElapsed) * (1 - smooth(2.7, 3.25, impactElapsed))
+          : 0;
+        driverReactionRef.current.style.opacity = String(reactionOpacity);
+      }
+      if (timeJumpRef.current) {
+        const timeJumpOpacity = impactElapsed >= 0
+          ? smooth(10, 10.65, impactElapsed) * (1 - smooth(13.75, 14.45, impactElapsed))
+          : 0;
+        timeJumpRef.current.style.opacity = String(timeJumpOpacity);
+      }
+      if(campingFadeRef.current){
+        const fadeIn=stageRef.current==="campingFade"?smooth(0,820,now-campingFadeStartedAt):0;
+        const fadeOut=(stageRef.current==="campingArrival"||stageRef.current==="campingParked")
+          ? 1-smooth(0,1150,now-campingSceneStartedAt)
+          : 0;
+        const assemblyAge=now-campingTentAssemblyStartedAt;
+        const assemblyFade=stageRef.current==="campingAssembly"
+          ? smooth(0,360,assemblyAge)*(1-smooth(1380,1980,assemblyAge))
+          : 0;
+        const ignitionAge=campingCampfireIgnitionStartedAt>0?now-campingCampfireIgnitionStartedAt:0;
+        const ignitionFade=campingCampfireIgnitionStartedAt>0?(ignitionAge<650?smooth(0,650,ignitionAge):1-smooth(1650,2760,ignitionAge)):0;
+        campingFadeRef.current.style.opacity=String(Math.max(fadeIn,fadeOut,assemblyFade,ignitionFade));
+      }
+      if (gameHudRef.current) {
+        const vehicleHudOpacity = smooth(DURATION + 0.1, DURATION + 0.9, elapsed) *
+          (stageRef.current === "driving" || stageRef.current === "climbing" || stageRef.current === "escape" ? 1 : 0);
+        gameHudRef.current.style.opacity = String(vehicleHudOpacity);
+        gameHudRef.current.style.visibility = vehicleHudOpacity > 0.001 ? "visible" : "hidden";
+      }
+      // La radio se revela al acabar la toma aérea inicial y solo durante las fases dentro del auto.
+      if (radioPanelRef.current) {
+        const radioCarStage = ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(stageRef.current);
+        const radioReveal = radioCarStage && elapsed >= DURATION + 0.1;
+        const radioOpacity = radioReveal ? smooth(DURATION + 0.1, DURATION + 0.85, elapsed) : 0;
+        radioPanelRef.current.style.opacity = String(radioOpacity);
+        radioPanelRef.current.style.visibility = radioOpacity > 0.001 ? "visible" : "hidden";
+        radioPanelRef.current.style.transform = radioOpacity > 0.001 ? "translate3d(0,0,0)" : "translate3d(12px,0,0)";
+      }
+      const nitroVisible = (stageRef.current === "driving" && elapsed >= DURATION) || stageRef.current === "climbing";
+      const nitroCooling = now < nitroCooldownUntil;
+      const nitroActive = nitroStartedAt > 0;
+      const nitroLabel = nitroActive
+        ? "NITRO ACTIVO"
+        : nitroCooling
+          ? `RECARGA ${Math.max(1, Math.ceil((nitroCooldownUntil - now) / 1000))}s`
+          : "NITRO · R";
+      if (nitroButtonRef.current) {
+        nitroButtonRef.current.style.display = nitroVisible ? "inline-flex" : "none";
+        nitroButtonRef.current.disabled = !nitroVisible || nitroCooling || nitroActive;
+        nitroButtonRef.current.style.opacity = !nitroVisible || nitroCooling || nitroActive ? "0.58" : "1";
+      }
+      if (nitroMobileStatusRef.current) nitroMobileStatusRef.current.textContent = nitroLabel;
+      if (progressRef.current) {
+        const progress = stageRef.current === "escape"
+          ? (npcImpactAt>0?(now-npcImpactAt)/15500:(now-escapeStartedAt)/18500)
+          : stageRef.current === "climbing" ? climbElapsed/8.6 : driveElapsed/20;
+        progressRef.current.style.width = String(clamp(progress, 0, 1) * 100) + "%";
+      }
+      if (radioBarsRef.current) {
+        const bands = engineAudioRef.current?.getRadioBands() ?? [0,0,0,0,0];
+        for (let index = 0; index < radioBarsRef.current.children.length; index++) {
+          const bar = radioBarsRef.current.children[index] as HTMLElement;
+          bar.style.transform = "scaleY(" + String(0.16 + (bands[index] ?? 0) * 0.84) + ")";
+        }
+      }
+      // Solo se calibra la lectura visual: el vehículo conserva intactos driveSpeed y nitroMultiplier.
+      // La cifra del tablero ahora marca exactamente la mitad de la escala numérica anterior.
+      const speedStage = ["driving", "climbing", "escape"].includes(stageRef.current);
+      const measuredWorldSpeed = speedStage
+        ? driveSpeed * (stageRef.current === "driving" || stageRef.current === "climbing" ? nitroMultiplier : 1)
+        : 0;
+      const targetSpeedKmh = clamp(measuredWorldSpeed * 10, 0, 110);
+      hudSmoothedSpeed = targetSpeedKmh < 0.5
+        ? 0
+        : mix(hudSmoothedSpeed, targetSpeedKmh, 1 - Math.exp(-dt * 9.5));
+      const speedKmh = Math.round(hudSmoothedSpeed);
+      if (vehicleSpeedValueRef.current) {
+        vehicleSpeedValueRef.current.textContent = String(speedKmh).padStart(3, "0");
+      }
+      if (vehicleSpeedArcRef.current) {
+        vehicleSpeedArcRef.current.style.strokeDashoffset = String(252 * (1 - clamp(hudSmoothedSpeed / 110, 0, 1)));
+      }
+      const nitroMeterText = !nitroVisible
+        ? "STANDBY"
+        : nitroActive
+          ? "BOOST " + Math.max(0, (NITRO_DURATION_MS - (now - nitroStartedAt)) / 1000).toFixed(1) + "s"
+          : nitroCooling
+            ? "RECHARGE " + Math.max(0, (nitroCooldownUntil - now) / 1000).toFixed(1) + "s"
+            : "READY";
+      const nitroMeterProgress = !nitroVisible
+        ? 0
+        : nitroActive
+          ? clamp((NITRO_DURATION_MS - (now - nitroStartedAt)) / NITRO_DURATION_MS, 0, 1)
+          : nitroCooling
+            ? clamp((now - nitroVisualFadeStartedAt) / NITRO_COOLDOWN_MS, 0, 1)
+            : 1;
+      if (nitroHudStatusRef.current) nitroHudStatusRef.current.textContent = nitroMeterText;
+      if (nitroHudProgressRef.current) {
+        nitroHudProgressRef.current.style.width = String(nitroMeterProgress * 100) + "%";
+        nitroHudProgressRef.current.style.background = nitroActive
+          ? "linear-gradient(90deg,#38bdf8,#a5f3fc)"
+          : nitroCooling
+            ? "linear-gradient(90deg,#6756c8,#a78bfa)"
+            : "linear-gradient(90deg,#0891b2,#67e8f9)";
+      }
+      if (nitroGaugeRef.current) {
+        nitroGaugeRef.current.style.borderColor = nitroActive
+          ? "rgba(125,232,255,.78)"
+          : nitroCooling
+            ? "rgba(167,139,250,.38)"
+            : "rgba(103,232,249,.28)";
+        const burstAge = nitroBurstStartedAt > 0 ? now - nitroBurstStartedAt : Infinity;
+        const burstGlow = burstAge >= 0 && burstAge < 760 ? 1 - smooth(310, 760, burstAge) : 0;
+        nitroGaugeRef.current.style.boxShadow = burstGlow > 0
+          ? "0 0 42px rgba(56,189,248," + String(0.78 * burstGlow) + "), 0 0 74px rgba(34,211,238," + String(0.34 * burstGlow) + "), inset 0 0 30px rgba(103,232,249," + String(0.23 * burstGlow) + "), 0 14px 44px rgba(0,0,0,.44)"
+          : nitroActive
+            ? "0 0 18px rgba(34,211,238,.14), inset 0 1px 0 rgba(255,255,255,.08), 0 14px 44px rgba(0,0,0,.44)"
+            : "inset 0 1px 0 rgba(255,255,255,.08), 0 14px 44px rgba(0,0,0,.44)";
+      }
+      if (nitroLightningRef.current) {
+        const burstAge = nitroBurstStartedAt > 0 ? now - nitroBurstStartedAt : Infinity;
+        const dischargeLife = burstAge >= 0 && burstAge < 760 ? 1 - smooth(560, 760, burstAge) : 0;
+        const electricFlicker = burstAge < 0 || burstAge >= 760
+          ? 0
+          : (burstAge < 90 ? 1 : 0.72 + 0.28 * Math.abs(Math.sin(burstAge * 0.052)));
+        const flash = dischargeLife * electricFlicker;
+        nitroLightningRef.current.style.opacity = String(flash);
+        nitroLightningRef.current.style.transform =
+          "translate3d(0," + String(-Math.min(8, Math.max(0, burstAge) * 0.014)) + "px,0) scale(" +
+          String(1 + Math.max(0, 1 - burstAge / 260) * 0.035) + ")";
+      }
+      if(speedFxRef.current){
+        const movingStage=elapsed>=DURATION&&
+          ["driving","climbing","escape"].includes(stageRef.current);
+        const speedIntensity=movingStage
+          ? clamp((driveSpeed-3)/5.8,0,.68)*((keys.has("w")||mobileDriveThrottleRef.current)&&!(keys.has("s")||mobileDriveBrakeRef.current)?1:.78)
+          : 0;
+        speedFxRef.current.style.opacity=String(speedIntensity);
+      }
+      if(nitroEdgeFxRef.current){
+        nitroEdgeFxRef.current.style.opacity=String(nitroVisualPulse*0.78);
+      }
+      // Impulso rojo separado del destello amarillo: energía sostenida, líneas rápidas y un flash inicial.
+      if(nitroRedBoostFxRef.current){
+        const redPulse=0.24+0.08*(0.5+0.5*Math.sin(now*0.012));
+        const redBoostOpacity=clamp(nitroVisualPulse*redPulse,0,0.34);
+        nitroRedBoostFxRef.current.style.opacity=String(redBoostOpacity);
+        nitroRedBoostFxRef.current.style.transform=
+          "scale("+String(1.018+nitroVisualPulse*0.018)+")";
+      }
+      if(nitroRedFlashRef.current){
+        const redBurstAge=nitroBurstStartedAt>0?now-nitroBurstStartedAt:Infinity;
+        const redFlash=redBurstAge>=0&&redBurstAge<760
+          ? (1-smooth(140,760,redBurstAge))*(redBurstAge<85?1:0.82+0.18*Math.abs(Math.sin(redBurstAge*0.047)))
+          : 0;
+        nitroRedFlashRef.current.style.opacity=String(redFlash*0.46);
+        nitroRedFlashRef.current.style.transform=
+          "scale("+String(1+Math.max(0,1-redBurstAge/300)*0.025)+")";
+      }
+
+      // La señal del platillo conserva su efecto; el encuentro Grey añade una curva audiovisual propia.
+      const magneticDistance=stageRef.current==="campingAfterMeteor"
+        ? Math.hypot(campingPlayerX-campingAlienShipX,campingPlayerZ-campingAlienShipZ)
+        : Infinity;
+      const magneticStrength=stageRef.current==="campingAfterMeteor"?smooth(34,3,magneticDistance):0;
+      const magneticWave=Math.max(0,Math.sin(now*0.0061+Math.sin(now*0.0017)*2.1));
+      const magneticBurst=Math.pow(magneticWave,13);
+      let greySignalStrength=0;
+      if(stageRef.current==="campingAfterMeteor"&&campingForestGreyCinematicStartedAt>0&&
+        !campingForestGreyCinematicFinished){
+        const greyAge=now-campingForestGreyCinematicStartedAt;
+        if(greyAge<CAMPING_GREY_EVENT_DURATION_MS){
+          const turnShock=0.19*smooth(0,120,greyAge)*(1-smooth(520,1120,greyAge));
+          const reveal=smooth(0,180,greyAge);
+          const eyePulse=Math.exp(-Math.pow((greyAge-680)/160,2))*0.31;
+          const hidePulse=Math.exp(-Math.pow((greyAge-1120)/190,2))*0.43;
+          const visiblePresence=0.39*reveal*(1-smooth(620,1240,greyAge));
+          const recovery=1-smooth(2050,2900,greyAge);
+          greySignalStrength=clamp(Math.max(turnShock,visiblePresence+eyePulse,hidePulse)*recovery,0,0.94);
+        }
+      }
+      const signalStrength=Math.max(magneticStrength,greySignalStrength);
+      const interferenceFlicker=Math.pow(Math.max(0,Math.sin(now*0.037+Math.sin(now*0.009)*1.8)),11);
+      if(magneticInterferenceRef.current){
+        const magneticOpacity=magneticStrength*(0.038+magneticBurst*0.125);
+        const greyOpacity=greySignalStrength*(0.075+interferenceFlicker*0.25);
+        magneticInterferenceRef.current.style.opacity=String(clamp(Math.max(magneticOpacity,greyOpacity),0,0.52));
+      }
+      if(magneticInterferenceBandRef.current){
+        const magneticBand=magneticStrength*magneticBurst*0.68;
+        const greyBand=greySignalStrength*(0.12+interferenceFlicker*0.48);
+        magneticInterferenceBandRef.current.style.opacity=String(clamp(Math.max(magneticBand,greyBand),0,0.78));
+        magneticInterferenceBandRef.current.style.top=String((now*0.018+29)%100)+"%";
+        magneticInterferenceBandRef.current.style.transform=
+          "translate3d("+String(Math.sin(now*0.047)*signalStrength*2.4)+"px,0,0)";
+      }
+      if(greySignalVignetteRef.current){
+        greySignalVignetteRef.current.style.opacity=String(greySignalStrength*0.86);
+      }
+      if(greySignalNoiseRef.current){
+        greySignalNoiseRef.current.style.opacity=String(greySignalStrength*(0.12+interferenceFlicker*0.27));
+        greySignalNoiseRef.current.style.backgroundPosition=
+          String((now*0.031)%17)+"px "+String((now*0.023)%13)+"px";
+        greySignalNoiseRef.current.style.transform=
+          "translate3d("+String(Math.sin(now*0.061)*greySignalStrength*1.3)+"px,0,0)";
+      }
+      // Breves cortes horizontales y mínima separación cromática; se apagan al terminar.
+      if(canvas){
+        const magneticShift=magneticStrength>0.08&&magneticBurst>0.76
+          ? Math.sign(Math.sin(now*0.038))*magneticStrength*1.15
+          : 0;
+        const greyShift=greySignalStrength>0.16
+          ? Math.sign(Math.sin(now*0.043+1.1))*greySignalStrength*(0.7+interferenceFlicker*2.0)
+          : 0;
+        const verticalShift=greySignalStrength>0.5&&interferenceFlicker>0.78
+          ? Math.sin(now*0.029)*greySignalStrength*0.7
+          : 0;
+        canvas.style.transform="translate3d("+String(magneticShift+greyShift)+"px,"+String(verticalShift)+"px,0)";
+        canvas.style.filter=greySignalStrength>0.025
+          ? "contrast("+String(1+greySignalStrength*0.24)+") saturate("+String(1-greySignalStrength*0.22)+") hue-rotate("+String(greySignalStrength*3.5)+"deg)"
+          : "";
+      }
+      engineAudioRef.current?.setGreySignalInterference(greySignalStrength);
+
+      frame = window.requestAnimationFrame(animate);
+    };
+
+    frame = window.requestAnimationFrame(animate);
+    return () => {
+      active = false;
+      if (objectiveTransitionTimeoutRef.current !== null) {
+        window.clearTimeout(objectiveTransitionTimeoutRef.current);
+        objectiveTransitionTimeoutRef.current = null;
+      }
+      keys.clear();
+      for(const media of [cowVoiceAudioRef.current,forestFootstepsAudioRef.current,forestGreyAppearanceAudioRef.current]){
+        if(media){media.pause();media.removeAttribute("src");media.load();}
+      }
+      for(const graph of [cowVoiceGraphRef.current,forestFootstepsGraphRef.current]){
+        try{graph?.source?.disconnect();graph?.gain?.disconnect();}catch{}
+      }
+      try{cowVoicePannerRef.current?.disconnect();forestFootstepsPannerRef.current?.disconnect();}catch{}
+      cowVoiceAudioRef.current=null;forestFootstepsAudioRef.current=null;forestGreyAppearanceAudioRef.current=null;
+      cowVoicePannerRef.current=null;forestFootstepsPannerRef.current=null;
+      cowVoiceGraphRef.current=null;forestFootstepsGraphRef.current=null;
+      engineAudioRef.current?.setGreySignalInterference(0);
+      engineAudioRef.current?.setCampingAmbienceDucked(false);
+      engineAudioRef.current?.destroy();
+      engineAudioRef.current = null;
+      pausedRef.current = false;
+      pauseResumeActionRef.current = null;
+      nitroActivateRef.current = null;
+      exitVehicleActionRef.current = null;
+      openTrunkActionRef.current = null;
+      takeTentActionRef.current = null;
+      assembleTentActionRef.current = null;
+      takeToolboxActionRef.current = null;
+      placeToolboxActionRef.current = null;
+      collectWoodActionRef.current = null;
+      lightCampfireActionRef.current = null;
+      openToolboxActionRef.current = null;
+      takeFlashlightActionRef.current = null;
+      takeMetalCaseActionRef.current = null;
+      sitRestActionRef.current = null;
+      openRestCaseActionRef.current = null;
+      smokeActionRef.current = null;
+      standUpActionRef.current = null;
+      liftAlienActionRef.current = null;
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("pagehide", onBlur);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("focus", onFocus);
+      canvas.removeEventListener("pointerdown", onPointerDown);
+      canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointerup", onPointerUp);
+      canvas.removeEventListener("pointercancel", onPointerUp);
+      document.removeEventListener("pointerlockchange", onPointerLockChange);
+      document.removeEventListener("pointerlockerror", onPointerLockError);
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
+      window.cancelAnimationFrame(frame);
+      if (worldMesh) gl.deleteBuffer(worldMesh.buffer);
+      if (campingApproachMesh) gl.deleteBuffer(campingApproachMesh.buffer);
+      if (campingTreeCanopyMesh) gl.deleteBuffer(campingTreeCanopyMesh.buffer);
+      if (campingWildflowersMesh) gl.deleteBuffer(campingWildflowersMesh.buffer);
+      if (campingTreeShadowMesh) gl.deleteBuffer(campingTreeShadowMesh.buffer);
+      if (campingRiverGlintsMesh) gl.deleteBuffer(campingRiverGlintsMesh.buffer);
+      if (campingSkyMesh) gl.deleteBuffer(campingSkyMesh.buffer);
+      if (campingStarsMesh) gl.deleteBuffer(campingStarsMesh.buffer);
+      if (campingCloudsMesh) gl.deleteBuffer(campingCloudsMesh.buffer);
+      if (campingNebulaMesh) gl.deleteBuffer(campingNebulaMesh.buffer);
+      if (campingSunMesh) gl.deleteBuffer(campingSunMesh.buffer);
+      if (campingSunGlowMesh) gl.deleteBuffer(campingSunGlowMesh.buffer);
+      if (campingMoonMesh) gl.deleteBuffer(campingMoonMesh.buffer);
+      if (campingMoonGlowMesh) gl.deleteBuffer(campingMoonGlowMesh.buffer);
+      if (campingTrunkWellMesh) gl.deleteBuffer(campingTrunkWellMesh.buffer);
+      if (campingTrunkLidMesh) gl.deleteBuffer(campingTrunkLidMesh.buffer);
+      if (campingFoldedTentMesh) gl.deleteBuffer(campingFoldedTentMesh.buffer);
+      if (campingToolboxMesh) gl.deleteBuffer(campingToolboxMesh.buffer);
+      if (campingToolboxOpenMesh) gl.deleteBuffer(campingToolboxOpenMesh.buffer);
+      if (campingFlashlightMesh) gl.deleteBuffer(campingFlashlightMesh.buffer);
+       if (flashlightHandMesh) gl.deleteBuffer(flashlightHandMesh.buffer);
+       if (flashlightBeamMesh) gl.deleteBuffer(flashlightBeamMesh.buffer);
+      if (campingMetalCaseMesh) gl.deleteBuffer(campingMetalCaseMesh.buffer);
+      if (campingMetalCaseLidMesh) gl.deleteBuffer(campingMetalCaseLidMesh.buffer);
+      if (campingChairMesh) gl.deleteBuffer(campingChairMesh.buffer);
+      if (campingRestHandsMesh) gl.deleteBuffer(campingRestHandsMesh.buffer);
+      if (campingRestCaseContentsMesh) gl.deleteBuffer(campingRestCaseContentsMesh.buffer);
+      if (campingRestPinchHandMesh) gl.deleteBuffer(campingRestPinchHandMesh.buffer);
+      if (campingRestHerbMesh) gl.deleteBuffer(campingRestHerbMesh.buffer);
+      if (campingRestBongMesh) gl.deleteBuffer(campingRestBongMesh.buffer);
+      if (campingRestBongContentsMesh) gl.deleteBuffer(campingRestBongContentsMesh.buffer);
+      if (campingRestBongHighlightsMesh) gl.deleteBuffer(campingRestBongHighlightsMesh.buffer);
+      if (campingRestBongEmberMesh) gl.deleteBuffer(campingRestBongEmberMesh.buffer);
+      if (campingRestLighterMesh) gl.deleteBuffer(campingRestLighterMesh.buffer);
+      if (campingWoodPileMesh) gl.deleteBuffer(campingWoodPileMesh.buffer);
+      if (campingFirewoodMesh) gl.deleteBuffer(campingFirewoodMesh.buffer);
+      if (campingFireFlameMesh) gl.deleteBuffer(campingFireFlameMesh.buffer);
+      if (campingFireEmberMesh) gl.deleteBuffer(campingFireEmberMesh.buffer);
+      if (campingFireSmokeMesh) gl.deleteBuffer(campingFireSmokeMesh.buffer);
+      if (campingMeteoriteMesh) gl.deleteBuffer(campingMeteoriteMesh.buffer);
+      if (campingMeteorTrailMesh) gl.deleteBuffer(campingMeteorTrailMesh.buffer);
+      if (campingMeteorSmokeMesh) gl.deleteBuffer(campingMeteorSmokeMesh.buffer);
+      if (campingMeteorScorchedTreesMesh) gl.deleteBuffer(campingMeteorScorchedTreesMesh.buffer);
+      if (campingMeteorAshGroundMesh) gl.deleteBuffer(campingMeteorAshGroundMesh.buffer);
+      if (campingAlienShipMesh) gl.deleteBuffer(campingAlienShipMesh.buffer);
+      if (campingCowMesh) gl.deleteBuffer(campingCowMesh.buffer);
+      if (campingCowWormMesh) gl.deleteBuffer(campingCowWormMesh.buffer);
+      if (campingAlienShipGlowMesh) gl.deleteBuffer(campingAlienShipGlowMesh.buffer);
+      if (campingAlienShipSparksMesh) gl.deleteBuffer(campingAlienShipSparksMesh.buffer);
+      if (campingAlienShipDebrisMesh) gl.deleteBuffer(campingAlienShipDebrisMesh.buffer);
+      if (campingAlienVaporMesh) gl.deleteBuffer(campingAlienVaporMesh.buffer);
+      if (campingGreyAlienMesh) gl.deleteBuffer(campingGreyAlienMesh.buffer);
+           if (campingAlienCarryArmsMesh) gl.deleteBuffer(campingAlienCarryArmsMesh.buffer);
+      if (campingAshFlakeMesh) gl.deleteBuffer(campingAshFlakeMesh.buffer);
+      if (campingMeteorShockwaveMesh) gl.deleteBuffer(campingMeteorShockwaveMesh.buffer);
+      if (campingPlacedTentMesh) gl.deleteBuffer(campingPlacedTentMesh.buffer);
+      if (destinationSignMesh) gl.deleteBuffer(destinationSignMesh.buffer);
+      if (skyMesh) gl.deleteBuffer(skyMesh.buffer);
+      if (carMesh) gl.deleteBuffer(carMesh.buffer);
+      if (cockpitMesh) gl.deleteBuffer(cockpitMesh.buffer);
+      if (steeringAssemblyMesh) gl.deleteBuffer(steeringAssemblyMesh.buffer);
+      if (windshieldMesh) gl.deleteBuffer(windshieldMesh.buffer);
+      if (windshieldCracksMesh) gl.deleteBuffer(windshieldCracksMesh.buffer);
+      for(const leafMesh of windLeafMeshes) gl.deleteBuffer(leafMesh.buffer);
+      if (crashExplosionMesh) gl.deleteBuffer(crashExplosionMesh.buffer);
+      if(armedThreatBodyMesh)gl.deleteBuffer(armedThreatBodyMesh.buffer);
+      if(armedThreatArmsMesh)gl.deleteBuffer(armedThreatArmsMesh.buffer);
+      if(threatAngryBrowsMesh)gl.deleteBuffer(threatAngryBrowsMesh.buffer);
+      if(signalRedMesh)gl.deleteBuffer(signalRedMesh.buffer);
+      if(bloodMesh)gl.deleteBuffer(bloodMesh.buffer);
+      for(const player of footballActors) gl.deleteBuffer(player.mesh.buffer);
+      if(footballBallMesh) gl.deleteBuffer(footballBallMesh.buffer);
+      for(const actor of pathActors) gl.deleteBuffer(actor.mesh.buffer);
+      for(const car of trafficActors) gl.deleteBuffer(car.mesh.buffer);
+      if (program) gl.deleteProgram(program);
+    };
+  }, []);
+
+  if (fallback) return <CanvasFallback />;
+
+  return (
+    <div ref={gameRootRef} className="fixed inset-0 z-[2000] h-[100dvh] w-screen select-none overscroll-none overflow-hidden bg-[#17212a] text-white">
+      {menuVisible && (
+        <div className="absolute inset-0 z-[100] overflow-hidden bg-[#05080d]" role="dialog" aria-modal="true" aria-label="Menú principal de PATAGONIA UNKNOWN">
+          <img
+            src="/imagens/fondo%20menu.png"
+            alt="Fondo del menú principal de PATAGONIA UNKNOWN"
+            draggable={false}
+            className="absolute inset-0 h-full w-full select-none object-cover"
+            style={{ objectPosition: "50% 50%" }}
+          />
+          <div className="pointer-events-none absolute inset-x-0 top-[5.5%] z-20 flex flex-col items-center px-3 text-center">
+            <h1
+              className="w-full font-black uppercase leading-[0.92] text-[#df323a]"
+              style={{
+                fontFamily: "Impact, 'Arial Black', sans-serif",
+                fontSize: "clamp(2rem, 5.25vw, 5.35rem)",
+                letterSpacing: "0.065em",
+                textShadow: "0 3px 8px rgba(0,0,0,.95), 0 0 22px rgba(203,22,36,.48)",
+              }}
+            >
+              PATAGONIA <span className="block sm:inline">UNKNOWN</span>
+            </h1>
+            <div className="mt-3 flex items-center gap-4 font-mono text-[11px] font-black tracking-[.55em] text-red-300 drop-shadow-[0_2px_10px_rgba(0,0,0,.9)] sm:text-sm">
+              <span className="h-px w-9 bg-red-500/75 shadow-[0_0_10px_rgba(239,68,68,.7)]" />
+              DEMO
+              <span className="h-px w-9 bg-red-500/75 shadow-[0_0_10px_rgba(239,68,68,.7)]" />
+            </div>
+          </div>
+          <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(4,8,14,.78)_0%,rgba(4,8,14,.52)_30%,rgba(4,8,14,.16)_70%,rgba(4,8,14,.05)_100%),linear-gradient(0deg,rgba(3,7,12,.44),transparent_48%)]" />
+          <div className="relative flex h-full w-full items-center px-4 py-5 sm:px-12 sm:py-8 md:px-20">
+            <div className="flex max-h-full w-full max-w-[360px] min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain pr-1">
+              <div
+                role="note"
+                className="relative flex items-center gap-3 overflow-hidden border border-amber-300/45 bg-[linear-gradient(110deg,rgba(57,36,19,.92),rgba(15,18,25,.9))] px-4 py-3 shadow-[0_8px_30px_rgba(0,0,0,.38),0_0_24px_rgba(255,173,74,.10)] backdrop-blur-md"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-amber-200/35 bg-amber-300/10 text-xl" aria-hidden="true">⚠️</span>
+                <p className="font-sans text-[11px] font-medium leading-relaxed tracking-[.015em] text-amber-50 sm:text-xs">
+                  Este juego es una demo en desarrollo. Además contiene <strong className="font-bold text-amber-200">Jumpscares</strong>
+                </p>
+              </div>
+              <div className="w-full max-w-[340px] border-l border-amber-100/35 bg-[#080f18]/55 px-6 py-7 shadow-[0_18px_60px_rgba(0,0,0,.36)] backdrop-blur-[3px] sm:px-8">
+              <p className="mb-2 font-mono text-[10px] tracking-[.38em] text-amber-100/75">DEMO · PATAGONIA ARGENTINA</p>
+              {menuPanel === "main" ? (
+                <>
+                  <h2 className="mb-7 font-serif text-xl tracking-[.2em] text-[#f2e5d1] drop-shadow-[0_2px_12px_rgba(0,0,0,.8)]">MENÚ PRINCIPAL</h2>
+                  <div className="flex flex-col gap-2.5">
+                    <button type="button" onClick={() => {
+                      gameStartedRef.current = true;
+                      setNitroHintDismissed(false);
+                      setRadioHintDismissed(false);
+                      startCarRadio(0);
+                      setMenuVisible(false);
+                    }} className="w-full border border-amber-100/55 bg-[#9d6945]/75 px-5 py-4 text-left font-mono text-xs font-bold tracking-[.3em] text-[#fff3df] shadow-[0_6px_24px_rgba(0,0,0,.25)] transition hover:border-amber-100 hover:bg-[#b17b51]/90">
+                      JUGAR
+                    </button>
+                    <button type="button" onClick={() => setMenuPanel("controls")} className="w-full border border-white/20 bg-[#101820]/55 px-5 py-3.5 text-left font-mono text-xs tracking-[.26em] text-white/90 transition hover:border-amber-100/60 hover:bg-[#1b2832]/85">
+                      CONTROLES
+                    </button>
+                    <button type="button" onClick={() => setMenuPanel("volume")} className="w-full border border-white/20 bg-[#101820]/55 px-5 py-3.5 text-left font-mono text-xs tracking-[.26em] text-white/90 transition hover:border-amber-100/60 hover:bg-[#1b2832]/85">
+                      VOLUMEN
+                    </button>
+                    <button type="button" onClick={toggleGameFullscreen} className="w-full border border-amber-100/40 bg-[#101820]/65 px-5 py-3.5 text-left font-mono text-xs tracking-[.22em] text-amber-50 transition hover:border-amber-100/75 hover:bg-[#1b2832]/90" aria-pressed={isFullscreen}>
+                      {isFullscreen ? "SALIR DE PANTALLA COMPLETA" : "PANTALLA COMPLETA"}
+                    </button>
+                    {fullscreenNotice && (
+                      <p role="status" className="border-l border-amber-100/35 pl-3 pt-1 font-sans text-[11px] leading-relaxed tracking-normal text-amber-50/80">
+                        {fullscreenNotice}
+                      </p>
+                    )}
+                  </div>
+                </>
+              ) : menuPanel === "controls" ? (
+                <>
+                  <h2 className="mb-6 font-serif text-xl tracking-[.18em] text-[#f2e5d1]">CONTROLES</h2>
+                  <div className="space-y-3 font-mono text-[11px] leading-relaxed tracking-[.08em] text-white/85">
+                    <p><strong className="text-amber-100">W</strong> · Acelerar / avanzar</p>
+                    <p><strong className="text-amber-100">S</strong> · Frenar</p>
+                    <p><strong className="text-amber-100">A / D</strong> · Girar a los lados</p>
+                    <p><strong className="text-amber-100">R</strong> · Activar nitro / correr en el camping</p>
+                    <p><strong className="text-amber-100">CTRL</strong> · Agacharse durante la exploración</p>
+                    <p><strong className="text-amber-100">RATÓN</strong> · Mirar alrededor</p>
+                    <p><strong className="text-amber-100">CLIC</strong> · Capturar / liberar cámara</p>
+                    <p><strong className="text-amber-100">E</strong> · Interactuar en el camping</p>
+                    <p><strong className="text-amber-100">F</strong> · Encender / apagar la linterna</p>
+                  </div>
+                  <button type="button" onClick={() => setMenuPanel("main")} className="mt-7 w-full border border-amber-100/40 bg-[#101820]/75 px-5 py-3 font-mono text-xs tracking-[.26em] text-amber-50 transition hover:bg-[#1b2832]">
+                    VOLVER
+                  </button>
+                </>
+              ) : (
+                <>
+                  <h2 className="mb-2 font-serif text-xl tracking-[.18em] text-[#f2e5d1]">VOLUMEN</h2>
+                  <div className="mb-6 flex items-center justify-between font-mono text-[11px] tracking-[.12em] text-white/80">
+                    <label htmlFor="route40-game-volume">SONIDO DEL JUEGO</label>
+                    <span>{Math.round(gameVolume * 100)}%</span>
+                  </div>
+                  <input
+                    id="route40-game-volume"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    value={gameVolume}
+                    onChange={(event) => {
+                      const value = Number(event.currentTarget.value);
+                      gameVolumeRef.current = value;
+                      setGameVolume(value);
+                      engineAudioRef.current?.setVolume(value);
+                    }}
+                    className="w-full accent-amber-200"
+                    aria-label="Volumen del juego"
+                  />
+                  <button type="button" onClick={() => setMenuPanel("main")} className="mt-7 w-full border border-amber-100/40 bg-[#101820]/75 px-5 py-3 font-mono text-xs tracking-[.26em] text-amber-50 transition hover:bg-[#1b2832]">
+                    VOLVER
+                  </button>
+                </>
+              )}
+              </div>
+            </div>
+          </div>
+          <div className="pointer-events-none absolute bottom-4 right-5 font-mono text-[9px] tracking-[.2em] text-white/45">
+            PATAGONIA UNKNOWN · DEMO
+          </div>
+        </div>
+      )}
+      {pauseVisible && (
+        <div
+          className="absolute inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-[#03070d]/85 px-4 py-6 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Juego en pausa"
+        >
+          <div className="w-full max-w-md border border-amber-100/30 bg-[#0a111a]/95 p-6 shadow-[0_20px_80px_rgba(0,0,0,.7)] sm:p-8">
+            <p className="mb-3 text-center font-mono text-[10px] tracking-[.34em] text-amber-100/65">PATAGONIA UNKNOWN</p>
+            {pausePanel === "main" ? (
+              <>
+                <h2 className="mb-7 text-center font-serif text-3xl tracking-[.16em] text-[#f2e5d1]">JUEGO EN PAUSA</h2>
+                <div className="flex flex-col gap-3">
+                  <button
+                    type="button"
+                    autoFocus
+                    onClick={() => pauseResumeActionRef.current?.()}
+                    className="w-full border border-amber-100/55 bg-[#9d6945]/75 px-5 py-4 text-left font-mono text-xs font-bold tracking-[.3em] text-[#fff3df] transition hover:border-amber-100 hover:bg-[#b17b51]/90"
+                  >
+                    REANUDAR
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPausePanel("controls")}
+                    className="w-full border border-white/20 bg-[#101820]/65 px-5 py-3.5 text-left font-mono text-xs tracking-[.26em] text-white/90 transition hover:border-amber-100/60 hover:bg-[#1b2832]/85"
+                  >
+                    VER LOS CONTROLES
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPausePanel("volume")}
+                    className="w-full border border-white/20 bg-[#101820]/65 px-5 py-3.5 text-left font-mono text-xs tracking-[.26em] text-white/90 transition hover:border-amber-100/60 hover:bg-[#1b2832]/85"
+                  >
+                    VOLUMEN
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleGameFullscreen}
+                    className="w-full border border-amber-100/35 bg-[#101820]/65 px-5 py-3.5 text-left font-mono text-xs tracking-[.22em] text-amber-50 transition hover:border-amber-100/65 hover:bg-[#1b2832]/90"
+                    aria-pressed={isFullscreen}
+                  >
+                    {isFullscreen ? "SALIR DE PANTALLA COMPLETA" : "PANTALLA COMPLETA"}
+                  </button>
+                </div>
+                <p className="mt-6 text-center font-mono text-[9px] tracking-[.16em] text-white/40">PRESIONÁ ESC PARA REANUDAR</p>
+              </>
+            ) : pausePanel === "controls" ? (
+              <>
+                <h2 className="mb-6 text-center font-serif text-2xl tracking-[.16em] text-[#f2e5d1]">CONTROLES</h2>
+                <div className="space-y-3 font-mono text-[11px] leading-relaxed tracking-[.08em] text-white/85">
+                  <p><strong className="text-amber-100">W / S</strong> · Acelerar / frenar</p>
+                  <p><strong className="text-amber-100">A / D</strong> · Girar a los lados</p>
+                  <p><strong className="text-amber-100">R</strong> · Nitro / correr en el camping</p>
+                  <p><strong className="text-amber-100">CTRL</strong> · Agacharse durante la exploración</p>
+                  <p><strong className="text-amber-100">RATÓN</strong> · Mirar alrededor</p>
+                  <p><strong className="text-amber-100">CLIC</strong> · Capturar / liberar cámara</p>
+                  <p><strong className="text-amber-100">E</strong> · Interactuar en el camping</p>
+                  <p><strong className="text-amber-100">ESC</strong> · Pausar / reanudar</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPausePanel("main")}
+                  className="mt-7 w-full border border-amber-100/40 bg-[#101820]/75 px-5 py-3 font-mono text-xs tracking-[.26em] text-amber-50 transition hover:bg-[#1b2832]"
+                >
+                  VOLVER
+                </button>
+              </>
+            ) : (
+              <>
+                <h2 className="mb-2 text-center font-serif text-2xl tracking-[.16em] text-[#f2e5d1]">VOLUMEN</h2>
+                <div className="mb-6 flex items-center justify-between font-mono text-[11px] tracking-[.12em] text-white/80">
+                  <label htmlFor="route40-pause-volume">SONIDO DEL JUEGO</label>
+                  <span>{Math.round(gameVolume * 100)}%</span>
+                </div>
+                <input
+                  id="route40-pause-volume"
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={gameVolume}
+                  onChange={(event) => {
+                    const value = Number(event.currentTarget.value);
+                    gameVolumeRef.current = value;
+                    setGameVolume(value);
+                    engineAudioRef.current?.setVolume(value);
+                  }}
+                  className="w-full accent-amber-200"
+                  aria-label="Volumen del juego"
+                />
+                <button
+                  type="button"
+                  onClick={() => setPausePanel("main")}
+                  className="mt-7 w-full border border-amber-100/40 bg-[#101820]/75 px-5 py-3 font-mono text-xs tracking-[.26em] text-amber-50 transition hover:bg-[#1b2832]"
+                >
+                  VOLVER
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(ellipse at 52% 58%, rgba(247,147,91,.32), transparent 43%), linear-gradient(180deg, #202b42 0%, #555164 38%, #b86d59 72%, #e5a36d 100%)",
+        }}
+      />
+      <canvas
+        ref={canvasRef}
+        className="absolute inset-0 h-full w-full touch-none"
+        role="img"
+        aria-label="Cinemática 3D low poly de PATAGONIA UNKNOWN: un auto atraviesa una carretera patagónica entre pinos geométricos y montañas."
+      />
+      <div
+        ref={magneticInterferenceRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[22] overflow-hidden"
+        style={{
+          opacity:0,
+          transition:"opacity 70ms linear",
+          mixBlendMode:"screen",
+          backgroundImage:"repeating-linear-gradient(0deg,rgba(185,220,232,.13) 0px,rgba(185,220,232,.13) 1px,transparent 1px,transparent 6px)",
+        }}
+      >
+        <div
+          ref={magneticInterferenceBandRef}
+          className="absolute left-0 h-[2px] w-full"
+          style={{
+            top:"38%",
+            opacity:0,
+            background:"linear-gradient(90deg,transparent 0%,rgba(198,230,239,.08) 12%,rgba(198,230,239,.62) 47%,rgba(198,230,239,.18) 79%,transparent 100%)",
+            boxShadow:"0 0 12px rgba(160,210,225,.22)",
+          }}
+        />
+        <div className="absolute inset-x-0 top-[17%] h-px bg-slate-100/10" />
+        <div className="absolute inset-x-0 top-[73%] h-px bg-slate-100/10" />
+      </div>
+      <div
+        ref={greySignalVignetteRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[23]"
+        style={{
+          opacity:0,
+          mixBlendMode:"multiply",
+          backgroundImage:"radial-gradient(ellipse at 50% 48%,transparent 34%,rgba(0,0,0,.78) 100%),linear-gradient(90deg,rgba(255,45,72,.055),transparent 24%,transparent 76%,rgba(36,174,255,.055))",
+          transition:"opacity 55ms linear",
+          willChange:"opacity",
+        }}
+      />
+      <div
+        ref={greySignalNoiseRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[24] overflow-hidden"
+        style={{
+          opacity:0,
+          mixBlendMode:"screen",
+          backgroundImage:"repeating-conic-gradient(from 0deg at 43% 52%,rgba(232,242,255,.17) 0deg .38deg,transparent .52deg 1.8deg),repeating-linear-gradient(0deg,rgba(255,74,96,.10) 0px,rgba(255,74,96,.10) 1px,transparent 1px,transparent 4px),repeating-linear-gradient(0deg,transparent 0px,transparent 2px,rgba(65,195,255,.11) 2px,rgba(65,195,255,.11) 3px,transparent 3px,transparent 5px)",
+          backgroundSize:"130% 130%,100% 100%,100% 100%",
+          transition:"opacity 45ms linear",
+          willChange:"opacity,transform",
+        }}
+      />
+      <style>{`
+        @keyframes route40-speed-rays {
+          from { transform: scale(1.02) rotate(-0.15deg); }
+          to { transform: scale(1.17) rotate(0.55deg); }
+        }
+        @keyframes route40-speed-sides {
+          from { transform: translateX(-0.6%) scaleX(0.98); }
+          to { transform: translateX(0.6%) scaleX(1.04); }
+        }
+        @keyframes route40-nitro-red-streaks {
+          0% { transform: scale(1.24); opacity: .92; filter: blur(.7px); }
+          100% { transform: scale(.9); opacity: .48; filter: blur(1.8px); }
+        }
+        @keyframes route40-nitro-red-sides {
+          0% { transform: translate3d(-1.1%,0,0) scaleX(.98); }
+          100% { transform: translate3d(1.1%,0,0) scaleX(1.04); }
+        }
+        @keyframes route40-star-appear {
+          0% { opacity: 0; transform: translateY(-9px) scale(.62); }
+          72% { opacity: 1; transform: translateY(1px) scale(1.12); }
+          100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes route40-objective-check {
+          0% { opacity: 0; transform: scale(.28) rotate(-22deg); }
+          68% { opacity: 1; transform: scale(1.18) rotate(5deg); }
+          100% { opacity: 1; transform: scale(1) rotate(0); }
+        }
+        @keyframes route40-after-meteor-message {
+          0% { opacity: 0; transform: translateY(8px); }
+          22% { opacity: 1; transform: translateY(0); }
+          72% { opacity: 1; }
+          100% { opacity: 0; }
+        }
+        @keyframes route40-objective-complete {
+          0% { opacity: .55; transform: translateY(4px) scale(.94); text-shadow: 0 0 0 rgba(215,239,184,0); }
+          58% { opacity: 1; transform: translateY(-1px) scale(1.06); text-shadow: 0 0 18px rgba(215,239,184,.62); }
+          100% { opacity: 1; transform: translateY(0) scale(1); text-shadow: 0 2px 12px rgba(0,0,0,.82); }
+        }
+      `}</style>
+      <div
+        ref={speedFxRef}
+        className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
+        style={{opacity:0,transition:"opacity 140ms linear",mixBlendMode:"screen"}}
+      >
+        <div
+          className="absolute inset-[-13%]"
+          style={{
+            backgroundImage:"repeating-conic-gradient(from -8deg at 50% 49%, transparent 0deg 8.8deg, rgba(255,226,189,.25) 9deg 9.24deg, transparent 9.5deg 15deg)",
+            maskImage:"radial-gradient(ellipse at center, transparent 0%, transparent 34%, rgba(0,0,0,.35) 57%, black 100%)",
+            WebkitMaskImage:"radial-gradient(ellipse at center, transparent 0%, transparent 34%, rgba(0,0,0,.35) 57%, black 100%)",
+            animation:"route40-speed-rays .62s ease-in-out infinite alternate",
+          }}
+        />
+        <div
+          className="absolute inset-y-[-8%] inset-x-0"
+          style={{
+            background:"linear-gradient(90deg, rgba(255,215,174,.22), transparent 16%, transparent 84%, rgba(255,215,174,.22))",
+            filter:"blur(14px)",
+            animation:"route40-speed-sides .48s ease-in-out infinite alternate",
+          }}
+        />
+      </div>
+      <div
+        ref={nitroEdgeFxRef}
+        className="pointer-events-none absolute inset-0 z-[21]"
+        style={{
+          opacity:0,
+          transition:"opacity 100ms linear",
+          background:"radial-gradient(ellipse at center, transparent 42%, rgba(255,220,182,.07) 58%, rgba(255,205,158,.18) 78%, rgba(8,16,26,.38) 100%)",
+          boxShadow:"inset 0 0 76px rgba(255,194,134,.2)",
+        }}
+      />
+      <div
+        ref={nitroRedBoostFxRef}
+        className="pointer-events-none absolute inset-0 z-[22] overflow-hidden"
+        style={{
+          opacity:0,
+          transform:"scale(1.02)",
+          transition:"opacity 120ms linear",
+          mixBlendMode:"screen",
+        }}
+      >
+        <div
+          className="absolute inset-[-8%]"
+          style={{
+            background:"radial-gradient(ellipse at center, transparent 27%, rgba(255,28,42,.035) 43%, rgba(255,22,38,.14) 70%, rgba(116,0,12,.3) 100%)",
+            boxShadow:"inset 0 0 100px rgba(255,24,42,.22)",
+          }}
+        />
+        <div
+          className="absolute inset-[-18%]"
+          style={{
+            backgroundImage:"repeating-conic-gradient(from 2deg at 50% 50%, transparent 0deg 5.1deg, rgba(255,32,48,.0) 5.8deg 6deg, rgba(255,45,58,.62) 6.12deg 6.28deg, transparent 6.6deg 11deg)",
+            maskImage:"radial-gradient(ellipse at center, transparent 0%, transparent 25%, rgba(0,0,0,.18) 43%, black 100%)",
+            WebkitMaskImage:"radial-gradient(ellipse at center, transparent 0%, transparent 25%, rgba(0,0,0,.18) 43%, black 100%)",
+            filter:"blur(1.2px)",
+            animation:"route40-nitro-red-streaks 260ms ease-out infinite alternate",
+          }}
+        />
+        <div
+          className="absolute inset-y-[-9%] inset-x-0"
+          style={{
+            backgroundImage:"repeating-linear-gradient(0deg, transparent 0px 17px, rgba(255,34,48,.4) 18px 19px, transparent 21px 37px)",
+            maskImage:"linear-gradient(90deg,black 0%,rgba(0,0,0,.55) 18%,transparent 42%,transparent 58%,rgba(0,0,0,.55) 82%,black 100%)",
+            WebkitMaskImage:"linear-gradient(90deg,black 0%,rgba(0,0,0,.55) 18%,transparent 42%,transparent 58%,rgba(0,0,0,.55) 82%,black 100%)",
+            filter:"blur(1.5px)",
+            animation:"route40-nitro-red-sides 220ms linear infinite alternate",
+          }}
+        />
+      </div>
+      <div
+        ref={nitroRedFlashRef}
+        className="pointer-events-none absolute inset-0 z-[23]"
+        style={{
+          opacity:0,
+          transform:"scale(1)",
+          transition:"opacity 90ms linear",
+          background:"radial-gradient(ellipse at center, rgba(255,45,55,.05) 20%, rgba(255,18,35,.12) 52%, rgba(255,18,35,.32) 100%)",
+          boxShadow:"inset 0 0 115px rgba(255,15,32,.42)",
+          mixBlendMode:"screen",
+        }}
+      />
+      <div
+        ref={titleRef}
+        className="pointer-events-none absolute inset-x-4 top-[11%] z-10 text-center"
+        style={{ opacity: 0 }}
+      >
+        <p className="font-serif text-xl tracking-[0.12em] text-[#eee0cc] drop-shadow-[0_3px_12px_rgba(0,0,0,0.85)] sm:text-3xl">
+          Gennaro Montecino Presenta
+        </p>
+        <div className="mx-auto mt-4 h-px w-40 bg-[#d8b68f]/65 shadow-[0_0_12px_rgba(218,171,126,0.3)]" />
+      </div>
+      <div
+        ref={openingThoughtRef}
+        className="pointer-events-none absolute inset-x-5 bottom-[13%] z-30 flex justify-center px-3 text-center"
+        style={{opacity:0}}
+        aria-live="polite"
+      >
+        <p className="max-w-3xl font-serif text-xl italic tracking-[.025em] text-white drop-shadow-[0_3px_18px_rgba(0,0,0,.95)] sm:text-3xl">
+          Aghh, tengo que llegar al camping antes que oscurezca.
+        </p>
+      </div>
+      <div className="pointer-events-none absolute inset-0 z-10 opacity-[0.14] mix-blend-screen" style={{ background: "repeating-linear-gradient(0deg, rgba(0,0,0,0.45) 0px, rgba(0,0,0,0.45) 1px, transparent 1px, transparent 4px)" }} />
+      <div className="pointer-events-none absolute inset-0 z-10 opacity-[0.12]" style={{ background: "linear-gradient(90deg, rgba(193,78,68,0.14), transparent 14%, transparent 86%, rgba(75,155,174,0.13)), radial-gradient(ellipse at center, transparent 48%, rgba(0,0,0,0.55) 100%)" }} />
+      <div
+        ref={locationRef}
+        className="pointer-events-none absolute inset-x-0 top-[7%] z-30 text-center"
+        style={{ opacity: 0 }}
+      >
+        <p className="inline-block border-y border-amber-100/25 px-5 py-2 font-serif text-lg tracking-[0.2em] text-[#f0dfc8] drop-shadow-[0_2px_14px_rgba(0,0,0,0.82)] sm:text-2xl">
+          El Bolsón, Argentina
+        </p>
+      </div>
+      <div
+        ref={campingArrivalThoughtRef}
+        className="pointer-events-none absolute inset-x-5 top-[17%] z-30 flex justify-center px-3 text-center"
+        style={{opacity:0}}
+        aria-live="polite"
+      >
+        <p className="max-w-3xl font-serif text-xl italic tracking-[.025em] text-white drop-shadow-[0_3px_18px_rgba(0,0,0,.95)] sm:text-3xl">
+          Qué lindo lugar, esta es la paz que buscaba.
+        </p>
+      </div>
+      {wantedStarsVisible && (
+        <div
+          className="pointer-events-none absolute left-5 top-5 z-[60] flex items-center gap-1.5 rounded-sm border border-white/15 bg-[#07101b]/80 px-3 py-1.5 shadow-[0_5px_22px_rgba(0,0,0,.48)] backdrop-blur-sm sm:left-7 sm:top-7"
+          aria-label="Indicador visual: una estrella de cinco"
+        >
+          {Array.from({ length: 5 }, (_, index) => (
+            <span
+              key={index}
+              className="font-sans text-[21px] leading-none sm:text-2xl"
+              style={{
+                color: index === 0 ? "#ffd36a" : "#46505a",
+                textShadow: index === 0 ? "0 0 9px rgba(255,204,91,.75)" : "none",
+                animation: "route40-star-appear 340ms cubic-bezier(.2,.85,.25,1.25) both",
+                animationDelay: `${index * 55}ms`,
+              }}
+            >
+              ★
+            </span>
+          ))}
+        </div>
+      )}
+      {interactionStage==="campingAfterMeteor" && flashlightHintVisible && (
+        <div className="pointer-events-none absolute inset-x-4 bottom-[21%] z-[75] flex justify-center px-4">
+          <span className="border border-amber-100/25 bg-[#07101a]/75 px-4 py-2 font-mono text-[10px] font-bold tracking-[.15em] text-amber-50 shadow-[0_5px_24px_rgba(0,0,0,.48)] backdrop-blur-sm">
+            {supportsTouchControls ? "TOCÁ EL BOTÓN PARA ENCENDER LA LINTERNA" : "PRESIONÁ F PARA ENCENDER LA LINTERNA"}
+          </span>
+        </div>
+      )}
+      <div ref={campingFadeRef} className="pointer-events-none absolute inset-0 z-[45] bg-black" style={{ opacity: 0 }} />
+      <div
+        ref={driverDialogueRef}
+        className="pointer-events-none absolute inset-x-4 bottom-[10%] z-40 flex justify-center text-center"
+        style={{opacity:0}}
+        aria-live="polite"
+      >
+        <p className="max-w-3xl font-serif text-xl italic tracking-[.035em] text-white drop-shadow-[0_3px_18px_rgba(0,0,0,.95)] sm:text-3xl">
+          ¡CORRETE O TE ATROPELLO ENFERMO!
+        </p>
+      </div>
+      <div
+        ref={driverReactionRef}
+        className="pointer-events-none absolute inset-x-4 bottom-[10%] z-40 flex justify-center text-center"
+        style={{ opacity: 0 }}
+      >
+        <p className="max-w-2xl border-y border-amber-100/30 bg-[#101820]/72 px-6 py-4 font-serif text-xl tracking-[0.09em] text-[#fff0d8] shadow-[0_0_35px_rgba(0,0,0,0.45)] backdrop-blur-sm sm:text-3xl">
+          ¡MIERDA, MIERDA, MIERDA!
+        </p>
+      </div>
+      <div
+        ref={campingAfterSmokeRef}
+        className="pointer-events-none absolute inset-x-5 bottom-[14%] z-40 flex justify-center px-3 text-center"
+        style={{opacity:0}}
+        aria-live="polite"
+      >
+        <p className="max-w-3xl font-serif text-xl italic tracking-[.025em] text-white drop-shadow-[0_3px_18px_rgba(0,0,0,.95)] sm:text-3xl">
+          Agghh, creo que fumé demasiado.
+        </p>
+      </div>
+      <div ref={campingMeteorDialogueRef} className="pointer-events-none absolute inset-x-4 bottom-[19%] z-50 flex justify-center px-3 text-center" style={{opacity:0}} aria-live="polite">
+        <p className="max-w-3xl font-serif text-2xl tracking-[.015em] text-white drop-shadow-[0_3px_18px_rgba(0,0,0,.9)] sm:text-4xl">¡¿Qué carajos es eso?!</p>
+      </div>
+      <div ref={campingAfterMeteorDialogueRef} className="pointer-events-none absolute inset-x-4 bottom-[32%] z-[76] flex justify-center px-3 text-center" style={{opacity:0}} aria-live="polite">
+        <p className="max-w-3xl font-serif text-2xl tracking-[.015em] text-white drop-shadow-[0_3px_22px_rgba(0,0,0,.98)] sm:text-4xl">¿Qué mierda es eso?</p>
+      </div>
+      <div ref={campingAlienEndingFadeRef} className="pointer-events-none absolute inset-0 z-[120] bg-black" style={{opacity:0}} />
+      <div ref={campingAlienContinueRef} className="pointer-events-none absolute inset-0 z-[121] flex items-center justify-center px-6 text-center" style={{opacity:0}} aria-live="polite">
+        <p className="font-serif text-2xl font-semibold tracking-[.36em] text-white drop-shadow-[0_0_24px_rgba(128,194,220,.34)] sm:text-4xl">CONTINUARÁ...</p>
+      </div>
+      <div ref={campingMeteorFlashRef} className="pointer-events-none absolute inset-0 z-40" style={{opacity:0,background:"radial-gradient(circle at 63% 55%, rgba(255,250,224,.98), rgba(255,151,72,.62) 28%, rgba(255,102,38,.14) 58%, transparent 78%)"}} />
+      <div ref={campingMeteorFadeRef} className="pointer-events-none absolute inset-0 z-40 bg-[#020407]" style={{opacity:0}} />
+      <div
+        ref={timeJumpRef}
+        className="pointer-events-none absolute inset-x-0 top-[12%] sm:top-[13%] z-40 flex justify-center px-5 text-center"
+        style={{ opacity: 0 }}
+      >
+        <p className="font-serif text-3xl tracking-[0.12em] text-[#f4e4d1] drop-shadow-[0_3px_24px_rgba(0,0,0,0.9)] sm:text-5xl">
+          30 minutos más tarde...
+        </p>
+      </div>
+      {radioTrackIndex !== null && ["driving","climbing","signalEncounter","signalAim","escape"].includes(interactionStage) && (
+      <div
+        ref={radioPanelRef}
+        className="pointer-events-none absolute right-3 top-3 z-40 w-[min(258px,calc(100vw-24px))] sm:right-6 sm:top-5 sm:w-[270px]"
+        style={{
+          opacity:0,
+          visibility:"hidden",
+          transform:"translate3d(12px,0,0)",
+          top:"max(12px, env(safe-area-inset-top))",
+          right:"max(12px, env(safe-area-inset-right))",
+          transition:"opacity 520ms ease, transform 520ms cubic-bezier(.2,.75,.25,1)",
+        }}
+      >
+        <div className="relative rounded-[5px] border border-slate-400/35 bg-[linear-gradient(145deg,rgba(38,48,57,.94),rgba(8,15,23,.97)_48%,rgba(21,28,43,.96))] p-2 shadow-[0_12px_34px_rgba(0,0,0,.52),inset_0_1px_0_rgba(255,255,255,.13)]">
+          <div className="flex items-center justify-between px-0.5 font-mono text-[7px] font-bold tracking-[.2em] text-slate-300/65">
+            <span>PATAGONIA · STEREO</span>
+            <span className="flex items-center gap-1.5 text-cyan-100/65"><i className="h-1 w-1 rounded-full bg-cyan-300 shadow-[0_0_6px_rgba(103,232,249,.9)]" /> PWR</span>
+          </div>
+          <div className="mt-1.5 flex items-center gap-2 border border-cyan-100/15 bg-[linear-gradient(110deg,rgba(2,10,17,.98),rgba(7,20,30,.96))] px-2 py-2 shadow-[inset_0_0_16px_rgba(56,189,248,.07)]">
+            <div className="relative grid h-8 w-8 shrink-0 place-items-center rounded-full border border-cyan-100/30 bg-[#101c26]">
+              <div className="absolute inset-[4px] rounded-full border border-cyan-100/55" style={{animation:"spin 5s linear infinite",animationPlayState:radioPlaying?"running":"paused"}} />
+              <span className="h-1.5 w-1.5 rounded-full bg-cyan-100 shadow-[0_0_8px_rgba(160,235,255,.8)]" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="mb-0.5 flex items-center gap-1.5 font-mono text-[7px] tracking-[.18em] text-cyan-100/75">
+                <span>{radioPlaying ? "PLAYING" : "PAUSED"}</span>
+                <span className="text-white/35">·</span>
+                <span className="text-white/45">{radioPlaying ? "▶" : "Ⅱ"}</span>
+              </div>
+              <p className="truncate font-sans text-[10px] font-semibold leading-tight text-white">
+                {radioTrackIndex === 0 ? "Claro Que Sí" : "Llovía [Muerte]"}
+              </p>
+              <p className="truncate font-sans text-[8px] leading-tight text-slate-300/75">
+                {radioTrackIndex === 0 ? "Franky Style, C.R.O" : "Canserbero"}
+              </p>
+            </div>
+            <div ref={radioBarsRef} className="flex h-6 w-4 shrink-0 items-center justify-center gap-[2px]">
+              {Array.from({length:5},(_,index)=>(
+                <span key={index} className="h-5 w-[2px] origin-bottom rounded-full bg-cyan-200 shadow-[0_0_6px_rgba(125,220,255,.38)]" style={{transform:"scaleY(.16)",transition:"transform 90ms linear"}} />
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setRadioHintDismissed(true);
+                engineAudioRef.current?.nextRadio();
+              }}
+              onPointerDown={(event) => event.stopPropagation()}
+              aria-label="Cambiar a la siguiente canción"
+              title="Siguiente canción"
+              className="pointer-events-auto grid h-10 w-10 shrink-0 touch-manipulation place-items-center rounded-full border border-cyan-100/35 bg-cyan-300/10 text-cyan-50 shadow-[0_0_14px_rgba(34,211,238,.12)] transition hover:border-cyan-100/70 hover:bg-cyan-200/20 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-100/80"
+            >
+              <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" aria-hidden="true">
+                <path d="M5 6.5 15 12 5 17.5v-11Z" fill="currentColor" />
+                <path d="M18 6v12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between px-0.5 font-mono text-[7px] tracking-[.12em] text-slate-400/65">
+            <span>CH 0{(radioTrackIndex ?? 0) + 1} / 02</span>
+            <span>FM · STEREO</span>
+          </div>
+          <div
+            className="flex items-center justify-center gap-1 overflow-hidden whitespace-nowrap font-mono text-[7px] font-bold tracking-[.04em] text-cyan-50/85"
             style={{
               maxHeight:radioHintDismissed?0:22,
               marginTop:radioHintDismissed?0:6,
