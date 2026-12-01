@@ -3010,6 +3010,12 @@ function buildCampingAlienCarryArms() {
       8,
     );
   }
+  // El dorso queda apoyado en el terreno cuando la malla gira a posición horizontal.
+  // Este desplazamiento conserva la altura de aparición original sin hundir el cráneo.
+  for (let i = 2; i < mesh.values.length; i += 9) {
+    mesh.values[i] = mesh.values[i]! + 0.17;
+  }
+
   return mesh;
 }
 
