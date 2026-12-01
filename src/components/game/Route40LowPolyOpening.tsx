@@ -2892,8 +2892,8 @@ function buildCampingGreyAlien() {
 
 /** Seis poses orgánicas precalculadas: zancadas largas y balanceo antinatural, sin rig externo. */
 function buildCampingGreyRunPoses(source: MeshBuilder): MeshBuilder[] {
-  return Array.from({length:6},(_,poseIndex)=>{
-    const phase=poseIndex/6*Math.PI*2;
+  return Array.from({length:8},(_,poseIndex)=>{
+    const phase=poseIndex/8*Math.PI*2;
     const mesh=new MeshBuilder();
     const values=source.values;
     const rotateX=(pointY:number,pointZ:number,normalY:number,normalZ:number,pivotY:number,angle:number)=>{
@@ -5507,7 +5507,7 @@ function playAlienTechnologyPulse(context:AudioContext|undefined,destination:Aud
 /** Golpe subgrave y grito sintético breve; sonido distinto del MP3 del repositorio. */
 function playCampingForestGreyStinger(context:AudioContext|undefined,destination:AudioNode|undefined){
   if(!context||!destination||context.state==="closed")return;
-  if(context.state!=="running")void context.resume();
+  if(context.state!=="running")void context.resume().catch(()=>{});
   try{
     const start=context.currentTime+0.025;
     const noiseBuffer=context.createBuffer(1,Math.floor(context.sampleRate*0.62),context.sampleRate);
@@ -8049,7 +8049,7 @@ export function Route40LowPolyOpening() {
         if(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished){
           const forestAge=now-campingForestGreyCinematicStartedAt;
           const panIn=smooth(90,760,forestAge);
-          const panOut=1-smooth(2720,4300,forestAge);
+          const panOut=1-smooth(3200,4300,forestAge);
           const panBlend=clamp(panIn*panOut,0,1);
           const cinematicYaw=campingForestGreyStartYaw+0.62*panBlend;
           const cinematicPitch=campingForestGreyStartPitch+0.025*panBlend;
@@ -9020,12 +9020,12 @@ export function Route40LowPolyOpening() {
           };
           const point=sample(progress),ahead=sample(Math.min(1,progress+0.014));
           const runYaw=Math.atan2(ahead.x-point.x,ahead.z-point.z)+0.035;
-          const runFrame=Math.floor((forestAge-760)/82)%Math.max(1,campingForestGreyRunMeshes.length);
+          const runFrame=Math.floor((forestAge-760)/48)%Math.max(1,campingForestGreyRunMeshes.length);
           const runnerMesh=campingForestGreyRunMeshes[runFrame]??campingGreyAlienMesh;
           const ground=campingGroundY+campingGroundHeight(point.x,point.z);
           const runScale=1.04;
-          const gaitPhase=(forestAge-760)*0.0195;
-          const rootBob=Math.sin(gaitPhase*2)*0.014;
+          const gaitPhase=(forestAge-760)*Math.PI/(8*48);
+          const rootBob=Math.sin(gaitPhase*2)*0.010;
           const runnerModel=multiply(
             translation(campingOriginX+point.x,ground+1.65*runScale+rootBob,campingOriginZ+point.z),
             multiply(rotationY(runYaw),multiply(rotationX(0.19+Math.sin(gaitPhase)*0.018),scaling(runScale,runScale,runScale))),
