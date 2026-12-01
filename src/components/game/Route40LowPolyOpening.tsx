@@ -1627,8 +1627,8 @@ const CAMPING_MOUNTAIN_PEAKS: Array<[number, number, number, number, number]> = 
   [70, -495, 35, 90, 95],
 ];
 
-// Punto de referencia del mirador: loma alta y casi central, visible desde el claro del camping.
-const CAMPING_CROSS_LOOKOUT_ANCHOR = { x: -18, z: -417 };
+// Punto corregido del mirador: hombro estable de la montaña, despejado y visible desde el camping.
+const CAMPING_CROSS_LOOKOUT_ANCHOR = { x: 14, z: -398 };
 
 function campingRiverCenter(x: number) {
   return -142 + Math.sin(x * 0.018) * 11 + Math.sin(x * 0.047 + 1.1) * 3.8;
@@ -1780,9 +1780,16 @@ function findCampingCrossLookoutSite(trees: Array<{x:number;z:number;height:numb
       const x = anchor.x + ix * 2;
       const z = anchor.z + iz * 2;
       const hillHeight = campingMountainHeight(x, z);
-      const slope = campingTerrainSlope(x, z);
+      const slopeX = (surfaceHeightAt(x + 2, z) - surfaceHeightAt(x - 2, z)) / 4;
+      const slopeZ = (surfaceHeightAt(x, z + 2) - surfaceHeightAt(x, z - 2)) / 4;
+      const slope = Math.hypot(slopeX, slopeZ);
       if (hillHeight < 58 || slope > 0.28) continue;
-      if (!campingHasStableFooting(x, z, 4.35, 3.55, 0.30, 1.35)) continue;
+      const baseSurface = surfaceHeightAt(x, z);
+      const footingSamples: Array<[number, number]> = [
+        [-4.35, -3.55], [-4.35, 3.55], [4.35, -3.55], [4.35, 3.55],
+        [0, -3.55], [0, 3.55], [-4.35, 0], [4.35, 0],
+      ];
+      if (footingSamples.some(([dx, dz]) => Math.abs(surfaceHeightAt(x + dx, z + dz) - baseSurface) > 1.35)) continue;
 
       let edgeClearance = Infinity;
       let surroundingTrees = 0;
