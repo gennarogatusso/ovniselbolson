@@ -825,11 +825,119 @@ function buildPathCyclist(jacket:string){
   m.beam(handle,[0,1.02,.68],.055,hex("#aeb7b4"));m.beam([0,.99,-.31],[0,1.35,.11],.2,cloth);m.box([0,1.55,.19],[.25,.26,.25],skin);m.box([0,1.68,.2],[.29,.12,.28],hex("#d6a34f"));
   m.beam([0,1.32,.1],[0,.97,.62],.08,cloth);m.beam([0,.97,.62],[0,.92,.68],.055,skin);return m;
 }
-function buildOncomingCar(body:string,cabin:string){
-  const m=new MeshBuilder(),paint=hex(body),glass=hex(cabin);
-  m.box([0,.53,0],[1.88,.58,4.25],paint,hex("#26323a"));m.box([0,.85,-1.37],[1.72,.19,1.26],paint);m.box([0,1.13,-.18],[1.48,.63,2.12],glass,hex("#35434b"));m.box([0,1.47,-.18],[1.28,.12,1.93],paint);
-  for(const x of [-.98,.98])for(const z of [-1.35,1.35])m.box([x,.43,z],[.22,.55,.73],hex("#12181d"));
-  for(const x of [-.61,.61]){m.box([x,.67,-2.13],[.26,.17,.08],hex("#fff1c9"));m.box([x,.51,2.13],[.26,.13,.08],hex("#a94c42"));}m.box([0,.81,2.15],[1.15,.11,.12],hex("#20282e"));return m;
+function buildOncomingCar(
+  body:string,
+  cabin:string,
+  style:"sedan"|"hatchback"|"suv"="sedan",
+){
+  const m=new MeshBuilder();
+  const paint=hex(body),paintLight=hex("#d4d2c7"),paintDark=hex("#313a40");
+  const glass=hex(cabin),glassHighlight=hex("#91a5a8");
+  const rubber=hex("#151a1e"),rubberEdge=hex("#30393d");
+  const metal=hex("#8b9698"),metalDark=hex("#333b40");
+  const frontLamp=hex("#fff0c8"),rearLamp=hex("#b94d43");
+  const suv=style==="suv",hatch=style==="hatchback";
+  const roofY=suv ? 1.69 : hatch ? 1.55 : 1.51;
+  const roofWidth=suv ? 0.69 : 0.65;
+  const wheelRadius=suv ? 0.37 : 0.33;
+  const wheelZ=suv ? 1.29 : 1.34;
+
+  // Plataforma baja y carrocería principal, con capó y baúl diferenciados.
+  m.box([0,.43,0],[1.74,.27,4.02],paintDark);
+  m.box([0,.64,0],[1.86,.46,4.18],paint,paintDark);
+  m.box([0,.80,-1.34],[1.69,.20,1.22],paint,paintLight);
+  m.box([0,.79,1.48],[1.68,.19,.88],paint,paintDark);
+  m.box([0,.70,-1.98],[1.78,.28,.14],metalDark);
+  m.box([0,.70,1.99],[1.78,.25,.14],metalDark);
+  m.box([0,.55,-2.075],[1.72,.12,.16],paintDark);
+  m.box([0,.55,2.075],[1.72,.12,.16],paintDark);
+
+  // Cabina trapezoidal, parabrisas inclinado y techo más angosto.
+  const cabinFront=-1.01;
+  const cabinRear=hatch ? 1.18 : 0.94;
+  const roofFront=suv ? -0.54 : -0.48;
+  const roofRear=hatch ? 0.88 : 0.56;
+  m.box([0,roofY+.035,(roofFront+roofRear)*.5],[roofWidth*2,.13,roofRear-roofFront],paintLight,paint);
+  m.quad(
+    [-.78,1.075,cabinFront],[.78,1.075,cabinFront],
+    [.62,roofY-.055,roofFront],[-.62,roofY-.055,roofFront],
+    glass,
+  );
+  m.quad(
+    [.62,roofY-.055,roofRear],[-.62,roofY-.055,roofRear],
+    [-.75,1.065,cabinRear],[.75,1.065,cabinRear],
+    glass,
+  );
+
+  // Ventanillas laterales, montantes, espejos, juntas y manijas.
+  for(const side of [-1,1]){
+    const xBottom=side*.805,xTop=side*(roofWidth+.015);
+    const lowerY=1.07,upperY=roofY-.065;
+    m.quad(
+      [xBottom,lowerY,cabinFront+.08],[xBottom,lowerY,-.13],
+      [xTop,upperY,roofFront+.17],[xTop,upperY,roofFront-.08],
+      glass,
+    );
+    m.quad(
+      [xBottom,lowerY,.04],[xBottom,lowerY,cabinRear-.09],
+      [xTop,upperY,roofRear-.12],[xTop,upperY,roofFront+.10],
+      glass,
+    );
+    m.beam([side*.81,1.04,cabinFront+.03],[side*(roofWidth+.02),upperY,roofFront-.08],.045,paintDark);
+    m.beam([side*.81,1.04,-.08],[side*(roofWidth+.02),upperY,roofFront+.12],.038,paintDark);
+    m.beam([side*.81,1.04,cabinRear-.03],[side*(roofWidth+.02),upperY,roofRear-.10],.045,paintDark);
+    m.beam([side*.925,1.04,-.77],[side*.925,1.18,-.70],.095,paintDark);
+    m.box([side*.965,1.17,-.71],[.16,.12,.25],paint,metalDark);
+    m.beam([side*.934,.55,-.48],[side*.934,.91,-.48],.018,paintDark);
+    m.beam([side*.934,.55,.70],[side*.934,.91,.70],.018,paintDark);
+    m.box([side*.944,.91,.18],[.035,.055,.22],metal);
+    m.beam([side*.91,.68,-1.55],[side*.91,.68,1.72],.025,paintLight);
+    m.beam([side*.91,.35,-1.48],[side*.91,.35,1.55],.045,metalDark);
+  }
+
+  // Nervaduras del capó, limpiaparabrisas y un reflejo tenue en los cristales.
+  m.beam([-.55,.916,-1.83],[-.47,.925,-1.12],.025,paintLight);
+  m.beam([.55,.916,-1.83],[.47,.925,-1.12],.025,paintLight);
+  m.beam([-.48,1.105,cabinFront+.035],[.48,1.105,cabinFront+.035],.025,metalDark);
+  m.beam([-.53,1.12,-.83],[-.11,1.12,-.91],.018,metal);
+  m.beam([.53,1.12,-.83],[.11,1.12,-.91],.018,metal);
+
+  // Parrilla, paragolpes, ópticas delanteras y traseras.
+  m.box([0,.72,-2.055],[.76,.24,.055],metalDark);
+  m.box([0,.72,-2.087],[.45,.12,.025],hex("#11191e"));
+  for(const side of [-1,1]){
+    m.box([side*.62,.78,-2.06],[.38,.18,.055],frontLamp,hex("#d4c8a6"));
+    m.box([side*.77,.77,-2.04],[.11,.13,.045],hex("#dca05e"));
+    m.box([side*.64,.49,-2.055],[.28,.075,.04],hex("#252d32"));
+    m.box([side*.65,.72,2.055],[.34,.16,.055],rearLamp,hex("#713a36"));
+    m.box([side*.65,.51,2.055],[.26,.07,.035],hex("#d9d3c4"));
+  }
+  m.box([0,.76,-2.09],[.14,.075,.035],metal);
+  m.box([0,.63,2.065],[.65,.075,.045],metalDark);
+  m.beam([-.54,.91,2.00],[.54,.91,2.00],.025,metal);
+
+  // Neumáticos redondeados y llantas metálicas.
+  for(const side of [-1,1]){
+    for(const z of [-wheelZ,wheelZ]){
+      m.torusYZ(side*.936,.405,z,wheelRadius,.085,rubber);
+      m.torusYZ(side*.994,.405,z,wheelRadius*.55,.027,metal);
+      m.torusYZ(side*1.006,.405,z,wheelRadius*.24,.018,rubberEdge);
+      m.sphere(side*1.012,.405,z,.075,metalDark,9,6);
+    }
+  }
+
+  m.quad(
+    [-.57,roofY+.102,roofFront+.06],[.57,roofY+.102,roofFront+.06],
+    [.57,roofY+.102,roofRear-.06],[-.57,roofY+.102,roofRear-.06],
+    glassHighlight,
+  );
+  if(suv){
+    for(const side of [-1,1]){
+      m.beam([side*.54,roofY+.12,roofFront+.05],[side*.54,roofY+.12,roofRear-.08],.035,metalDark);
+    }
+  }
+  m.box([0,.91,2.10],[.78,.075,.04],paintDark);
+  return m;
 }
 
 function buildFootballPlayer(jersey:string,shorts:string,pose:number){
@@ -5984,6 +6092,7 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
   ];
   const radioAudio = new Audio();
   radioAudio.preload = "auto"; radioAudio.loop = false;
+  radioAudio.setAttribute("playsinline","true");
   const radioSource = context.createMediaElementSource(radioAudio);
   const radioAnalyser = context.createAnalyser();
   radioAnalyser.fftSize = 128; radioAnalyser.smoothingTimeConstant = 0.78;
@@ -5991,38 +6100,44 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
   radioSource.connect(radioAnalyser); radioAnalyser.connect(radioGain); radioGain.connect(master);
   const radioFrequencyData = new Uint8Array(radioAnalyser.frequencyBinCount);
   let currentRadioTrack: number | null = null;
-  let radioRequestId = 0, radioFadeStarted = false, radioWasPlayingBeforePause = false;
+  let radioRequestId = 0, radioWasPlayingBeforePause = false;
   let campingAmbienceEnabled = false, campingAmbienceDucked = false, roadWindTarget = -1;
-  let radioLimitReached = false;
 
   const startRadio = (trackIndex: number) => {
     const selected = ((trackIndex % radioTracks.length) + radioTracks.length) % radioTracks.length;
     const requestId = ++radioRequestId;
-    currentRadioTrack = selected; radioFadeStarted = false; radioWasPlayingBeforePause = false; radioLimitReached = false;
+    currentRadioTrack = selected;
+    radioWasPlayingBeforePause = false;
     radioAudio.pause();
     try { radioAudio.currentTime = 0; } catch { /* El recurso todavía puede estar cargando. */ }
-    radioAudio.src = radioTracks[selected]!.src; radioAudio.load();
+    radioAudio.src = radioTracks[selected]!.src;
+    radioAudio.load();
     const now = context.currentTime;
-    radioGain.gain.cancelScheduledValues(now); radioGain.gain.setValueAtTime(0, now);
+    radioGain.gain.cancelScheduledValues(now);
+    radioGain.gain.setValueAtTime(0, now);
     onRadioState(selected, false);
+
+    // Ambas llamadas nacen en el mismo gesto del jugador para respetar las políticas del navegador.
+    const resumeRequest = context.state === "suspended" ? context.resume() : Promise.resolve();
     const playRequest = radioAudio.play();
-    void context.resume();
-    void playRequest.then(() => {
+    void Promise.all([resumeRequest, playRequest]).then(() => {
       if (requestId !== radioRequestId) return;
       const start = context.currentTime;
-      radioGain.gain.cancelScheduledValues(start); radioGain.gain.setValueAtTime(0, start);
+      radioGain.gain.cancelScheduledValues(start);
+      radioGain.gain.setValueAtTime(0, start);
       radioGain.gain.linearRampToValueAtTime(0.038, start + 0.34);
       onRadioState(selected, true);
     }).catch((error) => {
       if (requestId !== radioRequestId) return;
+      radioGain.gain.cancelScheduledValues(context.currentTime);
       radioGain.gain.setValueAtTime(0, context.currentTime);
       onRadioState(selected, false);
-      console.warn("No se pudo reproducir la radio del auto", error);
+      console.warn("No se pudo iniciar la radio del auto; se conserva la pista para reintentar", error);
     });
   };
   const nextRadio = () => startRadio(currentRadioTrack === null ? 0 : (currentRadioTrack + 1) % radioTracks.length);
   const stopRadio = () => {
-    radioRequestId++; radioWasPlayingBeforePause = false; radioFadeStarted = false; radioLimitReached = false;
+    radioRequestId++; radioWasPlayingBeforePause = false;
     radioAudio.pause();
     try { radioAudio.currentTime = 0; } catch { /* Se limpia aunque el audio aún no haya iniciado. */ }
     currentRadioTrack = null;
@@ -6039,48 +6154,23 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
     if (!radioWasPlayingBeforePause || currentRadioTrack === null) return;
     radioWasPlayingBeforePause = false;
     const requestId = radioRequestId;
-    void context.resume().then(() => radioAudio.play()).then(() => {
+    const resumeRequest = context.state === "suspended" ? context.resume() : Promise.resolve();
+    const playRequest = radioAudio.play();
+    void Promise.all([resumeRequest, playRequest]).then(() => {
       if (requestId !== radioRequestId) return;
       const now = context.currentTime;
-      radioGain.gain.cancelScheduledValues(now); radioGain.gain.setTargetAtTime(0.038, now, 0.12);
+      radioGain.gain.cancelScheduledValues(now);
+      radioGain.gain.setTargetAtTime(0.038, now, 0.12);
       onRadioState(currentRadioTrack, true);
     }).catch((error) => console.warn("No se pudo reanudar la radio del auto", error));
   };
-  const onRadioTimeUpdate = () => {
-    if (currentRadioTrack === null || radioAudio.paused) return;
-    const now = context.currentTime;
-    if (radioAudio.currentTime >= 59 && !radioFadeStarted) {
-      radioFadeStarted = true; radioGain.gain.setTargetAtTime(0, now, 0.18);
-    }
-    if (radioAudio.currentTime >= 60 && !radioLimitReached) {
-      radioLimitReached = true;
-      radioAudio.pause(); radioAudio.currentTime = 60;
-      radioGain.gain.cancelScheduledValues(now); radioGain.gain.setValueAtTime(0, now);
-      radioWasPlayingBeforePause = false;
-      onRadioState(currentRadioTrack, false);
-    }
-  };
   const onRadioEnded = () => {
-    const now = context.currentTime;
-    radioGain.gain.cancelScheduledValues(now); radioGain.gain.setValueAtTime(0, now);
-    radioWasPlayingBeforePause = false;
-    if (currentRadioTrack !== null) onRadioState(currentRadioTrack, false);
+    if (currentRadioTrack === null) return;
+    // La canción se deja terminar; el siguiente tema empieza sin un corte artificial.
+    startRadio((currentRadioTrack + 1) % radioTracks.length);
   };
-  radioAudio.addEventListener("timeupdate", onRadioTimeUpdate);
   radioAudio.addEventListener("ended", onRadioEnded);
   const getRadioBands = () => {
-    // El límite se comprueba también desde el render para no depender del intervalo de "timeupdate" del navegador.
-    if (currentRadioTrack !== null && !radioLimitReached && radioAudio.currentTime >= 60) {
-      radioLimitReached = true;
-      radioAudio.pause();
-      radioAudio.currentTime = 60;
-      const now = context.currentTime;
-      radioGain.gain.cancelScheduledValues(now);
-      radioGain.gain.setValueAtTime(0, now);
-      radioWasPlayingBeforePause = false;
-      onRadioState(currentRadioTrack, false);
-      return [0, 0, 0, 0, 0];
-    }
     if (radioAudio.paused || currentRadioTrack === null) return [0, 0, 0, 0, 0];
     radioAnalyser.getByteFrequencyData(radioFrequencyData);
     const ranges: Array<[number, number]> = [[1, 2], [3, 4], [5, 7], [8, 11], [12, 16]];
@@ -6412,6 +6502,8 @@ export function Route40LowPolyOpening() {
   const [gameVolume, setGameVolume] = useState(1);
   const [radioTrackIndex, setRadioTrackIndex] = useState<number | null>(null);
   const [radioPlaying, setRadioPlaying] = useState(false);
+  const [nitroHintDismissed, setNitroHintDismissed] = useState(false);
+  const [radioHintDismissed, setRadioHintDismissed] = useState(false);
   const radioBarsRef = useRef<HTMLDivElement | null>(null);
   const gameStartedRef = useRef(false);
   const gameVolumeRef = useRef(1);
@@ -6697,6 +6789,7 @@ export function Route40LowPolyOpening() {
       const at = performance.now();
       if (!canUseNitro() || nitroStartedAt > 0 || at < nitroCooldownUntil) return;
       nitroStartedAt = at;
+      setNitroHintDismissed(true);
       nitroCooldownUntil = 0;
       nitroVisualFadeStartedAt = 0;
       nitroBurstStartedAt = at;
@@ -7028,6 +7121,7 @@ export function Route40LowPolyOpening() {
       }
       if (key === "t" && !event.repeat && ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(stageRef.current)) {
         event.preventDefault();
+        setRadioHintDismissed(true);
         engineAudioRef.current?.nextRadio();
         return;
       }
@@ -7348,16 +7442,16 @@ export function Route40LowPolyOpening() {
       ];
       pathActors=people.map(p=>({mesh:createMesh(gl,p.kind==="bike"?buildPathCyclist(p.color):buildPathPedestrian(p.kind,p.color,"#c99576")),baseZ:p.baseZ,speed:p.speed,lateral:p.lateral,reverse:p.reverse}));
       const traffic=[
-        {baseZ:-165,speed:6,body:"#b85d45",cabin:"#596e75"},
-        {baseZ:-232,speed:5.6,body:"#d5d1bf",cabin:"#526b78"},
-        {baseZ:-292,speed:6.5,body:"#4d7181",cabin:"#374c5a"},
-        {baseZ:-122,speed:5.4,body:"#b8a36f",cabin:"#42565e"},
-        {baseZ:-74,speed:6.2,body:"#d7d2c3",cabin:"#586d78"},
-        {baseZ:-196,speed:5.9,body:"#647f68",cabin:"#354d58"},
-        {baseZ:-264,speed:6.4,body:"#b68c58",cabin:"#425b68"},
-        {baseZ:-318,speed:5.8,body:"#a8afb0",cabin:"#394f5a"},
+        {baseZ:-165,speed:6,body:"#b85d45",cabin:"#596e75",style:"sedan" as const},
+        {baseZ:-232,speed:5.6,body:"#d5d1bf",cabin:"#526b78",style:"hatchback" as const},
+        {baseZ:-292,speed:6.5,body:"#4d7181",cabin:"#374c5a",style:"suv" as const},
+        {baseZ:-122,speed:5.4,body:"#b8a36f",cabin:"#42565e",style:"sedan" as const},
+        {baseZ:-74,speed:6.2,body:"#d7d2c3",cabin:"#586d78",style:"suv" as const},
+        {baseZ:-196,speed:5.9,body:"#647f68",cabin:"#354d58",style:"hatchback" as const},
+        {baseZ:-264,speed:6.4,body:"#b68c58",cabin:"#425b68",style:"sedan" as const},
+        {baseZ:-318,speed:5.8,body:"#a8afb0",cabin:"#394f5a",style:"hatchback" as const},
       ];
-      trafficActors=traffic.map(c=>({mesh:createMesh(gl,buildOncomingCar(c.body,c.cabin)),baseZ:c.baseZ,speed:c.speed}));
+      trafficActors=traffic.map(c=>({mesh:createMesh(gl,buildOncomingCar(c.body,c.cabin,c.style)),baseZ:c.baseZ,speed:c.speed}));
       const players=[
         {x:-121,z:-179,phase:.2,speed:.72,rx:2.4,rz:3.2,team:0},
         {x:-112,z:-174,phase:1.3,speed:.83,rx:2.8,rz:3.7,team:1},
@@ -9826,6 +9920,8 @@ export function Route40LowPolyOpening() {
                   <div className="flex flex-col gap-2.5">
                     <button type="button" onClick={() => {
                       gameStartedRef.current = true;
+                      setNitroHintDismissed(false);
+                      setRadioHintDismissed(false);
                       startCarRadio(0);
                       setMenuVisible(false);
                     }} className="w-full border border-amber-100/55 bg-[#9d6945]/75 px-5 py-4 text-left font-mono text-xs font-bold tracking-[.3em] text-[#fff3df] shadow-[0_6px_24px_rgba(0,0,0,.25)] transition hover:border-amber-100 hover:bg-[#b17b51]/90">
@@ -10350,7 +10446,10 @@ export function Route40LowPolyOpening() {
             </div>
             <button
               type="button"
-              onClick={() => engineAudioRef.current?.nextRadio()}
+              onClick={() => {
+                setRadioHintDismissed(true);
+                engineAudioRef.current?.nextRadio();
+              }}
               onPointerDown={(event) => event.stopPropagation()}
               aria-label="Cambiar a la siguiente canción"
               title="Siguiente canción"
@@ -10364,7 +10463,21 @@ export function Route40LowPolyOpening() {
           </div>
           <div className="mt-1.5 flex items-center justify-between px-0.5 font-mono text-[7px] tracking-[.12em] text-slate-400/65">
             <span>CH 0{(radioTrackIndex ?? 0) + 1} / 02</span>
-            <span>T · CAMBIAR PISTA</span>
+            <span>FM · STEREO</span>
+          </div>
+          <div
+            className="flex items-center justify-center gap-1.5 overflow-hidden font-mono text-[8px] font-bold tracking-[.12em] text-cyan-50/85"
+            style={{
+              maxHeight:radioHintDismissed?0:22,
+              marginTop:radioHintDismissed?0:6,
+              opacity:radioHintDismissed?0:1,
+              transform:radioHintDismissed?"translateY(-4px)":"translateY(0)",
+              transition:"max-height 300ms ease, margin 300ms ease, opacity 260ms ease, transform 300ms ease",
+            }}
+            aria-hidden={radioHintDismissed}
+          >
+            <kbd className="rounded border border-cyan-100/40 bg-cyan-100/10 px-1.5 py-0.5 text-[9px] text-white">T</kbd>
+            <span>PULSA T PARA CAMBIAR LA CANCIÓN</span>
           </div>
         </div>
       </div>
@@ -10436,6 +10549,20 @@ export function Route40LowPolyOpening() {
             </div>
             <div className="mt-1.5 h-[3px] overflow-hidden rounded-full bg-white/10">
               <div ref={nitroHudProgressRef} className="h-full w-0 rounded-full" style={{width:"0%",background:"linear-gradient(90deg,#0891b2,#67e8f9)",boxShadow:"0 0 8px rgba(56,189,248,.65)",transition:"width 90ms linear, background 180ms ease"}} />
+            </div>
+            <div
+              className="flex items-center justify-center gap-1.5 overflow-hidden font-mono text-[8px] font-bold tracking-[.12em] text-cyan-50/85"
+              style={{
+                maxHeight:nitroHintDismissed?0:22,
+                marginTop:nitroHintDismissed?0:7,
+                opacity:nitroHintDismissed?0:1,
+                transform:nitroHintDismissed?"translateY(-4px)":"translateY(0)",
+                transition:"max-height 300ms ease, margin 300ms ease, opacity 260ms ease, transform 300ms ease",
+              }}
+              aria-hidden={nitroHintDismissed}
+            >
+              <kbd className="rounded border border-cyan-100/40 bg-cyan-100/10 px-1.5 py-0.5 text-[9px] text-white">R</kbd>
+              <span>PULSA R PARA ACTIVAR NITRO</span>
             </div>
           </div>
         </div>
