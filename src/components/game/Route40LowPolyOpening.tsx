@@ -1627,8 +1627,32 @@ const CAMPING_MOUNTAIN_PEAKS: Array<[number, number, number, number, number]> = 
   [70, -495, 35, 90, 95],
 ];
 
-// Punto corregido del mirador: hombro estable de la montaña, despejado y visible desde el camping.
-const CAMPING_CROSS_LOOKOUT_ANCHOR = { x: 14, z: -398 };
+// Ubicación fijada usando la marca roja de la captura del camping y la cámara al salir del auto.
+const CAMPING_CROSS_LOOKOUT_ANCHOR = { x: -43, z: -290 };
+const CAMPING_CROSS_LOOKOUT_VIEW = { x: 0.95, z: -47.85 };
+
+// Reserva un claro pequeño y el cono de visión entre el baúl y la cruz.
+// Evita que los pinos generados después tapen la estructura sin alterar el resto del bosque.
+function isCampingCrossLookoutTreeReserved(x:number,z:number,height:number) {
+  const anchor=CAMPING_CROSS_LOOKOUT_ANCHOR;
+  if(Math.hypot(x-anchor.x,z-anchor.z)<10.5) return true;
+
+  const view=CAMPING_CROSS_LOOKOUT_VIEW;
+  const dx=anchor.x-view.x,dz=anchor.z-view.z;
+  const lengthSquared=dx*dx+dz*dz;
+  const t=((x-view.x)*dx+(z-view.z)*dz)/lengthSquared;
+  if(t<0.62||t>1.045) return false;
+  const lineX=view.x+dx*t,lineZ=view.z+dz*t;
+  const lateralDistance=Math.hypot(x-lineX,z-lineZ);
+  const canopyRadius=Math.max(1.8,height*0.34);
+  if(lateralDistance>canopyRadius+1.1) return false;
+
+  const viewY=campingWalkingHeight(view.x,view.z)+1.58;
+  const crossTop=campingGroundHeight(anchor.x,anchor.z)+6.35;
+  const sightlineY=viewY+(crossTop-viewY)*t;
+  const treeTop=campingGroundHeight(x,z)+height*1.02;
+  return treeTop>sightlineY-0.35;
+}
 
 function campingRiverCenter(x: number) {
   return -142 + Math.sin(x * 0.018) * 11 + Math.sin(x * 0.047 + 1.1) * 3.8;
@@ -1767,101 +1791,15 @@ function campingHasStableFooting(
   );
 }
 
-// Busca un claro real en la cumbre existente: no mueve árboles ni altera el relieve.
-// La selección es determinista porque el bosque utiliza semillas fijas.
-function findCampingCrossLookoutSite(trees: Array<{x:number;z:number;height:number}>, surfaceHeightAt: (x:number,z:number)=>number) {
-  const anchor = CAMPING_CROSS_LOOKOUT_ANCHOR;
-  const views = [campingTentSpot(), { x: 0, z: -65 }];
-  let best: {x:number;z:number} | null = null;
-  let bestScore = -Infinity;
-
-  for (let ix = -6; ix <= 6; ix++) {
-    for (let iz = -6; iz <= 6; iz++) {
-      const x = anchor.x + ix * 2;
-      const z = anchor.z + iz * 2;
-      const hillHeight = campingMountainHeight(x, z);
-      const slopeX = (surfaceHeightAt(x + 2, z) - surfaceHeightAt(x - 2, z)) / 4;
-      const slopeZ = (surfaceHeightAt(x, z + 2) - surfaceHeightAt(x, z - 2)) / 4;
-      const slope = Math.hypot(slopeX, slopeZ);
-      if (hillHeight < 58 || slope > 0.28) continue;
-      const baseSurface = surfaceHeightAt(x, z);
-      const footingSamples: Array<[number, number]> = [
-        [-4.35, -3.55], [-4.35, 3.55], [4.35, -3.55], [4.35, 3.55],
-        [0, -3.55], [0, 3.55], [-4.35, 0], [4.35, 0],
-      ];
-      if (footingSamples.some(([dx, dz]) => Math.abs(surfaceHeightAt(x + dx, z + dz) - baseSurface) > 1.35)) continue;
-
-      let edgeClearance = Infinity;
-      let surroundingTrees = 0;
-      for (const tree of trees) {
-        const dx = tree.x - x;
-        const dz = tree.z - z;
-        const distance = Math.hypot(dx, dz);
-        if (distance > 9 && distance < 27) surroundingTrees++;
-        const outsideX = Math.max(0, Math.abs(dx) - 4.35);
-        const outsideZ = Math.max(0, Math.abs(dz) - 3.55);
-        const canopyRadius = Math.max(1.8, tree.height * 0.34);
-        edgeClearance = Math.min(edgeClearance, Math.hypot(outsideX, outsideZ) - canopyRadius);
-      }
-      if (edgeClearance < 0.28) continue;
-
-      let terrainBlockers = 0;
-      let treeBlockers = 0;
-      const targetTop = surfaceHeightAt(x, z) + 4.75;
-      for (const view of views) {
-        const viewY = campingGroundYForLookout(view.x, view.z) + 1.58;
-        const dx = x - view.x;
-        const dz = z - view.z;
-        const lengthSquared = dx * dx + dz * dz;
-        for (let sample = 2; sample < 19; sample++) {
-          const t = sample / 20;
-          const sampleX = view.x + dx * t;
-          const sampleZ = view.z + dz * t;
-          const lineY = viewY + (targetTop - viewY) * t;
-          if (surfaceHeightAt(sampleX, sampleZ) > lineY + 0.16) terrainBlockers++;
-        }
-        for (const tree of trees) {
-          const t = ((tree.x - view.x) * dx + (tree.z - view.z) * dz) / lengthSquared;
-          if (t <= 0.06 || t >= 0.98) continue;
-          const lineX = view.x + dx * t;
-          const lineZ = view.z + dz * t;
-          const lateralDistance = Math.hypot(tree.x - lineX, tree.z - lineZ);
-          const canopyRadius = Math.max(1.8, tree.height * 0.34);
-          if (lateralDistance > canopyRadius + 0.45) continue;
-          const lineY = viewY + (targetTop - viewY) * t;
-          const treeTop = campingGroundHeight(tree.x, tree.z) + tree.height * 1.02;
-          if (treeTop > lineY + 0.12) treeBlockers++;
-        }
-      }
-
-      const anchorDistance = Math.hypot(x - anchor.x, z - anchor.z);
-      const score = hillHeight * 0.13 - slope * 27 - anchorDistance * 0.12
-        + Math.min(surroundingTrees, 8) * 0.24
-        + Math.min(edgeClearance, 4) * 0.16
-        - terrainBlockers * 2.2 - treeBlockers * 1.25;
-      if (score > bestScore) {
-        bestScore = score;
-        best = { x, z };
-      }
-    }
-  }
-
-  return best ?? anchor;
-}
-
-function campingGroundYForLookout(x: number, z: number) {
-  return campingWalkingHeight(x, z);
-}
-
-function addCampingCrossLookout(mesh: MeshBuilder, trees: Array<{x:number;z:number;height:number}>, surfaceHeightAt: (x:number,z:number)=>number) {
-  const site = findCampingCrossLookoutSite(trees, surfaceHeightAt);
+function addCampingCrossLookout(mesh: MeshBuilder, surfaceHeightAt: (x:number,z:number)=>number) {
+  const site = CAMPING_CROSS_LOOKOUT_ANCHOR;
   const ground = surfaceHeightAt(site.x, site.z);
 
   // Entablonado modesto del mirador. Cada tabla copia la altura real del terreno en sus cuatro esquinas.
-  const deckHalfWidth = 3.75;
-  const deckHalfDepth = 2.13;
+  const deckHalfWidth = 3.05;
+  const deckHalfDepth = 1.78;
   const boardCount = 6;
-  const boardDepth = 0.66;
+  const boardDepth = 0.55;
   const boardGap = 0.055;
   const deckStartZ = site.z - (boardCount * boardDepth + (boardCount - 1) * boardGap) * 0.5;
   const deckColors = [hex("#765f45"), hex("#81694c"), hex("#6b543d")];
@@ -1894,24 +1832,24 @@ function addCampingCrossLookout(mesh: MeshBuilder, trees: Array<{x:number;z:numb
   const crossWhite = hex("#deddd3");
   const crossWeathered = hex("#c7c7bd");
   const crossBottom = ground + 0.13;
-  const crossHeight = 4.45;
+  const crossHeight = 6.2;
   mesh.box(
     [site.x, crossBottom + crossHeight * 0.5, site.z],
-    [0.44, crossHeight, 0.42],
+    [0.48, crossHeight, 0.44],
     crossWhite,
     crossWeathered,
   );
   mesh.box(
-    [site.x, crossBottom + 2.92, site.z],
-    [2.42, 0.45, 0.42],
+    [site.x, crossBottom + crossHeight * 0.68, site.z],
+    [3.35, 0.52, 0.44],
     crossWhite,
     crossWeathered,
   );
 
   // Cerramiento bajo de madera: laterales y fondo cerrados, con una entrada sencilla hacia el camping.
-  const halfWidth = 4.35;
-  const halfDepth = 3.55;
-  const gateHalfWidth = 1.05;
+  const halfWidth = 3.65;
+  const halfDepth = 2.55;
+  const gateHalfWidth = 0.95;
   const pointsOnLine = (a: {x:number;z:number}, b: {x:number;z:number}, segments: number) =>
     Array.from({length:segments + 1}, (_, i) => ({
       x: mix(a.x, b.x, i / segments),
@@ -3387,6 +3325,7 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
   let nearForestCount = 0;
   const tryNearForestTree = (x: number, z: number, height: number, seed: number) => {
     if (x < -238 || x > 238 || z > 25 || z < -286) return;
+    if (isCampingCrossLookoutTreeReserved(x,z,height)) return;
     if (z > -74 && Math.abs(x) < 20.5) return;
     if (Math.abs(z - campingRiverCenter(x)) < 13.8) return;
     if (isCampingAccessTrail(x, z, 4.2) || isCampingBridgeAccess(x, z, 10.5)) return;
@@ -3443,6 +3382,7 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
       if (dx * dx + dz * dz < 15.5) { crowded = true; break; }
     }
     if (crowded) continue;
+    if (isCampingCrossLookoutTreeReserved(x,z,14.0)) continue;
     const height = 4.4 + landscapeRandom() * 9.6;
     plantedTrees.push({ x, z, radius: 1.3 });
     obstacles.push({ x, z, radius: 1.3 });
@@ -3461,6 +3401,7 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
     const z = -322 - upperMountainRandom() * 188;
     const hill = campingMountainHeight(x, z);
     if (hill < 16.5 || campingTerrainSlope(x, z) > 0.60) continue;
+    if (isCampingCrossLookoutTreeReserved(x,z,13.5)) continue;
     let crowded = false;
     for (const tree of plantedTrees) {
       const dx = x - tree.x, dz = z - tree.z;
@@ -3483,6 +3424,7 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
   let farBankForestCount = 0;
   const tryFarBankTree = (x: number, z: number, height: number, seed: number) => {
     if (x < -230 || x > 230 || z < -278) return;
+    if (isCampingCrossLookoutTreeReserved(x,z,height)) return;
     if (z > campingRiverCenter(x) - 30) return;
     if (Math.abs(z - campingRiverCenter(x)) < 13.8) return;
     if (isCampingAccessTrail(x, z, 4.2) || isCampingBridgeAccess(x, z, 10.5)) return;
@@ -3918,7 +3860,7 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
   };
 
   // La cruz y el mirador se apoyan en la superficie visible real, sin añadir draw calls.
-  addCampingCrossLookout(mesh, shadowData, campingPiltriSurfaceHeight);
+  addCampingCrossLookout(mesh, campingPiltriSurfaceHeight);
   return mesh;
 }
 
