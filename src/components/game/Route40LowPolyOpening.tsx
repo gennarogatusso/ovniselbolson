@@ -2887,6 +2887,32 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
     mountainTrees++;
   }
 
+  // Refuerzo del bosque alto: pinos adicionales en las laderas superiores detrás del camping.
+  // Se usa la altura real del relieve, pendiente limitada y la misma malla combinada del bosque.
+  const upperMountainRandom = randomSource(731942);
+  let upperMountainTreeCount = 0;
+  const UPPER_MOUNTAIN_TREE_TARGET = 125;
+  for (let attempt = 0; attempt < 3600 && upperMountainTreeCount < UPPER_MOUNTAIN_TREE_TARGET; attempt++) {
+    const x = (upperMountainRandom() * 2 - 1) * 250;
+    const z = -322 - upperMountainRandom() * 188;
+    const hill = campingMountainHeight(x, z);
+    if (hill < 16.5 || campingTerrainSlope(x, z) > 0.60) continue;
+    let crowded = false;
+    for (const tree of plantedTrees) {
+      const dx = x - tree.x, dz = z - tree.z;
+      if (dx * dx + dz * dz < 11.2) { crowded = true; break; }
+    }
+    if (crowded) continue;
+    const baseY = campingGroundHeight(x, z);
+    const height = 5.1 + upperMountainRandom() * 8.4;
+    const seed = Math.floor(upperMountainRandom() * 100000);
+    plantedTrees.push({ x, z, radius: 1.3 });
+    obstacles.push({ x, z, radius: 1.3 });
+    shadowData.push({ x, z, height });
+    addCampingPine(mesh, canopyMesh, x, z, baseY - 0.035, height, seed);
+    upperMountainTreeCount++;
+  }
+
   // Bosque adicional SOLO en la margen opuesta de la pasarela.
   // Se reutilizan las mallas combinadas, los obstáculos existentes y el sistema actual de sombras.
   const farBankRandom = randomSource(93417);
@@ -6649,7 +6675,7 @@ export function Route40LowPolyOpening() {
       bloodMesh=createMesh(gl,buildStylizedBlood());
       crashExplosionMesh=createMesh(gl,buildCrashExplosion());
     } catch (error) {
-      console.error("No se pudo iniciar la escena low poly de Ruta 40", error);
+      console.error("No se pudo iniciar la escena low poly de PATAGONIA UNKNOWN", error);
       if (program) gl.deleteProgram(program);
       setFallback(true);
       return;
@@ -8911,14 +8937,32 @@ export function Route40LowPolyOpening() {
   return (
     <div ref={gameRootRef} className="fixed inset-0 z-[2000] h-[100dvh] w-screen select-none overscroll-none overflow-hidden bg-[#17212a] text-white">
       {menuVisible && (
-        <div className="absolute inset-0 z-[100] overflow-hidden bg-[#05080d]" role="dialog" aria-modal="true" aria-label="Menú principal de La Señal en la Ruta 40">
+        <div className="absolute inset-0 z-[100] overflow-hidden bg-[#05080d]" role="dialog" aria-modal="true" aria-label="Menú principal de PATAGONIA UNKNOWN">
           <img
-            src="/imagens/UFO%20sobre%20la%20ruta%2040%20patag%C3%B3nica.png"
-            alt="Un OVNI sobre la Ruta 40 patagónica"
+            src="/imagens/patagonia-unknown-menu.svg"
+            alt="Paisaje low-poly de montañas patagónicas, bosques de pinos, luna y neblina nocturna"
             draggable={false}
-            className="absolute inset-0 h-full w-full scale-[1.02] select-none object-cover"
-            style={{ objectPosition: "58% 52%" }}
+            className="absolute inset-0 h-full w-full select-none object-cover"
+            style={{ objectPosition: "50% 50%" }}
           />
+          <div className="pointer-events-none absolute inset-x-0 top-[5.5%] z-20 flex flex-col items-center px-3 text-center">
+            <h1
+              className="w-full font-black uppercase leading-[0.92] text-[#df323a]"
+              style={{
+                fontFamily: "Impact, 'Arial Black', sans-serif",
+                fontSize: "clamp(2rem, 5.25vw, 5.35rem)",
+                letterSpacing: "0.065em",
+                textShadow: "0 3px 8px rgba(0,0,0,.95), 0 0 22px rgba(203,22,36,.48)",
+              }}
+            >
+              PATAGONIA <span className="block sm:inline">UNKNOWN</span>
+            </h1>
+            <div className="mt-3 flex items-center gap-4 font-mono text-[11px] font-black tracking-[.55em] text-red-300 drop-shadow-[0_2px_10px_rgba(0,0,0,.9)] sm:text-sm">
+              <span className="h-px w-9 bg-red-500/75 shadow-[0_0_10px_rgba(239,68,68,.7)]" />
+              DEMO
+              <span className="h-px w-9 bg-red-500/75 shadow-[0_0_10px_rgba(239,68,68,.7)]" />
+            </div>
+          </div>
           <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(4,8,14,.78)_0%,rgba(4,8,14,.52)_30%,rgba(4,8,14,.16)_70%,rgba(4,8,14,.05)_100%),linear-gradient(0deg,rgba(3,7,12,.44),transparent_48%)]" />
           <div className="relative flex h-full w-full items-center px-4 py-5 sm:px-12 sm:py-8 md:px-20">
             <div className="flex max-h-full w-full max-w-[360px] min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain pr-1">
@@ -8935,7 +8979,7 @@ export function Route40LowPolyOpening() {
               <p className="mb-2 font-mono text-[10px] tracking-[.38em] text-amber-100/75">DEMO · PATAGONIA ARGENTINA</p>
               {menuPanel === "main" ? (
                 <>
-                  <h1 className="mb-7 font-serif text-xl tracking-[.2em] text-[#f2e5d1] drop-shadow-[0_2px_12px_rgba(0,0,0,.8)]">MENÚ PRINCIPAL</h1>
+                  <h2 className="mb-7 font-serif text-xl tracking-[.2em] text-[#f2e5d1] drop-shadow-[0_2px_12px_rgba(0,0,0,.8)]">MENÚ PRINCIPAL</h2>
                   <div className="flex flex-col gap-2.5">
                     <button type="button" onClick={() => {
                       gameStartedRef.current = true;
@@ -9010,7 +9054,7 @@ export function Route40LowPolyOpening() {
             </div>
           </div>
           <div className="pointer-events-none absolute bottom-4 right-5 font-mono text-[9px] tracking-[.2em] text-white/45">
-            LA SEÑAL EN LA RUTA 40 · DEMO
+            PATAGONIA UNKNOWN · DEMO
           </div>
         </div>
       )}
@@ -9022,7 +9066,7 @@ export function Route40LowPolyOpening() {
           aria-label="Juego en pausa"
         >
           <div className="w-full max-w-md border border-amber-100/30 bg-[#0a111a]/95 p-6 shadow-[0_20px_80px_rgba(0,0,0,.7)] sm:p-8">
-            <p className="mb-3 text-center font-mono text-[10px] tracking-[.34em] text-amber-100/65">LA SEÑAL EN LA RUTA 40</p>
+            <p className="mb-3 text-center font-mono text-[10px] tracking-[.34em] text-amber-100/65">PATAGONIA UNKNOWN</p>
             {pausePanel === "main" ? (
               <>
                 <h2 className="mb-7 text-center font-serif text-3xl tracking-[.16em] text-[#f2e5d1]">JUEGO EN PAUSA</h2>
@@ -9127,7 +9171,7 @@ export function Route40LowPolyOpening() {
         ref={canvasRef}
         className="absolute inset-0 h-full w-full touch-none"
         role="img"
-        aria-label="Cinemática 3D low poly de La Señal en la Ruta 40: un auto atraviesa una carretera patagónica con pinos geométricos y el Piltriquitrón reconstruido como una montaña de polígonos."
+        aria-label="Cinemática 3D low poly de PATAGONIA UNKNOWN: un auto atraviesa una carretera patagónica entre pinos geométricos y montañas."
       />
       <div
         ref={magneticInterferenceRef}
@@ -9754,7 +9798,7 @@ export function Route40LowPolyOpening() {
       )}
       {interactionStage !== "campingCinematic" && !(interactionStage === "finished" && campingMeteorEndingRef.current) && (
         <div className="pointer-events-none absolute bottom-3 right-4 z-40 font-mono text-[9px] tracking-[.2em] text-white/30">
-          LA SEÑAL EN LA RUTA 40 · PLAY / SP
+          PATAGONIA UNKNOWN · PLAY / SP
         </div>
       )}
     </div>

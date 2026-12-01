@@ -195,7 +195,7 @@ function Index() {
           <div className="md:col-span-8">
             <div className="rise inline-flex flex-wrap items-center gap-3 border border-cyan-200/30 bg-cyan-200/[0.08] px-4 py-2.5 text-cyan-100 shadow-[0_0_30px_rgba(74,211,235,0.10)] backdrop-blur-sm">
               <Star size={15} fill="currentColor" strokeWidth={1.5} />
-              <span className="label-mono !text-cyan-100">Próximamente</span>
+              <span className="label-mono !text-cyan-100">Demo disponible</span>
               <span className="h-4 w-px bg-cyan-100/30" />
               <span className="label-mono !text-cyan-100/70">Nuevo videojuego</span>
             </div>
@@ -205,8 +205,8 @@ function Index() {
               id="proximo-lanzamiento-titulo"
               className="display-serif mt-4 max-w-4xl text-5xl leading-[0.98] text-white md:text-7xl"
             >
-              LA SEÑAL
-              <span className="mt-2 block text-cyan-200">EN LA RUTA 40</span>
+              PATAGONIA
+              <span className="mt-2 block text-red-300">UNKNOWN</span>
             </h2>
             <p className="mt-7 max-w-2xl text-lg leading-relaxed text-white/80 md:text-xl">
               Algo oculto se esconde en el Cerro de La Cruz. Explora el pueblo y sus secretos.
@@ -219,7 +219,7 @@ function Index() {
               <span className="grid h-9 w-9 place-items-center border border-cyan-100/35 bg-cyan-100/10 transition-colors group-hover:bg-cyan-100/20">
                 <Play size={15} fill="currentColor" />
               </span>
-              <span>JUGAR</span>
+              <span>JUGAR DEMO</span>
               <ArrowRight size={16} className="transition-transform duration-300 group-hover:translate-x-1" />
             </Link>
 
