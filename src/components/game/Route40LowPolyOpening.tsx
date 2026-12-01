@@ -3025,23 +3025,6 @@ function buildCampingAlienShipSparks() {
   mesh.ellipsoid(4.06,0.61,2.28,0.07,0.05,0.07,amber,8,5);
   return mesh;
 }
-function buildCampingAlienCarryArms() {
-  const mesh=new MeshBuilder(),skin=hex("#a77f69"),skinLight=hex("#c3987e");
-  for(const side of [-1,1]){
-    // El brazo del lado de la cabeza queda algo más alto; el opuesto recibe las piernas.
-    const supportY=side>0?-0.52:-0.66;
-    const palmY=side>0?-0.34:-0.49;
-    const palmZ=side>0?0.70:0.80;
-    mesh.ellipsoid(side*0.43,supportY,0.20,0.15,0.14,0.56,skin,11,7);
-    mesh.ellipsoid(side*0.28,palmY,palmZ,0.18,0.12,0.24,skinLight,10,7);
-    for(let finger=0;finger<4;finger++){
-      const spread=(finger-1.5)*0.065;
-      mesh.ellipsoid(side*(0.17+finger*0.065)+spread,palmY-0.02,palmZ+0.19,0.035,0.045,0.17,skin,7,5);
-    }
-  }
-  return mesh;
-}
-
 function buildCampingImpactAshGround(impactX:number,impactZ:number) {
   const mesh=new MeshBuilder();
   const random=randomSource(48291);
