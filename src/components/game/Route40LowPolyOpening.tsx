@@ -6343,91 +6343,6 @@ export function Route40LowPolyOpening() {
     panner.positionZ.setTargetAtTime(position[2],now,0.075);
   };
 
-  const prepareCampingForestGreyPath=()=>{
-    const forwardX=Math.sin(campingForestGreyStartYaw),forwardZ=-Math.cos(campingForestGreyStartYaw);
-    const rightX=Math.cos(campingForestGreyStartYaw),rightZ=Math.sin(campingForestGreyStartYaw);
-    const projected=campingTreeShadowData.map(tree=>{
-      const dx=tree.x-campingPlayerX,dz=tree.z-campingPlayerZ;
-      return {...tree,depth:dx*forwardX+dz*forwardZ,lateral:dx*rightX+dz*rightZ};
-    });
-    let candidates=projected.filter(tree=>tree.height>5.2&&tree.depth>9&&tree.depth<52&&tree.lateral>-10&&tree.lateral<42);
-    if(candidates.length<3){
-      candidates=projected.filter(tree=>tree.height>4.6&&Math.hypot(tree.x-campingPlayerX,tree.z-campingPlayerZ)<72);
-    }
-    const selected:typeof projected=[];
-    for(const targetLateral of [2,12,23]){
-      const previous=selected.length?selected[selected.length-1]!.lateral+1.8:-Infinity;
-      let options=candidates.filter(tree=>!selected.includes(tree)&&tree.lateral>previous&&Math.abs(tree.lateral-targetLateral)<10);
-      if(options.length===0)options=candidates.filter(tree=>!selected.includes(tree)&&tree.lateral>previous);
-      if(options.length===0)options=candidates.filter(tree=>!selected.includes(tree));
-      options.sort((a,b)=>(Math.abs(a.lateral-targetLateral)+Math.abs(a.depth-23)*0.72)-
-        (Math.abs(b.lateral-targetLateral)+Math.abs(b.depth-23)*0.72));
-      if(options[0])selected.push(options[0]);
-    }
-    if(selected.length<3){
-      const remaining=candidates.filter(tree=>!selected.includes(tree)).sort((a,b)=>a.lateral-b.lateral);
-      while(selected.length<3&&remaining.length>0)selected.push(remaining.shift()!);
-    }
-    selected.sort((a,b)=>a.lateral-b.lateral);
-    const safePoint=(x:number,z:number)=>{
-      for(const offset of [0,1.45,-1.45,2.8,-2.8]){
-        const px=x+rightX*offset,pz=z+rightZ*offset;
-        if(campingObstacles.every(obstacle=>Math.hypot(px-obstacle.x,pz-obstacle.z)>obstacle.radius+0.25)){
-          return {x:px,z:pz};
-        }
-      }
-      return {x,z};
-    };
-    const behind=(tree:typeof projected[number],lateral:number)=>{
-      return safePoint(tree.x+forwardX*5.35+rightX*lateral,tree.z+forwardZ*5.35+rightZ*lateral);
-    };
-    if(selected.length>=3){
-      const a=behind(selected[0]!,-1.2),b=behind(selected[0]!,1.2);
-      const c=behind(selected[1]!,0),d=behind(selected[2]!,-0.5),e=behind(selected[2]!,1.35);
-      const midpoint=(p:{x:number;z:number},q:{x:number;z:number})=>safePoint((p.x+q.x)*0.5,(p.z+q.z)*0.5);
-      campingForestGreyPath=[a,b,midpoint(b,c),c,midpoint(c,d),d,e];
-    }else{
-      campingForestGreyPath=[
-        safePoint(campingCowX+forwardX*17+rightX*2,campingCowZ+forwardZ*17+rightZ*2),
-        safePoint(campingCowX+forwardX*22+rightX*10,campingCowZ+forwardZ*22+rightZ*10),
-        safePoint(campingCowX+forwardX*26+rightX*19,campingCowZ+forwardZ*26+rightZ*19),
-      ];
-    }
-  };
-
-  const startCampingForestGreyEncounter=(now:number)=>{
-    if(campingForestGreyCinematicStartedAt>0||campingForestGreyCinematicFinished)return;
-    campingForestGreyCinematicStartedAt=now;
-    campingForestGreyCinematicFinished=false;
-    campingForestGreyStingerPlayed=false;
-    campingForestGreyStartYaw=onFootYaw;
-    campingForestGreyStartPitch=onFootPitch;
-    prepareCampingForestGreyPath();
-    keys.clear();
-    resetMobileTouchControls();
-    onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
-    activeCampingPrompt="none";setCampingPrompt("none");
-    revealCampingObjective("none");
-    setFlashlightHintVisible(false);
-    setInteractionStage("campingCinematic");
-    canvas.style.cursor="none";
-    const cowVoice=cowVoiceAudioRef.current;
-    if(cowVoice){cowVoice.pause();try{cowVoice.currentTime=0;}catch{}}
-    campingCowVoicePlaysRemaining=0;campingCowVoiceNextAt=0;campingCowVoiceStopAt=0;
-    const footsteps=forestFootstepsAudioRef.current;
-    if(footsteps){footsteps.pause();try{footsteps.currentTime=0;}catch{}}
-    campingFootstepsPlaying=false;campingFootstepsStopAt=0;campingFootstepsNextAt=0;
-    const appearanceAudio=forestGreyAppearanceAudioRef.current;
-    if(appearanceAudio){
-      appearanceAudio.pause();
-      try{appearanceAudio.currentTime=0;}catch{}
-      void appearanceAudio.play().catch(error=>{
-        console.warn("No se pudo reproducir el MP3 original de aparición del Grey",error);
-      });
-    }else{
-      console.warn("No está disponible el MP3 original de aparición del Grey");
-    }
-  };
   const ensureEngineAudio = () => {
     if (!engineAudioRef.current) {
       engineAudioRef.current = createEngineAudio((track, playing) => {
@@ -6826,6 +6741,91 @@ export function Route40LowPolyOpening() {
     let crashStartedAt = 0;
     let crashExplosionMesh: Mesh | null = null;
     const keys = keysRef.current;
+  const prepareCampingForestGreyPath=()=>{
+    const forwardX=Math.sin(campingForestGreyStartYaw),forwardZ=-Math.cos(campingForestGreyStartYaw);
+    const rightX=Math.cos(campingForestGreyStartYaw),rightZ=Math.sin(campingForestGreyStartYaw);
+    const projected=campingTreeShadowData.map(tree=>{
+      const dx=tree.x-campingPlayerX,dz=tree.z-campingPlayerZ;
+      return {...tree,depth:dx*forwardX+dz*forwardZ,lateral:dx*rightX+dz*rightZ};
+    });
+    let candidates=projected.filter(tree=>tree.height>5.2&&tree.depth>9&&tree.depth<52&&tree.lateral>-10&&tree.lateral<42);
+    if(candidates.length<3){
+      candidates=projected.filter(tree=>tree.height>4.6&&Math.hypot(tree.x-campingPlayerX,tree.z-campingPlayerZ)<72);
+    }
+    const selected:typeof projected=[];
+    for(const targetLateral of [2,12,23]){
+      const previous=selected.length?selected[selected.length-1]!.lateral+1.8:-Infinity;
+      let options=candidates.filter(tree=>!selected.includes(tree)&&tree.lateral>previous&&Math.abs(tree.lateral-targetLateral)<10);
+      if(options.length===0)options=candidates.filter(tree=>!selected.includes(tree)&&tree.lateral>previous);
+      if(options.length===0)options=candidates.filter(tree=>!selected.includes(tree));
+      options.sort((a,b)=>(Math.abs(a.lateral-targetLateral)+Math.abs(a.depth-23)*0.72)-
+        (Math.abs(b.lateral-targetLateral)+Math.abs(b.depth-23)*0.72));
+      if(options[0])selected.push(options[0]);
+    }
+    if(selected.length<3){
+      const remaining=candidates.filter(tree=>!selected.includes(tree)).sort((a,b)=>a.lateral-b.lateral);
+      while(selected.length<3&&remaining.length>0)selected.push(remaining.shift()!);
+    }
+    selected.sort((a,b)=>a.lateral-b.lateral);
+    const safePoint=(x:number,z:number)=>{
+      for(const offset of [0,1.45,-1.45,2.8,-2.8]){
+        const px=x+rightX*offset,pz=z+rightZ*offset;
+        if(campingObstacles.every(obstacle=>Math.hypot(px-obstacle.x,pz-obstacle.z)>obstacle.radius+0.25)){
+          return {x:px,z:pz};
+        }
+      }
+      return {x,z};
+    };
+    const behind=(tree:typeof projected[number],lateral:number)=>{
+      return safePoint(tree.x+forwardX*5.35+rightX*lateral,tree.z+forwardZ*5.35+rightZ*lateral);
+    };
+    if(selected.length>=3){
+      const a=behind(selected[0]!,-1.2),b=behind(selected[0]!,1.2);
+      const c=behind(selected[1]!,0),d=behind(selected[2]!,-0.5),e=behind(selected[2]!,1.35);
+      const midpoint=(p:{x:number;z:number},q:{x:number;z:number})=>safePoint((p.x+q.x)*0.5,(p.z+q.z)*0.5);
+      campingForestGreyPath=[a,b,midpoint(b,c),c,midpoint(c,d),d,e];
+    }else{
+      campingForestGreyPath=[
+        safePoint(campingCowX+forwardX*17+rightX*2,campingCowZ+forwardZ*17+rightZ*2),
+        safePoint(campingCowX+forwardX*22+rightX*10,campingCowZ+forwardZ*22+rightZ*10),
+        safePoint(campingCowX+forwardX*26+rightX*19,campingCowZ+forwardZ*26+rightZ*19),
+      ];
+    }
+  };
+
+  const startCampingForestGreyEncounter=(now:number)=>{
+    if(campingForestGreyCinematicStartedAt>0||campingForestGreyCinematicFinished)return;
+    campingForestGreyCinematicStartedAt=now;
+    campingForestGreyCinematicFinished=false;
+    campingForestGreyStingerPlayed=false;
+    campingForestGreyStartYaw=onFootYaw;
+    campingForestGreyStartPitch=onFootPitch;
+    prepareCampingForestGreyPath();
+    keys.clear();
+    resetMobileTouchControls();
+    onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+    activeCampingPrompt="none";setCampingPrompt("none");
+    revealCampingObjective("none");
+    setFlashlightHintVisible(false);
+    setInteractionStage("campingCinematic");
+    canvas.style.cursor="none";
+    const cowVoice=cowVoiceAudioRef.current;
+    if(cowVoice){cowVoice.pause();try{cowVoice.currentTime=0;}catch{}}
+    campingCowVoicePlaysRemaining=0;campingCowVoiceNextAt=0;campingCowVoiceStopAt=0;
+    const footsteps=forestFootstepsAudioRef.current;
+    if(footsteps){footsteps.pause();try{footsteps.currentTime=0;}catch{}}
+    campingFootstepsPlaying=false;campingFootstepsStopAt=0;campingFootstepsNextAt=0;
+    const appearanceAudio=forestGreyAppearanceAudioRef.current;
+    if(appearanceAudio){
+      appearanceAudio.pause();
+      try{appearanceAudio.currentTime=0;}catch{}
+      void appearanceAudio.play().catch(error=>{
+        console.warn("No se pudo reproducir el MP3 original de aparición del Grey",error);
+      });
+    }else{
+      console.warn("No está disponible el MP3 original de aparición del Grey");
+    }
+  };
     keys.clear();
     stageRef.current = "driving";
     setInteractionStage("driving");
