@@ -7030,7 +7030,7 @@ export function Route40LowPolyOpening() {
     let campingAlienVaporMesh: Mesh | null = null;
     let campingGreyAlienMesh: Mesh | null = null;
     let campingAlienCarryArmsMesh: Mesh | null = null;
-    let     let campingAshFlakeMesh: Mesh | null = null;
+    let campingAshFlakeMesh: Mesh | null = null;
     let campingMeteorShockwaveMesh: Mesh | null = null;
     let campingPlacedTentMesh: Mesh | null = null;
     let windLeaves: Array<{meshIndex:number;phase:number;side:number;speed:number;size:number;lift:number;flutter:number}> = [];
