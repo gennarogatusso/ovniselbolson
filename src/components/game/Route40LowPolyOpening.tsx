@@ -5594,6 +5594,7 @@ type EngineAudio = {
   roadNoise: AudioBufferSourceNode; roadFilter: BiquadFilterNode; roadGain: GainNode;
   setVolume: (value: number) => void; setThrottle: (value: number) => void; setRoadSpeed: (value: number) => void;
   setRoadWind: (amount: number) => void; setCampingAmbience: (active: boolean) => void; setCampingAmbienceDucked: (ducked: boolean) => void;
+  setGreySignalInterference: (intensity: number) => void;
   setCampingMusic: (active: boolean) => void; setAfterMeteorMusic: (active: boolean) => void;
   startRadio: (trackIndex: number) => void; nextRadio: () => void; stopRadio: () => void;
   pauseRadio: () => void; resumeRadio: () => void; getRadioBands: () => number[];
@@ -5625,6 +5626,22 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
   for (let i = 0; i < noiseData.length; i++) noiseData[i] = (Math.random() * 2 - 1) * 0.22;
   const roadNoise = context.createBufferSource();
   roadNoise.buffer = noiseBuffer; roadNoise.loop = true; roadNoise.connect(roadFilter); roadNoise.start();
+
+  // Capa única y reutilizable de estática del Grey: reutiliza el buffer de ruido existente.
+  const greySignalNoiseSource = context.createBufferSource();
+  greySignalNoiseSource.buffer = noiseBuffer;
+  greySignalNoiseSource.loop = true;
+  const greySignalNoiseFilter = context.createBiquadFilter();
+  greySignalNoiseFilter.type = "bandpass";
+  greySignalNoiseFilter.frequency.value = 1450;
+  greySignalNoiseFilter.Q.value = 0.8;
+  const greySignalNoiseGain = context.createGain();
+  greySignalNoiseGain.gain.value = 0;
+  greySignalNoiseSource.connect(greySignalNoiseFilter);
+  greySignalNoiseFilter.connect(greySignalNoiseGain);
+  greySignalNoiseGain.connect(master);
+  greySignalNoiseSource.start();
+  let greySignalCurrentLevel = 0;
 
   const roadWindSource = context.createBufferSource();
   roadWindSource.buffer = noiseBuffer; roadWindSource.loop = true;
@@ -5924,6 +5941,15 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
     campingWindGain.gain.setTargetAtTime(0.011 * ambienceScale, now, 0.38);
     windPulseGain.gain.setTargetAtTime(0.0045 * ambienceScale, now, 0.38);
   };
+  const setGreySignalInterference = (intensity: number) => {
+    const level = clamp(intensity, 0, 1);
+    if (Math.abs(level - greySignalCurrentLevel) < 0.025) return;
+    greySignalCurrentLevel = level;
+    const now = context.currentTime;
+    greySignalNoiseGain.gain.setTargetAtTime(level * 0.034, now, level > 0 ? 0.065 : 0.22);
+    greySignalNoiseFilter.frequency.setTargetAtTime(1050 + level * 2050, now, 0.085);
+    greySignalNoiseFilter.Q.setTargetAtTime(0.72 + level * 0.92, now, 0.095);
+  };
 
   const playNoiseBurst = (duration: number, frequency: number, volume: number, q = 0.8) => {
     const now = context.currentTime;
@@ -5976,7 +6002,7 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
       roadFilter.frequency.setTargetAtTime(220 + normalSpeed * 680 + overdrive * 300, now, 0.2);
       roadGain.gain.setTargetAtTime(amount > 0.025 ? 0.003 + normalSpeed * 0.014 + overdrive * 0.004 : 0, now, 0.24);
     },
-    setRoadWind, setCampingAmbience, setCampingAmbienceDucked, setCampingMusic, setAfterMeteorMusic, startRadio, nextRadio, stopRadio, pauseRadio, resumeRadio, getRadioBands, playTrunkSound, playGrassStep,
+    setRoadWind, setCampingAmbience, setCampingAmbienceDucked, setGreySignalInterference, setCampingMusic, setAfterMeteorMusic, startRadio, nextRadio, stopRadio, pauseRadio, resumeRadio, getRadioBands, playTrunkSound, playGrassStep,
     stop() {
       const now = context.currentTime;
       gain.gain.setTargetAtTime(0, now, 0.24); roadGain.gain.setTargetAtTime(0, now, 0.24); setRoadWind(0);
@@ -5993,6 +6019,7 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
       try { oscillator.stop(); } catch { /* Ya detenido */ }
       try { secondOscillator.stop(); } catch { /* Ya detenido */ }
       try { roadNoise.stop(); } catch { /* Ya detenido */ }
+      try { greySignalNoiseSource.stop(); } catch { /* Ya detenido */ }
       try { roadWindSource.stop(); } catch { /* Ya detenido */ }
       try { campingWindSource.stop(); } catch { /* Ya detenido */ }
       try { riverSource.stop(); } catch { /* Ya detenido */ }
@@ -6135,6 +6162,8 @@ export function Route40LowPolyOpening() {
   const nitroRedFlashRef = useRef<HTMLDivElement | null>(null);
   const magneticInterferenceRef = useRef<HTMLDivElement | null>(null);
   const magneticInterferenceBandRef = useRef<HTMLDivElement | null>(null);
+  const greySignalVignetteRef = useRef<HTMLDivElement | null>(null);
+  const greySignalNoiseRef = useRef<HTMLDivElement | null>(null);
   const nitroEdgeFxRef = useRef<HTMLDivElement | null>(null);
   const nitroButtonRef = useRef<HTMLButtonElement | null>(null);
   const nitroMobileStatusRef = useRef<HTMLSpanElement | null>(null);
@@ -7975,11 +8004,17 @@ export function Route40LowPolyOpening() {
           const targetYaw=Math.atan2(dx,-dz);
           const yawDelta=Math.atan2(Math.sin(targetYaw-campingForestGreyStartYaw),Math.cos(targetYaw-campingForestGreyStartYaw));
           const targetPitch=Math.atan2(treeWorldY+2.08-eye[1],horizontalDistance);
-          const panIn=smooth(100,1500,forestAge);
+          const turnProgress=clamp(forestAge/690,0,1);
+          const panIn=1-Math.pow(1-turnProgress,4);
           const panOut=1-smooth(6150,7300,forestAge);
           const panBlend=clamp(panIn*panOut,0,1);
-          const cinematicYaw=campingForestGreyStartYaw+yawDelta*panBlend;
-          const cinematicPitch=mix(campingForestGreyStartPitch,targetPitch,panBlend);
+          const turnShake=1-smooth(120,920,forestAge);
+          const eyeShock=smooth(1510,1650,forestAge)*(1-smooth(1800,1970,forestAge));
+          const shakeYaw=(Math.sin(forestAge*0.056)*0.026+Math.sin(forestAge*0.103+1.1)*0.008)*turnShake;
+          const shakePitch=Math.sin(forestAge*0.071+0.6)*0.012*turnShake+
+            Math.sin(forestAge*0.112)*0.006*eyeShock;
+          const cinematicYaw=campingForestGreyStartYaw+yawDelta*panBlend+shakeYaw*panBlend;
+          const cinematicPitch=mix(campingForestGreyStartPitch,targetPitch,panBlend)+shakePitch*panBlend;
           const horizontal=Math.cos(cinematicPitch);
           target=[
             eye[0]+Math.sin(cinematicYaw)*horizontal*28,
@@ -8942,7 +8977,7 @@ export function Route40LowPolyOpening() {
           const greyX=campingForestGreyTree.x+forwardX*behindDistance+sideX*lateralOffset;
           const greyZ=campingForestGreyTree.z+forwardZ*behindDistance+sideZ*lateralOffset;
           const greyGround=campingGroundY+campingGroundHeight(greyX,greyZ);
-          const greyScale=0.71;
+          const greyScale=0.81;
           const footAnchor=1.59*greyScale;
           const faceYaw=Math.atan2(campingPlayerX-greyX,campingPlayerZ-greyZ);
           const profileTurn=smooth(3900,5350,forestAge);
@@ -9001,6 +9036,7 @@ export function Route40LowPolyOpening() {
           }
           if(forestAge>=CAMPING_GREY_EVENT_DURATION_MS){
             campingForestGreyCinematicFinished=true;
+            engineAudioRef.current?.setGreySignalInterference(0);
             engineAudioRef.current?.setCampingAmbienceDucked(false);
             keys.clear();resetMobileTouchControls();
             onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
@@ -9363,29 +9399,69 @@ export function Route40LowPolyOpening() {
           "scale("+String(1+Math.max(0,1-redBurstAge/300)*0.025)+")";
       }
 
-      // Interferencia electrónica de pantalla: se activa por proximidad y desaparece al alejarse.
+      // La señal del platillo conserva su efecto; el encuentro Grey añade una curva audiovisual propia.
       const magneticDistance=stageRef.current==="campingAfterMeteor"
         ? Math.hypot(campingPlayerX-campingAlienShipX,campingPlayerZ-campingAlienShipZ)
         : Infinity;
       const magneticStrength=stageRef.current==="campingAfterMeteor"?smooth(34,3,magneticDistance):0;
       const magneticWave=Math.max(0,Math.sin(now*0.0061+Math.sin(now*0.0017)*2.1));
       const magneticBurst=Math.pow(magneticWave,13);
+      let greySignalStrength=0;
+      if(stageRef.current==="campingAfterMeteor"&&campingForestGreyCinematicStartedAt>0&&
+        !campingForestGreyCinematicFinished){
+        const greyAge=now-campingForestGreyCinematicStartedAt;
+        if(greyAge<CAMPING_GREY_EVENT_DURATION_MS){
+          const turnShock=0.19*smooth(0,120,greyAge)*(1-smooth(520,1120,greyAge));
+          const reveal=smooth(780,1560,greyAge);
+          const eyePulse=Math.exp(-Math.pow((greyAge-1840)/205,2))*0.31;
+          const hidePulse=Math.exp(-Math.pow((greyAge-4860)/315,2))*0.43;
+          const visiblePresence=0.39*reveal*(1-smooth(3500,5120,greyAge));
+          const recovery=1-smooth(5350,CAMPING_GREY_EVENT_DURATION_MS,greyAge);
+          greySignalStrength=clamp(Math.max(turnShock,visiblePresence+eyePulse,hidePulse)*recovery,0,0.94);
+        }
+      }
+      const signalStrength=Math.max(magneticStrength,greySignalStrength);
+      const interferenceFlicker=Math.pow(Math.max(0,Math.sin(now*0.037+Math.sin(now*0.009)*1.8)),11);
       if(magneticInterferenceRef.current){
-        magneticInterferenceRef.current.style.opacity=String(magneticStrength*(0.038+magneticBurst*0.125));
+        const magneticOpacity=magneticStrength*(0.038+magneticBurst*0.125);
+        const greyOpacity=greySignalStrength*(0.075+interferenceFlicker*0.25);
+        magneticInterferenceRef.current.style.opacity=String(clamp(Math.max(magneticOpacity,greyOpacity),0,0.52));
       }
       if(magneticInterferenceBandRef.current){
-        magneticInterferenceBandRef.current.style.opacity=String(magneticStrength*magneticBurst*0.68);
+        const magneticBand=magneticStrength*magneticBurst*0.68;
+        const greyBand=greySignalStrength*(0.12+interferenceFlicker*0.48);
+        magneticInterferenceBandRef.current.style.opacity=String(clamp(Math.max(magneticBand,greyBand),0,0.78));
         magneticInterferenceBandRef.current.style.top=String((now*0.018+29)%100)+"%";
         magneticInterferenceBandRef.current.style.transform=
-          "translate3d("+String(Math.sin(now*0.047)*magneticStrength*1.8)+"px,0,0)";
+          "translate3d("+String(Math.sin(now*0.047)*signalStrength*2.4)+"px,0,0)";
       }
-      // Cortes muy breves de señal: un desplazamiento de imagen inferior a 1,2 píxeles.
+      if(greySignalVignetteRef.current){
+        greySignalVignetteRef.current.style.opacity=String(greySignalStrength*0.86);
+      }
+      if(greySignalNoiseRef.current){
+        greySignalNoiseRef.current.style.opacity=String(greySignalStrength*(0.12+interferenceFlicker*0.27));
+        greySignalNoiseRef.current.style.backgroundPosition=
+          String((now*0.031)%17)+"px "+String((now*0.023)%13)+"px";
+        greySignalNoiseRef.current.style.transform=
+          "translate3d("+String(Math.sin(now*0.061)*greySignalStrength*1.3)+"px,0,0)";
+      }
+      // Breves cortes horizontales y mínima separación cromática; se apagan al terminar.
       if(canvas){
-        const signalShift=magneticStrength>0.08&&magneticBurst>0.76
+        const magneticShift=magneticStrength>0.08&&magneticBurst>0.76
           ? Math.sign(Math.sin(now*0.038))*magneticStrength*1.15
           : 0;
-        canvas.style.transform="translate3d("+String(signalShift)+"px,0,0)";
+        const greyShift=greySignalStrength>0.16
+          ? Math.sign(Math.sin(now*0.043+1.1))*greySignalStrength*(0.7+interferenceFlicker*2.0)
+          : 0;
+        const verticalShift=greySignalStrength>0.5&&interferenceFlicker>0.78
+          ? Math.sin(now*0.029)*greySignalStrength*0.7
+          : 0;
+        canvas.style.transform="translate3d("+String(magneticShift+greyShift)+"px,"+String(verticalShift)+"px,0)";
+        canvas.style.filter=greySignalStrength>0.025
+          ? "contrast("+String(1+greySignalStrength*0.24)+") saturate("+String(1-greySignalStrength*0.22)+") hue-rotate("+String(greySignalStrength*3.5)+"deg)"
+          : "";
       }
+      engineAudioRef.current?.setGreySignalInterference(greySignalStrength);
 
       frame = window.requestAnimationFrame(animate);
     };
@@ -9408,6 +9484,7 @@ export function Route40LowPolyOpening() {
       cowVoiceAudioRef.current=null;forestFootstepsAudioRef.current=null;forestGreyAppearanceAudioRef.current=null;
       cowVoicePannerRef.current=null;forestFootstepsPannerRef.current=null;
       cowVoiceGraphRef.current=null;forestFootstepsGraphRef.current=null;
+      engineAudioRef.current?.setGreySignalInterference(0);
       engineAudioRef.current?.setCampingAmbienceDucked(false);
       engineAudioRef.current?.destroy();
       engineAudioRef.current = null;
@@ -9787,6 +9864,31 @@ export function Route40LowPolyOpening() {
         <div className="absolute inset-x-0 top-[17%] h-px bg-slate-100/10" />
         <div className="absolute inset-x-0 top-[73%] h-px bg-slate-100/10" />
       </div>
+      <div
+        ref={greySignalVignetteRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[23]"
+        style={{
+          opacity:0,
+          mixBlendMode:"multiply",
+          backgroundImage:"radial-gradient(ellipse at 50% 48%,transparent 34%,rgba(0,0,0,.78) 100%),linear-gradient(90deg,rgba(255,45,72,.055),transparent 24%,transparent 76%,rgba(36,174,255,.055))",
+          transition:"opacity 55ms linear",
+          willChange:"opacity",
+        }}
+      />
+      <div
+        ref={greySignalNoiseRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[24] overflow-hidden"
+        style={{
+          opacity:0,
+          mixBlendMode:"screen",
+          backgroundImage:"repeating-conic-gradient(from 0deg at 43% 52%,rgba(232,242,255,.17) 0deg .38deg,transparent .52deg 1.8deg),repeating-linear-gradient(0deg,rgba(255,74,96,.10) 0px,rgba(255,74,96,.10) 1px,transparent 1px,transparent 4px),repeating-linear-gradient(0deg,transparent 0px,transparent 2px,rgba(65,195,255,.11) 2px,rgba(65,195,255,.11) 3px,transparent 3px,transparent 5px)",
+          backgroundSize:"130% 130%,100% 100%,100% 100%",
+          transition:"opacity 45ms linear",
+          willChange:"opacity,transform",
+        }}
+      />
       <style>{`
         @keyframes route40-speed-rays {
           from { transform: scale(1.02) rotate(-0.15deg); }
