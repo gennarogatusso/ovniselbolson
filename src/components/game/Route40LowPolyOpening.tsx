@@ -2889,6 +2889,46 @@ function buildCampingGreyAlien() {
   return mesh;
 }
 
+
+/** Seis poses orgánicas precalculadas: zancadas largas y balanceo antinatural, sin rig externo. */
+function buildCampingGreyRunPoses(source: MeshBuilder): MeshBuilder[] {
+  return Array.from({length:6},(_,poseIndex)=>{
+    const phase=poseIndex/6*Math.PI*2;
+    const mesh=new MeshBuilder();
+    const values=source.values;
+    const rotateX=(pointY:number,pointZ:number,normalY:number,normalZ:number,pivotY:number,angle:number)=>{
+      const c=Math.cos(angle),sn=Math.sin(angle),dy=pointY-pivotY;
+      return [
+        pivotY+dy*c-pointZ*sn,
+        dy*sn+pointZ*c,
+        normalY*c-normalZ*sn,
+        normalY*sn+normalZ*c,
+      ] as const;
+    };
+    for(let i=0;i<values.length;i+=9){
+      let x=values[i]!,y=values[i+1]!,z=values[i+2]!;
+      let nx=values[i+3]!,ny=values[i+4]!,nz=values[i+5]!;
+      const side=Math.sign(x)||1;
+      // Brazos largos: hombro fijo, antebrazo y mano acompañan el impulso hacia delante.
+      if(Math.abs(x)>0.29&&Math.abs(x)<0.89&&y>-0.82&&y<0.39){
+        const swing=-side*(0.62*Math.sin(phase)+0.12*Math.sin(phase*2+side));
+        [y,z,ny,nz]=rotateX(y,z,ny,nz,0.35,swing);
+      }
+      // Piernas alternas con amplitud mayor a una carrera humana convencional.
+      if(Math.abs(x)>0.045&&Math.abs(x)<0.235&&y<-0.56&&y>-1.63){
+        const swing=side*0.78*Math.sin(phase);
+        [y,z,ny,nz]=rotateX(y,z,ny,nz,-0.575,swing);
+        if(y<-1.02){
+          const kneeBend=0.18*Math.max(0,Math.sin(phase+(side>0?Math.PI:0)));
+          [y,z,ny,nz]=rotateX(y,z,ny,nz,-1.015,-side*kneeBend);
+        }
+      }
+      mesh.values.push(x,y,z,nx,ny,nz,values[i+6]!,values[i+7]!,values[i+8]!);
+    }
+    return mesh;
+  });
+}
+
 function buildCampingAlienCarryArms() {
   const mesh = new MeshBuilder();
   const skin = hex("#a77f70");
@@ -5463,6 +5503,72 @@ function playAlienTechnologyPulse(context:AudioContext|undefined,destination:Aud
   low.start(start);high.start(start);low.stop(start+1.42);high.stop(start+1.42);
 }
 
+
+/** Golpe subgrave y grito sintético breve; sonido distinto del MP3 del repositorio. */
+function playCampingForestGreyStinger(context:AudioContext|undefined,destination:AudioNode|undefined){
+  if(!context||!destination||context.state==="closed")return;
+  if(context.state!=="running")void context.resume();
+  try{
+    const start=context.currentTime+0.025;
+    const noiseBuffer=context.createBuffer(1,Math.floor(context.sampleRate*0.62),context.sampleRate);
+    const samples=noiseBuffer.getChannelData(0);
+    for(let i=0;i<samples.length;i++){
+      const t=i/samples.length;
+      samples[i]=(Math.random()*2-1)*Math.pow(1-t,1.65);
+    }
+    const noise=context.createBufferSource(),lowpass=context.createBiquadFilter(),noiseGain=context.createGain();
+    noise.buffer=noiseBuffer;lowpass.type="lowpass";
+    lowpass.frequency.setValueAtTime(980,start);
+    lowpass.frequency.exponentialRampToValueAtTime(145,start+0.58);
+    lowpass.Q.value=0.82;
+    noiseGain.gain.setValueAtTime(0.0001,start);
+    noiseGain.gain.exponentialRampToValueAtTime(0.105,start+0.014);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001,start+0.62);
+    noise.connect(lowpass);lowpass.connect(noiseGain);noiseGain.connect(destination);
+
+    const sub=context.createOscillator(),subGain=context.createGain();
+    sub.type="sine";sub.frequency.setValueAtTime(78,start);
+    sub.frequency.exponentialRampToValueAtTime(29,start+0.58);
+    subGain.gain.setValueAtTime(0.0001,start);
+    subGain.gain.exponentialRampToValueAtTime(0.16,start+0.018);
+    subGain.gain.exponentialRampToValueAtTime(0.0001,start+0.66);
+    sub.connect(subGain);subGain.connect(destination);
+
+    const voiceA=context.createOscillator(),voiceB=context.createOscillator();
+    const bandpass=context.createBiquadFilter(),voiceGain=context.createGain();
+    voiceA.type="sawtooth";voiceB.type="triangle";bandpass.type="bandpass";
+    bandpass.frequency.setValueAtTime(480,start+0.045);
+    bandpass.frequency.exponentialRampToValueAtTime(1450,start+0.31);
+    bandpass.frequency.exponentialRampToValueAtTime(260,start+0.82);
+    bandpass.Q.value=2.6;
+    voiceA.frequency.setValueAtTime(265,start+0.045);
+    voiceA.frequency.exponentialRampToValueAtTime(910,start+0.30);
+    voiceA.frequency.exponentialRampToValueAtTime(138,start+0.82);
+    voiceB.frequency.setValueAtTime(292,start+0.045);
+    voiceB.frequency.exponentialRampToValueAtTime(690,start+0.28);
+    voiceB.frequency.exponentialRampToValueAtTime(116,start+0.82);
+    voiceGain.gain.setValueAtTime(0.0001,start);
+    voiceGain.gain.exponentialRampToValueAtTime(0.036,start+0.09);
+    voiceGain.gain.setValueAtTime(0.026,start+0.28);
+    voiceGain.gain.exponentialRampToValueAtTime(0.0001,start+0.88);
+    voiceA.connect(bandpass);voiceB.connect(bandpass);
+    bandpass.connect(voiceGain);voiceGain.connect(destination);
+
+    const cleanup=()=>{
+      try{
+        noise.disconnect();lowpass.disconnect();noiseGain.disconnect();
+        sub.disconnect();subGain.disconnect();
+        voiceA.disconnect();voiceB.disconnect();bandpass.disconnect();voiceGain.disconnect();
+      }catch{/* Nodos finalizados. */}
+    };
+    noise.onended=cleanup;sub.onended=cleanup;voiceA.onended=cleanup;voiceB.onended=cleanup;
+    noise.start(start);noise.stop(start+0.64);
+    sub.start(start);sub.stop(start+0.68);
+    voiceA.start(start+0.04);voiceA.stop(start+0.90);
+    voiceB.start(start+0.04);voiceB.stop(start+0.90);
+  }catch(error){console.warn("No se pudo sintetizar el segundo efecto del Grey",error);}
+}
+
 function playCampingMeteorSequenceAudio(context: AudioContext, destination: AudioNode) {
   if (context.state === "closed") return;
   if (context.state !== "running") void context.resume();
@@ -6171,6 +6277,7 @@ export function Route40LowPolyOpening() {
   const forestFootstepsAudioRef = useRef<HTMLAudioElement | null>(null);
   const forestFootstepsPannerRef = useRef<PannerNode | null>(null);
   const forestFootstepsGraphRef = useRef<{source:MediaElementAudioSourceNode|null;gain:GainNode|null}|null>(null);
+  const forestGreyAppearanceAudioRef = useRef<HTMLAudioElement | null>(null);
   const [interactionStage, setInteractionStage] = useState<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed">("driving");
   const [fallback, setFallback] = useState(false);
   const setStage = (next: "driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed") => {
@@ -6220,6 +6327,13 @@ export function Route40LowPolyOpening() {
       forestFootstepsAudioRef.current=graph.element;forestFootstepsPannerRef.current=graph.panner;
       forestFootstepsGraphRef.current={source:graph.source,gain:graph.gain};
     }
+    if(!forestGreyAppearanceAudioRef.current){
+      const appearanceAudio=new Audio("/imagens/sonido%20aparicion%20del%20alien%20en%20el%20bosque%20corriendo.mp3");
+      appearanceAudio.preload="auto";
+      appearanceAudio.volume=0.96;
+      forestGreyAppearanceAudioRef.current=appearanceAudio;
+      appearanceAudio.load();
+    }
   };
   const setSpatialAudioPosition=(panner:PannerNode|null,position:V3,context:AudioContext)=>{
     if(!panner)return;
@@ -6227,6 +6341,92 @@ export function Route40LowPolyOpening() {
     panner.positionX.setTargetAtTime(position[0],now,0.075);
     panner.positionY.setTargetAtTime(position[1],now,0.075);
     panner.positionZ.setTargetAtTime(position[2],now,0.075);
+  };
+
+  const prepareCampingForestGreyPath=()=>{
+    const forwardX=Math.sin(campingForestGreyStartYaw),forwardZ=-Math.cos(campingForestGreyStartYaw);
+    const rightX=Math.cos(campingForestGreyStartYaw),rightZ=Math.sin(campingForestGreyStartYaw);
+    const projected=campingTreeShadowData.map(tree=>{
+      const dx=tree.x-campingPlayerX,dz=tree.z-campingPlayerZ;
+      return {...tree,depth:dx*forwardX+dz*forwardZ,lateral:dx*rightX+dz*rightZ};
+    });
+    let candidates=projected.filter(tree=>tree.height>5.2&&tree.depth>9&&tree.depth<52&&tree.lateral>-10&&tree.lateral<42);
+    if(candidates.length<3){
+      candidates=projected.filter(tree=>tree.height>4.6&&Math.hypot(tree.x-campingPlayerX,tree.z-campingPlayerZ)<72);
+    }
+    const selected:typeof projected=[];
+    for(const targetLateral of [2,12,23]){
+      const previous=selected.length?selected[selected.length-1]!.lateral+1.8:-Infinity;
+      let options=candidates.filter(tree=>!selected.includes(tree)&&tree.lateral>previous&&Math.abs(tree.lateral-targetLateral)<10);
+      if(options.length===0)options=candidates.filter(tree=>!selected.includes(tree)&&tree.lateral>previous);
+      if(options.length===0)options=candidates.filter(tree=>!selected.includes(tree));
+      options.sort((a,b)=>(Math.abs(a.lateral-targetLateral)+Math.abs(a.depth-23)*0.72)-
+        (Math.abs(b.lateral-targetLateral)+Math.abs(b.depth-23)*0.72));
+      if(options[0])selected.push(options[0]);
+    }
+    if(selected.length<3){
+      const remaining=candidates.filter(tree=>!selected.includes(tree)).sort((a,b)=>a.lateral-b.lateral);
+      while(selected.length<3&&remaining.length>0)selected.push(remaining.shift()!);
+    }
+    selected.sort((a,b)=>a.lateral-b.lateral);
+    const safePoint=(x:number,z:number)=>{
+      for(const offset of [0,1.45,-1.45,2.8,-2.8]){
+        const px=x+rightX*offset,pz=z+rightZ*offset;
+        if(campingObstacles.every(obstacle=>Math.hypot(px-obstacle.x,pz-obstacle.z)>obstacle.radius+0.25)){
+          return {x:px,z:pz};
+        }
+      }
+      return {x,z};
+    };
+    const behind=(tree:typeof projected[number],lateral:number)=>{
+      return safePoint(tree.x+forwardX*5.35+rightX*lateral,tree.z+forwardZ*5.35+rightZ*lateral);
+    };
+    if(selected.length>=3){
+      const a=behind(selected[0]!,-1.2),b=behind(selected[0]!,1.2);
+      const c=behind(selected[1]!,0),d=behind(selected[2]!,-0.5),e=behind(selected[2]!,1.35);
+      const midpoint=(p:{x:number;z:number},q:{x:number;z:number})=>safePoint((p.x+q.x)*0.5,(p.z+q.z)*0.5);
+      campingForestGreyPath=[a,b,midpoint(b,c),c,midpoint(c,d),d,e];
+    }else{
+      campingForestGreyPath=[
+        safePoint(campingCowX+forwardX*17+rightX*2,campingCowZ+forwardZ*17+rightZ*2),
+        safePoint(campingCowX+forwardX*22+rightX*10,campingCowZ+forwardZ*22+rightZ*10),
+        safePoint(campingCowX+forwardX*26+rightX*19,campingCowZ+forwardZ*26+rightZ*19),
+      ];
+    }
+  };
+
+  const startCampingForestGreyEncounter=(now:number)=>{
+    if(campingForestGreyCinematicStartedAt>0||campingForestGreyCinematicFinished)return;
+    campingForestGreyCinematicStartedAt=now;
+    campingForestGreyCinematicFinished=false;
+    campingForestGreyStingerPlayed=false;
+    campingForestGreyStartYaw=onFootYaw;
+    campingForestGreyStartPitch=onFootPitch;
+    prepareCampingForestGreyPath();
+    keys.clear();
+    resetMobileTouchControls();
+    onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+    activeCampingPrompt="none";setCampingPrompt("none");
+    revealCampingObjective("none");
+    setFlashlightHintVisible(false);
+    setInteractionStage("campingCinematic");
+    canvas.style.cursor="none";
+    const cowVoice=cowVoiceAudioRef.current;
+    if(cowVoice){cowVoice.pause();try{cowVoice.currentTime=0;}catch{}}
+    campingCowVoicePlaysRemaining=0;campingCowVoiceNextAt=0;campingCowVoiceStopAt=0;
+    const footsteps=forestFootstepsAudioRef.current;
+    if(footsteps){footsteps.pause();try{footsteps.currentTime=0;}catch{}}
+    campingFootstepsPlaying=false;campingFootstepsStopAt=0;campingFootstepsNextAt=0;
+    const appearanceAudio=forestGreyAppearanceAudioRef.current;
+    if(appearanceAudio){
+      appearanceAudio.pause();
+      try{appearanceAudio.currentTime=0;}catch{}
+      void appearanceAudio.play().catch(error=>{
+        console.warn("No se pudo reproducir el MP3 original de aparición del Grey",error);
+      });
+    }else{
+      console.warn("No está disponible el MP3 original de aparición del Grey");
+    }
   };
   const ensureEngineAudio = () => {
     if (!engineAudioRef.current) {
@@ -6357,6 +6557,9 @@ export function Route40LowPolyOpening() {
     let campingFootstepsPlaying=false,campingFootstepsPanSide=0,campingFootstepsPanBack=5.2;
     let campingAlienPickupStartedAt=0,campingAlienCarried=false,campingAlienEndingStartedAt=0;
     let campingAlienSoundNextAt=0;
+    let campingForestGreyCinematicStartedAt=0,campingForestGreyCinematicFinished=false,campingForestGreyStingerPlayed=false;
+    let campingForestGreyStartYaw=0,campingForestGreyStartPitch=0;
+    let campingForestGreyPath:Array<{x:number;z:number}>=[];
     let campingRestStartYaw=0,campingRestStartPitch=0,campingRestCameraYaw=0,campingRestTargetYaw=0,campingRestCaseOpened=false,campingRestPrepStartedAt=0;
     let campingPipePrepared=false,campingSmokingCount=0,campingSmokeStartedAt=0,campingSmokeVariation=0,campingRestFinished=false;
     let campingBubbleSoundPlayed=false,campingExhaleSoundPlayed=false,campingCoughSoundPlayed=false;
@@ -6667,7 +6870,7 @@ export function Route40LowPolyOpening() {
     };
     pauseResumeActionRef.current = resumeGame;
     const pauseGame = () => {
-      if (pausedRef.current || stageRef.current === "crashed" || stageRef.current === "finished" || stageRef.current === "campingCinematic") return;
+      if (pausedRef.current || stageRef.current === "crashed" || stageRef.current === "finished" || stageRef.current === "campingCinematic" || (campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)) return;
       pausedRef.current = true;
       pauseStartedAt = performance.now();
       keys.clear();
@@ -6690,7 +6893,7 @@ export function Route40LowPolyOpening() {
         return;
       }
       if (pausedRef.current) return;
-      if(stageRef.current==="campingCinematic"){event.preventDefault();return;}
+      if(stageRef.current==="campingCinematic" || (campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)){event.preventDefault();return;}
       if(stageRef.current==="campingAfterMeteor"&&campingAlienEndingStartedAt>0){event.preventDefault();return;}
       if (key === "f" && !event.repeat && stageRef.current === "campingAfterMeteor") {
         event.preventDefault(); flashlightToggleActionRef.current?.(); return;
@@ -6822,6 +7025,7 @@ export function Route40LowPolyOpening() {
       } else {
         return;
       }
+      if(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)return;
       if(stageRef.current==="campingExit" || stageRef.current==="campingOnFoot" || stageRef.current==="campingAssembly" || stageRef.current==="campingAfterMeteor"){
         onFootYaw += dx * mouseSensitivityRef.current;
         onFootPitch = clamp(onFootPitch - dy * 0.0021, -0.38, 0.44);
@@ -6902,6 +7106,7 @@ export function Route40LowPolyOpening() {
     let campingAlienVaporMesh: Mesh | null = null;
     let campingGreyAlienMesh: Mesh | null = null;
     let campingAlienCarryArmsMesh: Mesh | null = null;
+    let campingForestGreyRunMeshes: Mesh[] = [];
     let campingAshFlakeMesh: Mesh | null = null;
     let campingMeteorShockwaveMesh: Mesh | null = null;
     let campingPlacedTentMesh: Mesh | null = null;
@@ -7353,7 +7558,18 @@ export function Route40LowPolyOpening() {
               campingAlienShipDebrisMesh=createMesh(gl,buildCampingAlienCrashDebris());
               campingAlienShipSparksMesh=createMesh(gl,buildCampingAlienShipSparks());
               campingAlienVaporMesh=createMesh(gl,buildCampingAlienVapor());
-              campingGreyAlienMesh=createMesh(gl,buildCampingGreyAlien());
+              const greyAlienBase=buildCampingGreyAlien();
+              campingGreyAlienMesh=createMesh(gl,greyAlienBase);
+              campingForestGreyRunMeshes=[];
+              try{
+                const prepared:Mesh[]=[];
+                for(const pose of buildCampingGreyRunPoses(greyAlienBase))prepared.push(createMesh(gl,pose));
+                campingForestGreyRunMeshes=prepared;
+              }catch(runnerBuildError){
+                for(const runnerMesh of campingForestGreyRunMeshes)gl.deleteBuffer(runnerMesh.buffer);
+                campingForestGreyRunMeshes=[];
+                console.warn("No se pudieron preparar las poses de carrera; se conserva el Grey original",runnerBuildError);
+              }
               campingAlienCarryArmsMesh=createMesh(gl,buildCampingAlienCarryArms());
             }catch(alienSceneError){
               console.warn("No se pudo preparar la escena extraterrestre; se conserva el escenario del impacto",alienSceneError);
@@ -7386,6 +7602,7 @@ export function Route40LowPolyOpening() {
             campingRestStartedAt=0;campingSunsetStartedAt=0;campingRestFinishedAt=0;campingRestStartEye=[0,0,0];campingRestSeatEye=[0,0,0];
             campingMeteorSequenceStartedAt=0;campingMeteorEndingRef.current=false;
              campingAfterMeteorStartedAt=0; campingAlienPickupStartedAt=0; campingAlienCarried=false; campingAlienEndingStartedAt=0; campingAlienSoundNextAt=0;
+             campingForestGreyCinematicStartedAt=0;campingForestGreyCinematicFinished=false;campingForestGreyStingerPlayed=false;campingForestGreyPath=[];
              flashlightEnabledRef.current=false; flashlightObjectiveRevealedRef.current=false;
              setFlashlightEnabled(false); setFlashlightHintVisible(false);
             campingRestStartYaw=0;campingRestStartPitch=0;campingRestCameraYaw=0;campingRestTargetYaw=0;campingRestCaseOpened=false;campingRestPrepStartedAt=0;
@@ -7456,7 +7673,8 @@ export function Route40LowPolyOpening() {
       }
       if((stageRef.current==="campingOnFoot"||stageRef.current==="campingAfterMeteor")&&campingCampfireIgnitionStartedAt<=0){
         const alienPickupLock=campingAlienPickupStartedAt>0&&!campingAlienCarried;
-        const alienMovementLock=alienPickupLock||campingAlienEndingStartedAt>0;
+        const forestGreyMovementLock=campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished;
+        const alienMovementLock=alienPickupLock||campingAlienEndingStartedAt>0||forestGreyMovementLock;
         const forward=alienMovementLock?0:clamp((keys.has("w")?1:0)-(keys.has("s")?1:0)-mobileWalkStickRef.current.y,-1,1);
         const strafe=alienMovementLock?0:clamp((keys.has("d")?1:0)-(keys.has("a")?1:0)+mobileWalkStickRef.current.x,-1,1);
         const magnitude=Math.hypot(forward,strafe);
@@ -7826,6 +8044,21 @@ export function Route40LowPolyOpening() {
           eye=desiredEye;
           target=desiredTarget;
           fov=mix(66,70,onFootMoving?onFootRunBlend:0)*Math.PI/180;
+        }
+        if(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished){
+          const forestAge=now-campingForestGreyCinematicStartedAt;
+          const panIn=smooth(90,760,forestAge);
+          const panOut=1-smooth(2720,4300,forestAge);
+          const panBlend=clamp(panIn*panOut,0,1);
+          const cinematicYaw=campingForestGreyStartYaw+0.62*panBlend;
+          const cinematicPitch=campingForestGreyStartPitch+0.025*panBlend;
+          const horizontal=Math.cos(cinematicPitch);
+          target=[
+            eye[0]+Math.sin(cinematicYaw)*horizontal*28,
+            eye[1]+Math.sin(cinematicPitch)*28,
+            eye[2]-Math.cos(cinematicYaw)*horizontal*28,
+          ];
+          fov=mix(fov,63*Math.PI/180,panBlend*0.82);
         }
       }else if(stageRef.current==="campingResting"){
         const seatedProgress=smooth(0,2200,now-campingRestStartedAt);
@@ -8763,6 +8996,46 @@ export function Route40LowPolyOpening() {
           bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,alienModel,1);
         }
       }
+
+      if(stageRef.current==="campingAfterMeteor"&&campingForestGreyCinematicStartedAt>0&&
+        !campingForestGreyCinematicFinished&&campingForestGreyPath.length>=3){
+        const forestAge=now-campingForestGreyCinematicStartedAt;
+        if(forestAge>=760&&forestAge<=2310){
+          const progress=smooth(0,1,clamp((forestAge-760)/1500,0,1));
+          const sample=(t:number)=>{
+            const scaled=clamp(t,0,1)*(campingForestGreyPath.length-1);
+            const segment=Math.min(campingForestGreyPath.length-2,Math.floor(scaled));
+            const local=scaled-segment;
+            const p0=campingForestGreyPath[Math.max(0,segment-1)]!;
+            const p1=campingForestGreyPath[segment]!;
+            const p2=campingForestGreyPath[segment+1]!;
+            const p3=campingForestGreyPath[Math.min(campingForestGreyPath.length-1,segment+2)]!;
+            const catmull=(a:number,b:number,c:number,d:number,u:number)=>
+              0.5*((2*b)+(-a+c)*u+(2*a-5*b+4*c-d)*u*u+(-a+3*b-3*c+d)*u*u*u);
+            return {
+              x:catmull(p0.x,p1.x,p2.x,p3.x,local),
+              z:catmull(p0.z,p1.z,p2.z,p3.z,local),
+            };
+          };
+          const point=sample(progress),ahead=sample(Math.min(1,progress+0.014));
+          const runYaw=Math.atan2(ahead.x-point.x,ahead.z-point.z)+0.035;
+          const runFrame=Math.floor((forestAge-760)/82)%Math.max(1,campingForestGreyRunMeshes.length);
+          const runnerMesh=campingForestGreyRunMeshes[runFrame]??campingGreyAlienMesh;
+          const ground=campingGroundY+campingGroundHeight(point.x,point.z);
+          const runScale=1.04;
+          const gaitPhase=(forestAge-760)*0.0195;
+          const rootBob=Math.sin(gaitPhase*2)*0.014;
+          const runnerModel=multiply(
+            translation(campingOriginX+point.x,ground+1.65*runScale+rootBob,campingOriginZ+point.z),
+            multiply(rotationY(runYaw),multiply(rotationX(0.19+Math.sin(gaitPhase)*0.018),scaling(runScale,runScale,runScale))),
+          );
+          if(runnerMesh){
+            // Los pinos ya fueron dibujados como geometría opaca: el depth test oculta al Grey detrás de troncos y copas.
+            gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.depthMask(true);
+            bindMesh(gl,program,runnerMesh,viewProjection,view,runnerModel,1);
+          }
+        }
+      }
       if(stageRef.current==="campingAfterMeteor"&&campingAlienEndingStartedAt<=0){
         const cowDistanceToPlayer=Math.hypot(campingPlayerX-campingCowX,campingPlayerZ-campingCowZ);
         const voiceAudio=cowVoiceAudioRef.current,audioContext=engineAudioRef.current?.context;
@@ -8788,6 +9061,25 @@ export function Route40LowPolyOpening() {
               console.warn("No se pudo reproducir la vocalización del cow",error);
               campingCowVoiceStopAt=0;campingCowVoicePlaysRemaining=0;
             });
+          }
+        }
+
+        if(campingCowVoiceTriggered&&cowDistanceToPlayer<5.35&&campingForestGreyCinematicStartedAt<=0){
+          startCampingForestGreyEncounter(now);
+        }
+        if(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished){
+          const forestAge=now-campingForestGreyCinematicStartedAt;
+          if(forestAge>=1280&&!campingForestGreyStingerPlayed){
+            campingForestGreyStingerPlayed=true;
+            playCampingForestGreyStinger(audioContext,engineAudioRef.current?.master);
+          }
+          if(forestAge>=4450){
+            campingForestGreyCinematicFinished=true;
+            keys.clear();resetMobileTouchControls();
+            onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+            activeCampingPrompt="none";setCampingPrompt("none");
+            setInteractionStage("campingAfterMeteor");
+            canvas.style.cursor=pointerLocked?"none":"crosshair";
           }
         }
 
@@ -8850,7 +9142,7 @@ export function Route40LowPolyOpening() {
         if(campingAlienEndingFadeRef.current){campingAlienEndingFadeRef.current.style.opacity="0";campingAlienEndingFadeRef.current.style.pointerEvents="none";}
         if(campingAlienContinueRef.current)campingAlienContinueRef.current.style.opacity="0";
       }
-      if(stageRef.current==="campingAfterMeteor" && flashlightHandMesh){
+      if(stageRef.current==="campingAfterMeteor" && flashlightHandMesh && !(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)){
         const handModel=multiply(translation(flashlightHandOrigin[0],flashlightHandOrigin[1],flashlightHandOrigin[2]),multiply(flashlightBasis,rotationZ(flashlightHandSway*0.42)));
         if(flashlightActive&&flashlightBeamMesh){
           const beamModel=multiply(translation(flashlightLensPosition[0],flashlightLensPosition[1],flashlightLensPosition[2]),multiply(flashlightBasis,rotationX(-Math.PI/2)));
@@ -9179,14 +9471,14 @@ export function Route40LowPolyOpening() {
         objectiveTransitionTimeoutRef.current = null;
       }
       keys.clear();
-      for(const media of [cowVoiceAudioRef.current,forestFootstepsAudioRef.current]){
+      for(const media of [cowVoiceAudioRef.current,forestFootstepsAudioRef.current,forestGreyAppearanceAudioRef.current]){
         if(media){media.pause();media.removeAttribute("src");media.load();}
       }
       for(const graph of [cowVoiceGraphRef.current,forestFootstepsGraphRef.current]){
         try{graph?.source?.disconnect();graph?.gain?.disconnect();}catch{}
       }
       try{cowVoicePannerRef.current?.disconnect();forestFootstepsPannerRef.current?.disconnect();}catch{}
-      cowVoiceAudioRef.current=null;forestFootstepsAudioRef.current=null;
+      cowVoiceAudioRef.current=null;forestFootstepsAudioRef.current=null;forestGreyAppearanceAudioRef.current=null;
       cowVoicePannerRef.current=null;forestFootstepsPannerRef.current=null;
       cowVoiceGraphRef.current=null;forestFootstepsGraphRef.current=null;
       engineAudioRef.current?.destroy();
@@ -9276,6 +9568,8 @@ export function Route40LowPolyOpening() {
       if (campingAlienShipDebrisMesh) gl.deleteBuffer(campingAlienShipDebrisMesh.buffer);
       if (campingAlienVaporMesh) gl.deleteBuffer(campingAlienVaporMesh.buffer);
       if (campingGreyAlienMesh) gl.deleteBuffer(campingGreyAlienMesh.buffer);
+      for(const runnerMesh of campingForestGreyRunMeshes)gl.deleteBuffer(runnerMesh.buffer);
+      campingForestGreyRunMeshes=[];
       if (campingAlienCarryArmsMesh) gl.deleteBuffer(campingAlienCarryArmsMesh.buffer);
       if (campingAshFlakeMesh) gl.deleteBuffer(campingAshFlakeMesh.buffer);
       if (campingMeteorShockwaveMesh) gl.deleteBuffer(campingMeteorShockwaveMesh.buffer);
