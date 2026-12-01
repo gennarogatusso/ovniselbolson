@@ -5943,7 +5943,7 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
   };
   const setGreySignalInterference = (intensity: number) => {
     const level = clamp(intensity, 0, 1);
-    if (Math.abs(level - greySignalCurrentLevel) < 0.025) return;
+    if (level === greySignalCurrentLevel || (level > 0 && Math.abs(level - greySignalCurrentLevel) < 0.025)) return;
     greySignalCurrentLevel = level;
     const now = context.currentTime;
     greySignalNoiseGain.gain.setTargetAtTime(level * 0.034, now, level > 0 ? 0.065 : 0.22);
