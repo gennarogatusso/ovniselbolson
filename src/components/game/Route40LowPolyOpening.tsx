@@ -5652,6 +5652,8 @@ export function Route40LowPolyOpening() {
   const nitroHudProgressRef = useRef<HTMLDivElement | null>(null);
   const nitroLightningRef = useRef<HTMLDivElement | null>(null);
   const speedFxRef = useRef<HTMLDivElement | null>(null);
+  const nitroRedBoostFxRef = useRef<HTMLDivElement | null>(null);
+  const nitroRedFlashRef = useRef<HTMLDivElement | null>(null);
   const magneticInterferenceRef = useRef<HTMLDivElement | null>(null);
   const magneticInterferenceBandRef = useRef<HTMLDivElement | null>(null);
   const nitroEdgeFxRef = useRef<HTMLDivElement | null>(null);
@@ -5975,7 +5977,7 @@ export function Route40LowPolyOpening() {
     const NITRO_DURATION_MS = 12000;
     const NITRO_VISUAL_FADE_MS = 420;
     const NITRO_COOLDOWN_MS = 5000;
-    // El multiplicador x2 conserva el mismo valor del impulso anterior durante doce segundos.
+    // El nitro pasa de x2 a x2.6: un 30% más de velocidad que el impulso anterior.
     const getNitroPulse = (now: number) => {
       const age = now - nitroStartedAt;
       if (nitroStartedAt <= 0 || age < 0 || age >= NITRO_DURATION_MS) return 0;
@@ -6709,7 +6711,8 @@ export function Route40LowPolyOpening() {
       const nitroStage = (stageRef.current === "driving" && elapsed >= DURATION) || stageRef.current === "climbing";
       let nitroPulse = nitroStage ? getNitroPulse(now) : 0;
       let nitroVisualPulse = nitroStage ? getNitroVisualPulse(now) : 0;
-      let nitroMultiplier = 1 + nitroPulse;
+      // La curva de activación original (260 ms) se conserva; solo aumenta el pico de velocidad x2.6.
+      let nitroMultiplier = 1 + nitroPulse * 1.6;
       const roadZForPhysics = elapsed < DURATION ? -elapsed * 4.1 : -DURATION * 4.1 - travelled;
       const vehicleControlsEnabled = ["driving", "climbing", "escape"].includes(stageRef.current);
       if (vehicleControlsEnabled) {
@@ -8727,6 +8730,23 @@ export function Route40LowPolyOpening() {
       if(nitroEdgeFxRef.current){
         nitroEdgeFxRef.current.style.opacity=String(nitroVisualPulse*0.78);
       }
+      // Impulso rojo separado del destello amarillo: energía sostenida, líneas rápidas y un flash inicial.
+      if(nitroRedBoostFxRef.current){
+        const redPulse=0.24+0.08*(0.5+0.5*Math.sin(now*0.012));
+        const redBoostOpacity=clamp(nitroVisualPulse*redPulse,0,0.34);
+        nitroRedBoostFxRef.current.style.opacity=String(redBoostOpacity);
+        nitroRedBoostFxRef.current.style.transform=
+          "scale("+String(1.018+nitroVisualPulse*0.018)+")";
+      }
+      if(nitroRedFlashRef.current){
+        const redBurstAge=nitroBurstStartedAt>0?now-nitroBurstStartedAt:Infinity;
+        const redFlash=redBurstAge>=0&&redBurstAge<760
+          ? (1-smooth(140,760,redBurstAge))*(redBurstAge<85?1:0.82+0.18*Math.abs(Math.sin(redBurstAge*0.047)))
+          : 0;
+        nitroRedFlashRef.current.style.opacity=String(redFlash*0.46);
+        nitroRedFlashRef.current.style.transform=
+          "scale("+String(1+Math.max(0,1-redBurstAge/300)*0.025)+")";
+      }
 
       // Interferencia electrónica de pantalla: se activa por proximidad y desaparece al alejarse.
       const magneticDistance=stageRef.current==="campingAfterMeteor"
@@ -9142,6 +9162,14 @@ export function Route40LowPolyOpening() {
           from { transform: translateX(-0.6%) scaleX(0.98); }
           to { transform: translateX(0.6%) scaleX(1.04); }
         }
+        @keyframes route40-nitro-red-streaks {
+          0% { transform: scale(1.24); opacity: .92; filter: blur(.7px); }
+          100% { transform: scale(.9); opacity: .48; filter: blur(1.8px); }
+        }
+        @keyframes route40-nitro-red-sides {
+          0% { transform: translate3d(-1.1%,0,0) scaleX(.98); }
+          100% { transform: translate3d(1.1%,0,0) scaleX(1.04); }
+        }
         @keyframes route40-star-appear {
           0% { opacity: 0; transform: translateY(-9px) scale(.62); }
           72% { opacity: 1; transform: translateY(1px) scale(1.12); }
@@ -9195,6 +9223,56 @@ export function Route40LowPolyOpening() {
           transition:"opacity 100ms linear",
           background:"radial-gradient(ellipse at center, transparent 42%, rgba(255,220,182,.07) 58%, rgba(255,205,158,.18) 78%, rgba(8,16,26,.38) 100%)",
           boxShadow:"inset 0 0 76px rgba(255,194,134,.2)",
+        }}
+      />
+      <div
+        ref={nitroRedBoostFxRef}
+        className="pointer-events-none absolute inset-0 z-[22] overflow-hidden"
+        style={{
+          opacity:0,
+          transform:"scale(1.02)",
+          transition:"opacity 120ms linear",
+          mixBlendMode:"screen",
+        }}
+      >
+        <div
+          className="absolute inset-[-8%]"
+          style={{
+            background:"radial-gradient(ellipse at center, transparent 27%, rgba(255,28,42,.035) 43%, rgba(255,22,38,.14) 70%, rgba(116,0,12,.3) 100%)",
+            boxShadow:"inset 0 0 100px rgba(255,24,42,.22)",
+          }}
+        />
+        <div
+          className="absolute inset-[-18%]"
+          style={{
+            backgroundImage:"repeating-conic-gradient(from 2deg at 50% 50%, transparent 0deg 5.1deg, rgba(255,32,48,.0) 5.8deg 6deg, rgba(255,45,58,.62) 6.12deg 6.28deg, transparent 6.6deg 11deg)",
+            maskImage:"radial-gradient(ellipse at center, transparent 0%, transparent 25%, rgba(0,0,0,.18) 43%, black 100%)",
+            WebkitMaskImage:"radial-gradient(ellipse at center, transparent 0%, transparent 25%, rgba(0,0,0,.18) 43%, black 100%)",
+            filter:"blur(1.2px)",
+            animation:"route40-nitro-red-streaks 260ms ease-out infinite alternate",
+          }}
+        />
+        <div
+          className="absolute inset-y-[-9%] inset-x-0"
+          style={{
+            backgroundImage:"repeating-linear-gradient(0deg, transparent 0px 17px, rgba(255,34,48,.4) 18px 19px, transparent 21px 37px)",
+            maskImage:"linear-gradient(90deg,black 0%,rgba(0,0,0,.55) 18%,transparent 42%,transparent 58%,rgba(0,0,0,.55) 82%,black 100%)",
+            WebkitMaskImage:"linear-gradient(90deg,black 0%,rgba(0,0,0,.55) 18%,transparent 42%,transparent 58%,rgba(0,0,0,.55) 82%,black 100%)",
+            filter:"blur(1.5px)",
+            animation:"route40-nitro-red-sides 220ms linear infinite alternate",
+          }}
+        />
+      </div>
+      <div
+        ref={nitroRedFlashRef}
+        className="pointer-events-none absolute inset-0 z-[23]"
+        style={{
+          opacity:0,
+          transform:"scale(1)",
+          transition:"opacity 90ms linear",
+          background:"radial-gradient(ellipse at center, rgba(255,45,55,.05) 20%, rgba(255,18,35,.12) 52%, rgba(255,18,35,.32) 100%)",
+          boxShadow:"inset 0 0 115px rgba(255,15,32,.42)",
+          mixBlendMode:"screen",
         }}
       />
       <div
