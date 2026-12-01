@@ -9606,8 +9606,8 @@ export function Route40LowPolyOpening() {
       {menuVisible && (
         <div className="absolute inset-0 z-[100] overflow-hidden bg-[#05080d]" role="dialog" aria-modal="true" aria-label="Menú principal de PATAGONIA UNKNOWN">
           <img
-            src="/imagens/patagonia-unknown-menu.svg"
-            alt="Paisaje low-poly de montañas patagónicas, bosques de pinos, luna y neblina nocturna"
+            src="/imagens/fondo%20menu.png"
+            alt="Fondo del menú principal de PATAGONIA UNKNOWN"
             draggable={false}
             className="absolute inset-0 h-full w-full select-none object-cover"
             style={{ objectPosition: "50% 50%" }}
@@ -10134,11 +10134,13 @@ export function Route40LowPolyOpening() {
       {radioTrackIndex !== null && ["driving","climbing","signalEncounter","signalAim","escape"].includes(interactionStage) && (
       <div
         ref={radioPanelRef}
-        className="pointer-events-none absolute right-[clamp(12px,4vw,56px)] top-[37%] z-40 w-[min(252px,64vw)]"
+        className="pointer-events-none absolute right-3 top-3 z-40 w-[min(258px,calc(100vw-24px))] sm:right-6 sm:top-5 sm:w-[270px]"
         style={{
           opacity:0,
           visibility:"hidden",
           transform:"translate3d(12px,0,0)",
+          top:"max(12px, env(safe-area-inset-top))",
+          right:"max(12px, env(safe-area-inset-right))",
           transition:"opacity 520ms ease, transform 520ms cubic-bezier(.2,.75,.25,1)",
         }}
       >
@@ -10165,15 +10167,28 @@ export function Route40LowPolyOpening() {
                 {radioTrackIndex === 0 ? "Franky Style, C.R.O" : "Canserbero"}
               </p>
             </div>
-            <div ref={radioBarsRef} className="flex h-7 w-7 shrink-0 items-center justify-center gap-[2px]">
+            <div ref={radioBarsRef} className="flex h-6 w-4 shrink-0 items-center justify-center gap-[2px]">
               {Array.from({length:5},(_,index)=>(
-                <span key={index} className="h-5 w-[2.5px] origin-bottom rounded-full bg-cyan-200 shadow-[0_0_6px_rgba(125,220,255,.38)]" style={{transform:"scaleY(.16)",transition:"transform 90ms linear"}} />
+                <span key={index} className="h-5 w-[2px] origin-bottom rounded-full bg-cyan-200 shadow-[0_0_6px_rgba(125,220,255,.38)]" style={{transform:"scaleY(.16)",transition:"transform 90ms linear"}} />
               ))}
             </div>
+            <button
+              type="button"
+              onClick={() => engineAudioRef.current?.nextRadio()}
+              onPointerDown={(event) => event.stopPropagation()}
+              aria-label="Cambiar a la siguiente canción"
+              title="Siguiente canción"
+              className="pointer-events-auto grid h-10 w-10 shrink-0 touch-manipulation place-items-center rounded-full border border-cyan-100/35 bg-cyan-300/10 text-cyan-50 shadow-[0_0_14px_rgba(34,211,238,.12)] transition hover:border-cyan-100/70 hover:bg-cyan-200/20 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-100/80"
+            >
+              <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" aria-hidden="true">
+                <path d="M5 6.5 15 12 5 17.5v-11Z" fill="currentColor" />
+                <path d="M18 6v12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+            </button>
           </div>
-          <div className="mt-1.5 flex items-center justify-between px-0.5 font-mono text-[7px] tracking-[.15em] text-slate-400/65">
+          <div className="mt-1.5 flex items-center justify-between px-0.5 font-mono text-[7px] tracking-[.12em] text-slate-400/65">
             <span>CH 0{(radioTrackIndex ?? 0) + 1} / 02</span>
-            <span> T · NEXT TRACK </span>
+            <span>T · CAMBIAR PISTA</span>
           </div>
         </div>
       </div>
@@ -10254,27 +10269,27 @@ export function Route40LowPolyOpening() {
           </div>
         </div>
         <div className="pointer-events-none absolute inset-0" style={{ display: supportsTouchControls ? "block" : "none" }}>
-          <div className="pointer-events-auto absolute bottom-5 left-4">
+          <div className="pointer-events-auto absolute left-3" style={{ bottom:"max(12px, env(safe-area-inset-bottom))" }}>
             <div role="group" aria-label="Joystick para dirigir el vehículo" onContextMenu={(event) => event.preventDefault()}
               onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); if (mobileDrivePointerRef.current !== null) return; mobileDrivePointerRef.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); updateTouchStick(event, mobileDrivePointerRef, mobileDriveStickRef, setDriveStickVisual, true); }}
               onPointerMove={(event) => updateTouchStick(event, mobileDrivePointerRef, mobileDriveStickRef, setDriveStickVisual, true)}
               onPointerUp={(event) => releaseTouchStick(event, mobileDrivePointerRef, mobileDriveStickRef, setDriveStickVisual)}
               onLostPointerCapture={(event) => releaseTouchStick(event, mobileDrivePointerRef, mobileDriveStickRef, setDriveStickVisual)}
               onPointerCancel={(event) => releaseTouchStick(event, mobileDrivePointerRef, mobileDriveStickRef, setDriveStickVisual)}
-              className="relative grid h-28 w-28 touch-none select-none place-items-center rounded-full border border-amber-100/45 bg-[#09131c]/55 shadow-[0_6px_24px_rgba(0,0,0,.42)] backdrop-blur-sm sm:h-32 sm:w-32" style={{ touchAction: "none" }}>
+              className="relative grid h-[clamp(96px,28vw,116px)] w-[clamp(96px,28vw,116px)] touch-none select-none place-items-center rounded-full border border-amber-100/50 bg-[#09131c]/60 shadow-[0_6px_24px_rgba(0,0,0,.42)] backdrop-blur-sm" style={{ touchAction: "none" }}>
               <span className="pointer-events-none absolute inset-[9px] rounded-full border border-white/15" />
               <span className="pointer-events-none select-none font-mono text-[9px] font-bold tracking-[.2em] text-white/45">DIRECCIÓN</span>
               <span className="pointer-events-none absolute left-1/2 top-1/2 h-11 w-11 rounded-full border border-amber-50/70 bg-[radial-gradient(circle_at_35%_28%,rgba(255,255,255,.34),rgba(190,145,94,.48)_45%,rgba(16,24,32,.9))] shadow-[0_2px_10px_rgba(0,0,0,.55)]"
-                style={{ transform: `translate(calc(-50% + ${driveStickVisual.x * 28}px), calc(-50% + ${driveStickVisual.y * 28}px))` }} />
+                style={{ transform: `translate(calc(-50% + ${driveStickVisual.x * 24}px), calc(-50% + ${driveStickVisual.y * 24}px))` }} />
             </div>
           </div>
-          <div className="pointer-events-auto absolute bottom-5 right-4 flex items-end gap-2.5">
+          <div className="pointer-events-auto absolute right-3 flex items-end gap-3" style={{ bottom:"max(12px, env(safe-area-inset-bottom))" }}>
             <button type="button" onContextMenu={(event) => event.preventDefault()}
               onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); if (mobileBrakePointerRef.current !== null) return; mobileBrakePointerRef.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); mobileDriveBrakeRef.current = true; setMobileBrakeActive(true); }}
               onPointerUp={(event) => { if (mobileBrakePointerRef.current !== event.pointerId) return; mobileBrakePointerRef.current = null; mobileDriveBrakeRef.current = false; setMobileBrakeActive(false); }}
               onLostPointerCapture={(event) => { if (mobileBrakePointerRef.current !== event.pointerId) return; mobileBrakePointerRef.current = null; mobileDriveBrakeRef.current = false; setMobileBrakeActive(false); }}
               onPointerCancel={(event) => { if (mobileBrakePointerRef.current !== event.pointerId) return; mobileBrakePointerRef.current = null; mobileDriveBrakeRef.current = false; setMobileBrakeActive(false); }}
-              className={`grid h-[68px] w-[68px] touch-none select-none place-items-center rounded-full border font-mono text-[10px] font-black tracking-[.12em] text-white shadow-[0_5px_20px_rgba(0,0,0,.42)] backdrop-blur-sm transition ${mobileBrakeActive ? "scale-95 border-white/75 bg-white/25" : "border-white/35 bg-[#101820]/75"}`}
+              className={`grid h-[clamp(60px,18vw,68px)] w-[clamp(60px,18vw,68px)] touch-none select-none place-items-center rounded-full border font-mono text-[10px] font-black tracking-[.12em] text-white shadow-[0_5px_20px_rgba(0,0,0,.42)] backdrop-blur-sm transition ${mobileBrakeActive ? "scale-95 border-white/75 bg-white/25" : "border-white/35 bg-[#101820]/75"}`}
               style={{ touchAction: "none" }} aria-label="Mantener para frenar o poner reversa" aria-pressed={mobileBrakeActive}>
               <span className="text-xl leading-none">▼</span><span>FRENO</span>
             </button>
@@ -10283,7 +10298,7 @@ export function Route40LowPolyOpening() {
               onPointerUp={(event) => { if (mobileThrottlePointerRef.current !== event.pointerId) return; mobileThrottlePointerRef.current = null; mobileDriveThrottleRef.current = false; setMobileThrottleActive(false); }}
               onLostPointerCapture={(event) => { if (mobileThrottlePointerRef.current !== event.pointerId) return; mobileThrottlePointerRef.current = null; mobileDriveThrottleRef.current = false; setMobileThrottleActive(false); }}
               onPointerCancel={(event) => { if (mobileThrottlePointerRef.current !== event.pointerId) return; mobileThrottlePointerRef.current = null; mobileDriveThrottleRef.current = false; setMobileThrottleActive(false); }}
-              className={`grid h-[82px] w-[82px] touch-none select-none place-items-center rounded-full border font-mono text-[10px] font-black tracking-[.12em] text-white shadow-[0_5px_24px_rgba(0,0,0,.48)] backdrop-blur-sm transition ${mobileThrottleActive ? "scale-95 border-amber-100 bg-amber-200/30" : "border-amber-100/55 bg-[#8c5b36]/85"}`}
+              className={`grid h-[clamp(68px,20vw,78px)] w-[clamp(68px,20vw,78px)] touch-none select-none place-items-center rounded-full border font-mono text-[10px] font-black tracking-[.12em] text-white shadow-[0_5px_24px_rgba(0,0,0,.48)] backdrop-blur-sm transition ${mobileThrottleActive ? "scale-95 border-amber-100 bg-amber-200/30" : "border-amber-100/55 bg-[#8c5b36]/85"}`}
               style={{ touchAction: "none" }} aria-label="Mantener para acelerar" aria-pressed={mobileThrottleActive}>
               <span className="text-2xl leading-none">▲</span><span>ACELERAR</span>
             </button>
@@ -10412,24 +10427,24 @@ export function Route40LowPolyOpening() {
       )}
       {supportsTouchControls && !menuVisible && !pauseVisible && (interactionStage==="campingOnFoot" || interactionStage==="campingAfterMeteor") && (
         <div className="pointer-events-none absolute inset-0 z-[80]">
-          <div className="pointer-events-auto absolute bottom-6 left-5">
+          <div className="pointer-events-auto absolute left-3" style={{ bottom:"max(12px, env(safe-area-inset-bottom))" }}>
             <div role="group" aria-label="Joystick virtual para caminar por el camping" onContextMenu={(event) => event.preventDefault()}
               onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); if (mobileWalkPointerRef.current !== null) return; mobileWalkPointerRef.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); updateTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual); }}
               onPointerMove={(event) => updateTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual)}
               onPointerUp={(event) => releaseTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual)}
               onLostPointerCapture={(event) => releaseTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual)}
               onPointerCancel={(event) => releaseTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual)}
-              className="relative grid h-32 w-32 touch-none select-none place-items-center rounded-full border-2 border-amber-100/75 bg-[#09131c]/80 shadow-[0_8px_30px_rgba(0,0,0,.68),0_0_20px_rgba(245,190,125,.16)] backdrop-blur-md" style={{ touchAction: "none" }}>
+              className="relative grid h-[clamp(96px,28vw,116px)] w-[clamp(96px,28vw,116px)] touch-none select-none place-items-center rounded-full border-2 border-amber-100/65 bg-[#09131c]/75 shadow-[0_8px_30px_rgba(0,0,0,.58),0_0_20px_rgba(245,190,125,.13)] backdrop-blur-md" style={{ touchAction: "none" }}>
               <span className="pointer-events-none absolute inset-[10px] rounded-full border border-white/25" />
               <span className="pointer-events-none select-none font-mono text-[10px] font-black tracking-[.2em] text-amber-50/80">MOVER</span>
               <span className="pointer-events-none absolute left-1/2 top-1/2 h-12 w-12 rounded-full border-2 border-amber-50/85 bg-[radial-gradient(circle_at_35%_28%,rgba(255,255,255,.52),rgba(190,145,94,.72)_45%,rgba(16,24,32,.96))] shadow-[0_3px_14px_rgba(0,0,0,.7)]"
-                style={{ transform: `translate(calc(-50% + ${walkStickVisual.x * 28}px), calc(-50% + ${walkStickVisual.y * 28}px))` }} />
+                style={{ transform: `translate(calc(-50% + ${walkStickVisual.x * 23}px), calc(-50% + ${walkStickVisual.y * 23}px))` }} />
             </div>
           </div>
-          <div className="pointer-events-auto absolute bottom-6 right-4 flex items-end gap-2.5">
+          <div className="pointer-events-auto absolute right-3 grid grid-cols-2 gap-2" style={{ bottom:"max(12px, env(safe-area-inset-bottom))" }}>
             {interactionStage==="campingAfterMeteor" && (
               <button type="button" onClick={() => flashlightToggleActionRef.current?.()} onContextMenu={(event) => event.preventDefault()}
-                className={flashlightEnabled ? "grid h-[68px] w-[68px] touch-none select-none place-items-center rounded-full border border-amber-100 bg-amber-100/30 font-mono text-[9px] font-black text-amber-50 shadow-[0_5px_22px_rgba(0,0,0,.55)]" : "grid h-[68px] w-[68px] touch-none select-none place-items-center rounded-full border border-amber-100/65 bg-[#101820]/90 font-mono text-[9px] font-black text-white shadow-[0_5px_22px_rgba(0,0,0,.55)]"}
+                className={flashlightEnabled ? "grid h-[60px] w-[60px] touch-none select-none place-items-center rounded-full border border-amber-100 bg-amber-100/30 font-mono text-[9px] font-black text-amber-50 shadow-[0_5px_22px_rgba(0,0,0,.55)] transition active:scale-95" : "grid h-[60px] w-[60px] touch-none select-none place-items-center rounded-full border border-amber-100/65 bg-[#101820]/90 font-mono text-[9px] font-black text-white shadow-[0_5px_22px_rgba(0,0,0,.55)] transition active:scale-95"}
                 style={{ touchAction: "none" }} aria-label={flashlightEnabled ? "Apagar linterna" : "Encender linterna"} aria-pressed={flashlightEnabled}>
                 <span className="text-2xl leading-none">🔦</span><span>LINTERNA</span>
               </button>
@@ -10439,7 +10454,7 @@ export function Route40LowPolyOpening() {
               onPointerUp={(event) => { if (mobileRunPointerRef.current !== event.pointerId) return; mobileRunPointerRef.current = null; mobileRunRef.current = false; setMobileRunActive(false); }}
               onLostPointerCapture={(event) => { if (mobileRunPointerRef.current !== event.pointerId) return; mobileRunPointerRef.current = null; mobileRunRef.current = false; setMobileRunActive(false); }}
               onPointerCancel={(event) => { if (mobileRunPointerRef.current !== event.pointerId) return; mobileRunPointerRef.current = null; mobileRunRef.current = false; setMobileRunActive(false); }}
-              className={`grid h-[78px] w-[78px] touch-none select-none place-items-center rounded-full border font-mono text-[10px] font-black tracking-[.12em] text-white shadow-[0_5px_22px_rgba(0,0,0,.45)] backdrop-blur-sm transition ${mobileRunActive ? "scale-95 border-amber-100 bg-amber-200/35" : "border-amber-100/75 bg-[#8c5b36]/95"}`}
+              className={`grid h-[60px] w-[60px] touch-none select-none place-items-center rounded-full border font-mono text-[10px] font-black tracking-[.12em] text-white shadow-[0_5px_22px_rgba(0,0,0,.45)] backdrop-blur-sm transition ${mobileRunActive ? "scale-95 border-amber-100 bg-amber-200/35" : "border-amber-100/75 bg-[#8c5b36]/95"}`}
               style={{ touchAction: "none" }} aria-label="Mantener presionado para correr" aria-pressed={mobileRunActive}>
               <span className="text-2xl leading-none">↟</span><span>CORRER</span>
             </button>
@@ -10448,7 +10463,7 @@ export function Route40LowPolyOpening() {
               onPointerUp={(event) => { if (mobileCrouchPointerRef.current === event.pointerId) mobileCrouchPointerRef.current = null; }}
               onLostPointerCapture={(event) => { if (mobileCrouchPointerRef.current === event.pointerId) mobileCrouchPointerRef.current = null; }}
               onPointerCancel={(event) => { if (mobileCrouchPointerRef.current === event.pointerId) mobileCrouchPointerRef.current = null; }}
-              className={`grid h-[66px] w-[66px] touch-none select-none place-items-center rounded-full border font-mono text-[9px] font-black tracking-[.08em] text-white shadow-[0_5px_20px_rgba(0,0,0,.42)] backdrop-blur-sm transition ${mobileCrouchActive ? "scale-95 border-slate-100/80 bg-slate-200/30" : "border-slate-200/40 bg-[#101820]/80"}`}
+              className={`grid h-[60px] w-[60px] touch-none select-none place-items-center rounded-full border font-mono text-[9px] font-black tracking-[.08em] text-white shadow-[0_5px_20px_rgba(0,0,0,.42)] backdrop-blur-sm transition ${mobileCrouchActive ? "scale-95 border-slate-100/80 bg-slate-200/30" : "border-slate-200/40 bg-[#101820]/80"}`}
               style={{ touchAction: "none" }} aria-label={mobileCrouchActive ? "Dejar de agacharse" : "Agacharse"} aria-pressed={mobileCrouchActive}>
               <span className="text-xl leading-none">⌄</span><span>AGACHAR</span>
             </button>
