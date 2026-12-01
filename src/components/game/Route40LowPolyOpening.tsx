@@ -3834,6 +3834,8 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
     mesh.triangle(leftFace, crestFace, rightFace, hex(i % 2 === 0 ? "#a0adb3" : "#8797a2"));
   }
 
+  // La cruz y el mirador se integran en la malla opaca existente para no añadir draw calls.
+  addCampingCrossLookout(mesh, shadowData);
   return mesh;
 }
 
@@ -4059,8 +4061,6 @@ function buildCampingWildflowers(
     }
     flowerGroups++;
   }
-  // La cruz y el mirador se integran en la malla opaca existente para no añadir draw calls.
-  addCampingCrossLookout(mesh, shadowData);
   return mesh;
 }
 
