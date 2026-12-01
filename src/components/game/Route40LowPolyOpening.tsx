@@ -9432,7 +9432,7 @@ export function Route40LowPolyOpening() {
       <div ref={campingMeteorFadeRef} className="pointer-events-none absolute inset-0 z-40 bg-[#020407]" style={{opacity:0}} />
       <div
         ref={timeJumpRef}
-        className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center px-5 text-center"
+        className="pointer-events-none absolute inset-x-0 top-[12%] sm:top-[13%] z-40 flex justify-center px-5 text-center"
         style={{ opacity: 0 }}
       >
         <p className="font-serif text-3xl tracking-[0.12em] text-[#f4e4d1] drop-shadow-[0_3px_24px_rgba(0,0,0,0.9)] sm:text-5xl">
@@ -9673,9 +9673,9 @@ export function Route40LowPolyOpening() {
         aria-live="polite"
       >
         <div className="inline-flex max-w-[min(540px,calc(100vw-32px))] items-center justify-center gap-3 text-center">
-          {campingObjective==="exploreImpact" && (<span className="font-mono text-[9px] font-bold tracking-[.25em] text-amber-100/65">OBJETIVO</span>)}
+          {campingObjective==="exploreImpact" && (<span className="shrink-0 font-mono text-[10.35px] font-bold tracking-[.25em] text-amber-100/65">Objetivo:</span>)}
           <span
-            className={`font-serif text-lg font-medium leading-snug tracking-[.105em] drop-shadow-[0_2px_12px_rgba(0,0,0,.82)] transition-colors duration-500 sm:text-xl ${campingObjectiveCompleted ? "text-[#d7efb8]" : "text-[#f4e4c9]"}`}
+            className={`min-w-0 max-w-full font-serif text-[20.7px] font-medium leading-snug tracking-[.105em] drop-shadow-[0_2px_12px_rgba(0,0,0,.82)] transition-colors duration-500 sm:text-[23px] ${campingObjectiveCompleted ? "text-[#d7efb8]" : "text-[#f4e4c9]"}`}
             style={{
               animation: campingObjectiveCompleted
                 ? "route40-objective-complete 620ms cubic-bezier(.2,.85,.25,1.1) both"
@@ -9685,16 +9685,16 @@ export function Route40LowPolyOpening() {
             {campingObjective === "exploreImpact"
               ? "Explora el lugar del impacto."
               : campingObjective === "assembleTent"
-              ? "Armar la carpa"
+              ? "Objetivo: Armar la carpa"
               : campingObjective === "findToolbox"
-                ? "Buscar la caja de herramientas"
+                ? "Objetivo: Buscar la caja de herramientas"
                 : campingObjective === "placeToolbox"
-                  ? "Colocar la caja de herramientas"
+                  ? "Objetivo: Colocar la caja de herramientas"
                   : campingObjective === "collectWood"
-                    ? "Juntar madera para la fogata"
+                    ? "Objetivo: Juntar madera para la fogata"
                     : campingObjective === "openToolbox"
-                      ? "Abrir la caja de herramientas"
-                      : "Sentarse y descansar"}
+                      ? "Objetivo: Abrir la caja de herramientas"
+                      : "Objetivo: Sentarse y descansar"}
           </span>
           {campingObjectiveCompleted && (
             <span
