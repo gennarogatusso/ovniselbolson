@@ -6887,7 +6887,7 @@ export function Route40LowPolyOpening() {
       const key = event.key.toLowerCase();
       if (key === "escape" && !event.repeat) {
         event.preventDefault();
-        if(stageRef.current==="campingCinematic")return;
+        if(stageRef.current==="campingCinematic" || (campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished))return;
         if (pausedRef.current) resumeGame();
         else pauseGame();
         return;
@@ -6988,6 +6988,7 @@ export function Route40LowPolyOpening() {
     };
     const onPointerLockError = () => { pointerLockFallback = true; };
     const onPointerDown = (event: PointerEvent) => {
+      if(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished){event.preventDefault();return;}
       dragging = true;
       pointerX = event.clientX;
       pointerY = event.clientY;
