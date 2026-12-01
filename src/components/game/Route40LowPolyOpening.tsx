@@ -7522,7 +7522,7 @@ export function Route40LowPolyOpening() {
             campingRestStartedAt=0;campingSunsetStartedAt=0;campingRestFinishedAt=0;campingRestStartEye=[0,0,0];campingRestSeatEye=[0,0,0];
             campingMeteorSequenceStartedAt=0;campingMeteorEndingRef.current=false;
              campingAfterMeteorStartedAt=0; campingAlienPickupStartedAt=0; campingAlienCarried=false; campingAlienEndingStartedAt=0; campingAlienSoundNextAt=0;
-             campingForestGreyCinematicStartedAt=0;campingForestGreyCinematicFinished=false;campingForestGreyStingerPlayed=false;campingForestGreyTree=null;
+             campingForestGreyCinematicStartedAt=0;campingForestGreyCinematicFinished=false;campingForestGreyStingerPlayed=false;
              flashlightEnabledRef.current=false; flashlightObjectiveRevealedRef.current=false;
              setFlashlightEnabled(false); setFlashlightHintVisible(false);
             campingRestStartYaw=0;campingRestStartPitch=0;campingRestCameraYaw=0;campingRestTargetYaw=0;campingRestCaseOpened=false;campingRestPrepStartedAt=0;
