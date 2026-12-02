@@ -7121,7 +7121,7 @@ export function Route40LowPolyOpening() {
       if (pausedRef.current) return;
       if(stageRef.current==="campingCinematic" || (campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)){event.preventDefault();return;}
       if(stageRef.current==="campingAfterMeteor"&&campingPortalTransitionStartedAt>0){event.preventDefault();return;}
-      if (key === "f" && !event.repeat && stageRef.current === "campingAfterMeteor") {
+      if (key === "f" && !event.repeat && stageRef.current === "campingAfterMeteor" && !campingPortalDimensionActive) {
         event.preventDefault(); flashlightToggleActionRef.current?.(); return;
       }
       if (key === "t" && !event.repeat && ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(stageRef.current)) {
@@ -9482,7 +9482,7 @@ export function Route40LowPolyOpening() {
           campingFootstepsPlaying=false;campingFootstepsStopAt=0;
         }
       }
-      if(stageRef.current==="campingAfterMeteor" && flashlightHandMesh && !(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)){
+      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive && flashlightHandMesh && !(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)){
         const handModel=multiply(translation(flashlightHandOrigin[0],flashlightHandOrigin[1],flashlightHandOrigin[2]),multiply(flashlightBasis,rotationZ(flashlightHandSway*0.42)));
         if(flashlightActive&&flashlightBeamMesh){
           const beamModel=multiply(translation(flashlightLensPosition[0],flashlightLensPosition[1],flashlightLensPosition[2]),multiply(flashlightBasis,rotationX(-Math.PI/2)));
