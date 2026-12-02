@@ -23,7 +23,9 @@ jobs:
           bun-version: latest
       - name: Install dependencies
         run: bun install --frozen-lockfile
-      - name: TypeScript check
-        run: bunx tsc --noEmit
+      # Ejecutar el build antes del chequeo de tipos para que un fallo de TypeScript
+      # no oculte si Vite puede generar la vista previa de producción.
       - name: Production build
         run: bun run build
+      - name: TypeScript check
+        run: bunx tsc --noEmit
