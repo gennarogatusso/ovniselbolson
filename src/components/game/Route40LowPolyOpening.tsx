@@ -3129,10 +3129,37 @@ function buildCampingGreyAlien(includeRelaxedArms = true) {
 }
 
 
-function buildCampingPortalRing(){const m=new MeshBuilder(),d=hex("#283840"),s=hex("#9baeb3"),p=hex("#d1e0e2");m.torusXY(0,0,0,1,.145,d);m.torusXY(0,0,.035,.885,.046,s);m.torusXY(0,0,.07,.80,.018,p);return m;}
+function buildCampingPortalRing(){
+  const m=new MeshBuilder();
+  const dark=hex("#283840"),steel=hex("#9baeb3"),bright=hex("#d1e0e2");
+  const cyan=hex("#83eaff"),white=hex("#f2ffff");
+  // Núcleo metálico ovalado y dos perfiles pulidos.
+  m.torusXY(0,0,0,1,.145,dark);
+  m.torusXY(0,0,.035,.885,.046,steel);
+  m.torusXY(0,0,.07,.80,.018,bright);
+  // Dieciséis placas segmentadas siguiendo el óvalo; todo comparte una sola malla.
+  for(let i=0;i<16;i++){
+    const a0=i/16*Math.PI*2,a1=(i+1)/16*Math.PI*2;
+    const point=(a:number):V3=>[Math.sin(a),Math.cos(a),.105];
+    m.beam(point(a0+.018),point(a1-.018),i%4===0?.115:.078,i%4===0?bright:steel);
+    if(i%4===0){
+      const a=(a0+a1)*.5;
+      m.sphere(Math.sin(a)*1.015,Math.cos(a)*1.015,.19,.075,cyan,9,6);
+      m.sphere(Math.sin(a)*1.015,Math.cos(a)*1.015,.245,.031,white,8,5);
+    }
+  }
+  return m;
+}
 function buildCampingPortalSupports(){const m=new MeshBuilder(),d=hex("#25343b"),s=hex("#758b94"),l=hex("#c1d3d7"),c=hex("#83eaff");m.box([0,.14,0],[3.32,.28,.82],d,s);m.box([0,.30,0],[2.72,.08,.58],l,d);for(const x of [-1,1]){m.box([x*1.31,2.20,0],[.18,4.18,.28],d,s);m.box([x*1.31,2.20,.155],[.075,3.82,.045],l);m.box([x*1.31,.44,.02],[.34,.42,.52],s,d);m.box([x*1.31,4.28,.02],[.34,.34,.48],d,s);m.sphere(x*1.31,4.31,.29,.105,c,10,7);m.box([x*1.31,2.22,.20],[.11,.56,.055],l);}m.box([0,4.50,0],[.72,.16,.30],d,s);m.sphere(0,4.60,.18,.12,c,12,8);m.box([0,.43,.25],[.56,.16,.16],l,d);return m;}
 function buildCampingPortalAperture(){const m=new MeshBuilder();m.disc(0,0,-.075,.86,hex("#ffffff"),64);return m;}
-function buildCampingPortalGlow(){const m=new MeshBuilder();m.torusXY(0,0,0,1,.225,hex("#8eeaff"));m.torusXY(0,0,.045,.84,.035,hex("#e9ffff"));return m;}
+function buildCampingPortalGlow(){
+  const m=new MeshBuilder();
+  m.torusXY(0,0,0,1,.225,hex("#8eeaff"));
+  m.torusXY(0,0,.045,.84,.035,hex("#e9ffff"));
+  // Una ondulación interior tenue conserva el blanco puro del umbral.
+  m.torusXY(0,0,.085,.70,.012,hex("#d9fbff"));
+  return m;
+}
 function buildCampingPortalSpark(){const m=new MeshBuilder();m.sphere(0,0,0,.085,hex("#c7f8ff"),12,8);return m;}
 function buildAlienDimensionFloor(){const m=new MeshBuilder(),w=hex("#ffffff"),s=hex("#f7f9f9"),l=hex("#e5ebed");m.quad([-132,0,-132],[-132,0,132],[132,0,132],[132,0,-132],w);m.quad([-8,.006,-31],[-8,.006,-10],[8,.006,-10],[8,.006,-31],s);m.quad([-3.8,.009,-27.8],[-3.8,.009,-12.2],[3.8,.009,-12.2],[3.8,.009,-27.8],l);return m;}
 function buildAlienSurgeryTable(){const m=new MeshBuilder(),s=hex("#dfe6e7"),t=hex("#f1f4f3"),me=hex("#89999e"),d=hex("#4b5b62"),p=hex("#c4d0d2");m.box([0,.96,-19.5],[1.92,.18,4.62],s,me);m.box([0,1.065,-19.5],[1.72,.055,4.36],t,p);m.box([0,.47,-19.5],[.55,.88,.68],me,d);m.box([0,.12,-19.5],[1.52,.16,1.04],d,me);m.box([0,1.17,-21.45],[.78,.18,.68],p,t);m.box([0,1.16,-17.55],[.94,.12,.42],s,me);for(const x of [-1,1]){m.box([x*.8,.78,-19.5],[.08,.20,3.70],me);m.sphere(x*.72,1.19,-19.82,.065,hex("#a9f2f5"),10,7);}return m;}
@@ -3140,136 +3167,6 @@ function buildAlienSurgeryPatient(){const m=new MeshBuilder(),g=hex("#aebbc0"),g
 function buildCampingGreySurgeryArms(){const m=new MeshBuilder(),s=hex("#aeb9bb"),l=hex("#c7d0d0");for(const x of [-1,1]){m.beam([x*.245,.35,.01],[x*.34,.18,.54],.105,s);m.beam([x*.34,.18,.54],[x*.31,-.025,1.16],.070,s);m.ellipsoid(x*.31,-.035,1.19,.075,.055,.13,l,9,6);for(let f=0;f<4;f++){const spread=(f-1.5)*.038;m.beam([x*.31+spread,-.06,1.22],[x*.31+spread*1.25,-.16,1.39+(f===1||f===2?.045:0)],.026,s);}m.beam([x*.37,-.015,1.18],[x*.45,-.10,1.31],.032,s);}return m;}
 function buildAlienSurgeryTool(){const m=new MeshBuilder(),s=hex("#71858c"),l=hex("#d8f5f7"),c=hex("#8deaff");m.beam([0,0,-.52],[0,0,.42],.055,s);m.beam([0,0,.36],[.13,-.035,.55],.035,l);m.beam([0,0,.36],[-.13,-.035,.55],.035,l);m.sphere(0,.02,-.56,.075,c,10,7);m.box([0,-.005,-.10],[.15,.12,.25],s,l);return m;}
 function buildAlienSurgeryField(){const m=new MeshBuilder();m.torusXY(0,0,0,.23,.025,hex("#a4f6ff"));m.sphere(0,0,0,.105,hex("#edffff"),10,7);return m;}
-function buildCampingAlienCarryArms() {
-  const mesh = new MeshBuilder();
-  const skin = hex("#a77f70");
-  const skinLight = hex("#c39a88");
-
-  const addCarryTube = (
-    points: V3[],
-    radii: number[],
-    color: V3,
-    depthRatio = 0.78,
-    around = 10,
-  ) => {
-    const samples = (points.length - 1) * 5 + 1;
-    const centers: V3[] = [];
-    const radiusAt: number[] = [];
-    for (let i = 0; i < samples; i++) {
-      const t = i / (samples - 1) * (points.length - 1);
-      const segment = Math.min(points.length - 2, Math.floor(t));
-      const local = t - segment;
-      const p0 = points[Math.max(0, segment - 1)]!;
-      const p1 = points[segment]!;
-      const p2 = points[segment + 1]!;
-      const p3 = points[Math.min(points.length - 1, segment + 2)]!;
-      const catmull = (a: number, b: number, c: number, d: number) =>
-        0.5 * (2 * b + (-a + c) * local +
-          (2 * a - 5 * b + 4 * c - d) * local * local +
-          (-a + 3 * b - 3 * c + d) * local * local * local);
-      centers.push([
-        catmull(p0[0], p1[0], p2[0], p3[0]),
-        catmull(p0[1], p1[1], p2[1], p3[1]),
-        catmull(p0[2], p1[2], p2[2], p3[2]),
-      ]);
-      radiusAt.push(mix(radii[segment]!, radii[segment + 1]!, local));
-    }
-    const sides: V3[] = [], ups: V3[] = [];
-    for (let i = 0; i < samples; i++) {
-      const axis = norm(sub(centers[Math.min(samples - 1, i + 1)]!, centers[Math.max(0, i - 1)]!));
-      const reference: V3 = Math.abs(axis[1]) > 0.90 ? [0, 0, 1] : [0, 1, 0];
-      const side = norm(cross(axis, reference));
-      sides.push(side);
-      ups.push(norm(cross(axis, side)));
-    }
-    const ringPoints: V3[][] = Array.from({length:samples},(_,row)=>
-      Array.from({length:around},(_,column)=>{
-        const angle=column/around*Math.PI*2;
-        return add(centers[row]!,add(
-          scale(sides[row]!,Math.cos(angle)*radiusAt[row]!),
-          scale(ups[row]!,Math.sin(angle)*radiusAt[row]!*depthRatio),
-        ));
-      }),
-    );
-    for(let row=0;row<samples-1;row++)for(let column=0;column<around;column++){
-      const next=(column+1)%around;
-      const radial=(i:number,a:number)=>norm(add(
-        scale(sides[i]!,Math.cos(a)),
-        scale(ups[i]!,Math.sin(a)*depthRatio),
-      ));
-      const a0=column/around*Math.PI*2,a1=(column+1)/around*Math.PI*2;
-      const p0=ringPoints[row]![column]!,p1=ringPoints[row+1]![column]!;
-      const p2=ringPoints[row+1]![next]!,p3=ringPoints[row]![next]!;
-      const n0=radial(row,a0),n1=radial(row+1,a0),n2=radial(row+1,a1),n3=radial(row,a1);
-      const addVertex=(p:V3,n:V3)=>mesh.values.push(p[0],p[1],p[2],n[0],n[1],n[2],color[0],color[1],color[2]);
-      addVertex(p0,n0);addVertex(p1,n1);addVertex(p2,n2);
-      addVertex(p0,n0);addVertex(p2,n2);addVertex(p3,n3);
-    }
-  };
-
-  // Antebrazos del protagonista: nacen desde abajo del encuadre y convergen
-  // suavemente hacia el pecho para recibir el peso del cuerpo horizontal.
-  for (const side of [-1, 1]) {
-    addCarryTube(
-      [
-        [side * 0.445, -0.98, -0.27],
-        [side * 0.425, -0.78, -0.03],
-        [side * 0.345, -0.565, 0.245],
-        [side * 0.245, -0.405, 0.505],
-        [side * 0.165, -0.355, 0.655],
-      ],
-      [0.105, 0.092, 0.074, 0.058, 0.048],
-      skin,
-      0.84,
-      12,
-    );
-    // Palmas abiertas hacia arriba y dedos curvados sobre el costado del Grey.
-    addCarryTube(
-      [
-        [side * 0.165, -0.355, 0.635],
-        [side * 0.155, -0.315, 0.715],
-        [side * 0.145, -0.300, 0.770],
-      ],
-      [0.050, 0.075, 0.052],
-      skinLight,
-      0.58,
-      12,
-    );
-    for (let finger = 0; finger < 4; finger++) {
-      const spread = (finger - 1.5) * 0.045;
-      addCarryTube(
-        [
-          [side * (0.135 + finger * 0.014) + spread, -0.305, 0.745],
-          [side * (0.120 + finger * 0.014) + spread * 1.16, -0.285, 0.835],
-          [side * (0.105 + finger * 0.014) + spread * 1.25, -0.325, 0.890],
-        ],
-        [0.021, 0.015, 0.007],
-        skin,
-        0.82,
-        8,
-      );
-    }
-    addCarryTube(
-      [
-        [side * 0.205, -0.345, 0.690],
-        [side * 0.270, -0.390, 0.755],
-        [side * 0.285, -0.455, 0.815],
-      ],
-      [0.026, 0.018, 0.008],
-      skin,
-      0.82,
-      8,
-    );
-  }
-  // El dorso queda apoyado en el terreno cuando la malla gira a posición horizontal.
-  // Este desplazamiento conserva la altura de aparición original sin hundir el cráneo.
-  for (let i = 2; i < mesh.values.length; i += 9) {
-    mesh.values[i] = mesh.values[i]! + 0.17;
-  }
-
-  return mesh;
-}
-
 function buildCampingAlienShipSparks() {
   const mesh=new MeshBuilder();
   const ice=hex("#c3e7ef"),amber=hex("#c18a4e");
