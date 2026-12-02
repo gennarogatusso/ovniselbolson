@@ -4935,25 +4935,25 @@ function buildCarExterior() {
   }
 
   // Cabina trapezoidal: cristales inclinados, pilares estrechos y techo panorámico.
-  const roofY = 1.60;
+  const roofY = 1.43;
   const roofWidth = .64;
   const roofFront = -.48;
   const roofRear = .62;
   car.quad(
     [-.79, 1.03, -1.02], [.79, 1.03, -1.02],
-    [.61, 1.53, roofFront], [-.61, 1.53, roofFront], glass,
+    [.61, 1.36, roofFront], [-.61, 1.36, roofFront], glass,
   );
   car.quad(
-    [.61, 1.53, roofRear], [-.61, 1.53, roofRear],
+    [.61, 1.36, roofRear], [-.61, 1.36, roofRear],
     [-.77, 1.01, 1.16], [.77, 1.01, 1.16], glass,
   );
   car.box([0, roofY, (roofFront+roofRear)*.5], [roofWidth*2, .12, roofRear-roofFront], paint, paintLight);
   car.quad(
-    [-.54, 1.665, -.39], [.54, 1.665, -.39],
-    [.54, 1.665, .53], [-.54, 1.665, .53], black,
+    [-.54, 1.49, -.39], [.54, 1.49, -.39],
+    [.54, 1.49, .53], [-.54, 1.49, .53], black,
   );
-  car.beam([-.57, 1.68, -.34], [.57, 1.68, -.34], .018, paintLight);
-  car.beam([-.57, 1.68, .48], [.57, 1.68, .48], .018, paintShadow);
+  car.beam([-.57, 1.50, -.34], [.57, 1.50, -.34], .018, paintLight);
+  car.beam([-.57, 1.50, .48], [.57, 1.50, .48], .018, paintShadow);
 
   for (const side of [-1, 1]) {
     const xBottom = side*.835;
@@ -4961,23 +4961,23 @@ function buildCarExterior() {
     // Vidrio delantero lateral y vidrio trasero lateral separados por montantes.
     car.quad(
       [xBottom, 1.02, - .91], [xBottom, 1.02, -.10],
-      [xTop, 1.51, -.34], [xTop, 1.51, -.49], glass,
+      [xTop, 1.36, -.34], [xTop, 1.36, -.49], glass,
     );
     car.quad(
       [xBottom, 1.02, .02], [xBottom, .99, 1.04],
-      [xTop, 1.51, .53], [xTop, 1.51, -.25], glass,
+      [xTop, 1.36, .53], [xTop, 1.36, -.25], glass,
     );
-    car.beam([xBottom, 1.0, -.08], [xTop, 1.52, -.08], .038, paintShadow);
-    car.beam([xBottom, 1.0, .98], [xTop, 1.52, .57], .045, paintShadow);
-    car.beam([side*.84, 1.02, -.98], [side*.65, 1.54, -.49], .048, paintLight);
-    car.beam([side*.84, 1.00, 1.08], [side*.65, 1.54, .62], .048, paintLight);
+    car.beam([xBottom, 1.0, -.08], [xTop, 1.37, -.08], .038, paintShadow);
+    car.beam([xBottom, 1.0, .98], [xTop, 1.37, .57], .045, paintShadow);
+    car.beam([side*.84, 1.02, -.98], [side*.65, 1.39, -.49], .048, paintLight);
+    car.beam([side*.84, 1.00, 1.08], [side*.65, 1.39, .62], .048, paintLight);
     // Línea fina de cromado junto a la base de las ventanas.
     car.beam([side*.862, 1.00, -.83], [side*.862, 1.00, 1.02], .018, alloyShadow);
   }
 
   // Parabrisas, limpiaparabrisas y marcos.
-  car.beam([-.77, 1.04, -1.00], [-.59, 1.55, -.47], .045, paintShadow);
-  car.beam([.77, 1.04, -1.00], [.59, 1.55, -.47], .045, paintShadow);
+  car.beam([-.77, 1.04, -1.00], [-.59, 1.38, -.47], .045, paintShadow);
+  car.beam([.77, 1.04, -1.00], [.59, 1.38, -.47], .045, paintShadow);
   car.beam([-.44, 1.055, -1.015], [.44, 1.055, -1.015], .018, alloyShadow);
   car.beam([-.42, 1.10, -.99], [-.10, 1.12, -.91], .014, black);
   car.beam([.42, 1.10, -.99], [.10, 1.12, -.91], .014, black);
