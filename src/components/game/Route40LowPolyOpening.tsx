@@ -3154,7 +3154,7 @@ function buildAlienSurgeryPatient(){const m=new MeshBuilder(),g=hex("#aebbc0"),g
 function buildAlienSurgeryGrey(){
   const m=new MeshBuilder();
   const skin=hex("#a0aaab"),light=hex("#c3cccc"),mid=hex("#879396");
-  const shadow=hex("#687679"),deep=hex("#394448"),eye=hex("#081216"),eyeGlint=hex("#9eadae");
+  const shadow=hex("#687679");
 
   // Cuerpo deliberadamente estrecho: caja torácica pequeña, cintura casi inexistente
   // y pelvis mínima para una silueta alta y desproporcionada.
@@ -3169,19 +3169,9 @@ function buildAlienSurgeryGrey(){
   m.ellipsoid(.008,5.23,-.005,.085,.93,.088,skin,14,10);
   m.ellipsoid(.005,4.43,.012,.105,.19,.105,light,12,8);
 
-  // Cráneo liso, ovalado y algo más ancho arriba; rostro casi sin rasgos.
-  m.ellipsoid(0,6.68,.018,.305,.405,.245,light,20,14);
-  m.ellipsoid(0,6.89,-.005,.255,.205,.22,skin,18,11);
-  m.ellipsoid(0,6.43,.125,.185,.17,.145,light,14,9);
-  for(const side of [-1,1]){
-    // Ojos negros almendrados y oblicuos, claramente visibles sin volverlo caricaturesco.
-    m.ellipsoid(side*.112,6.64,.243,.072,.142,.026,deep,12,8);
-    m.ellipsoid(side*.112,6.65,.265,.061,.126,.012,eye,12,8);
-    m.ellipsoid(side*.092,6.70,.278,.010,.023,.006,eyeGlint,7,5);
-  }
-  // Nariz prácticamente ausente y una boca apenas perceptible.
-  m.beam([0,6.48,.272],[0,6.405,.279],.010,shadow);
-  m.beam([-.042,6.365,.265],[.042,6.365,.265],.009,deep);
+  // Una única superficie craneal ovalada y continua: no se construye anatomía facial.
+  // Sin ojos, cuencas, nariz, boca, cejas, orejas ni cavidades visibles.
+  m.ellipsoid(0,6.68,.018,.305,.435,.245,light,24,18);
 
   // Piernas largas, delgadas y rectas; articulaciones pequeñas y pies estrechos.
   for(const side of [-1,1]){
@@ -6726,7 +6716,7 @@ export function Route40LowPolyOpening() {
     let campingCowVoiceStopAt=0,campingCowVoiceNextAt=0;
     let campingFootstepsNextAt=0,campingFootstepsStopAt=0,campingFootstepsSampleStart=0;
     let campingFootstepsPlaying=false,campingFootstepsPanSide=0,campingFootstepsPanBack=5.2;
-    let campingPortalX=0,campingPortalZ=0,campingPortalYaw=0,campingPortalGroundY=0;
+    let campingPortalX=0,campingPortalZ=0,campingPortalYaw=0,campingPortalGroundY=0,campingPortalPositionReady=false;
     let campingPortalTransitionStartedAt=0,campingPortalDimensionActive=false;
     let campingPortalFloorY=0,campingMedicalBeepNextAt=0;
     let alienDimensionAmbienceStop:(()=>void)|null=null;
@@ -7744,58 +7734,57 @@ export function Route40LowPolyOpening() {
               campingAlienObstacles.push({x:campingCowX-0.94,z:campingCowZ,radius:0.58});
               campingAlienObstacles.push({x:campingCowX,z:campingCowZ,radius:0.72});
               campingAlienObstacles.push({x:campingCowX+0.94,z:campingCowZ,radius:0.58});
-              // El portal se coloca en el lado de la nave que mira hacia la llegada del jugador,
-              // nunca usando la entrada del camping ni la posición de la vaca como referencia.
-              // El punto de inicio coincide con el spawn peatonal fijado más abajo (0, -48).
-              const approachX=-campingAlienShipX,approachZ=-48-campingAlienShipZ;
-              const approachLength=Math.max(0.001,Math.hypot(approachX,approachZ));
-              const forwardX=approachX/approachLength,forwardZ=approachZ/approachLength;
-              const sideX=-forwardZ,sideZ=forwardX;
-              const approachViewX=campingAlienShipX+forwardX*18;
-              const approachViewZ=campingAlienShipZ+forwardZ*18;
-              const approachViewY=campingWalkingHeight(approachViewX,approachViewZ)+1.65;
-              const portalSightlinePenalty=(x:number,z:number)=>{
+              // La ubicación se calcula exclusivamente desde la posición real de la nave estrellada.
+              // El portal queda desplazado lateralmente hacia un claro, sin usar el spawn ni la entrada.
+              const shipSideX=Math.cos(campingAlienShipYaw),shipSideZ=-Math.sin(campingAlienShipYaw);
+              const shipForwardX=Math.sin(campingAlienShipYaw),shipForwardZ=Math.cos(campingAlienShipYaw);
+              const portalSightlinePenalty=(viewX:number,viewZ:number,viewY:number,x:number,z:number)=>{
                 const targetY=campingGroundHeight(x,z)+2.04;
                 let obstruction=0;
                 for(let sample=1;sample<12;sample++){
                   const t=sample/12;
-                  const rayX=mix(approachViewX,x,t),rayZ=mix(approachViewZ,z,t);
-                  const rayY=mix(approachViewY,targetY,t);
+                  const rayX=mix(viewX,x,t),rayZ=mix(viewZ,z,t);
+                  const rayY=mix(viewY,targetY,t);
                   obstruction=Math.max(obstruction,campingGroundHeight(rayX,rayZ)-(rayY-0.22));
                 }
                 return Math.max(0,obstruction);
               };
-              // El valor inicial también queda junto a la nave y del lado de aproximación.
-              let bestPortal={x:campingAlienShipX+forwardX*6.6,z:campingAlienShipZ+forwardZ*6.6};
+              let bestPortal:{x:number;z:number;yaw:number}|null=null;
               let bestPortalScore=-Infinity;
-              for(const distance of [5.2,5.9,6.6,7.3,8.0]){
-                for(const lateral of [-1.4,0,1.4]){
-                  const x=campingAlienShipX+forwardX*distance+sideX*lateral;
-                  const z=campingAlienShipZ+forwardZ*distance+sideZ*lateral;
-                  if(x < -238 || x > 238 || z < -286 || z > -190)continue;
-                  // Evita que una instancia antigua o un cálculo incorrecto lo acerque al spawn.
-                  if(Math.hypot(x,z+48)<90)continue;
-                  if(campingTerrainSlope(x,z)>0.62)continue;
-                  if(!campingHasStableFooting(x,z,.42,.22,.72,.46))continue;
-                  let clearance=100;
-                  for(const tree of campingTreeShadowData)
-                    clearance=Math.min(clearance,Math.hypot(x-tree.x,z-tree.z)-(tree.height>8?4.9:3.25));
-                  for(const obstacle of campingObstacles)
-                    clearance=Math.min(clearance,Math.hypot(x-obstacle.x,z-obstacle.z)-obstacle.radius);
-                  if(clearance<0.2)continue;
-                  // campingGroundHeight incluye la geometría tridimensional de las montañas.
-                  // Se penaliza cualquier ladera que interrumpa la línea visual de aproximación.
-                  const sightlinePenalty=portalSightlinePenalty(x,z);
-                  const mountainPenalty=campingMountainElevation(x,z)*0.38;
-                  const score=clearance-Math.abs(lateral)*0.12-Math.abs(distance-6.6)*0.06
-                    -sightlinePenalty*80-mountainPenalty;
-                  if(score>bestPortalScore){bestPortalScore=score;bestPortal={x,z};}
+              for(const sideSign of [-1,1]){
+                const outwardX=shipSideX*sideSign,outwardZ=shipSideZ*sideSign;
+                const viewX=campingAlienShipX+outwardX*18,viewZ=campingAlienShipZ+outwardZ*18;
+                const viewY=campingWalkingHeight(viewX,viewZ)+1.65;
+                for(const distance of [5.6,6.4,7.2,8.0]){
+                  for(const along of [-2.4,0,2.4]){
+                    const x=campingAlienShipX+outwardX*distance+shipForwardX*along;
+                    const z=campingAlienShipZ+outwardZ*distance+shipForwardZ*along;
+                    if(x < -238 || x > 238 || z < -286 || z > -190)continue;
+                    if(campingTerrainSlope(x,z)>0.62)continue;
+                    if(!campingHasStableFooting(x,z,.42,.22,.72,.46))continue;
+                    let clearance=Math.hypot(x-campingAlienShipX,z-campingAlienShipZ)-5.4;
+                    for(const tree of campingTreeShadowData)
+                      clearance=Math.min(clearance,Math.hypot(x-tree.x,z-tree.z)-(tree.height>8?4.9:3.25));
+                    for(const obstacle of campingObstacles)
+                      clearance=Math.min(clearance,Math.hypot(x-obstacle.x,z-obstacle.z)-obstacle.radius);
+                    if(clearance<0.2)continue;
+                    // La línea de visión se comprueba desde el propio claro junto a la nave;
+                    // campingGroundHeight incluye la geometría tridimensional de las montañas.
+                    const sightlinePenalty=portalSightlinePenalty(viewX,viewZ,viewY,x,z);
+                    const mountainPenalty=campingMountainElevation(x,z)*0.38;
+                    const score=clearance-Math.abs(along)*0.08-Math.abs(distance-6.4)*0.06
+                      -sightlinePenalty*80-mountainPenalty;
+                    if(score>bestPortalScore){bestPortalScore=score;bestPortal={x,z,yaw:Math.atan2(outwardX,outwardZ)};}
+                  }
                 }
               }
-              campingPortalX=bestPortal.x;campingPortalZ=bestPortal.z;
-              campingPortalGroundY=campingGroundHeight(campingPortalX,campingPortalZ);
-              // La cara blanca mira al claro desde el que el jugador llega a la nave.
-              campingPortalYaw=Math.atan2(approachViewX-campingPortalX,approachViewZ-campingPortalZ);
+              campingPortalPositionReady=bestPortal!==null;
+              if(bestPortal){
+                campingPortalX=bestPortal.x;campingPortalZ=bestPortal.z;campingPortalYaw=bestPortal.yaw;
+                campingPortalGroundY=campingGroundHeight(campingPortalX,campingPortalZ);
+              }else{
+                console.warn("No se encontró un claro estable junto a la nave; el portal permanece oculto en lugar de aparecer en la entrada del camping");
+              }
               campingCowWormsLastUpdatedAt=0;
               try{
                 campingCowMesh=createMesh(gl,buildCampingDeadCow());
@@ -7859,7 +7848,7 @@ export function Route40LowPolyOpening() {
             campingChairPlaced=false;campingChairX=0;campingChairZ=0;campingChairYaw=0;
             campingRestStartedAt=0;campingSunsetStartedAt=0;campingRestFinishedAt=0;campingRestStartEye=[0,0,0];campingRestSeatEye=[0,0,0];
             campingMeteorSequenceStartedAt=0;campingMeteorEndingRef.current=false;
-             campingAfterMeteorStartedAt=0; campingPortalX=0;campingPortalZ=0;campingPortalYaw=0;campingPortalGroundY=0;
+             campingAfterMeteorStartedAt=0; // La posición del portal ya fue calculada junto a la nave; no reiniciarla a (0,0).
              alienDimensionAmbienceStop?.();alienDimensionAmbienceStop=null;
              campingPortalTransitionStartedAt=0;campingPortalDimensionActive=false;campingPortalFloorY=0;campingMedicalBeepNextAt=0;campingAlienSoundNextAt=0;
              campingForestGreyCinematicStartedAt=0;campingForestGreyCinematicFinished=false;campingForestGreyStingerPlayed=false;
@@ -8008,7 +7997,7 @@ export function Route40LowPolyOpening() {
           campingPlayerX - campingPlayerStartX,
           campingPlayerZ - campingPlayerStartZ,
         );
-        if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&campingPortalTransitionStartedAt<=0&&onFootMoving){
+        if(stageRef.current==="campingAfterMeteor"&&campingPortalPositionReady&&!campingPortalDimensionActive&&campingPortalTransitionStartedAt<=0&&onFootMoving){
           const relX=campingPlayerX-campingPortalX,relZ=campingPlayerZ-campingPortalZ;
           const normalX=Math.sin(campingPortalYaw),normalZ=Math.cos(campingPortalYaw);
           const signedDistance=relX*normalX+relZ*normalZ;
@@ -9202,7 +9191,7 @@ export function Route40LowPolyOpening() {
         }
         gl.depthMask(true); gl.disable(gl.BLEND);
       }
-      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&campingPortalRingMesh&&campingPortalApertureMesh){
+      if(stageRef.current==="campingAfterMeteor"&&campingPortalPositionReady&&!campingPortalDimensionActive&&campingPortalRingMesh&&campingPortalApertureMesh){
         const portalWorldX=campingOriginX+campingPortalX,portalWorldY=campingGroundY+campingPortalGroundY,portalWorldZ=campingOriginZ+campingPortalZ;
         const portalBase=multiply(translation(portalWorldX,portalWorldY,portalWorldZ),rotationY(campingPortalYaw));
         const portalCenterY=2.04;
