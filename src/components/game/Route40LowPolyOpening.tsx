@@ -4894,7 +4894,7 @@ function buildCarExterior() {
 
   // Plataforma baja y volumen principal: extremos redondeados y hombros suaves.
   car.box([0, .47, 0], [1.78, .48, 4.28], paintShadow, black);
-  car.ellipsoid(0, .60, -.27, .91, .30, 1.78, paint, paintLight, 22, 12);
+  car.ellipsoid(0, .60, -.27, .91, .30, 1.78, paint, 22, 12);
   car.box([0, .53, 0], [1.82, .28, 3.92], paint, paintShadow);
   car.box([0, .43, 0], [1.72, .16, 4.06], black, paintShadow);
 
