@@ -3131,36 +3131,22 @@ function buildCampingGreyAlien(includeRelaxedArms = true) {
 
 function buildCampingPortalRing(){
   const m=new MeshBuilder();
-  const dark=hex("#283840"),steel=hex("#9baeb3"),bright=hex("#d1e0e2");
-  const cyan=hex("#83eaff"),white=hex("#f2ffff");
-  // Núcleo metálico ovalado y dos perfiles pulidos.
-  m.torusXY(0,0,0,1,.145,dark);
-  m.torusXY(0,0,.035,.885,.046,steel);
-  m.torusXY(0,0,.07,.80,.018,bright);
-  // Dieciséis placas segmentadas siguiendo el óvalo; todo comparte una sola malla.
-  for(let i=0;i<16;i++){
-    const a0=i/16*Math.PI*2,a1=(i+1)/16*Math.PI*2;
-    const point=(a:number):V3=>[Math.sin(a),Math.cos(a),.105];
-    m.beam(point(a0+.018),point(a1-.018),i%4===0?.115:.078,i%4===0?bright:steel);
-    if(i%4===0){
-      const a=(a0+a1)*.5;
-      m.sphere(Math.sin(a)*1.015,Math.cos(a)*1.015,.19,.075,cyan,9,6);
-      m.sphere(Math.sin(a)*1.015,Math.cos(a)*1.015,.245,.031,white,8,5);
-    }
-  }
+  // Un único borde blanco fino, ovalado verticalmente al escalarlo en el render.
+  m.torusXY(0,0,0,1,.038,hex("#f4ffff"));
   return m;
 }
-function buildCampingPortalSupports(){const m=new MeshBuilder(),d=hex("#25343b"),s=hex("#758b94"),l=hex("#c1d3d7"),c=hex("#83eaff");m.box([0,.14,0],[3.32,.28,.82],d,s);m.box([0,.30,0],[2.72,.08,.58],l,d);for(const x of [-1,1]){m.box([x*1.31,2.20,0],[.18,4.18,.28],d,s);m.box([x*1.31,2.20,.155],[.075,3.82,.045],l);m.box([x*1.31,.44,.02],[.34,.42,.52],s,d);m.box([x*1.31,4.28,.02],[.34,.34,.48],d,s);m.sphere(x*1.31,4.31,.29,.105,c,10,7);m.box([x*1.31,2.22,.20],[.11,.56,.055],l);}m.box([0,4.50,0],[.72,.16,.30],d,s);m.sphere(0,4.60,.18,.12,c,12,8);m.box([0,.43,.25],[.56,.16,.16],l,d);return m;}
-function buildCampingPortalAperture(){const m=new MeshBuilder();m.disc(0,0,-.075,.86,hex("#ffffff"),64);return m;}
+function buildCampingPortalAperture(){
+  const m=new MeshBuilder();
+  // Fondo blanco luminoso de la abertura; la escena 3D se dibuja delante de él.
+  m.disc(0,0,-.075,.86,hex("#ffffff"),64);
+  return m;
+}
 function buildCampingPortalGlow(){
   const m=new MeshBuilder();
-  m.torusXY(0,0,0,1,.225,hex("#8eeaff"));
-  m.torusXY(0,0,.045,.84,.035,hex("#e9ffff"));
-  // Una ondulación interior tenue conserva el blanco puro del umbral.
-  m.torusXY(0,0,.085,.70,.012,hex("#d9fbff"));
+  m.torusXY(0,0,0,1,.105,hex("#b9f5ff"));
+  m.torusXY(0,0,.012,1.035,.018,hex("#f4ffff"));
   return m;
 }
-function buildCampingPortalSpark(){const m=new MeshBuilder();m.sphere(0,0,0,.085,hex("#c7f8ff"),12,8);return m;}
 function buildAlienDimensionFloor(){const m=new MeshBuilder(),w=hex("#ffffff"),s=hex("#f7f9f9"),l=hex("#e5ebed");m.quad([-132,0,-132],[-132,0,132],[132,0,132],[132,0,-132],w);m.quad([-8,.006,-31],[-8,.006,-10],[8,.006,-10],[8,.006,-31],s);m.quad([-3.8,.009,-27.8],[-3.8,.009,-12.2],[3.8,.009,-12.2],[3.8,.009,-27.8],l);return m;}
 function buildAlienSurgeryTable(){const m=new MeshBuilder(),s=hex("#dfe6e7"),t=hex("#f1f4f3"),me=hex("#89999e"),d=hex("#4b5b62"),p=hex("#c4d0d2");m.box([0,.96,-19.5],[1.92,.18,4.62],s,me);m.box([0,1.065,-19.5],[1.72,.055,4.36],t,p);m.box([0,.47,-19.5],[.55,.88,.68],me,d);m.box([0,.12,-19.5],[1.52,.16,1.04],d,me);m.box([0,1.17,-21.45],[.78,.18,.68],p,t);m.box([0,1.16,-17.55],[.94,.12,.42],s,me);for(const x of [-1,1]){m.box([x*.8,.78,-19.5],[.08,.20,3.70],me);m.sphere(x*.72,1.19,-19.82,.065,hex("#a9f2f5"),10,7);}return m;}
 function buildAlienSurgeryPatient(){const m=new MeshBuilder(),g=hex("#aebbc0"),gl=hex("#d3dcde"),sk=hex("#b99585"),h=hex("#494b50"),d=hex("#333b40"),sh=hex("#59656b");m.ellipsoid(0,.02,-.05,.355,.235,.67,g,14,9);m.ellipsoid(0,.015,.55,.33,.19,.37,gl,12,8);m.ellipsoid(0,.055,-.91,.225,.215,.245,sk,14,9);m.ellipsoid(0,.175,-1.02,.225,.105,.15,h,12,7);m.ellipsoid(0,.19,-1.115,.17,.052,.05,d,10,6);for(const x of [-1,1]){m.beam([x*.28,.05,-.42],[x*.49,-.045,-.08],.115,g);m.beam([x*.49,-.045,-.08],[x*.51,-.02,.36],.085,sk);m.ellipsoid(x*.51,-.02,.42,.105,.055,.14,sk,9,6);m.beam([x*.14,-.01,.77],[x*.15,-.045,1.34],.145,g);m.ellipsoid(x*.15,-.045,1.48,.15,.10,.22,sh,10,7);}m.quad([-.32,.245,.12],[.32,.245,.12],[.30,.245,.88],[-.30,.245,.88],gl);return m;}
