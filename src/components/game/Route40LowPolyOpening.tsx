@@ -9201,7 +9201,7 @@ export function Route40LowPolyOpening() {
       if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&campingPortalRingMesh&&campingPortalApertureMesh){
         const portalWorldX=campingOriginX+campingPortalX,portalWorldY=campingGroundY+campingPortalGroundY,portalWorldZ=campingOriginZ+campingPortalZ;
         const portalBase=multiply(translation(portalWorldX,portalWorldY,portalWorldZ),rotationY(campingPortalYaw));
-        const portalCenterY=2.0;
+        const portalCenterY=2.04;
         const apertureModel=multiply(portalBase,multiply(translation(0,portalCenterY,0.065),scaling(1.12,1.94,1)));
         bindMesh(gl,program,campingPortalApertureMesh,viewProjection,view,apertureModel,1);
 
