@@ -2686,7 +2686,7 @@ function buildCampingAlienVapor() {
   mesh.ellipsoid(-0.12,1.50,0.05,0.31,0.59,0.32,smokeC,10,7);
   return mesh;
 }
-function buildCampingGreyAlien() {
+function buildCampingGreyAlien(includeRelaxedArms = true) {
   const mesh = new MeshBuilder();
   const skin = hex("#aeb9bb");
   const skinLight = hex("#c7d0d0");
@@ -2995,7 +2995,7 @@ function buildCampingGreyAlien() {
   );
 
   // Brazos largos y finos, unidos visualmente a hombros estrechos.
-  for (const side of [-1, 1]) {
+  if(includeRelaxedArms) for (const side of [-1, 1]) {
     addOrganicTube(
       [
         [side * 0.245, 0.350, 0.000],
@@ -3129,6 +3129,17 @@ function buildCampingGreyAlien() {
 }
 
 
+function buildCampingPortalRing(){const m=new MeshBuilder(),d=hex("#283840"),s=hex("#9baeb3"),p=hex("#d1e0e2");m.torusXY(0,0,0,1,.145,d);m.torusXY(0,0,.035,.885,.046,s);m.torusXY(0,0,.07,.80,.018,p);return m;}
+function buildCampingPortalSupports(){const m=new MeshBuilder(),d=hex("#25343b"),s=hex("#758b94"),l=hex("#c1d3d7"),c=hex("#83eaff");m.box([0,.14,0],[3.32,.28,.82],d,s);m.box([0,.30,0],[2.72,.08,.58],l,d);for(const x of [-1,1]){m.box([x*1.31,2.20,0],[.18,4.18,.28],d,s);m.box([x*1.31,2.20,.155],[.075,3.82,.045],l);m.box([x*1.31,.44,.02],[.34,.42,.52],s,d);m.box([x*1.31,4.28,.02],[.34,.34,.48],d,s);m.sphere(x*1.31,4.31,.29,.105,c,10,7);m.box([x*1.31,2.22,.20],[.11,.56,.055],l);}m.box([0,4.50,0],[.72,.16,.30],d,s);m.sphere(0,4.60,.18,.12,c,12,8);m.box([0,.43,.25],[.56,.16,.16],l,d);return m;}
+function buildCampingPortalAperture(){const m=new MeshBuilder();m.disc(0,0,-.075,.86,hex("#ffffff"),64);return m;}
+function buildCampingPortalGlow(){const m=new MeshBuilder();m.torusXY(0,0,0,1,.225,hex("#8eeaff"));m.torusXY(0,0,.045,.84,.035,hex("#e9ffff"));return m;}
+function buildCampingPortalSpark(){const m=new MeshBuilder();m.sphere(0,0,0,.085,hex("#c7f8ff"),12,8);return m;}
+function buildAlienDimensionFloor(){const m=new MeshBuilder(),w=hex("#ffffff"),s=hex("#f7f9f9"),l=hex("#e5ebed");m.quad([-132,0,-132],[-132,0,132],[132,0,132],[132,0,-132],w);m.quad([-8,.006,-31],[-8,.006,-10],[8,.006,-10],[8,.006,-31],s);m.quad([-3.8,.009,-27.8],[-3.8,.009,-12.2],[3.8,.009,-12.2],[3.8,.009,-27.8],l);return m;}
+function buildAlienSurgeryTable(){const m=new MeshBuilder(),s=hex("#dfe6e7"),t=hex("#f1f4f3"),me=hex("#89999e"),d=hex("#4b5b62"),p=hex("#c4d0d2");m.box([0,.96,-19.5],[1.92,.18,4.62],s,me);m.box([0,1.065,-19.5],[1.72,.055,4.36],t,p);m.box([0,.47,-19.5],[.55,.88,.68],me,d);m.box([0,.12,-19.5],[1.52,.16,1.04],d,me);m.box([0,1.17,-21.45],[.78,.18,.68],p,t);m.box([0,1.16,-17.55],[.94,.12,.42],s,me);for(const x of [-1,1]){m.box([x*.8,.78,-19.5],[.08,.20,3.70],me);m.sphere(x*.72,1.19,-19.82,.065,hex("#a9f2f5"),10,7);}return m;}
+function buildAlienSurgeryPatient(){const m=new MeshBuilder(),g=hex("#aebbc0"),gl=hex("#d3dcde"),sk=hex("#b99585"),h=hex("#494b50"),d=hex("#333b40"),sh=hex("#59656b");m.ellipsoid(0,.02,-.05,.355,.235,.67,g,14,9);m.ellipsoid(0,.015,.55,.33,.19,.37,gl,12,8);m.ellipsoid(0,.055,-.91,.225,.215,.245,sk,14,9);m.ellipsoid(0,.175,-1.02,.225,.105,.15,h,12,7);m.ellipsoid(0,.19,-1.115,.17,.052,.05,d,10,6);for(const x of [-1,1]){m.beam([x*.28,.05,-.42],[x*.49,-.045,-.08],.115,g);m.beam([x*.49,-.045,-.08],[x*.51,-.02,.36],.085,sk);m.ellipsoid(x*.51,-.02,.42,.105,.055,.14,sk,9,6);m.beam([x*.14,-.01,.77],[x*.15,-.045,1.34],.145,g);m.ellipsoid(x*.15,-.045,1.48,.15,.10,.22,sh,10,7);}m.quad([-.32,.245,.12],[.32,.245,.12],[.30,.245,.88],[-.30,.245,.88],gl);return m;}
+function buildCampingGreySurgeryArms(){const m=new MeshBuilder(),s=hex("#aeb9bb"),l=hex("#c7d0d0");for(const x of [-1,1]){m.beam([x*.245,.35,.01],[x*.34,.18,.54],.105,s);m.beam([x*.34,.18,.54],[x*.31,-.025,1.16],.070,s);m.ellipsoid(x*.31,-.035,1.19,.075,.055,.13,l,9,6);for(let f=0;f<4;f++){const spread=(f-1.5)*.038;m.beam([x*.31+spread,-.06,1.22],[x*.31+spread*1.25,-.16,1.39+(f===1||f===2?.045:0)],.026,s);}m.beam([x*.37,-.015,1.18],[x*.45,-.10,1.31],.032,s);}return m;}
+function buildAlienSurgeryTool(){const m=new MeshBuilder(),s=hex("#71858c"),l=hex("#d8f5f7"),c=hex("#8deaff");m.beam([0,0,-.52],[0,0,.42],.055,s);m.beam([0,0,.36],[.13,-.035,.55],.035,l);m.beam([0,0,.36],[-.13,-.035,.55],.035,l);m.sphere(0,.02,-.56,.075,c,10,7);m.box([0,-.005,-.10],[.15,.12,.25],s,l);return m;}
+function buildAlienSurgeryField(){const m=new MeshBuilder();m.torusXY(0,0,0,.23,.025,hex("#a4f6ff"));m.sphere(0,0,0,.105,hex("#edffff"),10,7);return m;}
 function buildCampingAlienCarryArms() {
   const mesh = new MeshBuilder();
   const skin = hex("#a77f70");
@@ -5754,6 +5765,8 @@ function playAlienTechnologyPulse(context:AudioContext|undefined,destination:Aud
 }
 
 
+function startAlienDimensionAmbience(context:AudioContext|undefined,destination:AudioNode|undefined){if(!context||!destination||context.state==="closed")return ()=>{};const now=context.currentTime,out=context.createGain(),filter=context.createBiquadFilter(),lo=context.createOscillator(),hi=context.createOscillator(),lfo=context.createOscillator(),lfoGain=context.createGain();lo.type="sine";lo.frequency.setValueAtTime(46,now);hi.type="triangle";hi.frequency.setValueAtTime(92,now);filter.type="lowpass";filter.frequency.setValueAtTime(190,now);out.gain.setValueAtTime(.0001,now);out.gain.linearRampToValueAtTime(.010,now+1.8);lfo.type="sine";lfo.frequency.setValueAtTime(.13,now);lfoGain.gain.setValueAtTime(.0018,now);lo.connect(filter);hi.connect(filter);filter.connect(out);out.connect(destination);lfo.connect(lfoGain);lfoGain.connect(out);lo.start(now);hi.start(now);lfo.start(now);let stopped=false;return ()=>{if(stopped)return;stopped=true;const stopAt=context.currentTime+.32;try{out.gain.cancelScheduledValues(context.currentTime);out.gain.setTargetAtTime(.0001,context.currentTime,.085);lo.stop(stopAt);hi.stop(stopAt);lfo.stop(stopAt);}catch{}window.setTimeout(()=>{try{lo.disconnect();hi.disconnect();lfo.disconnect();lfoGain.disconnect();filter.disconnect();out.disconnect();}catch{}},420);};}
+function playAlienMedicalBeep(context:AudioContext|undefined,destination:AudioNode|undefined){if(!context||!destination||context.state!=="running")return;const now=context.currentTime,osc=context.createOscillator(),gain=context.createGain();osc.type="sine";osc.frequency.setValueAtTime(740,now);osc.frequency.exponentialRampToValueAtTime(610,now+.22);gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.006,now+.018);gain.gain.exponentialRampToValueAtTime(.0001,now+.26);osc.connect(gain);gain.connect(destination);osc.onended=()=>{try{osc.disconnect();gain.disconnect();}catch{}};osc.start(now);osc.stop(now+.28);}
 /** Golpe subgrave y grito sintético breve; sonido distinto del MP3 del repositorio. */
 function playCampingForestGreyStinger(context:AudioContext|undefined,destination:AudioNode|undefined){
   if(!context||!destination||context.state==="closed")return;
