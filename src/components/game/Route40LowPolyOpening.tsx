@@ -3239,34 +3239,6 @@ function buildCampingGreySurgeryArms(){
   return m;
 }
 
-function buildCampingGreySurgeryArms(){
-  const m=new MeshBuilder();
-  const skin=hex("#879da5"),light=hex("#b7c9c9"),shadow=hex("#526b75");
-  // Ambos brazos nacen altos y se prolongan hacia la camilla con antebrazos largos.
-  for(const side of [-1,1]){
-    const shoulder:[number,number,number]=[side*.345,4.20,.015];
-    const elbow:[number,number,number]=[side*.395,3.20,.42];
-    const wrist:[number,number,number]=[side*.325,1.72,1.26];
-    const palm:[number,number,number]=[side*.30,1.49,1.52];
-    m.beam(shoulder,elbow,.105,skin);
-    m.ellipsoid(elbow[0],elbow[1],elbow[2],.065,.10,.075,light,9,6);
-    m.beam(elbow,wrist,.070,skin);
-    m.ellipsoid(wrist[0],wrist[1],wrist[2],.046,.09,.055,shadow,9,6);
-    m.beam(wrist,palm,.052,light);
-    m.ellipsoid(palm[0],palm[1],palm[2],.075,.085,.15,skin,10,7);
-    for(let finger=0;finger<4;finger++){
-      const spread=(finger-1.5)*.038;
-      const x=side*.30+spread;
-      const root:[number,number,number]=[x,1.46,1.61];
-      const tip:[number,number,number]=[x+side*.018,1.25-(finger===1||finger===2?.035:0),2.00+(finger===1||finger===2?.06:0)];
-      m.beam(root,tip,.026,light);
-      m.ellipsoid(tip[0],tip[1],tip[2],.018,.025,.035,skin,7,5);
-    }
-    m.beam([side*.36,1.50,1.48],[side*.49,1.34,1.68],.031,shadow);
-    m.beam([side*.49,1.34,1.68],[side*.51,1.20,1.79],.022,light);
-  }
-  return m;
-}
 function buildAlienSurgeryTool(){const m=new MeshBuilder(),s=hex("#71858c"),l=hex("#d8f5f7"),c=hex("#8deaff");m.beam([0,0,-.52],[0,0,.42],.055,s);m.beam([0,0,.36],[.13,-.035,.55],.035,l);m.beam([0,0,.36],[-.13,-.035,.55],.035,l);m.sphere(0,.02,-.56,.075,c,10,7);m.box([0,-.005,-.10],[.15,.12,.25],s,l);return m;}
 function buildAlienSurgeryField(){const m=new MeshBuilder();m.torusXY(0,0,0,.23,.025,hex("#a4f6ff"));m.sphere(0,0,0,.105,hex("#edffff"),10,7);return m;}
 function buildCampingAlienShipSparks() {
