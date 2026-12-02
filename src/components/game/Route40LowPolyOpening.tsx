@@ -8077,7 +8077,7 @@ export function Route40LowPolyOpening() {
           setCampingPrompt("none");
         }
       }
-      if(stageRef.current==="campingAfterMeteor"&&campingAlienShipMesh&&campingAlienEndingStartedAt<=0){
+      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&campingAlienShipMesh){
         const distanceToCraft=Math.hypot(campingPlayerX-campingAlienShipX,campingPlayerZ-campingAlienShipZ);
         if(distanceToCraft<46&&now>=campingAlienSoundNextAt){
           const audio=engineAudioRef.current;
@@ -8802,7 +8802,7 @@ export function Route40LowPolyOpening() {
           gl.depthMask(true);gl.disable(gl.BLEND);
         }
       }
-      if(stageRef.current==="campingAfterMeteor"){
+      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive){
         const ix=campingOriginX+campingMeteorImpactLocalX, iz=campingOriginZ+campingMeteorImpactLocalZ;
         const iy=campingGroundY+campingGroundHeight(campingMeteorImpactLocalX,campingMeteorImpactLocalZ);
         if(campingMeteoriteMesh) bindMesh(gl,program,campingMeteoriteMesh,viewProjection,view,multiply(translation(ix,iy+0.55,iz),multiply(rotationY(0.38),scaling(1.45,1.18,1.42))));
@@ -9200,7 +9200,66 @@ export function Route40LowPolyOpening() {
         }
         gl.depthMask(true); gl.disable(gl.BLEND);
       }
-      if(stageRef.current==="campingAfterMeteor"&&campingAlienShipMesh){
+      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&campingPortalRingMesh&&campingPortalSupportsMesh&&campingPortalApertureMesh){
+        const portalWorldX=campingOriginX+campingPortalX,portalWorldY=campingGroundY+campingPortalGroundY,portalWorldZ=campingOriginZ+campingPortalZ;
+        const portalBase=multiply(translation(portalWorldX,portalWorldY,portalWorldZ),rotationY(campingPortalYaw));
+        bindMesh(gl,program,campingPortalSupportsMesh,viewProjection,view,portalBase);
+        const apertureModel=multiply(portalBase,multiply(translation(0,2.27,0.065),scaling(1.14,2.04,1)));
+        bindMesh(gl,program,campingPortalApertureMesh,viewProjection,view,apertureModel,1);
+        const ringModel=multiply(portalBase,multiply(translation(0,2.27,0.12),scaling(1.24,2.12,1)));
+        bindMesh(gl,program,campingPortalRingMesh,viewProjection,view,ringModel);
+        if(campingPortalGlowMesh){
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+          bindMesh(gl,program,campingPortalGlowMesh,viewProjection,view,ringModel,0.82+Math.sin(now*0.004)*0.10);
+          gl.depthMask(true);gl.disable(gl.BLEND);
+        }
+        if(campingPortalSparkMesh){
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+          for(let i=0;i<10;i++){
+            const angle=now*0.00125+i*Math.PI*2/10;
+            const localX=Math.sin(angle)*(1.38+0.045*Math.sin(now*0.004+i)),localY=2.27+Math.cos(angle)*2.22;
+            const sparkModel=multiply(portalBase,multiply(translation(localX,localY,0.22),scaling(0.72,0.72,0.72)));
+            bindMesh(gl,program,campingPortalSparkMesh,viewProjection,view,sparkModel,0.48+0.35*Math.max(0,Math.sin(angle*3+now*0.006)));
+          }
+          gl.depthMask(true);gl.disable(gl.BLEND);
+        }
+      }
+      if(campingPortalDimensionActive&&alienDimensionFloorMesh&&alienSurgeryTableMesh&&alienSurgeryPatientMesh&&alienSurgeryGreyMesh&&alienSurgeryArmsMesh){
+        const floorOrigin=translation(campingOriginX,campingGroundY+campingPortalFloorY,campingOriginZ);
+        gl.disable(gl.BLEND);gl.depthMask(true);
+        bindMesh(gl,program,alienDimensionFloorMesh,viewProjection,view,floorOrigin);
+        bindMesh(gl,program,alienSurgeryTableMesh,viewProjection,view,floorOrigin);
+        const patientModel=translation(campingOriginX,campingGroundY+campingPortalFloorY+1.30,campingOriginZ-19.5);
+        bindMesh(gl,program,alienSurgeryPatientMesh,viewProjection,view,patientModel);
+
+        const procedureMotion=Math.sin(now*0.0017),surgeonScale=1.17;
+        const surgeonLeft=multiply(
+          translation(campingOriginX-2.42,campingGroundY+campingPortalFloorY+1.88,campingOriginZ-19.5),
+          multiply(rotationY(Math.PI/2+0.035*procedureMotion),multiply(rotationZ(0.008*procedureMotion),scaling(surgeonScale,surgeonScale,surgeonScale))),
+        );
+        const surgeonRight=multiply(
+          translation(campingOriginX+2.42,campingGroundY+campingPortalFloorY+1.88,campingOriginZ-19.5),
+          multiply(rotationY(-Math.PI/2-0.025*procedureMotion),multiply(rotationZ(-0.006*procedureMotion),scaling(surgeonScale,surgeonScale,surgeonScale))),
+        );
+        bindMesh(gl,program,alienSurgeryGreyMesh,viewProjection,view,surgeonLeft);
+        bindMesh(gl,program,alienSurgeryGreyMesh,viewProjection,view,surgeonRight);
+        bindMesh(gl,program,alienSurgeryArmsMesh,viewProjection,view,multiply(surgeonLeft,rotationX(0.035*Math.sin(now*0.0022)+0.028*Math.sin(now*0.0014))));
+        bindMesh(gl,program,alienSurgeryArmsMesh,viewProjection,view,multiply(surgeonRight,rotationX(-0.025+0.024*Math.sin(now*0.0018+1.2))));
+        if(alienSurgeryToolMesh){
+          const toolModel=multiply(
+            translation(campingOriginX-0.82+Math.sin(now*0.0018)*0.045,campingGroundY+campingPortalFloorY+1.52,campingOriginZ-19.35),
+            multiply(rotationX(Math.PI/2),multiply(rotationZ(0.18*Math.sin(now*0.0018)),scaling(0.78,0.78,0.78))),
+          );
+          bindMesh(gl,program,alienSurgeryToolMesh,viewProjection,view,toolModel);
+        }
+        if(alienSurgeryFieldMesh){
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+          const fieldModel=multiply(translation(campingOriginX,campingGroundY+campingPortalFloorY+1.48,campingOriginZ-19.84),scaling(1.18,0.72,1));
+          bindMesh(gl,program,alienSurgeryFieldMesh,viewProjection,view,fieldModel,0.46+0.16*Math.sin(now*0.0031));
+          gl.depthMask(true);gl.disable(gl.BLEND);
+        }
+      }
+      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&campingAlienShipMesh){
         const shipWorldX=campingOriginX+campingAlienShipX;
         const shipWorldY=campingGroundY+campingGroundHeight(campingAlienShipX,campingAlienShipZ)+0.01;
         const shipWorldZ=campingOriginZ+campingAlienShipZ;
@@ -9247,7 +9306,7 @@ export function Route40LowPolyOpening() {
           }
         }
       }
-      if(stageRef.current==="campingAfterMeteor"&&campingCowMesh){
+      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&campingCowMesh){
         const cowGround=campingGroundHeight(campingCowX,campingCowZ);
         const cowWorldX=campingOriginX+campingCowX;
         const cowWorldY=campingGroundY+cowGround;
@@ -9268,7 +9327,7 @@ export function Route40LowPolyOpening() {
           bindMesh(gl,program,campingCowWormMesh,viewProjection,view,cowModel,1,0,0,1,0);
         }
       }
-      if(stageRef.current==="campingAfterMeteor"&&campingGreyAlienMesh){
+      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&campingGreyAlienMesh){
         const alienGroundX=campingOriginX+campingAlienX;
         const alienGroundY=campingGroundY+campingGroundHeight(campingAlienX,campingAlienZ)+0.18;
         const alienGroundZ=campingOriginZ+campingAlienZ;
@@ -9283,7 +9342,7 @@ export function Route40LowPolyOpening() {
         bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,alienModel,1);
       }
 
-      if(stageRef.current==="campingAfterMeteor"&&campingForestGreyCinematicStartedAt>0&&
+      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&campingForestGreyCinematicStartedAt>0&&
         !campingForestGreyCinematicFinished&&campingForestGreyTree&&campingGreyAlienMesh){
         const forestAge=now-campingForestGreyCinematicStartedAt;
         if(forestAge<5750){
@@ -9315,7 +9374,7 @@ export function Route40LowPolyOpening() {
           bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,forestGreyModel,1);
         }
       }
-      if(stageRef.current==="campingAfterMeteor"&&campingAlienEndingStartedAt<=0){
+      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive){
         const cowDistanceToPlayer=Math.hypot(campingPlayerX-campingCowX,campingPlayerZ-campingCowZ);
         const voiceAudio=cowVoiceAudioRef.current,audioContext=engineAudioRef.current?.context;
         if(!campingCowVoiceTriggered&&voiceAudio&&cowDistanceToPlayer<8.2){
@@ -9722,7 +9781,7 @@ export function Route40LowPolyOpening() {
       const magneticWave=Math.max(0,Math.sin(now*0.0061+Math.sin(now*0.0017)*2.1));
       const magneticBurst=Math.pow(magneticWave,13);
       let greySignalStrength=0;
-      if(stageRef.current==="campingAfterMeteor"&&campingForestGreyCinematicStartedAt>0&&
+      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&campingForestGreyCinematicStartedAt>0&&
         !campingForestGreyCinematicFinished){
         const greyAge=now-campingForestGreyCinematicStartedAt;
         if(greyAge<CAMPING_GREY_EVENT_DURATION_MS){
@@ -9801,6 +9860,7 @@ export function Route40LowPolyOpening() {
       cowVoiceGraphRef.current=null;forestFootstepsGraphRef.current=null;
       engineAudioRef.current?.setGreySignalInterference(0);
       engineAudioRef.current?.setCampingAmbienceDucked(false);
+      alienDimensionAmbienceStop?.();alienDimensionAmbienceStop=null;
       engineAudioRef.current?.destroy();
       engineAudioRef.current = null;
       pausedRef.current = false;
@@ -9886,6 +9946,18 @@ export function Route40LowPolyOpening() {
       if (campingAlienShipSparksMesh) gl.deleteBuffer(campingAlienShipSparksMesh.buffer);
       if (campingAlienShipDebrisMesh) gl.deleteBuffer(campingAlienShipDebrisMesh.buffer);
       if (campingAlienVaporMesh) gl.deleteBuffer(campingAlienVaporMesh.buffer);
+      if(campingPortalRingMesh)gl.deleteBuffer(campingPortalRingMesh.buffer);
+      if(campingPortalSupportsMesh)gl.deleteBuffer(campingPortalSupportsMesh.buffer);
+      if(campingPortalApertureMesh)gl.deleteBuffer(campingPortalApertureMesh.buffer);
+      if(campingPortalGlowMesh)gl.deleteBuffer(campingPortalGlowMesh.buffer);
+      if(campingPortalSparkMesh)gl.deleteBuffer(campingPortalSparkMesh.buffer);
+      if(alienDimensionFloorMesh)gl.deleteBuffer(alienDimensionFloorMesh.buffer);
+      if(alienSurgeryTableMesh)gl.deleteBuffer(alienSurgeryTableMesh.buffer);
+      if(alienSurgeryPatientMesh)gl.deleteBuffer(alienSurgeryPatientMesh.buffer);
+      if(alienSurgeryGreyMesh)gl.deleteBuffer(alienSurgeryGreyMesh.buffer);
+      if(alienSurgeryArmsMesh)gl.deleteBuffer(alienSurgeryArmsMesh.buffer);
+      if(alienSurgeryToolMesh)gl.deleteBuffer(alienSurgeryToolMesh.buffer);
+      if(alienSurgeryFieldMesh)gl.deleteBuffer(alienSurgeryFieldMesh.buffer);
       if (campingGreyAlienMesh) gl.deleteBuffer(campingGreyAlienMesh.buffer);
       if (campingAshFlakeMesh) gl.deleteBuffer(campingAshFlakeMesh.buffer);
       if (campingMeteorShockwaveMesh) gl.deleteBuffer(campingMeteorShockwaveMesh.buffer);
