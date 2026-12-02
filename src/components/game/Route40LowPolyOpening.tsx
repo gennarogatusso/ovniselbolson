@@ -7771,6 +7771,28 @@ export function Route40LowPolyOpening() {
               campingAlienObstacles.push({x:campingCowX-0.94,z:campingCowZ,radius:0.58});
               campingAlienObstacles.push({x:campingCowX,z:campingCowZ,radius:0.72});
               campingAlienObstacles.push({x:campingCowX+0.94,z:campingCowZ,radius:0.58});
+              const approachX=campingCowX-campingAlienShipX,approachZ=campingCowZ-campingAlienShipZ;
+              const approachLength=Math.max(0.001,Math.hypot(approachX,approachZ));
+              const forwardX=approachX/approachLength,forwardZ=approachZ/approachLength;
+              const sideX=-forwardZ,sideZ=forwardX;
+              let bestPortal={x:campingAlienShipX+forwardX*8.5+sideX*4,z:campingAlienShipZ+forwardZ*8.5+sideZ*4};
+              let bestPortalScore=-Infinity;
+              for(const distance of [7.2,9.2,11.2]){
+                for(const lateral of [-5,-2.5,0,2.5,5]){
+                  const x=campingAlienShipX+forwardX*distance+sideX*lateral;
+                  const z=campingAlienShipZ+forwardZ*distance+sideZ*lateral;
+                  if(x < -238 || x > 238 || z < -286 || z > -208 || campingTerrainSlope(x,z)>0.72)continue;
+                  if(Math.hypot(x-campingAlienX,z-campingAlienZ)<5.8||Math.hypot(x-campingAlienShipX,z-campingAlienShipZ)<6.6)continue;
+                  let clearance=100;
+                  for(const tree of campingTreeShadowData)clearance=Math.min(clearance,Math.hypot(x-tree.x,z-tree.z)-(tree.height>8?4.8:3.2));
+                  for(const obstacle of campingObstacles)clearance=Math.min(clearance,Math.hypot(x-obstacle.x,z-obstacle.z)-obstacle.radius);
+                  const score=clearance-Math.abs(lateral)*0.11-Math.abs(distance-8.8)*0.04;
+                  if(score>bestPortalScore){bestPortalScore=score;bestPortal={x,z};}
+                }
+              }
+              campingPortalX=bestPortal.x;campingPortalZ=bestPortal.z;
+              campingPortalGroundY=campingGroundHeight(campingPortalX,campingPortalZ);
+              campingPortalYaw=Math.atan2(campingCowX-campingPortalX,campingCowZ-campingPortalZ);
               campingCowWormsLastUpdatedAt=0;
               try{
                 campingCowMesh=createMesh(gl,buildCampingDeadCow());
