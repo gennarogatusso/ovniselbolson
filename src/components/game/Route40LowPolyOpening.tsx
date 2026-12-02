@@ -7955,14 +7955,20 @@ export function Route40LowPolyOpening() {
           const dirZ=(fz*forward+rz*strafe)/magnitude;
           const footSpeed=mix(2.35,6.375,onFootRunBlend);
           const distance=footSpeed*dt*clamp(magnitude,0,1);
-          const currentGround=campingWalkingHeight(campingPlayerX,campingPlayerZ);
+          const currentGround=campingPortalDimensionActive?campingPortalFloorY:campingWalkingHeight(campingPlayerX,campingPlayerZ);
           const canWalkTo=(nextX:number,nextZ:number)=>{
+            if(campingPortalDimensionActive){
+              if(nextX < -112 || nextX > 112 || nextZ < -112 || nextZ > 112)return false;
+              if(Math.abs(nextX)<1.42&&Math.abs(nextZ+19.5)<2.78)return false;
+              if(Math.hypot(nextX+2.45,nextZ+19.5)<0.82||Math.hypot(nextX-2.45,nextZ+19.5)<0.82)return false;
+              return true;
+            }
             // Límites coincidentes con el terreno generado: el jugador no sale de la malla.
             if(nextX < -266 || nextX > 266 || nextZ > 28 || nextZ < -532)return false;
             const carLocalX=campingPathCenter(-campingProgress);
             if(Math.abs(nextX-carLocalX)<1.45 && Math.abs(nextZ+campingProgress)<2.65)return false;
             const nextOnBridge=isCampingOnBridge(nextX,nextZ);
-            const nextGround=campingWalkingHeight(nextX,nextZ);
+            const nextGround=campingPortalDimensionActive?campingPortalFloorY:campingWalkingHeight(nextX,nextZ);
             // Sobre las tablas se usa la cota plana del puente; el resto conserva el control de pendientes.
             if((!nextOnBridge&&campingTerrainSlope(nextX,nextZ)>0.96) ||
               Math.abs(nextGround-currentGround)>.42)return false;
@@ -8000,7 +8006,19 @@ export function Route40LowPolyOpening() {
           campingPlayerX - campingPlayerStartX,
           campingPlayerZ - campingPlayerStartZ,
         );
-        campingMaxExploreDistance = Math.max(campingMaxExploreDistance, distanceFromStart);
+        if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&campingPortalTransitionStartedAt<=0&&onFootMoving){
+          const relX=campingPlayerX-campingPortalX,relZ=campingPlayerZ-campingPortalZ;
+          const normalX=Math.sin(campingPortalYaw),normalZ=Math.cos(campingPortalYaw);
+          const signedDistance=relX*normalX+relZ*normalZ;
+          const lateralDistance=relX*Math.cos(campingPortalYaw)-relZ*Math.sin(campingPortalYaw);
+          if(signedDistance<0.58&&signedDistance>-0.78&&Math.abs(lateralDistance)<0.88){
+            campingPortalTransitionStartedAt=now;
+            keys.clear();resetMobileTouchControls();
+            onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+            activeCampingPrompt="none";setCampingPrompt("none");revealCampingObjective("none");
+            flashlightEnabledRef.current=false;setFlashlightEnabled(false);setFlashlightHintVisible(false);
+          }
+        }        campingMaxExploreDistance = Math.max(campingMaxExploreDistance, distanceFromStart);
         // El día permanece estable mientras se explora; el atardecer comienza al fumar.
 
         if(stageRef.current==="campingOnFoot"){
@@ -8109,12 +8127,53 @@ export function Route40LowPolyOpening() {
         canvas.height = pixelHeight;
       }
       gl.viewport(0, 0, pixelWidth, pixelHeight);
+      gl.clearColor(campingPortalDimensionActive?1:0,campingPortalDimensionActive?1:0,campingPortalDimensionActive?1:0,campingPortalDimensionActive?1:0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.uniform2f(resolutionLocation, pixelWidth, pixelHeight);
       gl.uniform1f(timeLocation, elapsed);
       gl.useProgram(program);
 
-      const campingStage = stageRef.current === "campingArrival" || stageRef.current === "campingParked" || stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAssembly" || stageRef.current === "campingResting" || stageRef.current === "campingCinematic" || stageRef.current === "campingAfterMeteor";
+      if(campingPortalTransitionStartedAt>0){
+        const portalAge=now-campingPortalTransitionStartedAt;
+        if(portalAge>=980&&!campingPortalDimensionActive){
+          campingPortalDimensionActive=true;
+          campingPortalFloorY=campingWalkingHeight(0,0);
+          campingPlayerX=0;campingPlayerZ=0;
+          campingPlayerStartX=0;campingPlayerStartZ=0;campingMaxExploreDistance=0;
+          onFootYaw=0;onFootPitch=0;onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+          campingAfterMeteorStartedAt=now-1600;
+          const floorWorldY=campingGroundY+campingPortalFloorY;
+          campingAfterMeteorCameraStartEye=[campingOriginX,floorWorldY+1.58,campingOriginZ];
+          campingAfterMeteorCameraStartTarget=[campingOriginX,floorWorldY+1.58,campingOriginZ-28];
+          campingMedicalBeepNextAt=now+4200;
+          activeCampingPrompt="none";setCampingPrompt("none");revealCampingObjective("none");
+          flashlightEnabledRef.current=false;setFlashlightEnabled(false);setFlashlightHintVisible(false);
+          campingAlienSoundNextAt=0;
+          for(const media of [cowVoiceAudioRef.current,forestFootstepsAudioRef.current]){
+            if(media){media.pause();try{media.currentTime=0;}catch{}}
+          }
+          campingCowVoiceStopAt=0;campingCowVoiceNextAt=0;campingCowVoicePlaysRemaining=0;
+          campingFootstepsPlaying=false;campingFootstepsStopAt=0;campingFootstepsNextAt=0;
+          const audio=engineAudioRef.current;
+          if(audio){
+            audio.stop();audio.setRoadWind(0);audio.setCampingAmbience(false);audio.setCampingAmbienceDucked(false);
+            audio.setCampingMusic(false);audio.setAfterMeteorMusic(false);
+            if(audio.context.state!=="running")void audio.context.resume();
+            alienDimensionAmbienceStop=startAlienDimensionAmbience(audio.context,audio.master);
+          }
+        }
+        if(portalAge>=2500)campingPortalTransitionStartedAt=0;
+      }
+      const portalFadeAge=campingPortalTransitionStartedAt>0?now-campingPortalTransitionStartedAt:-1;
+      if(campingPortalTransitionRef.current){
+        const opacity=portalFadeAge>=0?smooth(0,760,portalFadeAge)*(1-smooth(1540,2450,portalFadeAge)):0;
+        campingPortalTransitionRef.current.style.opacity=String(clamp(opacity,0,1));
+      }
+      if(campingPortalDimensionActive&&now>=campingMedicalBeepNextAt){
+        playAlienMedicalBeep(engineAudioRef.current?.context,engineAudioRef.current?.master);
+        campingMedicalBeepNextAt=now+7200+Math.random()*4800;
+      }
+      const campingStage = !campingPortalDimensionActive && (stageRef.current === "campingArrival" || stageRef.current === "campingParked" || stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAssembly" || stageRef.current === "campingResting" || stageRef.current === "campingCinematic" || stageRef.current === "campingAfterMeteor");
       if(campingStage){
         if(campingSunsetStartedAt>0){
           // Desde que se arma la carpa, el sol baja lentamente durante el resto de la preparación.
@@ -8162,14 +8221,14 @@ export function Route40LowPolyOpening() {
         campingTreeShadowMesh.count=updatedShadows.values.length/9;
         lastCampingShadowProgress=campingNightProgress;
       }
-      gl.uniform1f(fogFarLocation, campingStage ? 470.0 : 238.0);
+      gl.uniform1f(fogFarLocation,campingPortalDimensionActive?220.0:campingStage?470.0:238.0);
       gl.uniform3f(
         fogLocation,
-        campingStage ? mix(0.34, 0.035, campingNightProgress) : 0.57,
-        campingStage ? mix(0.30, 0.055, campingNightProgress) : 0.36,
-        campingStage ? mix(0.38, 0.105, campingNightProgress) : 0.32,
+        campingPortalDimensionActive?1:campingStage?mix(0.34,0.035,campingNightProgress):0.57,
+        campingPortalDimensionActive?1:campingStage?mix(0.30,0.055,campingNightProgress):0.36,
+        campingPortalDimensionActive?1:campingStage?mix(0.38,0.105,campingNightProgress):0.32,
       );
-      gl.uniform1f(gl.getUniformLocation(program, "uCampingNightProgress"), campingStage ? campingNightProgress : 0);
+      gl.uniform1f(gl.getUniformLocation(program,"uCampingNightProgress"),campingStage?campingNightProgress:0);
       const carZ = campingStage ? campingOriginZ - campingProgress : elapsed < DURATION ? -elapsed * 4.1 : -DURATION * 4.1 - travelled;
       const carX = campingStage ? campingOriginX + campingPathCenter(-campingProgress) : roadCenter(carZ) + laneOffset;
       const carY = campingStage ? campingGroundY : roadHeightAt(carZ) - 0.18;
@@ -8238,7 +8297,7 @@ export function Route40LowPolyOpening() {
       let target:V3=cockpitTarget;
       let fov = mix(49, 66, transition) * Math.PI / 180;
       if(stageRef.current==="campingExit" || stageRef.current==="campingOnFoot" || stageRef.current==="campingAssembly" || stageRef.current==="campingAfterMeteor"){
-        const playerGround=campingWalkingHeight(campingPlayerX,campingPlayerZ);
+        const playerGround=campingPortalDimensionActive?campingPortalFloorY:campingWalkingHeight(campingPlayerX,campingPlayerZ);
         const playerWorldX=campingOriginX+campingPlayerX;
         const playerWorldY=campingGroundY+playerGround;
         const playerWorldZ=campingOriginZ+campingPlayerZ;
@@ -8486,7 +8545,7 @@ export function Route40LowPolyOpening() {
             if(leafMesh)bindMesh(gl,program,leafMesh,viewProjection,view,leafModel,0.96);
           }
         }
-      }else{
+      }else if(!campingPortalDimensionActive){
       bindMesh(gl, program, worldMesh, viewProjection, view, identity);
       const signReveal = smooth(
         DESTINATION_SIGN_TRIGGER_DISTANCE,
@@ -8817,7 +8876,7 @@ export function Route40LowPolyOpening() {
       const carRotation=multiply(rotationY(steeringAngle + campingHeading),rotationX(uphillPitch));
       const carModel=multiply(translation(carX,carY,carZ),carRotation);
       const aerialVisibility = 1 - smooth(5.1, 5.95, elapsed);
-      const carVisibility = stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAssembly" || stageRef.current === "campingResting" || stageRef.current === "campingCinematic" || stageRef.current === "campingAfterMeteor" ? 1 : aerialVisibility;
+      const carVisibility = campingPortalDimensionActive?0:stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAssembly" || stageRef.current === "campingResting" || stageRef.current === "campingCinematic" || stageRef.current === "campingAfterMeteor" ? 1 : aerialVisibility;
       const signalZ=SIGNAL_Z,signalX=roadCenter(signalZ)+3.55,signalGround=roadHeightAt(signalZ)-.18;
       const signalActive=["climbing","signalEncounter","signalAim","escape"].includes(stageRef.current);
       if(signalActive&&signalRedMesh){
