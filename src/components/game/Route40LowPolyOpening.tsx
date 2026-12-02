@@ -7821,7 +7821,7 @@ export function Route40LowPolyOpening() {
                alienDimensionFloorMesh=createMesh(gl,buildAlienDimensionFloor());
                alienSurgeryTableMesh=createMesh(gl,buildAlienSurgeryTable());
                alienSurgeryPatientMesh=createMesh(gl,buildAlienSurgeryPatient());
-               alienSurgeryGreyMesh=createMesh(gl,buildCampingGreyAlien(false));
+               alienSurgeryGreyMesh=createMesh(gl,buildAlienSurgeryGrey());
                alienSurgeryArmsMesh=createMesh(gl,buildCampingGreySurgeryArms());
                alienSurgeryToolMesh=createMesh(gl,buildAlienSurgeryTool());
                alienSurgeryFieldMesh=createMesh(gl,buildAlienSurgeryField());
@@ -9198,27 +9198,53 @@ export function Route40LowPolyOpening() {
         }
         gl.depthMask(true); gl.disable(gl.BLEND);
       }
-      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&campingPortalRingMesh&&campingPortalSupportsMesh&&campingPortalApertureMesh){
+      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&campingPortalRingMesh&&campingPortalApertureMesh){
         const portalWorldX=campingOriginX+campingPortalX,portalWorldY=campingGroundY+campingPortalGroundY,portalWorldZ=campingOriginZ+campingPortalZ;
         const portalBase=multiply(translation(portalWorldX,portalWorldY,portalWorldZ),rotationY(campingPortalYaw));
-        bindMesh(gl,program,campingPortalSupportsMesh,viewProjection,view,portalBase);
-        const apertureModel=multiply(portalBase,multiply(translation(0,2.27,0.065),scaling(1.14,2.04,1)));
+        const portalCenterY=2.0;
+        const apertureModel=multiply(portalBase,multiply(translation(0,portalCenterY,0.065),scaling(1.12,1.94,1)));
         bindMesh(gl,program,campingPortalApertureMesh,viewProjection,view,apertureModel,1);
-        const ringModel=multiply(portalBase,multiply(translation(0,2.27,0.12),scaling(1.24,2.12,1)));
+
+        // Antes de cruzar, la abertura deja ver una previsualización 3D de la sala blanca.
+        // Se reutilizan las mismas mallas de la cirugía: no es una imagen plana ni crea entidades nuevas.
+        if(alienSurgeryTableMesh&&alienSurgeryPatientMesh&&alienSurgeryGreyMesh&&alienSurgeryArmsMesh){
+          const previewTable=multiply(portalBase,multiply(translation(0,.73,2.30),scaling(.32,.28,.10)));
+          bindMesh(gl,program,alienSurgeryTableMesh,viewProjection,view,previewTable);
+          const previewPatient=multiply(portalBase,multiply(translation(0,1.06,.40),scaling(.30,.30,.18)));
+          bindMesh(gl,program,alienSurgeryPatientMesh,viewProjection,view,previewPatient);
+
+          const previewMotion=Math.sin(now*0.0017),previewScaleX=.34,previewScaleY=.40,previewScaleZ=.20;
+          const previewLeft=multiply(portalBase,multiply(
+            translation(-.55,.42,.22),
+            multiply(rotationY(Math.PI/2+0.025*previewMotion),scaling(previewScaleX,previewScaleY,previewScaleZ)),
+          ));
+          const previewRight=multiply(portalBase,multiply(
+            translation(.55,.42,.22),
+            multiply(rotationY(-Math.PI/2-0.02*previewMotion),scaling(previewScaleX,previewScaleY,previewScaleZ)),
+          ));
+          bindMesh(gl,program,alienSurgeryGreyMesh,viewProjection,view,previewLeft);
+          bindMesh(gl,program,alienSurgeryGreyMesh,viewProjection,view,previewRight);
+          bindMesh(gl,program,alienSurgeryArmsMesh,viewProjection,view,multiply(previewLeft,rotationX(0.035*Math.sin(now*0.0022))));
+          bindMesh(gl,program,alienSurgeryArmsMesh,viewProjection,view,multiply(previewRight,rotationX(-0.025+0.024*Math.sin(now*0.0018+1.2))));
+          if(alienSurgeryToolMesh){
+            const previewTool=multiply(portalBase,multiply(translation(-.08,1.12,.32),scaling(.18,.18,.18)));
+            bindMesh(gl,program,alienSurgeryToolMesh,viewProjection,view,previewTool);
+          }
+          if(alienSurgeryFieldMesh){
+            gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+            const previewField=multiply(portalBase,multiply(translation(0,1.10,.36),scaling(.32,.24,.12)));
+            bindMesh(gl,program,alienSurgeryFieldMesh,viewProjection,view,previewField,0.34);
+            gl.depthMask(true);gl.disable(gl.BLEND);
+          }
+        }
+
+        // El borde queda delante de la abertura; el brillo respira apenas, sin piezas metálicas.
+        const ringModel=multiply(portalBase,multiply(translation(0,portalCenterY,0.12),scaling(1.04,1.96,1)));
         bindMesh(gl,program,campingPortalRingMesh,viewProjection,view,ringModel);
         if(campingPortalGlowMesh){
           gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
-          bindMesh(gl,program,campingPortalGlowMesh,viewProjection,view,ringModel,0.82+Math.sin(now*0.004)*0.10);
-          gl.depthMask(true);gl.disable(gl.BLEND);
-        }
-        if(campingPortalSparkMesh){
-          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
-          for(let i=0;i<10;i++){
-            const angle=now*0.00125+i*Math.PI*2/10;
-            const localX=Math.sin(angle)*(1.38+0.045*Math.sin(now*0.004+i)),localY=2.27+Math.cos(angle)*2.22;
-            const sparkModel=multiply(portalBase,multiply(translation(localX,localY,0.22),scaling(0.72,0.72,0.72)));
-            bindMesh(gl,program,campingPortalSparkMesh,viewProjection,view,sparkModel,0.48+0.35*Math.max(0,Math.sin(angle*3+now*0.006)));
-          }
+          const shimmer=multiply(ringModel,scaling(1+Math.sin(now*0.0032)*0.006,1+Math.sin(now*0.0027+0.8)*0.008,1));
+          bindMesh(gl,program,campingPortalGlowMesh,viewProjection,view,shimmer,0.40+Math.sin(now*0.004)*0.06);
           gl.depthMask(true);gl.disable(gl.BLEND);
         }
       }
