@@ -3138,7 +3138,7 @@ function buildCampingPortalRing(){
 function buildCampingPortalAperture(){
   const m=new MeshBuilder();
   // Superficie dimensional opaca: desde afuera no deja ver ningún objeto del otro lado.
-  m.disc(0,0,-.075,.94,hex("#ffffff"),64);
+  m.disc(0,0,-.075,.985,hex("#ffffff"),64);
   return m;
 }
 function buildCampingPortalGlow(){
