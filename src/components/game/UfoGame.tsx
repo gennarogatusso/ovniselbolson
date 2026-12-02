@@ -185,6 +185,8 @@ export function UfoGame() {
  const [computer,setComputer]=useState(false),[creditsOpen,setCreditsOpen]=useState(false),[controlsOpen,setControlsOpen]=useState(false);
  const [masterVolume,setMasterVolume]=useState(.8),[volumeOpen,setVolumeOpen]=useState(false);
  const screenRef=useRef(screen);screenRef.current=screen;
+ // Centraliza la liberación de teclas al pausar, perder foco o cerrar el juego.
+ const clear=()=>{st.current.keys={};st.current.fire=false;};
  useEffect(()=>{
   if(!loading)return;
   const choosePhrase=()=>setLoadingPhrase(current=>{
@@ -293,7 +295,7 @@ export function UfoGame() {
       <output htmlFor="ufo-game-volume">{Math.round(masterVolume*100)}%</output>
      </div>}
     </div>
-    <Button size="icon" variant="outline" title={expanded?'Salir de pantalla completa':'Pantalla completa'} title={expanded?(nativeFullscreen?'Salir de pantalla completa':'Salir del modo ampliado'):'Pantalla completa'} aria-label={expanded?(nativeFullscreen?'Salir de pantalla completa':'Salir del modo ampliado'):'Pantalla completa'} onClick={fullscreen}>{expanded?<Minimize/>:<Maximize/>}</Button>
+    <Button size="icon" variant="outline" title={expanded?(nativeFullscreen?'Salir de pantalla completa':'Salir del modo ampliado'):'Pantalla completa'} aria-label={expanded?(nativeFullscreen?'Salir de pantalla completa':'Salir del modo ampliado'):'Pantalla completa'} onClick={fullscreen}>{expanded?<Minimize/>:<Maximize/>}</Button>
    </div>}
           {screen==='play'&&!computer&&skipScene==='opening'&&<Button type="button" variant="outline" className="absolute left-1/2 top-14 z-30 -translate-x-1/2 border-white/60 bg-black/75 text-white shadow-lg hover:bg-black/90" onClick={()=>{if(skipOpeningScene(st.current)){setSkipScene(null);setIntro(false);setCombat(true);setContext(false);setAction(null);setFreeRoom(false);setSpecialCooldown(0);}}}>SALTAR ESCENA</Button>}
     {screen==='play'&&!computer&&skipScene==='aftermath'&&<Button type="button" variant="outline" className="absolute left-1/2 top-14 z-30 -translate-x-1/2 border-white/60 bg-black/75 text-white shadow-lg hover:bg-black/90" onClick={()=>{if(skipAftermathScene(st.current)){setSkipScene(null);setIntro(false);setCombat(false);setContext(false);setAction(null);setComputer(false);setFreeRoom(false);}}}>SALTAR ESCENA</Button>}
