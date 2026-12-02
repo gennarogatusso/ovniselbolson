@@ -3150,7 +3150,118 @@ function buildCampingPortalGlow(){
 function buildAlienDimensionFloor(){const m=new MeshBuilder(),w=hex("#ffffff"),s=hex("#f7f9f9"),l=hex("#e5ebed");m.quad([-132,0,-132],[-132,0,132],[132,0,132],[132,0,-132],w);m.quad([-8,.006,-31],[-8,.006,-10],[8,.006,-10],[8,.006,-31],s);m.quad([-3.8,.009,-27.8],[-3.8,.009,-12.2],[3.8,.009,-12.2],[3.8,.009,-27.8],l);return m;}
 function buildAlienSurgeryTable(){const m=new MeshBuilder(),s=hex("#dfe6e7"),t=hex("#f1f4f3"),me=hex("#89999e"),d=hex("#4b5b62"),p=hex("#c4d0d2");m.box([0,.96,-19.5],[1.92,.18,4.62],s,me);m.box([0,1.065,-19.5],[1.72,.055,4.36],t,p);m.box([0,.47,-19.5],[.55,.88,.68],me,d);m.box([0,.12,-19.5],[1.52,.16,1.04],d,me);m.box([0,1.17,-21.45],[.78,.18,.68],p,t);m.box([0,1.16,-17.55],[.94,.12,.42],s,me);for(const x of [-1,1]){m.box([x*.8,.78,-19.5],[.08,.20,3.70],me);m.sphere(x*.72,1.19,-19.82,.065,hex("#a9f2f5"),10,7);}return m;}
 function buildAlienSurgeryPatient(){const m=new MeshBuilder(),g=hex("#aebbc0"),gl=hex("#d3dcde"),sk=hex("#b99585"),h=hex("#494b50"),d=hex("#333b40"),sh=hex("#59656b");m.ellipsoid(0,.02,-.05,.355,.235,.67,g,14,9);m.ellipsoid(0,.015,.55,.33,.19,.37,gl,12,8);m.ellipsoid(0,.055,-.91,.225,.215,.245,sk,14,9);m.ellipsoid(0,.175,-1.02,.225,.105,.15,h,12,7);m.ellipsoid(0,.19,-1.115,.17,.052,.05,d,10,6);for(const x of [-1,1]){m.beam([x*.28,.05,-.42],[x*.49,-.045,-.08],.115,g);m.beam([x*.49,-.045,-.08],[x*.51,-.02,.36],.085,sk);m.ellipsoid(x*.51,-.02,.42,.105,.055,.14,sk,9,6);m.beam([x*.14,-.01,.77],[x*.15,-.045,1.34],.145,g);m.ellipsoid(x*.15,-.045,1.48,.15,.10,.22,sh,10,7);}m.quad([-.32,.245,.12],[.32,.245,.12],[.30,.245,.88],[-.30,.245,.88],gl);return m;}
-function buildCampingGreySurgeryArms(){const m=new MeshBuilder(),s=hex("#aeb9bb"),l=hex("#c7d0d0");for(const x of [-1,1]){m.beam([x*.245,.35,.01],[x*.34,.18,.54],.105,s);m.beam([x*.34,.18,.54],[x*.31,-.025,1.16],.070,s);m.ellipsoid(x*.31,-.035,1.19,.075,.055,.13,l,9,6);for(let f=0;f<4;f++){const spread=(f-1.5)*.038;m.beam([x*.31+spread,-.06,1.22],[x*.31+spread*1.25,-.16,1.39+(f===1||f===2?.045:0)],.026,s);}m.beam([x*.37,-.015,1.18],[x*.45,-.10,1.31],.032,s);}return m;}
+function buildAlienSurgeryGrey(){
+  const m=new MeshBuilder();
+  const base=hex("#879da5"),light=hex("#b7c9c9"),cool=hex("#718992");
+  const shadow=hex("#4a626c"),deep=hex("#334a54"),glint=hex("#d2e0dc");
+  const eye=hex("#10212a"),eyeLight=hex("#9db8bb");
+
+  // Torso estrecho y alargado: pecho reducido, cintura y pelvis muy finas.
+  m.ellipsoid(0,3.54,0,.335,.78,.225,base,18,12);
+  m.ellipsoid(0,2.86,-.008,.245,.55,.177,cool,16,10);
+  m.ellipsoid(0,2.34,0,.225,.31,.175,base,14,9);
+  m.ellipsoid(0,4.13,0,.355,.24,.22,light,16,10);
+
+  // Cuello extraordinariamente largo y fino, separado visualmente del torso.
+  m.beam([0,4.18,0],[0,6.27,.005],.145,cool);
+  m.ellipsoid(0,5.22,.002,.105,.91,.118,base,14,10);
+  m.ellipsoid(0,4.42,.015,.145,.22,.14,light,12,8);
+
+  // Cabeza ovalada pequeña respecto a la altura total; no es el Grey cabezón clásico.
+  m.ellipsoid(0,6.63,.025,.275,.375,.235,light,18,13);
+  m.ellipsoid(0,6.86,.03,.238,.19,.215,base,16,10);
+  // Ojos pequeños, profundos y oscuros, sin dominar el rostro.
+  for(const side of [-1,1]){
+    m.ellipsoid(side*.092,6.65,.244,.052,.105,.019,eye,10,7);
+    m.ellipsoid(side*.082,6.69,.263,.012,.033,.009,eyeLight,7,5);
+  }
+  m.beam([-.045,6.39,.246],[0,6.375,.251],.012,shadow);
+  m.beam([0,6.375,.251],[.045,6.39,.246],.012,shadow);
+
+  // Piernas muy largas, finas y rectas; rodillas y tobillos apenas marcados.
+  for(const side of [-1,1]){
+    const hip:[number,number,number]=[side*.145,2.28,0];
+    const knee:[number,number,number]=[side*.18,1.17,.015];
+    const ankle:[number,number,number]=[side*.205,.16,.035];
+    m.ellipsoid(hip[0],hip[1],hip[2],.115,.20,.125,cool,10,7);
+    m.beam(hip,knee,.112,base);
+    m.ellipsoid(knee[0],knee[1],knee[2],.061,.10,.075,light,9,6);
+    m.beam(knee,ankle,.074,cool);
+    m.ellipsoid(ankle[0],ankle[1],ankle[2],.047,.11,.055,light,9,6);
+    m.ellipsoid(side*.205,.075,.19,.092,.075,.255,base,11,7);
+    m.beam([side*.205,.08,.19],[side*.205,.065,.36],.036,shadow);
+  }
+  // Cintura escapular estrecha; los brazos animados se conectan a estos hombros.
+  for(const side of [-1,1]){
+    m.ellipsoid(side*.315,4.18,.005,.115,.16,.135,light,10,7);
+    m.ellipsoid(side*.345,4.08,.008,.072,.20,.09,cool,9,6);
+  }
+
+  // Piel gris azulada de aspecto vítreo y mineral: manchas irregulares, vetas y reflejos.
+  const marks:Array<{x:number;y:number;z:number;rx:number;ry:number;rz:number;color:V3}>= [
+    {x:-.16,y:3.98,z:.196,rx:.055,ry:.14,rz:.014,color:light},
+    {x:.10,y:3.78,z:.210,rx:.035,ry:.19,rz:.012,color:shadow},
+    {x:-.08,y:3.55,z:.218,rx:.10,ry:.045,rz:.012,color:glint},
+    {x:.14,y:3.36,z:.182,rx:.045,ry:.18,rz:.012,color:cool},
+    {x:-.13,y:3.19,z:.178,rx:.038,ry:.14,rz:.010,color:deep},
+    {x:.04,y:3.02,z:.176,rx:.10,ry:.032,rz:.012,color:light},
+    {x:-.08,y:2.79,z:.164,rx:.05,ry:.16,rz:.010,color:shadow},
+    {x:.09,y:2.59,z:.164,rx:.045,ry:.11,rz:.010,color:glint},
+    {x:-.05,y:2.40,z:.164,rx:.10,ry:.035,rz:.010,color:cool},
+    {x:.025,y:4.34,z:.12,rx:.026,ry:.21,rz:.012,color:glint},
+    {x:-.045,y:4.78,z:.105,rx:.022,ry:.28,rz:.012,color:light},
+    {x:.032,y:5.28,z:.106,rx:.025,ry:.34,rz:.012,color:shadow},
+    {x:-.025,y:5.78,z:.108,rx:.018,ry:.24,rz:.010,color:glint},
+    {x:.095,y:6.74,z:.205,rx:.045,ry:.14,rz:.012,color:cool},
+    {x:-.11,y:6.54,z:.212,rx:.035,ry:.10,rz:.010,color:shadow},
+    {x:.03,y:6.93,z:.18,rx:.08,ry:.025,rz:.010,color:glint},
+    {x:-.18,y:6.36,z:.17,rx:.035,ry:.085,rz:.009,color:light},
+    {x:.17,y:6.45,z:.17,rx:.028,ry:.11,rz:.009,color:deep},
+    {x:-.19,y:1.78,z:.082,rx:.035,ry:.22,rz:.010,color:glint},
+    {x:.20,y:1.58,z:.074,rx:.024,ry:.17,rz:.009,color:shadow},
+    {x:-.205,y:.78,z:.085,rx:.022,ry:.20,rz:.009,color:light},
+    {x:.205,y:.42,z:.075,rx:.018,ry:.14,rz:.008,color:cool},
+  ];
+  for(const mark of marks){
+    m.ellipsoid(mark.x,mark.y,mark.z,mark.rx,mark.ry,mark.rz,mark.color,7,5);
+  }
+  // Filamentos finos de brillo frío que recorren la piel como vetas internas.
+  m.beam([-.19,2.62,.17],[-.11,3.24,.218],.012,glint);
+  m.beam([.12,3.05,.178],[.19,3.69,.15],.010,light);
+  m.beam([-.025,4.42,.13],[.018,5.90,.12],.009,glint);
+  m.beam([-.19,1.22,.055],[-.17,.33,.075],.009,light);
+  m.beam([.20,1.36,.055],[.21,.28,.075],.008,shadow);
+  return m;
+}
+
+function buildCampingGreySurgeryArms(){
+  const m=new MeshBuilder();
+  const skin=hex("#879da5"),light=hex("#b7c9c9"),shadow=hex("#526b75");
+  // Ambos brazos nacen altos y se prolongan hacia la camilla con antebrazos largos.
+  for(const side of [-1,1]){
+    const shoulder:[number,number,number]=[side*.345,4.20,.015];
+    const elbow:[number,number,number]=[side*.395,3.20,.42];
+    const wrist:[number,number,number]=[side*.325,1.72,1.26];
+    const palm:[number,number,number]=[side*.30,1.49,1.52];
+    m.beam(shoulder,elbow,.105,skin);
+    m.ellipsoid(elbow[0],elbow[1],elbow[2],.065,.10,.075,light,9,6);
+    m.beam(elbow,wrist,.070,skin);
+    m.ellipsoid(wrist[0],wrist[1],wrist[2],.046,.09,.055,shadow,9,6);
+    m.beam(wrist,palm,.052,light);
+    m.ellipsoid(palm[0],palm[1],palm[2],.075,.085,.15,skin,10,7);
+    for(let finger=0;finger<4;finger++){
+      const spread=(finger-1.5)*.038;
+      const x=side*.30+spread;
+      const root:[number,number,number]=[x,1.46,1.61];
+      const tip:[number,number,number]=[x+side*.018,1.25-(finger===1||finger===2?.035:0),2.00+(finger===1||finger===2?.06:0)];
+      m.beam(root,tip,.026,light);
+      m.ellipsoid(tip[0],tip[1],tip[2],.018,.025,.035,skin,7,5);
+    }
+    m.beam([side*.36,1.50,1.48],[side*.49,1.34,1.68],.031,shadow);
+    m.beam([side*.49,1.34,1.68],[side*.51,1.20,1.79],.022,light);
+  }
+  return m;
+}
 function buildAlienSurgeryTool(){const m=new MeshBuilder(),s=hex("#71858c"),l=hex("#d8f5f7"),c=hex("#8deaff");m.beam([0,0,-.52],[0,0,.42],.055,s);m.beam([0,0,.36],[.13,-.035,.55],.035,l);m.beam([0,0,.36],[-.13,-.035,.55],.035,l);m.sphere(0,.02,-.56,.075,c,10,7);m.box([0,-.005,-.10],[.15,.12,.25],s,l);return m;}
 function buildAlienSurgeryField(){const m=new MeshBuilder();m.torusXY(0,0,0,.23,.025,hex("#a4f6ff"));m.sphere(0,0,0,.105,hex("#edffff"),10,7);return m;}
 function buildCampingAlienShipSparks() {
