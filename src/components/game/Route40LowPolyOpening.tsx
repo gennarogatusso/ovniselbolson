@@ -8404,7 +8404,7 @@ export function Route40LowPolyOpening() {
         const portalAge=now-campingPortalTransitionStartedAt;
         if(portalAge>=980&&!campingPortalDimensionActive){
           campingPortalDimensionActive=true;
-          surgeryDimensionEnteredAt=now;surgeryJumpscareTurnStartedAt=0;surgeryJumpscareAttackStartedAt=0;surgeryJumpscareRecoveryStartedAt=0;
+          surgeryDimensionEnteredAt=0;surgeryJumpscareTurnStartedAt=0;surgeryJumpscareAttackStartedAt=0;surgeryJumpscareRecoveryStartedAt=0;
           surgeryJumpscareActive=false;surgeryJumpscareFinished=false;surgeryJumpscareAudioSourceRef.current=null;
           campingPortalFloorY=campingWalkingHeight(0,0);
           campingPlayerX=0;campingPlayerZ=0;
@@ -8431,7 +8431,11 @@ export function Route40LowPolyOpening() {
             alienDimensionAmbienceStop=startAlienDimensionAmbience(audio.context,audio.master);
           }
         }
-        if(portalAge>=2500)campingPortalTransitionStartedAt=0;
+        if(portalAge>=2500){
+          campingPortalTransitionStartedAt=0;
+          // El conteo empieza cuando termina el fundido y el jugador ya puede caminar libremente.
+          surgeryDimensionEnteredAt=now;
+        }
       }
       const portalFadeAge=campingPortalTransitionStartedAt>0?now-campingPortalTransitionStartedAt:-1;
       if(campingPortalTransitionRef.current){
