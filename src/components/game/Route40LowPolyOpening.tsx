@@ -7326,8 +7326,8 @@ export function Route40LowPolyOpening() {
     let campingAlienShipDebrisMesh: Mesh | null = null;
     let campingAlienVaporMesh: Mesh | null = null;
     let campingGreyAlienMesh: Mesh | null = null;
-    let campingPortalRingMesh:Mesh|null=null,campingPortalSupportsMesh:Mesh|null=null;
-    let campingPortalApertureMesh:Mesh|null=null,campingPortalGlowMesh:Mesh|null=null,campingPortalSparkMesh:Mesh|null=null;
+    let campingPortalRingMesh:Mesh|null=null;
+    let campingPortalApertureMesh:Mesh|null=null,campingPortalGlowMesh:Mesh|null=null;
     let alienDimensionFloorMesh:Mesh|null=null,alienSurgeryTableMesh:Mesh|null=null,alienSurgeryPatientMesh:Mesh|null=null;
     let alienSurgeryGreyMesh:Mesh|null=null,alienSurgeryArmsMesh:Mesh|null=null,alienSurgeryToolMesh:Mesh|null=null,alienSurgeryFieldMesh:Mesh|null=null;
     let campingAshFlakeMesh: Mesh | null = null;
@@ -7771,18 +7771,21 @@ export function Route40LowPolyOpening() {
               const approachLength=Math.max(0.001,Math.hypot(approachX,approachZ));
               const forwardX=approachX/approachLength,forwardZ=approachZ/approachLength;
               const sideX=-forwardZ,sideZ=forwardX;
-              let bestPortal={x:campingAlienShipX+forwardX*8.5+sideX*4,z:campingAlienShipZ+forwardZ*8.5+sideZ*4};
+              // El portal siempre queda junto a la nave: solo se corrige ligeramente
+              // dentro del mismo claro para evitar troncos y rocas cercanas.
+              let bestPortal={x:campingAlienShipX+forwardX*7.65,z:campingAlienShipZ+forwardZ*7.65};
               let bestPortalScore=-Infinity;
-              for(const distance of [7.2,9.2,11.2]){
-                for(const lateral of [-5,-2.5,0,2.5,5]){
+              for(const distance of [7.25,7.75,8.25]){
+                for(const lateral of [-1.25,0,1.25]){
                   const x=campingAlienShipX+forwardX*distance+sideX*lateral;
                   const z=campingAlienShipZ+forwardZ*distance+sideZ*lateral;
-                  if(x < -238 || x > 238 || z < -286 || z > -208 || campingTerrainSlope(x,z)>0.72)continue;
-                  if(Math.hypot(x-campingAlienX,z-campingAlienZ)<5.8||Math.hypot(x-campingAlienShipX,z-campingAlienShipZ)<6.6)continue;
+                  if(x < -238 || x > 238 || z < -286 || z > -190)continue;
+                  if(campingTerrainSlope(x,z)>0.82)continue;
+                  if(Math.hypot(x-campingAlienShipX,z-campingAlienShipZ)<6.8)continue;
                   let clearance=100;
-                  for(const tree of campingTreeShadowData)clearance=Math.min(clearance,Math.hypot(x-tree.x,z-tree.z)-(tree.height>8?4.8:3.2));
+                  for(const tree of campingTreeShadowData)clearance=Math.min(clearance,Math.hypot(x-tree.x,z-tree.z)-(tree.height>8?4.7:3.1));
                   for(const obstacle of campingObstacles)clearance=Math.min(clearance,Math.hypot(x-obstacle.x,z-obstacle.z)-obstacle.radius);
-                  const score=clearance-Math.abs(lateral)*0.11-Math.abs(distance-8.8)*0.04;
+                  const score=clearance-Math.abs(lateral)*0.14-Math.abs(distance-7.75)*0.08;
                   if(score>bestPortalScore){bestPortalScore=score;bestPortal={x,z};}
                 }
               }
@@ -7813,10 +7816,8 @@ export function Route40LowPolyOpening() {
                const greyAlienBase=buildCampingGreyAlien();
                campingGreyAlienMesh=createMesh(gl,greyAlienBase);
                campingPortalRingMesh=createMesh(gl,buildCampingPortalRing());
-               campingPortalSupportsMesh=createMesh(gl,buildCampingPortalSupports());
                campingPortalApertureMesh=createMesh(gl,buildCampingPortalAperture());
                campingPortalGlowMesh=createMesh(gl,buildCampingPortalGlow());
-               campingPortalSparkMesh=createMesh(gl,buildCampingPortalSpark());
                alienDimensionFloorMesh=createMesh(gl,buildAlienDimensionFloor());
                alienSurgeryTableMesh=createMesh(gl,buildAlienSurgeryTable());
                alienSurgeryPatientMesh=createMesh(gl,buildAlienSurgeryPatient());
@@ -8008,7 +8009,7 @@ export function Route40LowPolyOpening() {
           const normalX=Math.sin(campingPortalYaw),normalZ=Math.cos(campingPortalYaw);
           const signedDistance=relX*normalX+relZ*normalZ;
           const lateralDistance=relX*Math.cos(campingPortalYaw)-relZ*Math.sin(campingPortalYaw);
-          if(signedDistance<0.58&&signedDistance>-0.78&&Math.abs(lateralDistance)<0.88){
+          if(Math.abs(signedDistance)<0.58&&Math.abs(lateralDistance)<0.80){
             campingPortalTransitionStartedAt=now;
             keys.clear();resetMobileTouchControls();
             onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
@@ -9229,13 +9230,13 @@ export function Route40LowPolyOpening() {
         const patientModel=translation(campingOriginX,campingGroundY+campingPortalFloorY+1.30,campingOriginZ-19.5);
         bindMesh(gl,program,alienSurgeryPatientMesh,viewProjection,view,patientModel);
 
-        const procedureMotion=Math.sin(now*0.0017),surgeonScale=1.17;
+        const procedureMotion=Math.sin(now*0.0017),surgeonScale=1.0;
         const surgeonLeft=multiply(
-          translation(campingOriginX-2.42,campingGroundY+campingPortalFloorY+1.88,campingOriginZ-19.5),
+          translation(campingOriginX-2.42,campingGroundY+campingPortalFloorY+0.08,campingOriginZ-19.5),
           multiply(rotationY(Math.PI/2+0.035*procedureMotion),multiply(rotationZ(0.008*procedureMotion),scaling(surgeonScale,surgeonScale,surgeonScale))),
         );
         const surgeonRight=multiply(
-          translation(campingOriginX+2.42,campingGroundY+campingPortalFloorY+1.88,campingOriginZ-19.5),
+          translation(campingOriginX+2.42,campingGroundY+campingPortalFloorY+0.08,campingOriginZ-19.5),
           multiply(rotationY(-Math.PI/2-0.025*procedureMotion),multiply(rotationZ(-0.006*procedureMotion),scaling(surgeonScale,surgeonScale,surgeonScale))),
         );
         bindMesh(gl,program,alienSurgeryGreyMesh,viewProjection,view,surgeonLeft);
@@ -9944,10 +9945,8 @@ export function Route40LowPolyOpening() {
       if (campingAlienShipDebrisMesh) gl.deleteBuffer(campingAlienShipDebrisMesh.buffer);
       if (campingAlienVaporMesh) gl.deleteBuffer(campingAlienVaporMesh.buffer);
       if(campingPortalRingMesh)gl.deleteBuffer(campingPortalRingMesh.buffer);
-      if(campingPortalSupportsMesh)gl.deleteBuffer(campingPortalSupportsMesh.buffer);
       if(campingPortalApertureMesh)gl.deleteBuffer(campingPortalApertureMesh.buffer);
       if(campingPortalGlowMesh)gl.deleteBuffer(campingPortalGlowMesh.buffer);
-      if(campingPortalSparkMesh)gl.deleteBuffer(campingPortalSparkMesh.buffer);
       if(alienDimensionFloorMesh)gl.deleteBuffer(alienDimensionFloorMesh.buffer);
       if(alienSurgeryTableMesh)gl.deleteBuffer(alienSurgeryTableMesh.buffer);
       if(alienSurgeryPatientMesh)gl.deleteBuffer(alienSurgeryPatientMesh.buffer);
