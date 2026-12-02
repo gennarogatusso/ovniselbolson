@@ -9203,23 +9203,27 @@ export function Route40LowPolyOpening() {
         const portalBase=multiply(translation(portalWorldX,portalWorldY,portalWorldZ),rotationY(campingPortalYaw));
         const portalCenterY=2.04;
         const apertureModel=multiply(portalBase,multiply(translation(0,portalCenterY,0.065),scaling(1.12,1.94,1)));
+        // El fondo blanco no escribe profundidad: los modelos 3D ubicados detrás del umbral
+        // pueden dibujarse dentro de la abertura sin quedar pegados sobre su superficie.
+        gl.depthMask(false);
         bindMesh(gl,program,campingPortalApertureMesh,viewProjection,view,apertureModel,1);
+        gl.depthMask(true);
 
         // Antes de cruzar, la abertura deja ver una previsualización 3D de la sala blanca.
         // Se reutilizan las mismas mallas de la cirugía: no es una imagen plana ni crea entidades nuevas.
         if(alienSurgeryTableMesh&&alienSurgeryPatientMesh&&alienSurgeryGreyMesh&&alienSurgeryArmsMesh){
-          const previewTable=multiply(portalBase,multiply(translation(0,.73,2.30),scaling(.32,.28,.10)));
+          const previewTable=multiply(portalBase,multiply(translation(0,.73,1.30),scaling(.32,.28,.10)));
           bindMesh(gl,program,alienSurgeryTableMesh,viewProjection,view,previewTable);
-          const previewPatient=multiply(portalBase,multiply(translation(0,1.06,.40),scaling(.30,.30,.18)));
+          const previewPatient=multiply(portalBase,multiply(translation(0,1.06,-.28),scaling(.30,.30,.18)));
           bindMesh(gl,program,alienSurgeryPatientMesh,viewProjection,view,previewPatient);
 
           const previewMotion=Math.sin(now*0.0017),previewScaleX=.34,previewScaleY=.40,previewScaleZ=.20;
           const previewLeft=multiply(portalBase,multiply(
-            translation(-.55,.42,.22),
+            translation(-.55,.42,-.22),
             multiply(rotationY(Math.PI/2+0.025*previewMotion),scaling(previewScaleX,previewScaleY,previewScaleZ)),
           ));
           const previewRight=multiply(portalBase,multiply(
-            translation(.55,.42,.22),
+            translation(.55,.42,-.22),
             multiply(rotationY(-Math.PI/2-0.02*previewMotion),scaling(previewScaleX,previewScaleY,previewScaleZ)),
           ));
           bindMesh(gl,program,alienSurgeryGreyMesh,viewProjection,view,previewLeft);
@@ -9227,12 +9231,12 @@ export function Route40LowPolyOpening() {
           bindMesh(gl,program,alienSurgeryArmsMesh,viewProjection,view,multiply(previewLeft,rotationX(0.035*Math.sin(now*0.0022))));
           bindMesh(gl,program,alienSurgeryArmsMesh,viewProjection,view,multiply(previewRight,rotationX(-0.025+0.024*Math.sin(now*0.0018+1.2))));
           if(alienSurgeryToolMesh){
-            const previewTool=multiply(portalBase,multiply(translation(-.08,1.12,.32),scaling(.18,.18,.18)));
+            const previewTool=multiply(portalBase,multiply(translation(-.08,1.12,-.34),scaling(.18,.18,.18)));
             bindMesh(gl,program,alienSurgeryToolMesh,viewProjection,view,previewTool);
           }
           if(alienSurgeryFieldMesh){
             gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
-            const previewField=multiply(portalBase,multiply(translation(0,1.10,.36),scaling(.32,.24,.12)));
+            const previewField=multiply(portalBase,multiply(translation(0,1.10,-.32),scaling(.32,.24,.12)));
             bindMesh(gl,program,alienSurgeryFieldMesh,viewProjection,view,previewField,0.34);
             gl.depthMask(true);gl.disable(gl.BLEND);
           }
