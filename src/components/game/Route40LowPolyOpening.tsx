@@ -32,7 +32,7 @@ function releaseTouchStick(event: ReactPointerEvent<HTMLDivElement>, pointerRef:
 type V3 = [number, number, number];
 type Mesh = { buffer: WebGLBuffer; count: number };
 type CampingObstacle = { x: number; z: number; radius: number };
-type CampingPrompt = "none" | "openTrunk" | "takeTent" | "assembleTent" | "takeToolbox" | "placeToolbox" | "collectWood" | "lightCampfire" | "openToolbox" | "takeFlashlight" | "takeMetalCase" | "sitRest" | "openRestCase" | "smoke" | "standUp" | "liftAlien";
+type CampingPrompt = "none" | "openTrunk" | "takeTent" | "assembleTent" | "takeToolbox" | "placeToolbox" | "collectWood" | "lightCampfire" | "openToolbox" | "takeFlashlight" | "takeMetalCase" | "sitRest" | "openRestCase" | "smoke" | "standUp";
 type CampingObjective = "none" | "assembleTent" | "findToolbox" | "placeToolbox" | "collectWood" | "openToolbox" | "sitRest" | "exploreImpact";
 
 const DURATION = 14.4;
@@ -6419,8 +6419,7 @@ export function Route40LowPolyOpening() {
   const campingAfterSmokeRef = useRef<HTMLDivElement | null>(null);
   const campingMeteorDialogueRef = useRef<HTMLDivElement | null>(null);
   const campingAfterMeteorDialogueRef = useRef<HTMLDivElement | null>(null);
-  const campingAlienEndingFadeRef = useRef<HTMLDivElement | null>(null);
-  const campingAlienContinueRef = useRef<HTMLDivElement | null>(null);
+  const campingPortalTransitionRef = useRef<HTMLDivElement | null>(null);
   const campingMeteorFlashRef = useRef<HTMLDivElement | null>(null);
   const campingMeteorFadeRef = useRef<HTMLDivElement | null>(null);
   const campingMeteorEndingRef = useRef(false);
@@ -6463,7 +6462,6 @@ export function Route40LowPolyOpening() {
   const smokeActionRef = useRef<(() => void) | null>(null);
   const standUpActionRef = useRef<(() => void) | null>(null);
   const flashlightToggleActionRef = useRef<(() => void) | null>(null);
-  const liftAlienActionRef = useRef<(() => void) | null>(null);
   const flashlightEnabledRef = useRef(false);
   const flashlightObjectiveRevealedRef = useRef(false);
   const [flashlightEnabled, setFlashlightEnabled] = useState(false);
@@ -6757,7 +6755,10 @@ export function Route40LowPolyOpening() {
     let campingCowVoiceStopAt=0,campingCowVoiceNextAt=0;
     let campingFootstepsNextAt=0,campingFootstepsStopAt=0,campingFootstepsSampleStart=0;
     let campingFootstepsPlaying=false,campingFootstepsPanSide=0,campingFootstepsPanBack=5.2;
-    let campingAlienPickupStartedAt=0,campingAlienCarried=false,campingAlienEndingStartedAt=0;
+    let campingPortalX=0,campingPortalZ=0,campingPortalYaw=0,campingPortalGroundY=0;
+    let campingPortalTransitionStartedAt=0,campingPortalDimensionActive=false;
+    let campingPortalFloorY=0,campingMedicalBeepNextAt=0;
+    let alienDimensionAmbienceStop:(()=>void)|null=null;
     let campingAlienSoundNextAt=0;
     let campingForestGreyCinematicStartedAt=0,campingForestGreyCinematicFinished=false,campingForestGreyStingerPlayed=false;
     let campingForestGreyStartYaw=0,campingForestGreyStartPitch=0;
@@ -7011,14 +7012,6 @@ export function Route40LowPolyOpening() {
       playFlashlightSwitchClick(audio?.context, audio?.master);
     };
     flashlightToggleActionRef.current = toggleFlashlight;
-    const liftAlien=()=>{
-      if(stageRef.current!=="campingAfterMeteor"||activeCampingPrompt!=="liftAlien"||
-        campingAlienPickupStartedAt>0||campingAlienCarried||campingAlienEndingStartedAt>0)return;
-      campingAlienPickupStartedAt=performance.now();campingAlienCarried=false;
-      activeCampingPrompt="none";setCampingPrompt("none");
-      keys.clear();onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;
-    };
-    liftAlienActionRef.current=liftAlien;
     // La cinemática entrega el vehículo ya rodando; no necesita que el jugador lo arranque desde cero.
     let driveSpeed = 4.15;
     let laneOffset = 2.15;
@@ -7082,8 +7075,7 @@ export function Route40LowPolyOpening() {
       campingRestPrepStartedAt = shiftTimer(campingRestPrepStartedAt);
       campingMeteorSequenceStartedAt = shiftTimer(campingMeteorSequenceStartedAt);
       campingAfterMeteorStartedAt = shiftTimer(campingAfterMeteorStartedAt);
-      campingAlienPickupStartedAt = shiftTimer(campingAlienPickupStartedAt);
-      campingAlienEndingStartedAt = shiftTimer(campingAlienEndingStartedAt);
+      campingPortalTransitionStartedAt = shiftTimer(campingPortalTransitionStartedAt);
       campingSmokeStartedAt = shiftTimer(campingSmokeStartedAt);
       campingSunsetStartedAt = shiftTimer(campingSunsetStartedAt);
       campingRestFinishedAt = shiftTimer(campingRestFinishedAt);
@@ -7128,7 +7120,7 @@ export function Route40LowPolyOpening() {
       }
       if (pausedRef.current) return;
       if(stageRef.current==="campingCinematic" || (campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)){event.preventDefault();return;}
-      if(stageRef.current==="campingAfterMeteor"&&campingAlienEndingStartedAt>0){event.preventDefault();return;}
+      if(stageRef.current==="campingAfterMeteor"&&campingPortalTransitionStartedAt>0&&!campingPortalDimensionActive){event.preventDefault();return;}
       if (key === "f" && !event.repeat && stageRef.current === "campingAfterMeteor") {
         event.preventDefault(); flashlightToggleActionRef.current?.(); return;
       }
@@ -7144,9 +7136,6 @@ export function Route40LowPolyOpening() {
           event.preventDefault();
           requestVehicleExit();
           return;
-        }
-        if(stageRef.current==="campingAfterMeteor"&&activeCampingPrompt==="liftAlien"){
-          event.preventDefault();liftAlienActionRef.current?.();return;
         }
         if (stageRef.current === "campingOnFoot" && activeCampingPrompt !== "none") {
           event.preventDefault();
@@ -7341,7 +7330,10 @@ export function Route40LowPolyOpening() {
     let campingAlienShipDebrisMesh: Mesh | null = null;
     let campingAlienVaporMesh: Mesh | null = null;
     let campingGreyAlienMesh: Mesh | null = null;
-    let campingAlienCarryArmsMesh: Mesh | null = null;
+    let campingPortalRingMesh:Mesh|null=null,campingPortalSupportsMesh:Mesh|null=null;
+    let campingPortalApertureMesh:Mesh|null=null,campingPortalGlowMesh:Mesh|null=null,campingPortalSparkMesh:Mesh|null=null;
+    let alienDimensionFloorMesh:Mesh|null=null,alienSurgeryTableMesh:Mesh|null=null,alienSurgeryPatientMesh:Mesh|null=null;
+    let alienSurgeryGreyMesh:Mesh|null=null,alienSurgeryArmsMesh:Mesh|null=null,alienSurgeryToolMesh:Mesh|null=null,alienSurgeryFieldMesh:Mesh|null=null;
     let campingAshFlakeMesh: Mesh | null = null;
     let campingMeteorShockwaveMesh: Mesh | null = null;
     let campingPlacedTentMesh: Mesh | null = null;
@@ -7802,12 +7794,23 @@ export function Route40LowPolyOpening() {
               campingAlienVaporMesh=createMesh(gl,buildCampingAlienVapor());
                const greyAlienBase=buildCampingGreyAlien();
                campingGreyAlienMesh=createMesh(gl,greyAlienBase);
-               campingAlienCarryArmsMesh=createMesh(gl,buildCampingAlienCarryArms());
+               campingPortalRingMesh=createMesh(gl,buildCampingPortalRing());
+               campingPortalSupportsMesh=createMesh(gl,buildCampingPortalSupports());
+               campingPortalApertureMesh=createMesh(gl,buildCampingPortalAperture());
+               campingPortalGlowMesh=createMesh(gl,buildCampingPortalGlow());
+               campingPortalSparkMesh=createMesh(gl,buildCampingPortalSpark());
+               alienDimensionFloorMesh=createMesh(gl,buildAlienDimensionFloor());
+               alienSurgeryTableMesh=createMesh(gl,buildAlienSurgeryTable());
+               alienSurgeryPatientMesh=createMesh(gl,buildAlienSurgeryPatient());
+               alienSurgeryGreyMesh=createMesh(gl,buildCampingGreyAlien(false));
+               alienSurgeryArmsMesh=createMesh(gl,buildCampingGreySurgeryArms());
+               alienSurgeryToolMesh=createMesh(gl,buildAlienSurgeryTool());
+               alienSurgeryFieldMesh=createMesh(gl,buildAlienSurgeryField());
             }catch(alienSceneError){
               console.warn("No se pudo preparar la escena extraterrestre; se conserva el escenario del impacto",alienSceneError);
               campingAlienShipMesh=null;campingAlienShipGlowMesh=null;campingAlienShipDebrisMesh=null;
               campingAlienShipSparksMesh=null;
-              campingAlienVaporMesh=null;campingGreyAlienMesh=null;campingAlienCarryArmsMesh=null;
+              campingAlienVaporMesh=null;campingGreyAlienMesh=null;
             }
             campingRiverGlintsMesh=createMesh(gl,buildCampingRiverGlints());
             campingSkyMesh=createMesh(gl,buildCampingSkyDome());
@@ -7833,7 +7836,8 @@ export function Route40LowPolyOpening() {
             campingChairPlaced=false;campingChairX=0;campingChairZ=0;campingChairYaw=0;
             campingRestStartedAt=0;campingSunsetStartedAt=0;campingRestFinishedAt=0;campingRestStartEye=[0,0,0];campingRestSeatEye=[0,0,0];
             campingMeteorSequenceStartedAt=0;campingMeteorEndingRef.current=false;
-             campingAfterMeteorStartedAt=0; campingAlienPickupStartedAt=0; campingAlienCarried=false; campingAlienEndingStartedAt=0; campingAlienSoundNextAt=0;
+             campingAfterMeteorStartedAt=0; campingPortalX=0;campingPortalZ=0;campingPortalYaw=0;campingPortalGroundY=0;
+             campingPortalTransitionStartedAt=0;campingPortalDimensionActive=false;campingPortalFloorY=0;campingMedicalBeepNextAt=0;campingAlienSoundNextAt=0;
              campingForestGreyCinematicStartedAt=0;campingForestGreyCinematicFinished=false;campingForestGreyStingerPlayed=false;
              flashlightEnabledRef.current=false; flashlightObjectiveRevealedRef.current=false;
              setFlashlightEnabled(false); setFlashlightHintVisible(false);
@@ -7904,15 +7908,15 @@ export function Route40LowPolyOpening() {
         }
       }
       if((stageRef.current==="campingOnFoot"||stageRef.current==="campingAfterMeteor")&&campingCampfireIgnitionStartedAt<=0){
-        const alienPickupLock=campingAlienPickupStartedAt>0&&!campingAlienCarried;
+        const portalTransitionLock=campingPortalTransitionStartedAt>0&&!campingPortalDimensionActive;
         const forestGreyMovementLock=campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished;
-        const alienMovementLock=alienPickupLock||campingAlienEndingStartedAt>0||forestGreyMovementLock;
+        const alienMovementLock=portalTransitionLock||forestGreyMovementLock;
         const forward=alienMovementLock?0:clamp((keys.has("w")?1:0)-(keys.has("s")?1:0)-mobileWalkStickRef.current.y,-1,1);
         const strafe=alienMovementLock?0:clamp((keys.has("d")?1:0)-(keys.has("a")?1:0)+mobileWalkStickRef.current.x,-1,1);
         const magnitude=Math.hypot(forward,strafe);
-        const wantsRun=!campingAlienCarried&&!alienMovementLock&&(keys.has("r")||mobileRunRef.current);
+        const wantsRun=!alienMovementLock&&(keys.has("r")||mobileRunRef.current);
         onFootRunBlend=mix(onFootRunBlend,wantsRun?1:0,1-Math.exp(-dt*8.5));
-        onFootCrouchBlend=mix(onFootCrouchBlend,(!campingAlienCarried&&!alienMovementLock&&(keys.has("control")||mobileCrouchRef.current))?1:0,1-Math.exp(-dt*11));
+        onFootCrouchBlend=mix(onFootCrouchBlend,(!alienMovementLock&&(keys.has("control")||mobileCrouchRef.current))?1:0,1-Math.exp(-dt*11));
         onFootMoving=magnitude>.001;
         const lateralLeanTarget=clamp((keys.has("a")?-1:0)+(keys.has("d")?1:0)+mobileWalkStickRef.current.x,-1,1);
         onFootCameraLean=mix(onFootCameraLean,-lateralLeanTarget*(0.009+onFootRunBlend*0.016),1-Math.exp(-dt*7.2));
@@ -7927,7 +7931,7 @@ export function Route40LowPolyOpening() {
           const rx=Math.cos(onFootYaw),rz=Math.sin(onFootYaw);
           const dirX=(fx*forward+rx*strafe)/magnitude;
           const dirZ=(fz*forward+rz*strafe)/magnitude;
-          const footSpeed=campingAlienCarried?0.92:mix(2.35,6.375,onFootRunBlend);
+          const footSpeed=mix(2.35,6.375,onFootRunBlend);
           const distance=footSpeed*dt*clamp(magnitude,0,1);
           const currentGround=campingWalkingHeight(campingPlayerX,campingPlayerZ);
           const canWalkTo=(nextX:number,nextZ:number)=>{
@@ -8021,11 +8025,7 @@ export function Route40LowPolyOpening() {
           setCampingPrompt(nextPrompt);
         }
         } else if(stageRef.current==="campingAfterMeteor"){
-          let nextPrompt:CampingPrompt="none";
-          if(campingAlienShipMesh&&campingGreyAlienMesh&&!campingAlienCarried&&campingAlienPickupStartedAt<=0&&campingAlienEndingStartedAt<=0){
-            if(Math.hypot(campingPlayerX-campingAlienX,campingPlayerZ-campingAlienZ)<=2.85)nextPrompt="liftAlien";
-          }
-          if(nextPrompt!==activeCampingPrompt){activeCampingPrompt=nextPrompt;setCampingPrompt(nextPrompt);}
+          if(activeCampingPrompt!=="none"){activeCampingPrompt="none";setCampingPrompt("none");}
         }
       } else if(stageRef.current!=="campingResting") {
         onFootRunBlend=mix(onFootRunBlend,0,1-Math.exp(-dt*8.5));
@@ -8035,14 +8035,6 @@ export function Route40LowPolyOpening() {
         if(activeCampingPrompt!=="none"){
           activeCampingPrompt="none";
           setCampingPrompt("none");
-        }
-      }
-      if(stageRef.current==="campingAfterMeteor"&&campingAlienPickupStartedAt>0){
-        const pickupAge=now-campingAlienPickupStartedAt;
-        if(pickupAge>=3000)campingAlienCarried=true;
-        if(campingAlienCarried&&campingAlienEndingStartedAt<=0&&pickupAge>=9800){
-          campingAlienEndingStartedAt=now;keys.clear();resetMobileTouchControls();
-          activeCampingPrompt="none";setCampingPrompt("none");
         }
       }
       if(stageRef.current==="campingAfterMeteor"&&campingAlienShipMesh&&campingAlienEndingStartedAt<=0){
@@ -8232,17 +8224,15 @@ export function Route40LowPolyOpening() {
         const stepBob=(Math.abs(Math.sin(onFootStepPhase*2))*0.058+Math.sin(onFootStepPhase)*0.008)*runWeight;
         const sideSway=Math.sin(onFootStepPhase)*0.021*runWeight;
         const rightX=Math.cos(onFootYaw),rightZ=Math.sin(onFootYaw);
-        const pickupCameraProgress=campingAlienPickupStartedAt>0&&!campingAlienCarried?smooth(0,3000,now-campingAlienPickupStartedAt):0;
-        const pickupCrouch=Math.sin(pickupCameraProgress*Math.PI)*0.44;
         const desiredEye:V3=[
           playerWorldX+rightX*sideSway,
-          playerWorldY+1.58-onFootCrouchBlend*0.48+stepBob-pickupCrouch,
+          playerWorldY+1.58-onFootCrouchBlend*0.48+stepBob,
           playerWorldZ+rightZ*sideSway,
         ];
         const horizontalLook=Math.cos(onFootPitch);
         const desiredTarget:V3=[
           desiredEye[0]+Math.sin(onFootYaw)*horizontalLook*28,
-          desiredEye[1]+Math.sin(onFootPitch)*28-pickupCrouch*1.15,
+          desiredEye[1]+Math.sin(onFootPitch)*28,
           desiredEye[2]-Math.cos(onFootYaw)*horizontalLook*28,
         ];
         if(stageRef.current==="campingExit"){
@@ -9203,44 +9193,13 @@ export function Route40LowPolyOpening() {
         const alienGroundZ=campingOriginZ+campingAlienZ;
         const breath=1+Math.sin(now*0.0021)*0.012;
         const headTremor=Math.sin(now*0.00115)*0.018;
-        if(campingAlienPickupStartedAt>0){
-          const pickupAge=now-campingAlienPickupStartedAt;
-          const pickupProgress=smooth(0,3000,pickupAge);
-          const liftProgress=smooth(650,3000,pickupAge);
-          const carryPoseProgress=smooth(820,2700,pickupAge);
-          const bodyBob=onFootMoving?Math.sin(onFootStepPhase*2)*0.014:Math.sin(now*0.0018)*0.004;
-          const carryAnchor=add(eye,add(scale(flashlightForward,0.94),add(scale(flashlightUp,-0.72+bodyBob),scale(flashlightRight,0))));
-          const alienX=mix(alienGroundX,carryAnchor[0],liftProgress);
-          const alienY=mix(alienGroundY,carryAnchor[1],liftProgress);
-          const alienZ=mix(alienGroundZ,carryAnchor[2],liftProgress);
-          // El eje largo permanece horizontal: la cabeza se orienta hacia el costado del jugador.
-          const carriedYaw=Math.atan2(-flashlightRight[0],-flashlightRight[2]);
-          const alienYaw=mix(campingAlienYaw,carriedYaw,carryPoseProgress);
-          const layAngle=-Math.PI/2-0.065*carryPoseProgress;
-          const headTilt=headTremor*(1-carryPoseProgress)+Math.sin(carryPoseProgress*Math.PI)*0.045;
-          const alienScale=mix(0.72,0.56,liftProgress);
-          const alienModel=multiply(translation(alienX,alienY,alienZ),multiply(rotationY(alienYaw),multiply(rotationX(layAngle),multiply(rotationZ(headTilt),scaling(alienScale,alienScale*breath,alienScale)))));
-          if(campingAlienCarryArmsMesh){
-            // Los antebrazos aparecen al iniciar el levantamiento y quedan por delante del torso.
-            const armProgress=smooth(0.18,0.84,pickupProgress);
-            const handsAnchor=add(eye,add(scale(flashlightForward,0.25+liftProgress*0.05),scale(flashlightUp,-0.57-liftProgress*0.08)));
-            const carryArmSway=Math.sin(now*0.0024)*0.006+(onFootMoving?Math.sin(onFootStepPhase)*0.009:0);
-            const handsModel=multiply(translation(handsAnchor[0],handsAnchor[1],handsAnchor[2]),multiply(flashlightBasis,multiply(rotationZ(carryArmSway),scaling(0.91,0.91,0.91))));
-            gl.disable(gl.DEPTH_TEST);
-            bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,alienModel,1);
-            gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-            bindMesh(gl,program,campingAlienCarryArmsMesh,viewProjection,view,handsModel,armProgress);
-            gl.depthMask(true);gl.disable(gl.BLEND);
-            gl.enable(gl.DEPTH_TEST);
-          }else{
-            gl.disable(gl.DEPTH_TEST);bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,alienModel,1);gl.enable(gl.DEPTH_TEST);
-          }
-        }else{
-          const distanceToPlayer=Math.hypot(campingPlayerX-campingAlienX,campingPlayerZ-campingAlienZ);
-          const weakReaction=0.10*(1-smooth(2.6,5.2,distanceToPlayer))*Math.sin(now*0.0013);
-          const alienModel=multiply(translation(alienGroundX,alienGroundY,alienGroundZ),multiply(rotationY(campingAlienYaw+headTremor+weakReaction),multiply(rotationX(-Math.PI/2),scaling(0.72,0.72*breath,0.72))));
-          bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,alienModel,1);
-        }
+        const distanceToPlayer=Math.hypot(campingPlayerX-campingAlienX,campingPlayerZ-campingAlienZ);
+        const weakReaction=0.10*(1-smooth(2.6,5.2,distanceToPlayer))*Math.sin(now*0.0013);
+        const alienModel=multiply(
+          translation(alienGroundX,alienGroundY,alienGroundZ),
+          multiply(rotationY(campingAlienYaw+headTremor+weakReaction),multiply(rotationX(-Math.PI/2),scaling(0.72,0.72*breath,0.72))),
+        );
+        bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,alienModel,1);
       }
 
       if(stageRef.current==="campingAfterMeteor"&&campingForestGreyCinematicStartedAt>0&&
@@ -9379,14 +9338,6 @@ export function Route40LowPolyOpening() {
           forestFootstepsAudioRef.current.pause();forestFootstepsAudioRef.current.currentTime=0;
           campingFootstepsPlaying=false;campingFootstepsStopAt=0;
         }
-      }
-      if(campingAlienEndingStartedAt>0){
-        const endingAge=now-campingAlienEndingStartedAt;
-        if(campingAlienEndingFadeRef.current){campingAlienEndingFadeRef.current.style.opacity=String(smooth(0,2150,endingAge));campingAlienEndingFadeRef.current.style.pointerEvents="auto";}
-        if(campingAlienContinueRef.current)campingAlienContinueRef.current.style.opacity=String(smooth(1850,2650,endingAge));
-      }else{
-        if(campingAlienEndingFadeRef.current){campingAlienEndingFadeRef.current.style.opacity="0";campingAlienEndingFadeRef.current.style.pointerEvents="none";}
-        if(campingAlienContinueRef.current)campingAlienContinueRef.current.style.opacity="0";
       }
       if(stageRef.current==="campingAfterMeteor" && flashlightHandMesh && !(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)){
         const handModel=multiply(translation(flashlightHandOrigin[0],flashlightHandOrigin[1],flashlightHandOrigin[2]),multiply(flashlightBasis,rotationZ(flashlightHandSway*0.42)));
@@ -9789,7 +9740,6 @@ export function Route40LowPolyOpening() {
       openRestCaseActionRef.current = null;
       smokeActionRef.current = null;
       standUpActionRef.current = null;
-      liftAlienActionRef.current = null;
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
@@ -9856,7 +9806,6 @@ export function Route40LowPolyOpening() {
       if (campingAlienShipDebrisMesh) gl.deleteBuffer(campingAlienShipDebrisMesh.buffer);
       if (campingAlienVaporMesh) gl.deleteBuffer(campingAlienVaporMesh.buffer);
       if (campingGreyAlienMesh) gl.deleteBuffer(campingGreyAlienMesh.buffer);
-           if (campingAlienCarryArmsMesh) gl.deleteBuffer(campingAlienCarryArmsMesh.buffer);
       if (campingAshFlakeMesh) gl.deleteBuffer(campingAshFlakeMesh.buffer);
       if (campingMeteorShockwaveMesh) gl.deleteBuffer(campingMeteorShockwaveMesh.buffer);
       if (campingPlacedTentMesh) gl.deleteBuffer(campingPlacedTentMesh.buffer);
@@ -10401,10 +10350,7 @@ export function Route40LowPolyOpening() {
       <div ref={campingAfterMeteorDialogueRef} className="pointer-events-none absolute inset-x-4 bottom-[32%] z-[76] flex justify-center px-3 text-center" style={{opacity:0}} aria-live="polite">
         <p className="max-w-3xl font-serif text-2xl tracking-[.015em] text-white drop-shadow-[0_3px_22px_rgba(0,0,0,.98)] sm:text-4xl">¿Qué mierda es eso?</p>
       </div>
-      <div ref={campingAlienEndingFadeRef} className="pointer-events-none absolute inset-0 z-[120] bg-black" style={{opacity:0}} />
-      <div ref={campingAlienContinueRef} className="pointer-events-none absolute inset-0 z-[121] flex items-center justify-center px-6 text-center" style={{opacity:0}} aria-live="polite">
-        <p className="font-serif text-2xl font-semibold tracking-[.36em] text-white drop-shadow-[0_0_24px_rgba(128,194,220,.34)] sm:text-4xl">CONTINUARÁ...</p>
-      </div>
+      <div ref={campingPortalTransitionRef} className="pointer-events-none absolute inset-0 z-[120] bg-white" style={{opacity:0}} />
       <div ref={campingMeteorFlashRef} className="pointer-events-none absolute inset-0 z-40" style={{opacity:0,background:"radial-gradient(circle at 63% 55%, rgba(255,250,224,.98), rgba(255,151,72,.62) 28%, rgba(255,102,38,.14) 58%, transparent 78%)"}} />
       <div ref={campingMeteorFadeRef} className="pointer-events-none absolute inset-0 z-40 bg-[#020407]" style={{opacity:0}} />
       <div
@@ -10652,7 +10598,6 @@ export function Route40LowPolyOpening() {
               else if (campingPrompt === "openRestCase") openRestCaseActionRef.current?.();
               else if (campingPrompt === "smoke") smokeActionRef.current?.();
               else if (campingPrompt === "standUp") standUpActionRef.current?.();
-              else if (campingPrompt === "liftAlien") liftAlienActionRef.current?.();
             }}
             className="pointer-events-auto min-h-12 touch-none select-none border border-amber-100/45 bg-[#101820]/90 px-7 py-3 font-mono text-xs font-black tracking-[.2em] text-amber-50 shadow-[0_8px_32px_rgba(0,0,0,.48)] backdrop-blur-md transition hover:border-amber-100/75 hover:bg-[#25333a]/95 active:translate-y-0.5 sm:text-sm"
           >
@@ -10681,7 +10626,6 @@ export function Route40LowPolyOpening() {
                                   : campingPrompt === "openRestCase"
                                     ? "E — Abrir cajita metálica"
                                     : campingPrompt === "standUp" ? "Levantarse"
-                                      : campingPrompt === "liftAlien" ? (supportsTouchControls ? "LEVANTAR ALIEN" : "E — LEVANTAR ALIEN")
                                       : "E — Fumar"}
           </button>
         </div>
