@@ -7120,7 +7120,7 @@ export function Route40LowPolyOpening() {
       }
       if (pausedRef.current) return;
       if(stageRef.current==="campingCinematic" || (campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)){event.preventDefault();return;}
-      if(stageRef.current==="campingAfterMeteor"&&campingPortalTransitionStartedAt>0&&!campingPortalDimensionActive){event.preventDefault();return;}
+      if(stageRef.current==="campingAfterMeteor"&&campingPortalTransitionStartedAt>0){event.preventDefault();return;}
       if (key === "f" && !event.repeat && stageRef.current === "campingAfterMeteor") {
         event.preventDefault(); flashlightToggleActionRef.current?.(); return;
       }
@@ -7212,6 +7212,7 @@ export function Route40LowPolyOpening() {
     };
     const onPointerLockError = () => { pointerLockFallback = true; };
     const onPointerDown = (event: PointerEvent) => {
+      if(stageRef.current==="campingAfterMeteor"&&campingPortalTransitionStartedAt>0){event.preventDefault();return;}
       if(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished){event.preventDefault();return;}
       dragging = true;
       pointerX = event.clientX;
@@ -7238,6 +7239,7 @@ export function Route40LowPolyOpening() {
       }
     };
     const onPointerMove = (event: PointerEvent) => {
+      if(stageRef.current==="campingAfterMeteor"&&campingPortalTransitionStartedAt>0)return;
       let dx = 0, dy = 0;
       if (document.pointerLockElement === canvas && event.pointerType === "mouse") {
         dx = event.movementX;
@@ -7859,6 +7861,7 @@ export function Route40LowPolyOpening() {
             campingRestStartedAt=0;campingSunsetStartedAt=0;campingRestFinishedAt=0;campingRestStartEye=[0,0,0];campingRestSeatEye=[0,0,0];
             campingMeteorSequenceStartedAt=0;campingMeteorEndingRef.current=false;
              campingAfterMeteorStartedAt=0; campingPortalX=0;campingPortalZ=0;campingPortalYaw=0;campingPortalGroundY=0;
+             alienDimensionAmbienceStop?.();alienDimensionAmbienceStop=null;
              campingPortalTransitionStartedAt=0;campingPortalDimensionActive=false;campingPortalFloorY=0;campingMedicalBeepNextAt=0;campingAlienSoundNextAt=0;
              campingForestGreyCinematicStartedAt=0;campingForestGreyCinematicFinished=false;campingForestGreyStingerPlayed=false;
              flashlightEnabledRef.current=false; flashlightObjectiveRevealedRef.current=false;
@@ -7930,7 +7933,7 @@ export function Route40LowPolyOpening() {
         }
       }
       if((stageRef.current==="campingOnFoot"||stageRef.current==="campingAfterMeteor")&&campingCampfireIgnitionStartedAt<=0){
-        const portalTransitionLock=campingPortalTransitionStartedAt>0&&!campingPortalDimensionActive;
+        const portalTransitionLock=campingPortalTransitionStartedAt>0;
         const forestGreyMovementLock=campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished;
         const alienMovementLock=portalTransitionLock||forestGreyMovementLock;
         const forward=alienMovementLock?0:clamp((keys.has("w")?1:0)-(keys.has("s")?1:0)-mobileWalkStickRef.current.y,-1,1);
@@ -8156,7 +8159,7 @@ export function Route40LowPolyOpening() {
           campingFootstepsPlaying=false;campingFootstepsStopAt=0;campingFootstepsNextAt=0;
           const audio=engineAudioRef.current;
           if(audio){
-            audio.stop();audio.setRoadWind(0);audio.setCampingAmbience(false);audio.setCampingAmbienceDucked(false);
+            audio.stop();audio.stopRadio();audio.setRoadWind(0);audio.setCampingAmbience(false);audio.setCampingAmbienceDucked(false);
             audio.setCampingMusic(false);audio.setAfterMeteorMusic(false);
             if(audio.context.state!=="running")void audio.context.resume();
             alienDimensionAmbienceStop=startAlienDimensionAmbience(audio.context,audio.master);
