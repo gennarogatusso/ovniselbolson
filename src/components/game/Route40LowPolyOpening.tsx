@@ -4874,29 +4874,186 @@ function playCampingLighterSound(existingContext?: AudioContext, destination?: A
   }
 }
 
-function buildCar() {
+// Modelo exterior independiente de la cabina de primera persona.
+// La geometría interior sigue construyéndose exclusivamente en buildCockpit().
+function buildCarExterior() {
   const car = new MeshBuilder();
-  car.box([0, 0.48, 0], [1.9, 0.62, 4.45], hex("#252c32"), hex("#465158"));
-  car.box([0, 0.9, -0.18], [1.52, 0.85, 2.2], hex("#192630"), hex("#485b62"));
-  car.box([0, 1.26, -0.2], [1.43, 0.09, 2.05], hex("#293940"));
-  car.box([0, 1.315, -0.18], [1.18, 0.025, 1.52], hex("#3b4850"));
-  car.box([0, 1.33, -0.18], [0.055, 0.018, 1.45], hex("#1b242b"));
-  car.beam([-0.62, 1.34, -0.78], [-0.62, 1.34, 0.48], 0.045, hex("#758087"));
-  car.beam([0.62, 1.34, -0.78], [0.62, 1.34, 0.48], 0.045, hex("#758087"));
-  car.box([0, 1.03, -0.93], [1.44, 0.56, 0.08], hex("#54656a"));
-  car.box([0, 1.03, 0.7], [1.4, 0.56, 0.08], hex("#192a32"));
-  for (const x of [-0.98, 0.98]) {
-    for (const z of [-1.35, 1.35]) {
-      car.box([x, 0.42, z], [0.22, 0.58, 0.86], hex("#090d11"));
+  const paint = hex("#34434b");
+  const paintLight = hex("#596a72");
+  const paintShadow = hex("#202a30");
+  const glass = hex("#263c48");
+  const glassLight = hex("#71878e");
+  const rubber = hex("#11171b");
+  const rubberSide = hex("#242d32");
+  const alloy = hex("#aeb9bb");
+  const alloyShadow = hex("#536168");
+  const black = hex("#12191e");
+  const frontLed = hex("#e4f4f1");
+  const rearLed = hex("#b9403b");
+  const reflector = hex("#e6d9bd");
+
+  // Plataforma baja y volumen principal: extremos redondeados y hombros suaves.
+  car.box([0, .47, 0], [1.78, .48, 4.28], paintShadow, black);
+  car.ellipsoid(0, .60, -.27, .91, .30, 1.78, paint, paintLight, 22, 12);
+  car.box([0, .53, 0], [1.82, .28, 3.92], paint, paintShadow);
+  car.box([0, .43, 0], [1.72, .16, 4.06], black, paintShadow);
+
+  // Capó bajo y ligeramente abombado, con nervaduras discretas.
+  car.ellipsoid(0, .815, -1.47, .83, .105, .72, paintLight, 20, 10);
+  car.quad(
+    [-.83, .78, -2.04], [.83, .78, -2.04],
+    [.75, .88, -1.04], [-.75, .88, -1.04], paint,
+  );
+  car.beam([-.61, .905, -1.90], [-.49, .916, -1.12], .022, paintLight);
+  car.beam([.61, .905, -1.90], [.49, .916, -1.12], .022, paintLight);
+  car.beam([-.76, .78, -1.12], [.76, .78, -1.12], .025, paintShadow);
+
+  // Laterales esculpidos, umbrales y pasos de rueda integrados.
+  for (const side of [-1, 1]) {
+    car.quad(
+      [side*.88, .43, -1.82], [side*.88, .43, 1.78],
+      [side*.84, .78, 1.48], [side*.86, .84, -1.48], paint,
+    );
+    car.beam([side*.895, .39, -1.48], [side*.895, .39, 1.48], .055, black);
+    car.beam([side*.902, .57, -1.04], [side*.902, .57, 1.04], .018, paintLight);
+    car.beam([side*.91, .76, -1.02], [side*.91, .76, 1.12], .018, paintShadow);
+
+    // Juntas de puerta y manijas discretas integradas en la chapa.
+    car.beam([side*.914, .48, -.93], [side*.914, .91, -.86], .014, paintShadow);
+    car.beam([side*.914, .48, .95], [side*.914, .85, 1.00], .014, paintShadow);
+    car.box([side*.923, .91, .30], [.025, .045, .20], alloyShadow, paintLight);
+    car.box([side*.938, .913, .30], [.012, .018, .13], alloy);
+
+    // Moldura inferior en negro satinado.
+    car.beam([side*.90, .34, -1.35], [side*.90, .34, 1.43], .045, black);
+
+    // Espejos retrovisores con brazo corto y carcasa aerodinámica.
+    car.beam([side*.75, 1.10, -.83], [side*.99, 1.15, -.77], .055, paintShadow);
+    car.ellipsoid(side*1.035, 1.16, -.76, .125, .075, .17, paintLight, 12, 8);
+    car.ellipsoid(side*1.071, 1.16, -.765, .035, .052, .125, glassLight, 10, 7);
+    car.beam([side*1.06, 1.12, -.85], [side*1.06, 1.12, -.68], .018, reflector);
+  }
+
+  // Cabina trapezoidal: cristales inclinados, pilares estrechos y techo panorámico.
+  const roofY = 1.60;
+  const roofWidth = .64;
+  const roofFront = -.48;
+  const roofRear = .62;
+  car.quad(
+    [-.79, 1.03, -1.02], [.79, 1.03, -1.02],
+    [.61, 1.53, roofFront], [-.61, 1.53, roofFront], glass,
+  );
+  car.quad(
+    [.61, 1.53, roofRear], [-.61, 1.53, roofRear],
+    [-.77, 1.01, 1.16], [.77, 1.01, 1.16], glass,
+  );
+  car.box([0, roofY, (roofFront+roofRear)*.5], [roofWidth*2, .12, roofRear-roofFront], paint, paintLight);
+  car.quad(
+    [-.54, 1.665, -.39], [.54, 1.665, -.39],
+    [.54, 1.665, .53], [-.54, 1.665, .53], black,
+  );
+  car.beam([-.57, 1.68, -.34], [.57, 1.68, -.34], .018, paintLight);
+  car.beam([-.57, 1.68, .48], [.57, 1.68, .48], .018, paintShadow);
+
+  for (const side of [-1, 1]) {
+    const xBottom = side*.835;
+    const xTop = side*.655;
+    // Vidrio delantero lateral y vidrio trasero lateral separados por montantes.
+    car.quad(
+      [xBottom, 1.02, - .91], [xBottom, 1.02, -.10],
+      [xTop, 1.51, -.34], [xTop, 1.51, -.49], glass,
+    );
+    car.quad(
+      [xBottom, 1.02, .02], [xBottom, .99, 1.04],
+      [xTop, 1.51, .53], [xTop, 1.51, -.25], glass,
+    );
+    car.beam([xBottom, 1.0, -.08], [xTop, 1.52, -.08], .038, paintShadow);
+    car.beam([xBottom, 1.0, .98], [xTop, 1.52, .57], .045, paintShadow);
+    car.beam([side*.84, 1.02, -.98], [side*.65, 1.54, -.49], .048, paintLight);
+    car.beam([side*.84, 1.00, 1.08], [side*.65, 1.54, .62], .048, paintLight);
+    // Línea fina de cromado junto a la base de las ventanas.
+    car.beam([side*.862, 1.00, -.83], [side*.862, 1.00, 1.02], .018, alloyShadow);
+  }
+
+  // Parabrisas, limpiaparabrisas y marcos.
+  car.beam([-.77, 1.04, -1.00], [-.59, 1.55, -.47], .045, paintShadow);
+  car.beam([.77, 1.04, -1.00], [.59, 1.55, -.47], .045, paintShadow);
+  car.beam([-.44, 1.055, -1.015], [.44, 1.055, -1.015], .018, alloyShadow);
+  car.beam([-.42, 1.10, -.99], [-.10, 1.12, -.91], .014, black);
+  car.beam([.42, 1.10, -.99], [.10, 1.12, -.91], .014, black);
+
+  // Portón y zaga: superficie de carga compatible con la apertura del baúl existente.
+  car.box([0, .79, 1.05], [1.48, .075, .58], paint, paintLight);
+  car.beam([-.70, .82, 1.34], [.70, .82, 1.34], .025, paintLight);
+  car.box([0, .68, 2.00], [1.73, .28, .16], paintShadow, black);
+  car.box([0, .53, 2.105], [1.76, .12, .10], black, paintShadow);
+  car.beam([-.70, .93, 1.34], [.70, .93, 1.34], .022, alloyShadow);
+
+  // Fascia delantera moderna: parrilla oscura, entrada inferior y faros LED finos.
+  car.box([0, .65, -2.14], [1.72, .25, .12], paintShadow, black);
+  car.box([0, .68, -2.205], [.82, .15, .035], black, alloyShadow);
+  for (let i=0;i<5;i++) {
+    const y=.625+i*.026;
+    car.beam([-.36,y,-2.228],[.36,y,-2.228],.012,alloyShadow);
+  }
+  car.box([0, .43, -2.14], [1.58, .12, .13], black, paintShadow);
+  for (const side of [-1, 1]) {
+    car.ellipsoid(side*.64, .83, -2.13, .25, .095, .055, frontLed, 14, 8);
+    car.beam([side*.43, .83, -2.19], [side*.82, .83, -2.19], .025, reflector);
+    car.ellipsoid(side*.72, .49, -2.17, .075, .055, .035, reflector, 10, 6);
+    car.box([side*.82, .57, -2.14], [.08, .12, .08], paintLight);
+  }
+  car.box([0, .54, -2.215], [.44, .075, .025], alloyShadow);
+  car.box([0, .545, -2.232], [.32, .044, .012], reflector);
+
+  // Ópticas traseras envolventes y reflectores del paragolpes.
+  for (const side of [-1, 1]) {
+    car.ellipsoid(side*.66, .82, 2.105, .28, .10, .065, rearLed, 14, 8);
+    car.beam([side*.47, .84, 2.16], [side*.84, .84, 2.16], .024, hex("#f07a68"));
+    car.box([side*.67, .48, 2.16], [.30, .06, .035], reflector);
+  }
+  car.box([0, .57, 2.16], [.48, .08, .04], alloyShadow);
+  car.box([0, .575, 2.184], [.32, .045, .018], reflector);
+  car.beam([-.73, .98, 2.02], [.73, .98, 2.02], .022, paintLight);
+
+  // Ruedas de perfil realista, con neumático volumétrico y llantas de cinco radios dobles.
+  for (const side of [-1, 1]) {
+    for (const z of [-1.34, 1.34]) {
+      const wheelY = .405;
+      const wheelX = side*1.0;
+      car.torusYZ(wheelX, wheelY, z, .345, .092, rubber);
+      car.torusYZ(side*1.055, wheelY, z, .275, .018, rubberSide);
+      car.torusYZ(side*1.083, wheelY, z, .226, .027, alloyShadow);
+      car.torusYZ(side*1.092, wheelY, z, .188, .012, alloy);
+      car.sphere(side*1.075, wheelY, z, .085, alloyShadow, 12, 8);
+      for (let spoke=0;spoke<5;spoke++) {
+        const angle=spoke*Math.PI*2/5+.15;
+        const y1=wheelY+Math.sin(angle)*.065;
+        const z1=z+Math.cos(angle)*.065;
+        const y2=wheelY+Math.sin(angle+.24)*.205;
+        const z2=z+Math.cos(angle+.24)*.205;
+        const y3=wheelY+Math.sin(angle-.12)*.205;
+        const z3=z+Math.cos(angle-.12)*.205;
+        car.beam([side*1.105,y1,z1],[side*1.105,y2,z2],.052,alloy);
+        car.beam([side*1.106,y1,z1],[side*1.106,y3,z3],.032,alloyShadow);
+      }
+      car.sphere(side*1.112, wheelY, z, .045, alloy, 10, 7);
+      // Pequeño detalle de válvula y tuercas, sin sobrecargar la geometría.
+      for(let lug=0;lug<5;lug++){
+        const a=lug*Math.PI*2/5;
+        car.sphere(side*1.115,wheelY+Math.sin(a)*.105,z+Math.cos(a)*.105,.012,black,6,4);
+      }
     }
   }
-  for (const x of [-0.62, 0.62]) {
-    car.box([x, 0.55, 2.2], [0.33, 0.16, 0.1], hex("#a4463d"));
+
+  // Sensores de estacionamiento y detalles funcionales sutiles.
+  for (const side of [-1, 1]) {
+    for (const z of [-1.94, 1.96]) {
+      car.sphere(side*.46, .58, z, .018, alloyShadow, 7, 5);
+    }
   }
-  car.box([0, 0.81, 2.18], [1.1, 0.08, 0.12], hex("#171e24"));
   return car;
 }
-
 function buildRefuelHose() {
   const hose = new MeshBuilder();
   const rubber = hex("#171b1e");
@@ -7330,7 +7487,7 @@ export function Route40LowPolyOpening() {
       worldMesh = createMesh(gl, buildWorld());
       destinationSignMesh = createMesh(gl, buildDestinationSign());
       skyMesh = createMesh(gl, buildSkyDressing());
-      carMesh = createMesh(gl, buildCar());
+      carMesh = createMesh(gl, buildCarExterior());
       campingTrunkWellMesh = createMesh(gl, buildCarTrunkWell());
       campingTrunkLidMesh = createMesh(gl, buildCarTrunkLid());
       campingFoldedTentMesh = createMesh(gl, buildCampingFoldedTent());
