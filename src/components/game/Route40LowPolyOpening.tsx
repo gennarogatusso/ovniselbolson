@@ -3137,14 +3137,15 @@ function buildCampingPortalRing(){
 }
 function buildCampingPortalAperture(){
   const m=new MeshBuilder();
-  // Fondo blanco luminoso de la abertura; la escena 3D se dibuja delante de él.
-  m.disc(0,0,-.075,.86,hex("#ffffff"),64);
+  // Superficie dimensional opaca: desde afuera no deja ver ningún objeto del otro lado.
+  m.disc(0,0,-.075,.94,hex("#ffffff"),64);
   return m;
 }
 function buildCampingPortalGlow(){
   const m=new MeshBuilder();
-  m.torusXY(0,0,0,1,.105,hex("#b9f5ff"));
-  m.torusXY(0,0,.012,1.035,.018,hex("#f4ffff"));
+  // Un halo blanco fino acompaña al único contorno ovalado, sin armazón ni piezas laterales.
+  m.torusXY(0,0,0,1,.070,hex("#ffffff"));
+  m.torusXY(0,0,.012,1.014,.014,hex("#f7ffff"));
   return m;
 }
 function buildAlienDimensionFloor(){const m=new MeshBuilder(),w=hex("#ffffff"),s=hex("#f7f9f9"),l=hex("#e5ebed");m.quad([-132,0,-132],[-132,0,132],[132,0,132],[132,0,-132],w);m.quad([-8,.006,-31],[-8,.006,-10],[8,.006,-10],[8,.006,-31],s);m.quad([-3.8,.009,-27.8],[-3.8,.009,-12.2],[3.8,.009,-12.2],[3.8,.009,-27.8],l);return m;}
@@ -3152,85 +3153,89 @@ function buildAlienSurgeryTable(){const m=new MeshBuilder(),s=hex("#dfe6e7"),t=h
 function buildAlienSurgeryPatient(){const m=new MeshBuilder(),g=hex("#aebbc0"),gl=hex("#d3dcde"),sk=hex("#b99585"),h=hex("#494b50"),d=hex("#333b40"),sh=hex("#59656b");m.ellipsoid(0,.02,-.05,.355,.235,.67,g,14,9);m.ellipsoid(0,.015,.55,.33,.19,.37,gl,12,8);m.ellipsoid(0,.055,-.91,.225,.215,.245,sk,14,9);m.ellipsoid(0,.175,-1.02,.225,.105,.15,h,12,7);m.ellipsoid(0,.19,-1.115,.17,.052,.05,d,10,6);for(const x of [-1,1]){m.beam([x*.28,.05,-.42],[x*.49,-.045,-.08],.115,g);m.beam([x*.49,-.045,-.08],[x*.51,-.02,.36],.085,sk);m.ellipsoid(x*.51,-.02,.42,.105,.055,.14,sk,9,6);m.beam([x*.14,-.01,.77],[x*.15,-.045,1.34],.145,g);m.ellipsoid(x*.15,-.045,1.48,.15,.10,.22,sh,10,7);}m.quad([-.32,.245,.12],[.32,.245,.12],[.30,.245,.88],[-.30,.245,.88],gl);return m;}
 function buildAlienSurgeryGrey(){
   const m=new MeshBuilder();
-  const base=hex("#879da5"),light=hex("#b7c9c9"),cool=hex("#718992");
-  const shadow=hex("#4a626c"),deep=hex("#334a54"),glint=hex("#d2e0dc");
-  const eye=hex("#10212a"),eyeLight=hex("#9db8bb");
+  const skin=hex("#a0aaab"),light=hex("#c3cccc"),mid=hex("#879396");
+  const shadow=hex("#687679"),deep=hex("#394448"),eye=hex("#081216"),eyeGlint=hex("#9eadae");
 
-  // Torso estrecho y alargado: pecho reducido, cintura y pelvis muy finas.
-  m.ellipsoid(0,3.54,0,.335,.78,.225,base,18,12);
-  m.ellipsoid(0,2.86,-.008,.245,.55,.177,cool,16,10);
-  m.ellipsoid(0,2.34,0,.225,.31,.175,base,14,9);
-  m.ellipsoid(0,4.13,0,.355,.24,.22,light,16,10);
+  // Cuerpo deliberadamente estrecho: caja torácica pequeña, cintura casi inexistente
+  // y pelvis mínima para una silueta alta y desproporcionada.
+  m.ellipsoid(0,3.66,0,.265,.79,.185,mid,18,12);
+  m.ellipsoid(0,3.02,-.008,.185,.52,.145,skin,16,10);
+  m.ellipsoid(0,2.43,0,.17,.27,.135,mid,14,9);
+  m.ellipsoid(0,4.18,0,.285,.19,.17,light,16,10);
+  m.beam([0,3.98,.16],[0,2.72,.13],.018,shadow);
 
-  // Cuello extraordinariamente largo y fino, separado visualmente del torso.
-  m.beam([0,4.18,0],[0,6.27,.005],.145,cool);
-  m.ellipsoid(0,5.22,.002,.105,.91,.118,base,14,10);
-  m.ellipsoid(0,4.42,.015,.145,.22,.14,light,12,8);
+  // Cuello muy largo, fino y ligeramente adelantado respecto del torso.
+  m.beam([0,4.22,0],[0.012,6.30,-.012],.095,mid);
+  m.ellipsoid(.008,5.23,-.005,.085,.93,.088,skin,14,10);
+  m.ellipsoid(.005,4.43,.012,.105,.19,.105,light,12,8);
 
-  // Cabeza ovalada pequeña respecto a la altura total; no es el Grey cabezón clásico.
-  m.ellipsoid(0,6.63,.025,.275,.375,.235,light,18,13);
-  m.ellipsoid(0,6.86,.03,.238,.19,.215,base,16,10);
-  // Ojos pequeños, profundos y oscuros, sin dominar el rostro.
+  // Cráneo liso, ovalado y algo más ancho arriba; rostro casi sin rasgos.
+  m.ellipsoid(0,6.68,.018,.305,.405,.245,light,20,14);
+  m.ellipsoid(0,6.89,-.005,.255,.205,.22,skin,18,11);
+  m.ellipsoid(0,6.43,.125,.185,.17,.145,light,14,9);
   for(const side of [-1,1]){
-    m.ellipsoid(side*.092,6.65,.244,.052,.105,.019,eye,10,7);
-    m.ellipsoid(side*.082,6.69,.263,.012,.033,.009,eyeLight,7,5);
+    // Ojos negros almendrados y oblicuos, claramente visibles sin volverlo caricaturesco.
+    m.ellipsoid(side*.112,6.64,.243,.072,.142,.026,deep,12,8);
+    m.ellipsoid(side*.112,6.65,.265,.061,.126,.012,eye,12,8);
+    m.ellipsoid(side*.092,6.70,.278,.010,.023,.006,eyeGlint,7,5);
   }
-  m.beam([-.045,6.39,.246],[0,6.375,.251],.012,shadow);
-  m.beam([0,6.375,.251],[.045,6.39,.246],.012,shadow);
+  // Nariz prácticamente ausente y una boca apenas perceptible.
+  m.beam([0,6.48,.272],[0,6.405,.279],.010,shadow);
+  m.beam([-.042,6.365,.265],[.042,6.365,.265],.009,deep);
 
-  // Piernas muy largas, finas y rectas; rodillas y tobillos apenas marcados.
+  // Piernas largas, delgadas y rectas; articulaciones pequeñas y pies estrechos.
   for(const side of [-1,1]){
-    const hip:[number,number,number]=[side*.145,2.28,0];
-    const knee:[number,number,number]=[side*.18,1.17,.015];
-    const ankle:[number,number,number]=[side*.205,.16,.035];
-    m.ellipsoid(hip[0],hip[1],hip[2],.115,.20,.125,cool,10,7);
-    m.beam(hip,knee,.112,base);
-    m.ellipsoid(knee[0],knee[1],knee[2],.061,.10,.075,light,9,6);
-    m.beam(knee,ankle,.074,cool);
-    m.ellipsoid(ankle[0],ankle[1],ankle[2],.047,.11,.055,light,9,6);
-    m.ellipsoid(side*.205,.075,.19,.092,.075,.255,base,11,7);
-    m.beam([side*.205,.08,.19],[side*.205,.065,.36],.036,shadow);
-  }
-  // Cintura escapular estrecha; los brazos animados se conectan a estos hombros.
-  for(const side of [-1,1]){
-    m.ellipsoid(side*.315,4.18,.005,.115,.16,.135,light,10,7);
-    m.ellipsoid(side*.345,4.08,.008,.072,.20,.09,cool,9,6);
+    const hip:[number,number,number]=[side*.135,2.34,0];
+    const knee:[number,number,number]=[side*.17,1.18,.018];
+    const ankle:[number,number,number]=[side*.195,.15,.038];
+    m.ellipsoid(hip[0],hip[1],hip[2],.086,.17,.105,mid,10,7);
+    m.beam(hip,knee,.088,skin);
+    m.ellipsoid(knee[0],knee[1],knee[2],.052,.085,.064,light,9,6);
+    m.beam(knee,ankle,.060,mid);
+    m.ellipsoid(ankle[0],ankle[1],ankle[2],.040,.095,.048,light,9,6);
+    m.ellipsoid(side*.195,.065,.18,.078,.060,.225,skin,11,7);
+    m.beam([side*.195,.065,.18],[side*.195,.055,.34],.026,shadow);
   }
 
-  // Piel gris azulada de aspecto vítreo y mineral: manchas irregulares, vetas y reflejos.
-  const marks:Array<{x:number;y:number;z:number;rx:number;ry:number;rz:number;color:V3}>= [
-    {x:-.16,y:3.98,z:.196,rx:.055,ry:.14,rz:.014,color:light},
-    {x:.10,y:3.78,z:.210,rx:.035,ry:.19,rz:.012,color:shadow},
-    {x:-.08,y:3.55,z:.218,rx:.10,ry:.045,rz:.012,color:glint},
-    {x:.14,y:3.36,z:.182,rx:.045,ry:.18,rz:.012,color:cool},
-    {x:-.13,y:3.19,z:.178,rx:.038,ry:.14,rz:.010,color:deep},
-    {x:.04,y:3.02,z:.176,rx:.10,ry:.032,rz:.012,color:light},
-    {x:-.08,y:2.79,z:.164,rx:.05,ry:.16,rz:.010,color:shadow},
-    {x:.09,y:2.59,z:.164,rx:.045,ry:.11,rz:.010,color:glint},
-    {x:-.05,y:2.40,z:.164,rx:.10,ry:.035,rz:.010,color:cool},
-    {x:.025,y:4.34,z:.12,rx:.026,ry:.21,rz:.012,color:glint},
-    {x:-.045,y:4.78,z:.105,rx:.022,ry:.28,rz:.012,color:light},
-    {x:.032,y:5.28,z:.106,rx:.025,ry:.34,rz:.012,color:shadow},
-    {x:-.025,y:5.78,z:.108,rx:.018,ry:.24,rz:.010,color:glint},
-    {x:.095,y:6.74,z:.205,rx:.045,ry:.14,rz:.012,color:cool},
-    {x:-.11,y:6.54,z:.212,rx:.035,ry:.10,rz:.010,color:shadow},
-    {x:.03,y:6.93,z:.18,rx:.08,ry:.025,rz:.010,color:glint},
-    {x:-.18,y:6.36,z:.17,rx:.035,ry:.085,rz:.009,color:light},
-    {x:.17,y:6.45,z:.17,rx:.028,ry:.11,rz:.009,color:deep},
-    {x:-.19,y:1.78,z:.082,rx:.035,ry:.22,rz:.010,color:glint},
-    {x:.20,y:1.58,z:.074,rx:.024,ry:.17,rz:.009,color:shadow},
-    {x:-.205,y:.78,z:.085,rx:.022,ry:.20,rz:.009,color:light},
-    {x:.205,y:.42,z:.075,rx:.018,ry:.14,rz:.008,color:cool},
-  ];
-  for(const mark of marks){
-    m.ellipsoid(mark.x,mark.y,mark.z,mark.rx,mark.ry,mark.rz,mark.color,7,5);
+  // Hombros estrechos y caídos; los brazos largos se conectan en esta altura.
+  for(const side of [-1,1]){
+    m.ellipsoid(side*.285,4.20,.006,.092,.14,.112,light,10,7);
+    m.ellipsoid(side*.305,4.08,.008,.058,.18,.074,mid,9,6);
   }
-  // Filamentos finos de brillo frío que recorren la piel como vetas internas.
-  m.beam([-.19,2.62,.17],[-.11,3.24,.218],.012,glint);
-  m.beam([.12,3.05,.178],[.19,3.69,.15],.010,light);
-  m.beam([-.025,4.42,.13],[.018,5.90,.12],.009,glint);
-  m.beam([-.19,1.22,.055],[-.17,.33,.075],.009,light);
-  m.beam([.20,1.36,.055],[.21,.28,.075],.008,shadow);
+  // Pocas variaciones de piel mate: evita vetas metálicas o marcas decorativas excesivas.
+  m.ellipsoid(-.145,3.83,.176,.025,.12,.008,light,8,5);
+  m.ellipsoid(.13,3.34,.145,.018,.16,.008,shadow,8,5);
+  m.ellipsoid(-.045,4.82,.072,.014,.24,.008,light,8,5);
+  m.ellipsoid(.032,5.53,.068,.012,.25,.007,shadow,8,5);
+  return m;
+}
+
+function buildCampingGreySurgeryArms(){
+  const m=new MeshBuilder();
+  const skin=hex("#a0aaab"),light=hex("#c3cccc"),shadow=hex("#687679");
+  // Brazos muy largos y finos; los antebrazos y dedos llegan hasta el campo quirúrgico.
+  for(const side of [-1,1]){
+    const shoulder:[number,number,number]=[side*.30,4.20,.015];
+    const elbow:[number,number,number]=[side*.36,3.08,.43];
+    const wrist:[number,number,number]=[side*.29,1.62,1.27];
+    const palm:[number,number,number]=[side*.27,1.40,1.53];
+    m.beam(shoulder,elbow,.082,skin);
+    m.ellipsoid(elbow[0],elbow[1],elbow[2],.052,.082,.060,light,9,6);
+    m.beam(elbow,wrist,.057,skin);
+    m.ellipsoid(wrist[0],wrist[1],wrist[2],.038,.075,.046,shadow,9,6);
+    m.beam(wrist,palm,.043,light);
+    m.ellipsoid(palm[0],palm[1],palm[2],.064,.075,.13,skin,10,7);
+    for(let finger=0;finger<4;finger++){
+      const spread=(finger-1.5)*.036;
+      const x=side*.27+spread;
+      const root:[number,number,number]=[x,1.38,1.62];
+      const tip:[number,number,number]=[x+side*.014,1.17-(finger===1||finger===2?.035:0),2.02+(finger===1||finger===2?.07:0)];
+      m.beam(root,tip,.021,light);
+      m.ellipsoid(tip[0],tip[1],tip[2],.015,.021,.032,skin,7,5);
+    }
+    m.beam([side*.31,1.42,1.48],[side*.43,1.28,1.68],.026,shadow);
+    m.beam([side*.43,1.28,1.68],[side*.45,1.16,1.80],.019,light);
+  }
   return m;
 }
 
@@ -7767,31 +7772,58 @@ export function Route40LowPolyOpening() {
               campingAlienObstacles.push({x:campingCowX-0.94,z:campingCowZ,radius:0.58});
               campingAlienObstacles.push({x:campingCowX,z:campingCowZ,radius:0.72});
               campingAlienObstacles.push({x:campingCowX+0.94,z:campingCowZ,radius:0.58});
-              const approachX=campingCowX-campingAlienShipX,approachZ=campingCowZ-campingAlienShipZ;
+              // El portal se coloca en el lado de la nave que mira hacia la llegada del jugador,
+              // nunca usando la entrada del camping ni la posición de la vaca como referencia.
+              // El punto de inicio coincide con el spawn peatonal fijado más abajo (0, -48).
+              const approachX=-campingAlienShipX,approachZ=-48-campingAlienShipZ;
               const approachLength=Math.max(0.001,Math.hypot(approachX,approachZ));
               const forwardX=approachX/approachLength,forwardZ=approachZ/approachLength;
               const sideX=-forwardZ,sideZ=forwardX;
-              // El portal siempre queda junto a la nave: solo se corrige ligeramente
-              // dentro del mismo claro para evitar troncos y rocas cercanas.
-              let bestPortal={x:campingAlienShipX+forwardX*7.65,z:campingAlienShipZ+forwardZ*7.65};
+              const approachViewX=campingAlienShipX+forwardX*18;
+              const approachViewZ=campingAlienShipZ+forwardZ*18;
+              const approachViewY=campingWalkingHeight(approachViewX,approachViewZ)+1.65;
+              const portalSightlinePenalty=(x:number,z:number)=>{
+                const targetY=campingGroundHeight(x,z)+2.04;
+                let obstruction=0;
+                for(let sample=1;sample<12;sample++){
+                  const t=sample/12;
+                  const rayX=mix(approachViewX,x,t),rayZ=mix(approachViewZ,z,t);
+                  const rayY=mix(approachViewY,targetY,t);
+                  obstruction=Math.max(obstruction,campingGroundHeight(rayX,rayZ)-(rayY-0.22));
+                }
+                return Math.max(0,obstruction);
+              };
+              // El valor inicial también queda junto a la nave y del lado de aproximación.
+              let bestPortal={x:campingAlienShipX+forwardX*6.6,z:campingAlienShipZ+forwardZ*6.6};
               let bestPortalScore=-Infinity;
-              for(const distance of [7.25,7.75,8.25]){
-                for(const lateral of [-1.25,0,1.25]){
+              for(const distance of [5.2,5.9,6.6,7.3,8.0]){
+                for(const lateral of [-1.4,0,1.4]){
                   const x=campingAlienShipX+forwardX*distance+sideX*lateral;
                   const z=campingAlienShipZ+forwardZ*distance+sideZ*lateral;
                   if(x < -238 || x > 238 || z < -286 || z > -190)continue;
-                  if(campingTerrainSlope(x,z)>0.82)continue;
-                  if(Math.hypot(x-campingAlienShipX,z-campingAlienShipZ)<6.8)continue;
+                  // Evita que una instancia antigua o un cálculo incorrecto lo acerque al spawn.
+                  if(Math.hypot(x,z+48)<90)continue;
+                  if(campingTerrainSlope(x,z)>0.62)continue;
+                  if(!campingHasStableFooting(x,z,.42,.22,.72,.46))continue;
                   let clearance=100;
-                  for(const tree of campingTreeShadowData)clearance=Math.min(clearance,Math.hypot(x-tree.x,z-tree.z)-(tree.height>8?4.7:3.1));
-                  for(const obstacle of campingObstacles)clearance=Math.min(clearance,Math.hypot(x-obstacle.x,z-obstacle.z)-obstacle.radius);
-                  const score=clearance-Math.abs(lateral)*0.14-Math.abs(distance-7.75)*0.08;
+                  for(const tree of campingTreeShadowData)
+                    clearance=Math.min(clearance,Math.hypot(x-tree.x,z-tree.z)-(tree.height>8?4.9:3.25));
+                  for(const obstacle of campingObstacles)
+                    clearance=Math.min(clearance,Math.hypot(x-obstacle.x,z-obstacle.z)-obstacle.radius);
+                  if(clearance<0.2)continue;
+                  // campingGroundHeight incluye la geometría tridimensional de las montañas.
+                  // Se penaliza cualquier ladera que interrumpa la línea visual de aproximación.
+                  const sightlinePenalty=portalSightlinePenalty(x,z);
+                  const mountainPenalty=campingMountainElevation(x,z)*0.38;
+                  const score=clearance-Math.abs(lateral)*0.12-Math.abs(distance-6.6)*0.06
+                    -sightlinePenalty*80-mountainPenalty;
                   if(score>bestPortalScore){bestPortalScore=score;bestPortal={x,z};}
                 }
               }
               campingPortalX=bestPortal.x;campingPortalZ=bestPortal.z;
               campingPortalGroundY=campingGroundHeight(campingPortalX,campingPortalZ);
-              campingPortalYaw=Math.atan2(campingCowX-campingPortalX,campingCowZ-campingPortalZ);
+              // La cara blanca mira al claro desde el que el jugador llega a la nave.
+              campingPortalYaw=Math.atan2(approachViewX-campingPortalX,approachViewZ-campingPortalZ);
               campingCowWormsLastUpdatedAt=0;
               try{
                 campingCowMesh=createMesh(gl,buildCampingDeadCow());
@@ -9202,53 +9234,20 @@ export function Route40LowPolyOpening() {
         const portalWorldX=campingOriginX+campingPortalX,portalWorldY=campingGroundY+campingPortalGroundY,portalWorldZ=campingOriginZ+campingPortalZ;
         const portalBase=multiply(translation(portalWorldX,portalWorldY,portalWorldZ),rotationY(campingPortalYaw));
         const portalCenterY=2.04;
-        const apertureModel=multiply(portalBase,multiply(translation(0,portalCenterY,0.065),scaling(1.12,1.94,1)));
-        // El fondo blanco no escribe profundidad: los modelos 3D ubicados detrás del umbral
-        // pueden dibujarse dentro de la abertura sin quedar pegados sobre su superficie.
-        gl.depthMask(false);
-        bindMesh(gl,program,campingPortalApertureMesh,viewProjection,view,apertureModel,1);
+        // La elipse blanca llena el umbral y escribe profundidad: no se renderiza nada de la cirugía
+        // ni de la dimensión interior hasta que campingPortalDimensionActive pasa a true.
+        const apertureModel=multiply(portalBase,multiply(translation(0,portalCenterY,0.065),scaling(1.02,1.92,1)));
+        gl.disable(gl.BLEND);
         gl.depthMask(true);
+        bindMesh(gl,program,campingPortalApertureMesh,viewProjection,view,apertureModel,1);
 
-        // Antes de cruzar, la abertura deja ver una previsualización 3D de la sala blanca.
-        // Se reutilizan las mismas mallas de la cirugía: no es una imagen plana ni crea entidades nuevas.
-        if(alienSurgeryTableMesh&&alienSurgeryPatientMesh&&alienSurgeryGreyMesh&&alienSurgeryArmsMesh){
-          const previewTable=multiply(portalBase,multiply(translation(0,.73,1.30),scaling(.32,.28,.10)));
-          bindMesh(gl,program,alienSurgeryTableMesh,viewProjection,view,previewTable);
-          const previewPatient=multiply(portalBase,multiply(translation(0,1.06,-.28),scaling(.30,.30,.18)));
-          bindMesh(gl,program,alienSurgeryPatientMesh,viewProjection,view,previewPatient);
-
-          const previewMotion=Math.sin(now*0.0017),previewScaleX=.34,previewScaleY=.40,previewScaleZ=.20;
-          const previewLeft=multiply(portalBase,multiply(
-            translation(-.55,.42,-.22),
-            multiply(rotationY(Math.PI/2+0.025*previewMotion),scaling(previewScaleX,previewScaleY,previewScaleZ)),
-          ));
-          const previewRight=multiply(portalBase,multiply(
-            translation(.55,.42,-.22),
-            multiply(rotationY(-Math.PI/2-0.02*previewMotion),scaling(previewScaleX,previewScaleY,previewScaleZ)),
-          ));
-          bindMesh(gl,program,alienSurgeryGreyMesh,viewProjection,view,previewLeft);
-          bindMesh(gl,program,alienSurgeryGreyMesh,viewProjection,view,previewRight);
-          bindMesh(gl,program,alienSurgeryArmsMesh,viewProjection,view,multiply(previewLeft,rotationX(0.035*Math.sin(now*0.0022))));
-          bindMesh(gl,program,alienSurgeryArmsMesh,viewProjection,view,multiply(previewRight,rotationX(-0.025+0.024*Math.sin(now*0.0018+1.2))));
-          if(alienSurgeryToolMesh){
-            const previewTool=multiply(portalBase,multiply(translation(-.08,1.12,-.34),scaling(.18,.18,.18)));
-            bindMesh(gl,program,alienSurgeryToolMesh,viewProjection,view,previewTool);
-          }
-          if(alienSurgeryFieldMesh){
-            gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
-            const previewField=multiply(portalBase,multiply(translation(0,1.10,-.32),scaling(.32,.24,.12)));
-            bindMesh(gl,program,alienSurgeryFieldMesh,viewProjection,view,previewField,0.34);
-            gl.depthMask(true);gl.disable(gl.BLEND);
-          }
-        }
-
-        // El borde queda delante de la abertura; el brillo respira apenas, sin piezas metálicas.
+        // Contorno blanco fino, dibujado por delante de la superficie opaca.
         const ringModel=multiply(portalBase,multiply(translation(0,portalCenterY,0.12),scaling(1.04,1.96,1)));
         bindMesh(gl,program,campingPortalRingMesh,viewProjection,view,ringModel);
         if(campingPortalGlowMesh){
           gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
           const shimmer=multiply(ringModel,scaling(1+Math.sin(now*0.0032)*0.006,1+Math.sin(now*0.0027+0.8)*0.008,1));
-          bindMesh(gl,program,campingPortalGlowMesh,viewProjection,view,shimmer,0.40+Math.sin(now*0.004)*0.06);
+          bindMesh(gl,program,campingPortalGlowMesh,viewProjection,view,shimmer,0.28+Math.sin(now*0.004)*0.035);
           gl.depthMask(true);gl.disable(gl.BLEND);
         }
       }
