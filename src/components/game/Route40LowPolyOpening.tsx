@@ -3283,7 +3283,7 @@ function findStrongestAudioSlice(buffer:AudioBuffer,targetSeconds=3){
     const samples=buffer.getChannelData(channel);
     for(let i=0;i<samples.length;i++){
       const block=Math.floor(i/blockSize),sample=samples[i]??0;
-      energy[block]+=sample*sample*channelScale;
+      energy[block]=(energy[block]??0)+sample*sample*channelScale;
       peak[block]=Math.max(peak[block]??0,Math.abs(sample));
     }
   }
