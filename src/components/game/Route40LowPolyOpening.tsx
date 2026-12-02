@@ -3200,6 +3200,47 @@ function buildAlienSurgeryGrey(){
   return m;
 }
 
+function buildSurgeryJumpscareAlien(){
+  const m=new MeshBuilder();
+  const skin=hex("#87969c"),light=hex("#b8c6ca"),mid=hex("#66767c"),deep=hex("#263238"),hand=hex("#9eafb4");
+  m.ellipsoid(0,3.55,0,.32,.76,.22,skin,18,12);
+  m.ellipsoid(0,4.18,-.015,.36,.18,.23,light,14,9);
+  m.ellipsoid(0,3.03,.005,.19,.43,.15,mid,14,9);
+  m.beam([0,4.22,0],[0,5.88,-.045],.095,skin);
+  m.ellipsoid(0,5.16,-.025,.082,.76,.085,light,12,9);
+  m.ellipsoid(0,6.22,-.07,.36,.48,.30,light,20,14);
+  for(const side of [-1,1]){
+    const shoulder:[number,number,number]=[side*.31,4.20,0];
+    const elbow:[number,number,number]=[side*.57,3.53,-.48];
+    const wrist:[number,number,number]=[side*.88,2.91,-1.16];
+    const palm:[number,number,number]=[side*.97,2.72,-1.48];
+    m.ellipsoid(shoulder[0],shoulder[1],shoulder[2],.09,.14,.11,light,10,7);
+    m.beam(shoulder,elbow,.078,skin);
+    m.ellipsoid(elbow[0],elbow[1],elbow[2],.048,.075,.055,mid,9,6);
+    m.beam(elbow,wrist,.053,skin);
+    m.ellipsoid(wrist[0],wrist[1],wrist[2],.039,.07,.045,light,9,6);
+    m.beam(wrist,palm,.045,hand);
+    m.ellipsoid(palm[0],palm[1],palm[2],.075,.085,.14,skin,10,7);
+    for(let finger=0;finger<4;finger++){
+      const spread=(finger-1.5)*.043;
+      const root:[number,number,number]=[side*.97+spread,2.70,-1.55];
+      const tip:[number,number,number]=[side*1.01+spread*1.45,2.47-(finger===1||finger===2?.035:0),-2.08-(finger===1||finger===2?.06:0)];
+      m.beam(root,tip,.021,light);
+      m.ellipsoid(tip[0],tip[1],tip[2],.016,.022,.035,hand,7,5);
+    }
+    const hip:[number,number,number]=[side*.15,2.36,0];
+    const knee:[number,number,number]=[side*.19,1.18,-.025];
+    const ankle:[number,number,number]=[side*.21,.14,-.10];
+    m.ellipsoid(hip[0],hip[1],hip[2],.08,.16,.095,mid,10,7);
+    m.beam(hip,knee,.078,skin);
+    m.ellipsoid(knee[0],knee[1],knee[2],.049,.075,.06,light,9,6);
+    m.beam(knee,ankle,.055,mid);
+    m.ellipsoid(ankle[0],ankle[1],ankle[2],.039,.09,.045,light,9,6);
+    m.ellipsoid(side*.21,.065,.075,.075,.055,.19,deep,10,7);
+  }
+  return m;
+}
+
 function buildCampingGreySurgeryArms(){
   const m=new MeshBuilder();
   const skin=hex("#a0aaab"),light=hex("#c3cccc"),shadow=hex("#687679");
@@ -3231,6 +3272,36 @@ function buildCampingGreySurgeryArms(){
 
 function buildAlienSurgeryTool(){const m=new MeshBuilder(),s=hex("#71858c"),l=hex("#d8f5f7"),c=hex("#8deaff");m.beam([0,0,-.52],[0,0,.42],.055,s);m.beam([0,0,.36],[.13,-.035,.55],.035,l);m.beam([0,0,.36],[-.13,-.035,.55],.035,l);m.sphere(0,.02,-.56,.075,c,10,7);m.box([0,-.005,-.10],[.15,.12,.25],s,l);return m;}
 function buildAlienSurgeryField(){const m=new MeshBuilder();m.torusXY(0,0,0,.23,.025,hex("#a4f6ff"));m.sphere(0,0,0,.105,hex("#edffff"),10,7);return m;}
+
+function findStrongestAudioSlice(buffer:AudioBuffer,targetSeconds=3){
+  const duration=Math.min(targetSeconds,buffer.duration);
+  const blockSize=Math.max(1,Math.floor(buffer.sampleRate*.02));
+  const blockCount=Math.ceil(buffer.length/blockSize);
+  const energy=new Float64Array(blockCount),peak=new Float32Array(blockCount);
+  const channelScale=1/Math.max(1,buffer.numberOfChannels);
+  for(let channel=0;channel<buffer.numberOfChannels;channel++){
+    const samples=buffer.getChannelData(channel);
+    for(let i=0;i<samples.length;i++){
+      const block=Math.floor(i/blockSize),sample=samples[i]??0;
+      energy[block]+=sample*sample*channelScale;
+      peak[block]=Math.max(peak[block]??0,Math.abs(sample));
+    }
+  }
+  const windowBlocks=Math.min(blockCount,Math.max(1,Math.floor(duration*buffer.sampleRate/blockSize)));
+  let bestStart=0,bestPeakBlock=0,bestScore=-Infinity;
+  for(let start=0;start<=blockCount-windowBlocks;start++){
+    let sum=0,maxPeak=0,maxPeakBlock=start;
+    for(let offset=0;offset<windowBlocks;offset++){
+      const index=start+offset;sum+=energy[index]??0;
+      const blockPeak=peak[index]??0;
+      if(blockPeak>maxPeak){maxPeak=blockPeak;maxPeakBlock=index;}
+    }
+    const score=sum/windowBlocks+maxPeak*maxPeak*.015;
+    if(score>bestScore){bestScore=score;bestStart=start;bestPeakBlock=maxPeakBlock;}
+  }
+  const start=bestStart*blockSize/buffer.sampleRate;
+  return {start,duration:Math.min(duration,Math.max(0,buffer.duration-start)),peakOffset:Math.max(0,(bestPeakBlock-bestStart)*blockSize/buffer.sampleRate)};
+}
 function buildCampingAlienShipSparks() {
   const mesh=new MeshBuilder();
   const ice=hex("#c3e7ef"),amber=hex("#c18a4e");
@@ -6681,6 +6752,17 @@ export function Route40LowPolyOpening() {
   const forestFootstepsPannerRef = useRef<PannerNode | null>(null);
   const forestFootstepsGraphRef = useRef<{source:MediaElementAudioSourceNode|null;gain:GainNode|null}|null>(null);
   const forestGreyAppearanceAudioRef = useRef<HTMLAudioElement | null>(null);
+  const surgeryJumpscareLayerRef=useRef<HTMLDivElement|null>(null);
+  const surgeryJumpscareFaceRef=useRef<HTMLDivElement|null>(null);
+  const surgeryJumpscareCyanRef=useRef<HTMLImageElement|null>(null);
+  const surgeryJumpscareRedRef=useRef<HTMLImageElement|null>(null);
+  const surgeryJumpscareVignetteRef=useRef<HTMLDivElement|null>(null);
+  const surgeryJumpscareFlashRef=useRef<HTMLDivElement|null>(null);
+  const surgeryJumpscareCutRef=useRef<HTMLDivElement|null>(null);
+  const surgeryJumpscareAudioBufferRef=useRef<AudioBuffer|null>(null);
+  const surgeryJumpscareAudioSliceRef=useRef<{start:number;duration:number;peakOffset:number}|null>(null);
+  const surgeryJumpscareAudioLoadingRef=useRef(false);
+  const surgeryJumpscareAudioSourceRef=useRef<AudioBufferSourceNode|null>(null);
   const [interactionStage, setInteractionStage] = useState<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed">("driving");
   const [fallback, setFallback] = useState(false);
   const setStage = (next: "driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed") => {
@@ -6737,6 +6819,30 @@ export function Route40LowPolyOpening() {
       forestGreyAppearanceAudioRef.current=appearanceAudio;
       appearanceAudio.load();
     }
+    // El MP3 original se analiza durante el inicio del juego. Como dura varios minutos,
+    // se localizará su fragmento más intenso de 3 segundos sin editar el archivo fuente.
+    if(!surgeryJumpscareAudioBufferRef.current&&!surgeryJumpscareAudioLoadingRef.current){
+      surgeryJumpscareAudioLoadingRef.current=true;
+      void fetch("/imagens/jumspacreaudio.mp3",{cache:"force-cache"})
+        .then(response=>{if(!response.ok)throw new Error("No se pudo cargar el audio original del jumpscare");return response.arrayBuffer();})
+        .then(data=>audioEngine.context.decodeAudioData(data))
+        .then(buffer=>{surgeryJumpscareAudioBufferRef.current=buffer;surgeryJumpscareAudioSliceRef.current=findStrongestAudioSlice(buffer,3);surgeryJumpscareAudioLoadingRef.current=false;})
+        .catch(error=>{surgeryJumpscareAudioLoadingRef.current=false;console.warn("No se pudo preparar el audio del jumpscare",error);});
+    }
+  };
+  const startSurgeryJumpscareAudio=()=>{
+    const engine=engineAudioRef.current,buffer=surgeryJumpscareAudioBufferRef.current,slice=surgeryJumpscareAudioSliceRef.current;
+    if(!engine||!buffer||!slice||slice.duration<=0){console.warn("El audio del jumpscare todavía no está listo");return;}
+    try{
+      const source=engine.context.createBufferSource(),gain=engine.context.createGain();
+      source.buffer=buffer;source.playbackRate.value=1;
+      gain.gain.setValueAtTime(clamp(gameVolumeRef.current*1.22,0,0.96),engine.context.currentTime);
+      source.connect(gain);gain.connect(engine.master);
+      source.onended=()=>{try{source.disconnect();gain.disconnect();}catch{}if(surgeryJumpscareAudioSourceRef.current===source)surgeryJumpscareAudioSourceRef.current=null;};
+      surgeryJumpscareAudioSourceRef.current=source;
+      if(engine.context.state!=="running")void engine.context.resume();
+      source.start(engine.context.currentTime,slice.start,Math.min(3,slice.duration));
+    }catch(error){console.warn("No se pudo reproducir el audio del jumpscare",error);}
   };
   const setSpatialAudioPosition=(panner:PannerNode|null,position:V3,context:AudioContext)=>{
     if(!panner)return;
@@ -6875,6 +6981,8 @@ export function Route40LowPolyOpening() {
     let campingFootstepsPlaying=false,campingFootstepsPanSide=0,campingFootstepsPanBack=5.2;
     let campingPortalX=0,campingPortalZ=0,campingPortalYaw=0,campingPortalGroundY=0,campingPortalPositionReady=false;
     let campingPortalTransitionStartedAt=0,campingPortalDimensionActive=false;
+    let surgeryDimensionEnteredAt=0,surgeryJumpscareTurnStartedAt=0,surgeryJumpscareAttackStartedAt=0,surgeryJumpscareRecoveryStartedAt=0;
+    let surgeryJumpscareActive=false,surgeryJumpscareFinished=false;
     let campingPortalFloorY=0,campingMedicalBeepNextAt=0;
     let alienDimensionAmbienceStop:(()=>void)|null=null;
     let campingAlienSoundNextAt=0;
@@ -7194,6 +7302,10 @@ export function Route40LowPolyOpening() {
       campingMeteorSequenceStartedAt = shiftTimer(campingMeteorSequenceStartedAt);
       campingAfterMeteorStartedAt = shiftTimer(campingAfterMeteorStartedAt);
       campingPortalTransitionStartedAt = shiftTimer(campingPortalTransitionStartedAt);
+      surgeryDimensionEnteredAt=shiftTimer(surgeryDimensionEnteredAt);
+      surgeryJumpscareTurnStartedAt=shiftTimer(surgeryJumpscareTurnStartedAt);
+      surgeryJumpscareAttackStartedAt=shiftTimer(surgeryJumpscareAttackStartedAt);
+      surgeryJumpscareRecoveryStartedAt=shiftTimer(surgeryJumpscareRecoveryStartedAt);
       campingSmokeStartedAt = shiftTimer(campingSmokeStartedAt);
       campingSunsetStartedAt = shiftTimer(campingSunsetStartedAt);
       campingRestFinishedAt = shiftTimer(campingRestFinishedAt);
@@ -7238,6 +7350,7 @@ export function Route40LowPolyOpening() {
       }
       if (pausedRef.current) return;
       if(stageRef.current==="campingCinematic" || (campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)){event.preventDefault();return;}
+      if(surgeryJumpscareActive){event.preventDefault();return;}
       if(stageRef.current==="campingAfterMeteor"&&campingPortalTransitionStartedAt>0){event.preventDefault();return;}
       if (key === "f" && !event.repeat && stageRef.current === "campingAfterMeteor" && !campingPortalDimensionActive) {
         event.preventDefault(); flashlightToggleActionRef.current?.(); return;
@@ -7358,6 +7471,7 @@ export function Route40LowPolyOpening() {
     };
     const onPointerMove = (event: PointerEvent) => {
       if(stageRef.current==="campingAfterMeteor"&&campingPortalTransitionStartedAt>0)return;
+      if(surgeryJumpscareActive)return;
       let dx = 0, dy = 0;
       if (document.pointerLockElement === canvas && event.pointerType === "mouse") {
         dx = event.movementX;
@@ -7454,6 +7568,7 @@ export function Route40LowPolyOpening() {
     let campingPortalApertureMesh:Mesh|null=null,campingPortalGlowMesh:Mesh|null=null;
     let alienDimensionFloorMesh:Mesh|null=null,alienSurgeryTableMesh:Mesh|null=null,alienSurgeryPatientMesh:Mesh|null=null;
     let alienSurgeryGreyMesh:Mesh|null=null,alienSurgeryArmsMesh:Mesh|null=null,alienSurgeryToolMesh:Mesh|null=null,alienSurgeryFieldMesh:Mesh|null=null;
+    let surgeryJumpscareAlienMesh:Mesh|null=null;
     let campingAshFlakeMesh: Mesh | null = null;
     let campingMeteorShockwaveMesh: Mesh | null = null;
     let campingPlacedTentMesh: Mesh | null = null;
@@ -7975,6 +8090,7 @@ export function Route40LowPolyOpening() {
                alienSurgeryArmsMesh=createMesh(gl,buildCampingGreySurgeryArms());
                alienSurgeryToolMesh=createMesh(gl,buildAlienSurgeryTool());
                alienSurgeryFieldMesh=createMesh(gl,buildAlienSurgeryField());
+               surgeryJumpscareAlienMesh=createMesh(gl,buildSurgeryJumpscareAlien());
             }catch(alienSceneError){
               console.warn("No se pudo preparar la escena extraterrestre; se conserva el escenario del impacto",alienSceneError);
               campingAlienShipMesh=null;campingAlienShipGlowMesh=null;campingAlienShipDebrisMesh=null;
@@ -8008,6 +8124,9 @@ export function Route40LowPolyOpening() {
              campingAfterMeteorStartedAt=0; // La posición del portal ya fue calculada junto a la nave; no reiniciarla a (0,0).
              alienDimensionAmbienceStop?.();alienDimensionAmbienceStop=null;
              campingPortalTransitionStartedAt=0;campingPortalDimensionActive=false;campingPortalFloorY=0;campingMedicalBeepNextAt=0;campingAlienSoundNextAt=0;
+              surgeryDimensionEnteredAt=0;surgeryJumpscareTurnStartedAt=0;surgeryJumpscareAttackStartedAt=0;surgeryJumpscareRecoveryStartedAt=0;
+              surgeryJumpscareActive=false;surgeryJumpscareFinished=false;
+              try{surgeryJumpscareAudioSourceRef.current?.stop();}catch{}surgeryJumpscareAudioSourceRef.current=null;
              campingForestGreyCinematicStartedAt=0;campingForestGreyCinematicFinished=false;campingForestGreyStingerPlayed=false;
              flashlightEnabledRef.current=false; flashlightObjectiveRevealedRef.current=false;
              setFlashlightEnabled(false); setFlashlightHintVisible(false);
@@ -8080,7 +8199,7 @@ export function Route40LowPolyOpening() {
       if((stageRef.current==="campingOnFoot"||stageRef.current==="campingAfterMeteor")&&campingCampfireIgnitionStartedAt<=0){
         const portalTransitionLock=campingPortalTransitionStartedAt>0;
         const forestGreyMovementLock=campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished;
-        const alienMovementLock=portalTransitionLock||forestGreyMovementLock;
+        const alienMovementLock=portalTransitionLock||forestGreyMovementLock||surgeryJumpscareActive;
         const forward=alienMovementLock?0:clamp((keys.has("w")?1:0)-(keys.has("s")?1:0)-mobileWalkStickRef.current.y,-1,1);
         const strafe=alienMovementLock?0:clamp((keys.has("d")?1:0)-(keys.has("a")?1:0)+mobileWalkStickRef.current.x,-1,1);
         const magnitude=Math.hypot(forward,strafe);
@@ -8285,6 +8404,8 @@ export function Route40LowPolyOpening() {
         const portalAge=now-campingPortalTransitionStartedAt;
         if(portalAge>=980&&!campingPortalDimensionActive){
           campingPortalDimensionActive=true;
+          surgeryDimensionEnteredAt=now;surgeryJumpscareTurnStartedAt=0;surgeryJumpscareAttackStartedAt=0;surgeryJumpscareRecoveryStartedAt=0;
+          surgeryJumpscareActive=false;surgeryJumpscareFinished=false;surgeryJumpscareAudioSourceRef.current=null;
           campingPortalFloorY=campingWalkingHeight(0,0);
           campingPlayerX=0;campingPlayerZ=0;
           campingPlayerStartX=0;campingPlayerStartZ=0;campingMaxExploreDistance=0;
@@ -8317,6 +8438,18 @@ export function Route40LowPolyOpening() {
         const opacity=portalFadeAge>=0?smooth(0,760,portalFadeAge)*(1-smooth(1540,2450,portalFadeAge)):0;
         campingPortalTransitionRef.current.style.opacity=String(clamp(opacity,0,1));
       }
+      if(campingPortalDimensionActive&&surgeryDimensionEnteredAt>0&&!surgeryJumpscareTurnStartedAt&&!surgeryJumpscareFinished&&now-surgeryDimensionEnteredAt>=3000){
+        surgeryJumpscareTurnStartedAt=now;surgeryJumpscareActive=true;
+        keys.clear();resetMobileTouchControls();onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+      }
+      if(surgeryJumpscareTurnStartedAt>0&&!surgeryJumpscareAttackStartedAt&&now-surgeryJumpscareTurnStartedAt>=110){
+        surgeryJumpscareAttackStartedAt=now;startSurgeryJumpscareAudio();
+      }
+      if(surgeryJumpscareAttackStartedAt>0&&!surgeryJumpscareFinished&&now-surgeryJumpscareAttackStartedAt>=3000){
+        surgeryJumpscareFinished=true;surgeryJumpscareRecoveryStartedAt=now;
+        try{surgeryJumpscareAudioSourceRef.current?.stop();}catch{}surgeryJumpscareAudioSourceRef.current=null;
+      }
+      if(surgeryJumpscareFinished&&surgeryJumpscareActive&&now-surgeryJumpscareRecoveryStartedAt>=160)surgeryJumpscareActive=false;
       if(campingPortalDimensionActive&&now>=campingMedicalBeepNextAt){
         playAlienMedicalBeep(engineAudioRef.current?.context,engineAudioRef.current?.master);
         campingMedicalBeepNextAt=now+7200+Math.random()*4800;
@@ -8574,6 +8707,26 @@ export function Route40LowPolyOpening() {
         eye=[mix(campingRestSeatEye[0],standEye[0],lift)+shakeX,mix(campingRestSeatEye[1],standEye[1],lift)+shakeY,standEye[2]];
         target=[cinematicTarget[0]+shakeX*0.42,cinematicTarget[1]+shakeY*0.55,cinematicTarget[2]];
         fov=mix(66,62,smooth(1200,3000,cinematicAge))*Math.PI/180;
+      }
+      if(surgeryJumpscareTurnStartedAt>0&&(surgeryJumpscareActive||surgeryJumpscareFinished)){
+        const turnAge=now-surgeryJumpscareTurnStartedAt;
+        const recoveryAge=surgeryJumpscareFinished?now-surgeryJumpscareRecoveryStartedAt:0;
+        const yawBlend=surgeryJumpscareFinished?1-smooth(0,160,recoveryAge):smooth(0,110,turnAge);
+        const attackAge=surgeryJumpscareAttackStartedAt>0?now-surgeryJumpscareAttackStartedAt:0;
+        const microYaw=surgeryJumpscareAttackStartedAt>0&&!surgeryJumpscareFinished?Math.sin(attackAge*.033)*.024:0;
+        const scareYaw=onFootYaw+Math.PI*yawBlend+microYaw;
+        const scarePitch=onFootPitch+(surgeryJumpscareAttackStartedAt>0&&!surgeryJumpscareFinished?Math.sin(attackAge*.041)*.012:0);
+        const forwardX=Math.sin(scareYaw),forwardZ=-Math.cos(scareYaw),horizontal=Math.cos(scarePitch);
+        target=[eye[0]+forwardX*28*horizontal,eye[1]+Math.sin(scarePitch)*28,eye[2]+forwardZ*28*horizontal];
+        if(surgeryJumpscareAttackStartedAt>0&&!surgeryJumpscareFinished){
+          const kick=(1-smooth(0,210,attackAge))*.17;
+          const shakeEnvelope=smooth(20,100,attackAge)*(1-smooth(2860,3000,attackAge));
+          const shakeX=(Math.sin(attackAge*.071)*.095+Math.sin(attackAge*.129+1.2)*.045)*shakeEnvelope;
+          const shakeY=(Math.sin(attackAge*.083)*.075+Math.sin(attackAge*.151)*.027)*shakeEnvelope+kick;
+          eye=[eye[0]+shakeX,eye[1]+shakeY,eye[2]+Math.sin(attackAge*.057)*.045*shakeEnvelope];
+          target=[target[0]+shakeX*1.8,target[1]+shakeY*1.4,target[2]];
+          fov=mix(fov,82*Math.PI/180,smooth(0,520,attackAge)*.62);
+        }
       }
       const projection = perspective(fov, width / height, 0.1, 520);
       const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
@@ -9404,6 +9557,17 @@ export function Route40LowPolyOpening() {
           gl.depthMask(true);gl.disable(gl.BLEND);
         }
       }
+      if(campingPortalDimensionActive&&surgeryJumpscareAlienMesh&&surgeryJumpscareAttackStartedAt>0&&!surgeryJumpscareFinished){
+        const attackAge=clamp(now-surgeryJumpscareAttackStartedAt,0,3000);
+        const approach=smooth(0,2250,attackAge);
+        const playerWorldX=campingOriginX+campingPlayerX,playerWorldY=campingGroundY+campingPortalFloorY,playerWorldZ=campingOriginZ+campingPlayerZ;
+        const behindX=-Math.sin(onFootYaw),behindZ=Math.cos(onFootYaw);
+        const finalDistance=mix(9.6,1.08,approach),lunge=(1-smooth(0,210,attackAge))*.9;
+        const alienX=playerWorldX+behindX*(finalDistance-lunge),alienZ=playerWorldZ+behindZ*(finalDistance-lunge);
+        const scaleFactor=1+approach*.12;
+        const alienModel=multiply(translation(alienX,playerWorldY,alienZ),multiply(rotationY(onFootYaw),multiply(rotationX(-.08-approach*.18),scaling(scaleFactor,scaleFactor,scaleFactor))));
+        bindMesh(gl,program,surgeryJumpscareAlienMesh,viewProjection,view,alienModel,1);
+      }
       if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&campingAlienShipMesh){
         const shipWorldX=campingOriginX+campingAlienShipX;
         const shipWorldY=campingGroundY+campingGroundHeight(campingAlienShipX,campingAlienShipZ)+0.01;
@@ -9982,6 +10146,47 @@ export function Route40LowPolyOpening() {
       }
       engineAudioRef.current?.setGreySignalInterference(greySignalStrength);
 
+      const attackAge=surgeryJumpscareAttackStartedAt>0?now-surgeryJumpscareAttackStartedAt:-1;
+      const recoveryAge=surgeryJumpscareFinished?now-surgeryJumpscareRecoveryStartedAt:0;
+      const scareLayerVisible=surgeryJumpscareAttackStartedAt>0&&(!surgeryJumpscareFinished||recoveryAge<160);
+      const attackProgress=attackAge>=0?clamp(attackAge/2250,0,1):0;
+      const attackScale=.56+attackProgress*2.72;
+      const audioPeakMs=(surgeryJumpscareAudioSliceRef.current?.peakOffset??.9)*1000;
+      const impactPulse=attackAge>=0?Math.exp(-Math.pow((attackAge-audioPeakMs)/105,2)):0;
+      if(surgeryJumpscareLayerRef.current){
+        surgeryJumpscareLayerRef.current.style.visibility=scareLayerVisible?"visible":"hidden";
+        surgeryJumpscareLayerRef.current.style.opacity=scareLayerVisible?"1":"0";
+      }
+      if(surgeryJumpscareFaceRef.current&&attackAge>=0){
+        const fadeOut=smooth(2860,3000,attackAge);
+        const jitterX=(Math.sin(attackAge*.067)*2.6+Math.sin(attackAge*.119)*1.7)*(1+attackProgress*2.1);
+        const jitterY=(Math.sin(attackAge*.083+1)*2.1+Math.sin(attackAge*.147)*1.2)*(1+attackProgress*1.8);
+        const twist=Math.sin(attackAge*.038)*(.5+attackProgress*1.4);
+        surgeryJumpscareFaceRef.current.style.opacity=String(1-fadeOut);
+        surgeryJumpscareFaceRef.current.style.transform="translate3d(calc(-50% + "+String(jitterX)+"px),calc(-50% + "+String(-10-attackProgress*24+jitterY)+"px),0) rotate("+String(twist)+"deg) scale("+String(attackScale)+")";
+        surgeryJumpscareFaceRef.current.style.filter="contrast("+String(1.22+attackProgress*.62)+") saturate("+String(1.14+attackProgress*.38)+") brightness("+String(.98+impactPulse*.28)+") blur("+String(.18+attackProgress*.38)+"px)";
+      }
+      if(surgeryJumpscareCyanRef.current&&attackAge>=0){
+        surgeryJumpscareCyanRef.current.style.opacity=String((.10+attackProgress*.18+impactPulse*.24)*(1-smooth(2860,3000,attackAge)));
+        surgeryJumpscareCyanRef.current.style.transform="translate3d("+String(3+attackProgress*10+Math.sin(attackAge*.09)*2)+"px,"+String(-attackProgress*3)+"px,0) scale("+String(attackScale)+")";
+      }
+      if(surgeryJumpscareRedRef.current&&attackAge>=0){
+        surgeryJumpscareRedRef.current.style.opacity=String((.10+attackProgress*.17+impactPulse*.26)*(1-smooth(2860,3000,attackAge)));
+        surgeryJumpscareRedRef.current.style.transform="translate3d("+String(-3-attackProgress*10+Math.sin(attackAge*.083+1)*2)+"px,"+String(attackProgress*3)+"px,0) scale("+String(attackScale)+")";
+      }
+      if(surgeryJumpscareVignetteRef.current&&attackAge>=0){
+        surgeryJumpscareVignetteRef.current.style.opacity=String(Math.min(.96,.55+attackProgress*.34+impactPulse*.08));
+      }
+      if(surgeryJumpscareFlashRef.current&&attackAge>=0){
+        const openingFlash=(1-smooth(25,155,attackAge))*.82;
+        surgeryJumpscareFlashRef.current.style.opacity=String(Math.min(.94,openingFlash+impactPulse*.78));
+      }
+      if(surgeryJumpscareCutRef.current){
+        const finalCut=attackAge>=0?smooth(2860,3000,attackAge):0;
+        const recoveryCut=surgeryJumpscareFinished?1-smooth(0,160,recoveryAge):0;
+        surgeryJumpscareCutRef.current.style.opacity=String(Math.max(finalCut,recoveryCut));
+      }
+
       frame = window.requestAnimationFrame(animate);
     };
 
@@ -9993,6 +10198,8 @@ export function Route40LowPolyOpening() {
         objectiveTransitionTimeoutRef.current = null;
       }
       keys.clear();
+      try{surgeryJumpscareAudioSourceRef.current?.stop();}catch{}surgeryJumpscareAudioSourceRef.current=null;
+      surgeryJumpscareAudioBufferRef.current=null;surgeryJumpscareAudioSliceRef.current=null;surgeryJumpscareAudioLoadingRef.current=false;
       for(const media of [cowVoiceAudioRef.current,forestFootstepsAudioRef.current,forestGreyAppearanceAudioRef.current]){
         if(media){media.pause();media.removeAttribute("src");media.load();}
       }
@@ -10101,6 +10308,7 @@ export function Route40LowPolyOpening() {
       if(alienSurgeryArmsMesh)gl.deleteBuffer(alienSurgeryArmsMesh.buffer);
       if(alienSurgeryToolMesh)gl.deleteBuffer(alienSurgeryToolMesh.buffer);
       if(alienSurgeryFieldMesh)gl.deleteBuffer(alienSurgeryFieldMesh.buffer);
+       if(surgeryJumpscareAlienMesh)gl.deleteBuffer(surgeryJumpscareAlienMesh.buffer);
       if (campingGreyAlienMesh) gl.deleteBuffer(campingGreyAlienMesh.buffer);
       if (campingAshFlakeMesh) gl.deleteBuffer(campingAshFlakeMesh.buffer);
       if (campingMeteorShockwaveMesh) gl.deleteBuffer(campingMeteorShockwaveMesh.buffer);
@@ -11059,6 +11267,22 @@ export function Route40LowPolyOpening() {
           </div>
         </div>
       )}
+      <div ref={surgeryJumpscareLayerRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[180] overflow-hidden"
+        style={{visibility:"hidden",opacity:0,background:"rgba(0,0,0,.08)",willChange:"opacity"}}>
+        <div ref={surgeryJumpscareFaceRef} className="absolute left-1/2 top-1/2"
+          style={{width:"min(88vw,680px)",height:"min(136vh,1040px)",opacity:0,transform:"translate3d(-50%,-50%,0) scale(.56)",transformOrigin:"50% 50%",willChange:"transform,filter,opacity",maskImage:"radial-gradient(ellipse at 50% 49%,black 52%,rgba(0,0,0,.94) 69%,transparent 96%)",WebkitMaskImage:"radial-gradient(ellipse at 50% 49%,black 52%,rgba(0,0,0,.94) 69%,transparent 96%)"}}>
+          <img src="/imagens/alien%20jumspacre.jpg" alt="" draggable={false} className="h-full w-full select-none object-contain" />
+        </div>
+        <img ref={surgeryJumpscareCyanRef} src="/imagens/alien%20jumspacre.jpg" alt="" draggable={false}
+          className="absolute left-1/2 top-1/2 h-[min(136vh,1040px)] w-[min(88vw,680px)] select-none object-contain"
+          style={{opacity:0,transform:"translate3d(-50%,-50%,0)",filter:"sepia(1) saturate(4) hue-rotate(145deg) contrast(1.35)",mixBlendMode:"screen",willChange:"transform,opacity"}} />
+        <img ref={surgeryJumpscareRedRef} src="/imagens/alien%20jumspacre.jpg" alt="" draggable={false}
+          className="absolute left-1/2 top-1/2 h-[min(136vh,1040px)] w-[min(88vw,680px)] select-none object-contain"
+          style={{opacity:0,transform:"translate3d(-50%,-50%,0)",filter:"sepia(1) saturate(5) hue-rotate(305deg) contrast(1.4)",mixBlendMode:"screen",willChange:"transform,opacity"}} />
+        <div ref={surgeryJumpscareVignetteRef} className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse at 50% 46%,transparent 12%,rgba(0,0,0,.28) 43%,rgba(0,0,0,.94) 100%)",willChange:"opacity"}} />
+        <div ref={surgeryJumpscareFlashRef} className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse at 50% 43%,rgba(255,255,255,.92) 0%,rgba(226,238,244,.72) 24%,rgba(190,27,40,.32) 57%,rgba(0,0,0,.12) 100%)",mixBlendMode:"screen",willChange:"opacity"}} />
+        <div ref={surgeryJumpscareCutRef} className="absolute inset-0 bg-black" style={{opacity:0,willChange:"opacity"}} />
+      </div>
       {interactionStage !== "campingCinematic" && !(interactionStage === "finished" && campingMeteorEndingRef.current) && (
         <div className="pointer-events-none absolute bottom-3 right-4 z-40 font-mono text-[9px] tracking-[.2em] text-white/30">
           PATAGONIA UNKNOWN · PLAY / SP
