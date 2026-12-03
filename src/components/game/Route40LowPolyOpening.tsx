@@ -3301,10 +3301,10 @@ function buildSurgeryAlienHand(){
  ];
  addGreyLoftZ(m,palm,[.57,.65,.67],38,36,29);
  const fingers=[{x:-.078,length:.285,spread:-.018,r:.027},{x:-.027,length:.365,spread:-.006,r:.029},{x:.029,length:.335,spread:.010,r:.027},{x:.081,length:.270,spread:.026,r:.024}];
- for(let i=0;i<fingers.length;i++){const f=fingers[i]!,z=-.145,pts:V3=[[f.x,.010,z],[f.x+f.spread*.20,.018,z-f.length*.30],[f.x+f.spread*.56,.016,z-f.length*.58],[f.x+f.spread*.88,.010,z-f.length*.82],[f.x+f.spread,0,z-f.length]],r=f.r;
+ for(let i=0;i<fingers.length;i++){const f=fingers[i]!,z=-.145,pts:V3[]=[[f.x,.010,z],[f.x+f.spread*.20,.018,z-f.length*.30],[f.x+f.spread*.56,.016,z-f.length*.58],[f.x+f.spread*.88,.010,z-f.length*.82],[f.x+f.spread,0,z-f.length]],r=f.r;
   addGreyTubePath(m,pts,[r*.92,r*.86,r*.82,r*.60,r*.38],[.62,.70,.72],12,36+i);addGreyNail(m,pts[4]![0],pts[4]![1],pts[4]![2]-.009,.010,.024);
  }
- const thumb:V3=[[-.095,-.004,-.045],[-.145,.004,-.105],[-.202,.012,-.166],[-.231,.008,-.236],[-.226,.003,-.278]];
+ const thumb:V3[]=[[-.095,-.004,-.045],[-.145,.004,-.105],[-.202,.012,-.166],[-.231,.008,-.236],[-.226,.003,-.278]];
  addGreyTubePath(m,thumb,[.040,.037,.031,.023,.015],[.58,.66,.68],14,44);addGreyNail(m,thumb[4]![0],thumb[4]![1],thumb[4]![2]-.006,.010,.020);
  return m;
 }
