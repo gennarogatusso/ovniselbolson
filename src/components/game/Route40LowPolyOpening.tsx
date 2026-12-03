@@ -3498,8 +3498,14 @@ function buildCampingForestDeadExplorer(){
   m.ellipsoid(.125,1.015,.218,.105,.13,.027,blood,9,6);
   m.ellipsoid(.175,.925,.226,.055,.075,.018,bloodDark,8,5);
   m.ellipsoid(-.385,.72,.205,.052,.092,.018,blood,8,5);
-  m.ellipsoid(.13,.038,.79,.31,.014,.19,bloodDark,10,5);
-  m.ellipsoid(.35,.035,.67,.12,.012,.075,blood,8,4);
+  m.ellipsoid(-.075,.925,.242,.09,.15,.018,bloodDark,9,5);
+  m.ellipsoid(.13,1.10,.238,.075,.10,.02,blood,8,5);
+  m.ellipsoid(.13,.038,.79,.40,.014,.25,bloodDark,12,6);
+  m.ellipsoid(-.24,.036,1.01,.12,.011,.085,blood,8,5);
+  m.ellipsoid(.42,.035,.63,.13,.011,.095,blood,8,5);
+  m.ellipsoid(-.08,.034,.51,.08,.01,.07,bloodDark,8,5);
+  m.ellipsoid(.36,.036,1.06,.042,.01,.038,blood,7,4);
+  m.ellipsoid(-.43,.035,.81,.052,.01,.042,bloodDark,7,4);
   return m;
 }
 function buildCampingForestBinoculars(){
@@ -8670,32 +8676,36 @@ export function Route40LowPolyOpening() {
             campingObstacles.length=0;
             const treeCanopyBuilder = new MeshBuilder();
             campingApproachMesh=createMesh(gl,buildCampingApproach(campingObstacles,campingTreeShadowData,treeCanopyBuilder));
-            const crossAnchor=CAMPING_CROSS_LOOKOUT_ANCHOR;
-            const isSafeAwakeningTree=(tree:{x:number;z:number;height:number},extended:boolean)=>{
-              const dx=tree.x-crossAnchor.x,dz=tree.z-crossAnchor.z;
-              const distanceToCross=Math.hypot(dx,dz);
-              if(distanceToCross<16||distanceToCross>(extended?92:54))return false;
-              if(extended){
-                if(tree.x<-156||tree.x>38||tree.z<-310||tree.z>-218)return false;
-              }else if(tree.x<-126||tree.x>18||tree.z<-286||tree.z>-238)return false;
-              if(tree.height<6.2||campingTerrainSlope(tree.x,tree.z)>.50)return false;
-              const forwardX=dx/distanceToCross,forwardZ=dz/distanceToCross;
+            // El despertar y el cadáver quedan en el bosque bajo, no en la ladera del mirador.
+            // En este mapa la zona montañosa se apaga por completo a partir de z=-264.
+            const forestAwakeningAnchor={x:-43,z:-218};
+            const isSafeLowerForestTree=(tree:{x:number;z:number;height:number},extended:boolean)=>{
+              if(tree.x<-190||tree.x>190||tree.z<-252||tree.z>-172)return false;
+              if(tree.height<6.2||campingMountainElevation(tree.x,tree.z)>.08)return false;
+              const dx=tree.x-forestAwakeningAnchor.x,dz=tree.z-forestAwakeningAnchor.z;
+              const distance=Math.hypot(dx,dz);
+              if(distance<(extended?9.5:12)||distance>(extended?62:46))return false;
+              const forwardX=dx/Math.max(.001,distance),forwardZ=dz/Math.max(.001,distance);
               const playerX=tree.x+forwardX*7.2,playerZ=tree.z+forwardZ*7.2;
-              if(playerX<-260||playerX>260||playerZ<-526||playerZ>24)return false;
-              if(campingTerrainSlope(playerX,playerZ)>.28)return false;
-              if(!campingHasStableFooting(playerX,playerZ,.58,.48,.27,.22))return false;
+              if(playerX<-260||playerX>260||playerZ<-252||playerZ>-164)return false;
+              if(campingMountainElevation(playerX,playerZ)>.08)return false;
+              if(campingTerrainSlope(tree.x,tree.z)>.50||campingTerrainSlope(playerX,playerZ)>.25)return false;
+              if(!campingHasStableFooting(playerX,playerZ,.62,.52,.25,.20))return false;
               const groundHeight=campingGroundHeight(playerX,playerZ);
               const walkingHeight=campingWalkingHeight(playerX,playerZ);
-              if(!Number.isFinite(groundHeight)||!Number.isFinite(walkingHeight)||Math.abs(groundHeight-walkingHeight)>.12)return false;
+              if(!Number.isFinite(groundHeight)||!Number.isFinite(walkingHeight)||Math.abs(groundHeight-walkingHeight)>.10)return false;
+              const riverDistance=Math.abs(playerZ-campingRiverCenter(playerX));
+              const riverWidth=9.6+Math.sin(playerX*.023)*1.25;
+              if(riverDistance<riverWidth+2.2)return false;
               const blocked=campingObstacles.some(obstacle=>{
-                // El pino elegido sirve de apoyo al cadáver; el jugador aparece a más de siete metros.
+                // El árbol del cadáver es deliberado; se comprueban todos los demás objetos.
                 if(Math.hypot(obstacle.x-tree.x,obstacle.z-tree.z)<.08)return false;
-                return Math.hypot(playerX-obstacle.x,playerZ-obstacle.z)<obstacle.radius+1.02;
+                return Math.hypot(playerX-obstacle.x,playerZ-obstacle.z)<obstacle.radius+1.05;
               });
               if(blocked)return false;
               const bodyX=tree.x+forwardX*.48,bodyZ=tree.z+forwardZ*.48;
               const sightDX=bodyX-playerX,sightDZ=bodyZ-playerZ;
-              const sightLengthSquared=sightDX*sightDX+sightDZ*sightDZ;
+              const sightLengthSquared=Math.max(.001,sightDX*sightDX+sightDZ*sightDZ);
               const blockedView=campingObstacles.some(obstacle=>{
                 if(Math.hypot(obstacle.x-tree.x,obstacle.z-tree.z)<.08)return false;
                 const along=clamp(((obstacle.x-playerX)*sightDX+(obstacle.z-playerZ)*sightDZ)/sightLengthSquared,0,1);
@@ -8705,16 +8715,16 @@ export function Route40LowPolyOpening() {
               });
               return !blockedView;
             };
-            const awakeningSort=(a:{x:number;z:number;height:number},b:{x:number;z:number;height:number})=>
-              Math.hypot(a.x-(crossAnchor.x+17),a.z-(crossAnchor.z+20))-
-              Math.hypot(b.x-(crossAnchor.x+17),b.z-(crossAnchor.z+20));
-            const preferredAwakeningTrees=campingTreeShadowData
-              .filter(tree=>isSafeAwakeningTree(tree,false))
-              .sort(awakeningSort);
-            const extendedAwakeningTrees=preferredAwakeningTrees.length>0?[]:campingTreeShadowData
-              .filter(tree=>isSafeAwakeningTree(tree,true))
-              .sort(awakeningSort);
-            campingAwakeningTree=preferredAwakeningTrees[0]??extendedAwakeningTrees[0]??null;
+            const lowerForestSort=(a:{x:number;z:number;height:number},b:{x:number;z:number;height:number})=>
+              Math.hypot(a.x-(forestAwakeningAnchor.x+16),a.z-(forestAwakeningAnchor.z+9))-
+              Math.hypot(b.x-(forestAwakeningAnchor.x+16),b.z-(forestAwakeningAnchor.z+9));
+            const preferredLowerForestTrees=campingTreeShadowData
+              .filter(tree=>isSafeLowerForestTree(tree,false))
+              .sort(lowerForestSort);
+            const extendedLowerForestTrees=preferredLowerForestTrees.length>0?[]:campingTreeShadowData
+              .filter(tree=>isSafeLowerForestTree(tree,true))
+              .sort(lowerForestSort);
+            campingAwakeningTree=preferredLowerForestTrees[0]??extendedLowerForestTrees[0]??null;
             if(campingAwakeningTree){
               const dx=campingAwakeningTree.x-crossAnchor.x,dz=campingAwakeningTree.z-crossAnchor.z;
               const length=Math.max(.001,Math.hypot(dx,dz)),forwardX=dx/length,forwardZ=dz/length;
@@ -8728,7 +8738,7 @@ export function Route40LowPolyOpening() {
               campingAwakeningBinocularX=campingAwakeningBodyX+forwardX*.98+sideX*.32;
               campingAwakeningBinocularZ=campingAwakeningBodyZ+forwardZ*.98+sideZ*.32;
             }else{
-              console.warn("No se encontró un pino adecuado cerca de La Cruz para el nuevo descubrimiento");
+              console.warn("No se encontró un árbol seguro en el bosque bajo para el descubrimiento; no se usará una ubicación sobre la montaña");
             }
             try{
               campingForestDeadExplorerMesh=createMesh(gl,buildCampingForestDeadExplorer());
