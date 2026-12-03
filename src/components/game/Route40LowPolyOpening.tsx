@@ -1921,16 +1921,26 @@ function addCampingCrossLookout(mesh: MeshBuilder, surfaceHeightAt: (x:number,z:
   const site = CAMPING_CROSS_LOOKOUT_ANCHOR;
   const ground = surfaceHeightAt(site.x, site.z);
 
-  // Entablonado modesto del mirador. Cada tabla copia la altura real del terreno en sus cuatro esquinas.
+  // Entablonado refinado: conserva exactamente la huella del mirador y sigue el relieve real.
   const deckHalfWidth = 3.05;
   const deckHalfDepth = 1.78;
-  const boardCount = 6;
-  const boardDepth = 0.55;
-  const boardGap = 0.055;
+  const boardCount = 8;
+  const boardDepth = 0.3925;
+  const boardGap = 0.0625;
   const deckStartZ = site.z - (boardCount * boardDepth + (boardCount - 1) * boardGap) * 0.5;
-  const deckColors = [hex("#765f45"), hex("#81694c"), hex("#6b543d")];
+  const deckEndZ = deckStartZ + boardCount * boardDepth + (boardCount - 1) * boardGap;
+  const deckColors = [hex("#765f45"), hex("#81694c"), hex("#6b543d"), hex("#795e43")];
+  const deckGrainColors = [hex("#604a35"), hex("#947653")];
   const deckUnderside = hex("#49382b");
   const deckPoint = (x:number,z:number,offset:number):V3 => [x,surfaceHeightAt(x,z)+offset,z];
+  // Vigas inferiores de apoyo: quedan debajo de las tablas y no alteran la superficie transitable.
+  for(const supportX of [site.x-deckHalfWidth+0.32,site.x,site.x+deckHalfWidth-0.32]){
+    mesh.beam(
+      [supportX,surfaceHeightAt(supportX,deckStartZ)-0.15,deckStartZ],
+      [supportX,surfaceHeightAt(supportX,deckEndZ)-0.15,deckEndZ],
+      0.17,deckUnderside,
+    );
+  }
   for (let board = 0; board < boardCount; board++) {
     const z0 = deckStartZ + board * (boardDepth + boardGap);
     const z1 = z0 + boardDepth;
@@ -1951,6 +1961,23 @@ function addCampingCrossLookout(mesh: MeshBuilder, surfaceHeightAt: (x:number,z:
     mesh.quad(bb,b,c,bc,deckUnderside);
     mesh.quad(bc,c,d,bd,deckUnderside);
     mesh.quad(bd,d,a,ba,deckUnderside);
+    // Vetas cortas y discretas para romper la apariencia lisa sin usar texturas nuevas.
+    for(const [grainIndex,fraction] of [0.30,0.70].entries()){
+      const grainZ=mix(z0,z1,fraction);
+      const grainStart=x0+0.52+(board%3)*0.11;
+      const grainEnd=x1-0.58-(grainIndex%2)*0.12;
+      mesh.beam(
+        [grainStart,surfaceHeightAt(grainStart,grainZ)+0.088,grainZ],
+        [grainEnd,surfaceHeightAt(grainEnd,grainZ)+0.088,grainZ],
+        0.018,deckGrainColors[(board+grainIndex)%deckGrainColors.length]!,
+      );
+    }
+    // Fijaciones pequeñas en los extremos de cada tabla.
+    const nailColor=hex("#3f3429");
+    for(const nailX of [x0+0.19,x1-0.19]){
+      const nailZ=(z0+z1)*0.5;
+      mesh.box([nailX,surfaceHeightAt(nailX,nailZ)+0.092,nailZ],[0.042,0.018,0.042],nailColor);
+    }
   }
 
   // Basamento pequeño y envejecido; el poste queda ligeramente empotrado en él.
@@ -1972,7 +1999,7 @@ function addCampingCrossLookout(mesh: MeshBuilder, surfaceHeightAt: (x:number,z:
     crossWeathered,
   );
 
-  // Cerramiento bajo de madera: laterales y fondo cerrados, con una entrada sencilla hacia el camping.
+  // Barandas perimetrales reforzadas: se conservan la altura, los tramos y la entrada original.
   const halfWidth = 3.65;
   const halfDepth = 2.55;
   const gateHalfWidth = 0.95;
@@ -1999,10 +2026,12 @@ function addCampingCrossLookout(mesh: MeshBuilder, surfaceHeightAt: (x:number,z:
     const baseY = surfaceHeightAt(point.x, point.z);
     mesh.box(
       [point.x, baseY + 0.54, point.z],
-      [0.19, 1.12, 0.19],
+      [0.22, 1.12, 0.22],
       timber,
       timberLight,
     );
+    // Remate superior sencillo, alineado con cada poste existente.
+    mesh.box([point.x,baseY+1.145,point.z],[0.26,0.07,0.26],timberLight,timber);
   }
   for (const run of runs) {
     for (let i = 0; i < run.length - 1; i++) {
@@ -2010,8 +2039,10 @@ function addCampingCrossLookout(mesh: MeshBuilder, surfaceHeightAt: (x:number,z:
       const b = run[i + 1]!;
       const ay = surfaceHeightAt(a.x, a.z);
       const by = surfaceHeightAt(b.x, b.z);
-      mesh.beam([a.x, ay + 0.98, a.z], [b.x, by + 0.98, b.z], 0.14, timberLight);
-      mesh.beam([a.x, ay + 0.47, a.z], [b.x, by + 0.47, b.z], 0.105, timberDark);
+      // Pasamanos superior, travesaño medio y zócalo bajo: todos siguen la pendiente local.
+      mesh.beam([a.x, ay + 0.99, a.z], [b.x, by + 0.99, b.z], 0.17, timberLight);
+      mesh.beam([a.x, ay + 0.52, a.z], [b.x, by + 0.52, b.z], 0.12, timberDark);
+      mesh.beam([a.x, ay + 0.17, a.z], [b.x, by + 0.17, b.z], 0.09, timber);
     }
   }
 }
@@ -6634,7 +6665,7 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
     wet.connect(master);
     return { wet, wetLevel };
   };
-  const campingMusicReverb = createMusicReverbSend(campingMusicSource, 0.018);
+  const campingMusicReverb = createMusicReverbSend(campingMusicSource, 0.036);
   const shadowedAudio = new Audio("/imagens/Shadowed.mp3");
   shadowedAudio.preload = "auto";
   shadowedAudio.loop = true;
@@ -6643,7 +6674,7 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
   shadowedGain.gain.value = 0;
   shadowedSource.connect(shadowedGain);
   shadowedGain.connect(master);
-  const shadowedReverb = createMusicReverbSend(shadowedSource, 0.026);
+  const shadowedReverb = createMusicReverbSend(shadowedSource, 0.052);
   let afterMeteorMusicEnabled = false;
   let afterMeteorMusicRequestId = 0;
   let afterMeteorMusicStopTimer: number | null = null;
@@ -6671,7 +6702,7 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
         const start = context.currentTime;
         campingMusicGain.gain.cancelScheduledValues(start);
         campingMusicGain.gain.setValueAtTime(0, start);
-        campingMusicGain.gain.linearRampToValueAtTime(0.064, start + 1.8);
+        campingMusicGain.gain.linearRampToValueAtTime(0.128, start + 1.8);
         campingMusicReverb.wet.gain.cancelScheduledValues(start);
         campingMusicReverb.wet.gain.setValueAtTime(0, start);
         campingMusicReverb.wet.gain.linearRampToValueAtTime(campingMusicReverb.wetLevel, start + 2.0);
@@ -6716,7 +6747,7 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
         const start = context.currentTime;
         shadowedGain.gain.cancelScheduledValues(start);
         shadowedGain.gain.setValueAtTime(0, start);
-        shadowedGain.gain.linearRampToValueAtTime(0.078, start + 2.1);
+        shadowedGain.gain.linearRampToValueAtTime(0.156, start + 2.1);
         shadowedReverb.wet.gain.cancelScheduledValues(start);
         shadowedReverb.wet.gain.setValueAtTime(0, start);
         shadowedReverb.wet.gain.linearRampToValueAtTime(shadowedReverb.wetLevel, start + 2.4);
@@ -8620,29 +8651,51 @@ export function Route40LowPolyOpening() {
               campingAlienObstacles.push({x:campingCowX-0.94,z:campingCowZ,radius:0.58});
               campingAlienObstacles.push({x:campingCowX,z:campingCowZ,radius:0.72});
               campingAlienObstacles.push({x:campingCowX+0.94,z:campingCowZ,radius:0.58});
-              // La ubicación se calcula exclusivamente desde la posición real de la nave estrellada.
-              // El portal queda desplazado lateralmente hacia un claro, sin usar el spawn ni la entrada.
+              // La ubicación se calcula desde la nave existente, pero el portal se interna
+              // bastante más en el bosque y prioriza el flanco derecho desde la orientación de la nave.
+              // El mismo resultado alimenta el render y el disparador de entrada.
               const shipSideX=Math.cos(campingAlienShipYaw),shipSideZ=-Math.sin(campingAlienShipYaw);
               const shipForwardX=Math.sin(campingAlienShipYaw),shipForwardZ=Math.cos(campingAlienShipYaw);
               const portalSightlinePenalty=(viewX:number,viewZ:number,viewY:number,x:number,z:number)=>{
                 const targetY=campingGroundHeight(x,z)+2.04;
                 let obstruction=0;
-                for(let sample=1;sample<12;sample++){
-                  const t=sample/12;
+                for(let sample=1;sample<14;sample++){
+                  const t=sample/14;
                   const rayX=mix(viewX,x,t),rayZ=mix(viewZ,z,t);
                   const rayY=mix(viewY,targetY,t);
                   obstruction=Math.max(obstruction,campingGroundHeight(rayX,rayZ)-(rayY-0.22));
                 }
                 return Math.max(0,obstruction);
               };
+              // Prefiere un portal tapado por copas de árboles al mirarlo desde la zona de la nave.
+              const portalHasForestCover=(x:number,z:number)=>{
+                const viewX=campingAlienShipX+shipForwardX*3.2;
+                const viewZ=campingAlienShipZ+shipForwardZ*3.2;
+                const viewY=campingGroundHeight(viewX,viewZ)+1.65;
+                const targetY=campingGroundHeight(x,z)+2.04;
+                const dx=x-viewX,dz=z-viewZ,lengthSquared=dx*dx+dz*dz;
+                for(const tree of campingTreeShadowData){
+                  const t=((tree.x-viewX)*dx+(tree.z-viewZ)*dz)/lengthSquared;
+                  if(t<0.10||t>0.90)continue;
+                  const nearestX=viewX+dx*t,nearestZ=viewZ+dz*t;
+                  const canopyRadius=Math.max(1.8,tree.height*0.30);
+                  if(Math.hypot(tree.x-nearestX,tree.z-nearestZ)>canopyRadius)continue;
+                  const sightlineY=mix(viewY,targetY,t);
+                  const treeTop=campingGroundHeight(tree.x,tree.z)+tree.height*0.90;
+                  if(treeTop>sightlineY-0.32)return true;
+                }
+                return false;
+              };
               let bestPortal:{x:number;z:number;yaw:number}|null=null;
               let bestPortalScore=-Infinity;
-              for(const sideSign of [-1,1]){
+              // +1 representa el lado derecho local de la nave. El lado opuesto queda solo como
+              // respaldo si no existe ningún claro transitable en el sector solicitado.
+              for(const sideSign of [1,-1]){
                 const outwardX=shipSideX*sideSign,outwardZ=shipSideZ*sideSign;
-                const viewX=campingAlienShipX+outwardX*18,viewZ=campingAlienShipZ+outwardZ*18;
-                const viewY=campingWalkingHeight(viewX,viewZ)+1.65;
-                for(const distance of [5.6,6.4,7.2,8.0]){
-                  for(const along of [-2.4,0,2.4]){
+                const viewX=campingAlienShipX+shipForwardX*3.2,viewZ=campingAlienShipZ+shipForwardZ*3.2;
+                const viewY=campingGroundHeight(viewX,viewZ)+1.65;
+                for(const distance of [12,15,18,21,24]){
+                  for(const along of [-4,-2,0,2,4]){
                     const x=campingAlienShipX+outwardX*distance+shipForwardX*along;
                     const z=campingAlienShipZ+outwardZ*distance+shipForwardZ*along;
                     if(x < -238 || x > 238 || z < -286 || z > -190)continue;
@@ -8654,12 +8707,14 @@ export function Route40LowPolyOpening() {
                     for(const obstacle of campingObstacles)
                       clearance=Math.min(clearance,Math.hypot(x-obstacle.x,z-obstacle.z)-obstacle.radius);
                     if(clearance<0.2)continue;
-                    // La línea de visión se comprueba desde el propio claro junto a la nave;
-                    // campingGroundHeight incluye la geometría tridimensional de las montañas.
                     const sightlinePenalty=portalSightlinePenalty(viewX,viewZ,viewY,x,z);
                     const mountainPenalty=campingMountainElevation(x,z)*0.38;
-                    const score=clearance-Math.abs(along)*0.08-Math.abs(distance-6.4)*0.06
-                      -sightlinePenalty*80-mountainPenalty;
+                    const hiddenFromShip=portalHasForestCover(x,z);
+                    const sidePreference=sideSign===1?42:-42;
+                    const forestPreference=hiddenFromShip?24:-8;
+                    const depthPreference=(distance-12)*0.16;
+                    const score=clearance+sidePreference+forestPreference+depthPreference
+                      -Math.abs(along)*0.06-sightlinePenalty*80-mountainPenalty;
                     if(score>bestPortalScore){bestPortalScore=score;bestPortal={x,z,yaw:Math.atan2(outwardX,outwardZ)};}
                   }
                 }
@@ -8669,7 +8724,7 @@ export function Route40LowPolyOpening() {
                 campingPortalX=bestPortal.x;campingPortalZ=bestPortal.z;campingPortalYaw=bestPortal.yaw;
                 campingPortalGroundY=campingGroundHeight(campingPortalX,campingPortalZ);
               }else{
-                console.warn("No se encontró un claro estable junto a la nave; el portal permanece oculto en lugar de aparecer en la entrada del camping");
+                console.warn("No se encontró un claro estable para el portal en el bosque; permanece oculto para no romper el recorrido");
               }
               campingCowWormsLastUpdatedAt=0;
               try{
