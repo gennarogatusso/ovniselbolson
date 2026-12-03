@@ -7056,7 +7056,10 @@ export function Route40LowPolyOpening() {
       }
       setFullscreenNotice("");
     } catch {
-      setFullscreenNotice("No se pudo activar la pantalla completa. Revisá los permisos del navegador e intentá nuevamente.");
+      const touchDevice = navigator.maxTouchPoints > 0 && window.matchMedia("(pointer: coarse)").matches;
+      setFullscreenNotice(touchDevice
+        ? "Safari en iPhone no permite pantalla completa real para este canvas. Tocá Compartir > Añadir a pantalla de inicio y abrí el juego desde su icono para usarlo como app."
+        : "No se pudo activar la pantalla completa. Revisá los permisos del navegador e intentá nuevamente.");
     }
   };
 
