@@ -40,6 +40,16 @@ type MeshProgramLocations = {
 };
 const meshProgramLocationsCache = new WeakMap<WebGLProgram,MeshProgramLocations>();
 type CampingObstacle = { x: number; z: number; radius: number };
+type CampingBirdMode = "ground" | "perch" | "fly";
+type CampingBirdSpot = { x:number; z:number; y:number; mode:"ground"|"perch" };
+type CampingBird = {
+  x:number; z:number; y:number; yaw:number; mode:CampingBirdMode; targetMode:"ground"|"perch";
+  fromX:number; fromZ:number; fromY:number; targetX:number; targetZ:number; targetY:number;
+  anchorX:number; anchorZ:number; startAt:number; duration:number; nextActionAt:number;
+  phase:number; size:number; flightArc:number;
+};
+type CampingFishJump = { x:number; z:number; direction:number; startedAt:number; duration:number };
+
 type CampingPrompt = "none" | "openTrunk" | "takeTent" | "assembleTent" | "takeToolbox" | "placeToolbox" | "collectWood" | "lightCampfire" | "openToolbox" | "takeFlashlight" | "takeMetalCase" | "sitRest" | "openRestCase" | "smoke" | "standUp";
 type CampingObjective = "none" | "assembleTent" | "findToolbox" | "placeToolbox" | "collectWood" | "openToolbox" | "sitRest" | "exploreImpact";
 
@@ -2100,10 +2110,246 @@ function campingTentLocationIsValid(x: number, z: number, obstacles: CampingObst
   return campingToolboxSpotNearTent(x, z, obstacles) !== null;
 }
 
+
+function buildCampingBirdBody() {
+  const bird=new MeshBuilder();
+  const body=hex("#403e38"),bodyLight=hex("#756c59"),head=hex("#5a554b");
+  bird.ellipsoid(0,0,0,0.16,0.085,0.235,body,8,5);
+  bird.ellipsoid(0,0.045,0.19,0.088,0.079,0.09,head,8,5);
+  bird.triangle([-0.034,0.035,0.255],[0.034,0.035,0.255],[0,0.012,0.385],hex("#c39a57"));
+  bird.triangle([-0.11,0.015,-0.16],[0,0.065,-0.34],[0.025,-0.015,-0.2],bodyLight);
+  bird.triangle([0.11,0.015,-0.16],[0,0.065,-0.34],[-0.025,-0.015,-0.2],body);
+  bird.ellipsoid(0.046,0.067,0.235,0.014,0.014,0.012,hex("#e5d6b4"),6,4);
+  bird.ellipsoid(-0.046,0.067,0.235,0.014,0.014,0.012,hex("#e5d6b4"),6,4);
+  bird.ellipsoid(0.049,0.068,0.244,0.007,0.009,0.007,hex("#191a18"),6,4);
+  bird.ellipsoid(-0.049,0.068,0.244,0.007,0.009,0.007,hex("#191a18"),6,4);
+  bird.beam([-0.055,-0.052,0.025],[-0.055,-0.155,0.055],0.014,hex("#9a7950"));
+  bird.beam([0.055,-0.052,0.025],[0.055,-0.155,0.055],0.014,hex("#9a7950"));
+  bird.beam([-0.055,-0.155,0.055],[-0.095,-0.16,0.105],0.012,hex("#9a7950"));
+  bird.beam([0.055,-0.155,0.055],[0.095,-0.16,0.105],0.012,hex("#9a7950"));
+  return bird;
+}
+
+function buildCampingBirdWing(side:number) {
+  const wing=new MeshBuilder(),s=side<0?-1:1;
+  const dark=hex("#353a35"),light=hex("#777060");
+  wing.triangle([0,0.018,0],[s*0.34,0.045,-0.035],[s*0.245,-0.018,-0.14],dark);
+  wing.triangle([s*0.035,0.008,-0.025],[s*0.285,0.012,-0.105],[s*0.15,-0.035,-0.19],light);
+  wing.triangle([s*0.02,0.014,-0.02],[s*0.16,0.055,-0.015],[s*0.30,0.038,-0.065],dark);
+  return wing;
+}
+
+function buildCampingFish() {
+  const fish=new MeshBuilder();
+  fish.ellipsoid(0,0,0,0.34,0.092,0.145,hex("#8fa9a0"),9,5);
+  fish.triangle([-0.285,0,0],[-0.51,0.17,0],[-0.48,-0.16,0],hex("#647f78"));
+  fish.triangle([-0.12,0.065,0],[-0.015,0.19,0],[0.12,0.07,0],hex("#b5c1ad"));
+  fish.triangle([-0.04,-0.06,0],[0.08,-0.16,0],[0.18,-0.06,0],hex("#718f86"));
+  fish.triangle([0.01,0.015,0.13],[0.16,0.095,0.21],[0.13,-0.045,0.18],hex("#9bb8aa"));
+  fish.ellipsoid(0.225,0.025,0.112,0.022,0.022,0.016,hex("#e7d9b0"),6,4);
+  fish.ellipsoid(0.232,0.027,0.124,0.010,0.012,0.008,hex("#17221f"),6,4);
+  return fish;
+}
+
+function buildCampingFishRipple() {
+  const ripple=new MeshBuilder(),segments=18;
+  for(let i=0;i<segments;i++){
+    const a=i/segments*Math.PI*2,b=(i+1)/segments*Math.PI*2;
+    const inner=0.19,outer=0.255;
+    const p0:V3=[Math.cos(a)*inner,0,Math.sin(a)*inner];
+    const p1:V3=[Math.cos(a)*outer,0,Math.sin(a)*outer];
+    const p2:V3=[Math.cos(b)*outer,0,Math.sin(b)*outer];
+    const p3:V3=[Math.cos(b)*inner,0,Math.sin(b)*inner];
+    ripple.quad(p0,p1,p2,p3,hex("#b7d9d2"));
+  }
+  return ripple;
+}
+
+function buildCampingFishSplash() {
+  const splash=new MeshBuilder();
+  for(let i=0;i<7;i++){
+    const angle=i/7*Math.PI*2,radius=0.12+(i%3)*0.045;
+    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
+    splash.ellipsoid(x,0.17+(i%3)*0.075,z,0.025,0.075+(i%2)*0.025,0.024,
+      i%2===0?hex("#a9d2cb"):hex("#d1e2d9"),6,4);
+  }
+  return splash;
+}
+
+function buildCampingRiverWaves() {
+  const waves=new MeshBuilder(),random=randomSource(58127);
+  const palette=["#65a5a5","#80b6b0","#4c8995","#a0c9bd"];
+  for(let i=0;i<92;i++){
+    const x=-242+random()*484;
+    const center=campingRiverCenter(x);
+    const z=center+(random()-0.5)*15.4;
+    const length=0.42+random()*1.55;
+    const width=0.018+random()*0.035;
+    const drift=(random()-0.5)*0.24;
+    const y=-0.566+random()*0.012;
+    const a:V3=[x-length*0.5,y,z];
+    const b:V3=[x+length*0.5,y+0.002,z+drift];
+    const c:V3=[x+length*0.5,y+0.002,z+drift+width];
+    const d:V3=[x-length*0.5,y,z+width];
+    waves.quad(a,d,c,b,hex(palette[i%palette.length]!));
+  }
+  // Espuma fina junto a las zonas de corriente que rozan las piedras de la ribera.
+  for(let i=0;i<22;i++){
+    const x=-220+random()*440,side=i%2===0?-1:1;
+    const z=campingRiverCenter(x)+side*(7.4+random()*1.4);
+    const y=-0.554+random()*0.008,length=0.28+random()*0.62;
+    waves.triangle([x-length,y,z],[x+length,y+0.008,z+0.055],[x+length*0.25,y+0.01,z+0.14],
+      hex(i%3===0?"#bfd8cf":"#8bbab2"));
+  }
+  return waves;
+}
+
+function findCampingBirdGroundSpot(
+  obstacles:CampingObstacle[],
+  avoid:Array<{x:number;z:number}> = [],
+):CampingBirdSpot|null {
+  const tent=campingTentSpot();
+  for(let attempt=0;attempt<170;attempt++){
+    const nearCamp=Math.random()<0.68;
+    const x=nearCamp?tent.x+(Math.random()-0.5)*58:-220+Math.random()*440;
+    const z=nearCamp?tent.z+(Math.random()-0.5)*58:14-Math.random()*236;
+    if(x < -232 || x > 232 || z > 16 || z < -238) continue;
+    if(Math.abs(z-campingRiverCenter(x))<13.8) continue;
+    if(isCampingAccessTrail(x,z,3.0)||isCampingBridgeAccess(x,z,4.4)) continue;
+    if(isCampingTentClearing(x,z,3.8)||campingTerrainSlope(x,z)>0.48) continue;
+    if(Math.abs(z+campingProgress)<8.5 && Math.abs(x-campingPathCenter(z))<8) continue;
+    if(avoid.some(p=>Math.hypot(p.x-x,p.z-z)<8.5)) continue;
+    let blocked=false;
+    for(const obstacle of obstacles){
+      const dx=x-obstacle.x,dz=z-obstacle.z,gap=obstacle.radius+1.0;
+      if(dx*dx+dz*dz<gap*gap){blocked=true;break;}
+    }
+    if(blocked) continue;
+    return {x,z,y:campingGroundHeight(x,z)+0.19,mode:"ground"};
+  }
+  return null;
+}
+
+function findCampingBirdPerch(
+  trees:Array<{x:number;z:number;height:number}>,
+  avoid:Array<{x:number;z:number}> = [],
+):CampingBirdSpot|null {
+  if(trees.length===0) return null;
+  for(let attempt=0;attempt<48;attempt++){
+    const tree=trees[Math.floor(Math.random()*trees.length)]!;
+    if(tree.height<6.2||tree.z>-20||tree.z<-270) continue;
+    const side=Math.random()<0.5?-1:1;
+    const x=tree.x+side*(0.48+Math.random()*0.28);
+    const z=tree.z+(Math.random()-0.5)*0.7;
+    if(avoid.some(p=>Math.hypot(p.x-x,p.z-z)<9.5)) continue;
+    return {x,z,y:campingGroundHeight(tree.x,tree.z)+tree.height*0.78,mode:"perch"};
+  }
+  return null;
+}
+
+function startCampingBirdFlight(
+  bird:CampingBird,
+  obstacles:CampingObstacle[],
+  trees:Array<{x:number;z:number;height:number}>,
+  now:number,
+  forceEscape=false,
+) {
+  const avoid=[{x:bird.anchorX,z:bird.anchorZ}];
+  const seekPerch=Math.random()<(forceEscape?0.18:0.36);
+  let target=seekPerch?findCampingBirdPerch(trees,avoid):findCampingBirdGroundSpot(obstacles,avoid);
+  if(!target) target=findCampingBirdGroundSpot(obstacles,avoid);
+  if(!target) target=findCampingBirdPerch(trees,avoid);
+  if(!target) return;
+  let blocked=false;
+  for(let step=1;step<8&&!blocked;step++){
+    const t=step/8,x=bird.x+(target.x-bird.x)*t,z=bird.z+(target.z-bird.z)*t;
+    for(const obstacle of obstacles){
+      const dx=x-obstacle.x,dz=z-obstacle.z,gap=obstacle.radius+0.95;
+      if(dx*dx+dz*dz<gap*gap){blocked=true;break;}
+    }
+  }
+  bird.fromX=bird.x;bird.fromZ=bird.z;bird.fromY=bird.y;
+  bird.targetX=target.x;bird.targetZ=target.z;bird.targetY=target.y;
+  bird.targetMode=target.mode;bird.startAt=now;
+  bird.duration=forceEscape?1.45+Math.random()*0.7:2.8+Math.random()*2.6;
+  bird.flightArc=blocked?5.8:1.55+Math.random()*0.8;
+  bird.mode="fly";
+  bird.yaw=Math.atan2(target.x-bird.x,target.z-bird.z);
+}
+
+function createCampingBirds(
+  obstacles:CampingObstacle[],
+  trees:Array<{x:number;z:number;height:number}>,
+  now:number,
+  count:number,
+):CampingBird[] {
+  const birds:CampingBird[]=[];
+  for(let i=0;i<count;i++){
+    const avoid=birds.map(b=>({x:b.anchorX,z:b.anchorZ}));
+    const spot=(i===1||i===4)?findCampingBirdPerch(trees,avoid):findCampingBirdGroundSpot(obstacles,avoid);
+    const chosen=spot??findCampingBirdGroundSpot(obstacles,avoid);
+    if(!chosen) continue;
+    const bird:CampingBird={
+      x:chosen.x,z:chosen.z,y:chosen.y,yaw:Math.random()*Math.PI*2,mode:chosen.mode,targetMode:chosen.mode,
+      fromX:chosen.x,fromZ:chosen.z,fromY:chosen.y,targetX:chosen.x,targetZ:chosen.z,targetY:chosen.y,
+      anchorX:chosen.x,anchorZ:chosen.z,startAt:now,duration:0,nextActionAt:now+6500+Math.random()*15500,
+      phase:Math.random()*Math.PI*2,size:0.78+Math.random()*0.28,flightArc:1.8,
+    };
+    birds.push(bird);
+  }
+  if(birds.length>3) startCampingBirdFlight(birds[3]!,obstacles,trees,now,false);
+  return birds;
+}
+
+function updateCampingBirds(
+  birds:CampingBird[],
+  obstacles:CampingObstacle[],
+  trees:Array<{x:number;z:number;height:number}>,
+  now:number,
+  playerPosition:{x:number;z:number}|null,
+) {
+  for(const bird of birds){
+    if(bird.mode==="fly"){
+      const t=clamp((now-bird.startAt)/Math.max(0.1,bird.duration),0,1);
+      const eased=t*t*(3-2*t);
+      bird.x=mix(bird.fromX,bird.targetX,eased);
+      bird.z=mix(bird.fromZ,bird.targetZ,eased);
+      bird.y=mix(bird.fromY,bird.targetY,eased)+Math.sin(t*Math.PI)*bird.flightArc;
+      if(t>=1){
+        bird.x=bird.targetX;bird.z=bird.targetZ;bird.y=bird.targetY;
+        bird.mode=bird.targetMode;bird.anchorX=bird.x;bird.anchorZ=bird.z;
+        bird.nextActionAt=now+7500+Math.random()*17500;
+      }else{
+        bird.yaw=Math.atan2(bird.targetX-bird.fromX,bird.targetZ-bird.fromZ);
+      }
+      continue;
+    }
+    if(playerPosition&&Math.hypot(bird.x-playerPosition.x,bird.z-playerPosition.z)<5.8){
+      startCampingBirdFlight(bird,obstacles,trees,now,true);
+      continue;
+    }
+    if(now>=bird.nextActionAt){
+      startCampingBirdFlight(bird,obstacles,trees,now,false);
+      continue;
+    }
+    if(bird.mode==="ground"){
+      const walk=now*0.00042+bird.phase;
+      bird.x=bird.anchorX+Math.sin(walk)*0.48;
+      bird.z=bird.anchorZ+Math.cos(walk*0.83)*0.32;
+      bird.y=campingGroundHeight(bird.x,bird.z)+0.18+Math.abs(Math.sin(walk*3.4))*0.018;
+      if(Math.sin(walk*0.7)>0.94) bird.yaw+=0.002;
+    }else{
+      bird.x=bird.anchorX+Math.sin(now*0.00028+bird.phase)*0.035;
+      bird.z=bird.anchorZ;
+      bird.y+=Math.sin(now*0.002+bird.phase)*0.0007;
+    }
+  }
+}
+
 function buildCampingRiverGlints() {
   const glints = new MeshBuilder();
-  for(let i=0;i<54;i++){
-    const x=-230+i*8.65;
+  for(let i=0;i<76;i++){
+    const x=-236+i*6.28;
     const center=campingRiverCenter(x);
     const z=center+Math.sin(i*1.79)*4.1;
     const length=0.72+(i%4)*0.42;
@@ -2114,6 +2360,15 @@ function buildCampingRiverGlints() {
     const c:V3=[x+length,y,z+0.035+width];
     const d:V3=[x,y,z+width];
     glints.quad(a,d,c,b,i%4===0?hex("#a5d8d1"):hex("#4c939b"));
+  }
+  // Reflejos cortos adicionales con longitudes y posiciones irregulares.
+  for(let i=0;i<34;i++){
+    const x=-226+i*13.15,center=campingRiverCenter(x);
+    const z=center+Math.sin(i*2.31)*6.1;
+    const length=0.32+(i%5)*0.19,width=0.022+(i%3)*0.012,y=-0.566;
+    const a:V3=[x,y,z],b:V3=[x+length,y+0.003,z+0.08];
+    const c:V3=[x+length,y+0.003,z+0.08+width],d:V3=[x,y,z+width];
+    glints.quad(a,d,c,b,i%4===0?hex("#b4d4c8"):hex("#4f929a"));
   }
   return glints;
 }
@@ -3755,12 +4010,12 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
     const radius = 0.85 + landscapeRandom() * 1.0;
     obstacles.push({x,z,radius:radius+0.25});
     const shrubColor = i % 3 === 0 ? hex("#385941") : i % 3 === 1 ? hex("#496545") : hex("#2b493a");
-    mesh.ellipsoid(x, y + 0.48, z, radius, 0.62 + landscapeRandom() * 0.35, radius * 0.82, shrubColor, 7, 4);
+    canopyMesh.ellipsoid(x, y + 0.48, z, radius, 0.62 + landscapeRandom() * 0.35, radius * 0.82, shrubColor, 7, 4);
     if (i % 2 === 0) {
       for (let frond = 0; frond < 5; frond++) {
         const angle = frond / 5 * Math.PI * 2;
         const tip: V3 = [x + Math.cos(angle) * 1.05, y + 0.62 + landscapeRandom() * 0.22, z + Math.sin(angle) * 1.05];
-        mesh.beam([x, y + 0.12, z], tip, 0.075, hex(frond % 2 ? "#56794c" : "#426b45"));
+        canopyMesh.beam([x, y + 0.12, z], tip, 0.075, hex(frond % 2 ? "#56794c" : "#426b45"));
       }
     }
   }
@@ -4323,6 +4578,27 @@ function buildCampingWildflowers(
       addGreenSprig(x+Math.cos(a)*0.48,z+Math.sin(a)*0.48);
     }
     flowerGroups++;
+  }
+  // Pastos cortos en claros abiertos: la malla comparte el viento de las flores y no cambia colisiones.
+  let grassTufts=0;
+  for(let attempt=0;attempt<1250&&grassTufts<112;attempt++){
+    const x=-220+random()*440,z=12-random()*226;
+    if(!clearSite(x,z,0.42)) continue;
+    const y=campingGroundHeight(x,z)+0.012;
+    const blades=3+(grassTufts%2);
+    for(let blade=0;blade<blades;blade++){
+      const angle=blade/blades*Math.PI*2+random()*0.24;
+      const length=0.17+random()*0.16;
+      const dx=Math.cos(angle),dz=Math.sin(angle),sideX=-dz*0.035,sideZ=dx*0.035;
+      const root:V3=[x+dx*0.035,y,z+dz*0.035];
+      const tip:V3=[x+dx*length,y+0.22+random()*0.17,z+dz*length];
+      const mid:V3=[x+dx*length*0.52,y+0.11,z+dz*length*0.52];
+      const color=hex(grassTufts%3===0?"#668057":grassTufts%3===1?"#788b5d":"#526f4e");
+      mesh.triangle(root,[mid[0]+sideX,mid[1],mid[2]+sideZ],tip,color);
+      mesh.triangle(root,tip,[mid[0]-sideX,mid[1],mid[2]-sideZ],color);
+    }
+    sites.push({x,z,radius:0.42});
+    grassTufts++;
   }
   return mesh;
 }
@@ -5574,6 +5850,7 @@ uniform mat4 uView;
 uniform mat4 uModel;
 uniform float uCampingWindTime;
 uniform float uCampingWind;
+uniform float uCampingWindDirection;
 uniform float uGreyHandCurl;
 varying vec3 vColor;
 varying vec3 vNormal;
@@ -5595,13 +5872,17 @@ void main() {
   localNormal.z = aNormal.y * curlSin + aNormal.z * curlCos;
   vec4 world = uModel * vec4(localPosition, 1.0);
   if (uCampingWind > 0.001) {
-    float heightWeight = smoothstep(0.25, 4.2, aPosition.y);
+    float canopyWeight = smoothstep(0.25, 4.2, aPosition.y);
+    float plantWeight = smoothstep(0.06, 0.58, aPosition.y) * (1.0 - smoothstep(0.92, 1.5, aPosition.y));
+    float heightWeight = max(canopyWeight, plantWeight * 0.62);
     float treePhase = sin(aPosition.x * 0.173 + aPosition.z * 0.117);
     float breezeWave = sin(uCampingWindTime * 0.92 + treePhase * 2.1 + aPosition.y * 0.09);
     float gustWave = sin(uCampingWindTime * 0.46 - treePhase * 1.6 + aPosition.x * 0.035);
-    float windStrength = clamp(uCampingWind, 0.0, 1.35) * heightWeight;
-    world.x += (breezeWave * 0.245 + gustWave * 0.115) * windStrength;
-    world.z += (gustWave * 0.155 + breezeWave * 0.075) * windStrength;
+    float windStrength = clamp(uCampingWind, 0.0, 1.45) * heightWeight;
+    vec2 windDirection = vec2(cos(uCampingWindDirection), sin(uCampingWindDirection));
+    float sway = (breezeWave * 0.30 + gustWave * 0.19) * windStrength;
+    world.xz += windDirection * sway;
+    world.xz += vec2(-windDirection.y, windDirection.x) * gustWave * 0.052 * windStrength;
   }
   vec4 viewPosition = uView * world;
   vDepth = length(viewPosition.xyz);
@@ -7765,6 +8046,19 @@ export function Route40LowPolyOpening() {
     let campingWildflowersMesh: Mesh | null = null;
     let campingTreeShadowMesh: Mesh | null = null;
     let campingRiverGlintsMesh: Mesh | null = null;
+    let campingRiverWavesMesh: Mesh | null = null;
+    let campingBirdBodyMesh: Mesh | null = null;
+    let campingBirdLeftWingMesh: Mesh | null = null;
+    let campingBirdRightWingMesh: Mesh | null = null;
+    let campingFishMesh: Mesh | null = null;
+    let campingFishRippleMesh: Mesh | null = null;
+    let campingFishSplashMesh: Mesh | null = null;
+    let campingBirds: CampingBird[] = [];
+    let campingFishJump: CampingFishJump | null = null;
+    let campingFishNextAt = 0;
+    let campingFishSplashAt = 0;
+    let campingFishSplashX = 0;
+    let campingFishSplashZ = 0;
     let campingSkyMesh: Mesh | null = null;
     let campingStarsMesh: Mesh | null = null;
     let campingCloudsMesh: Mesh | null = null;
@@ -7907,7 +8201,7 @@ export function Route40LowPolyOpening() {
       }));
       // Siete hojas reutilizan los mismos modelos de la carretera; no se crean objetos durante el juego.
       const campingLeafRandom = randomSource(19407);
-      campingWindLeaves = Array.from({length:7},(_,index)=>({
+      campingWindLeaves = Array.from({length:10},(_,index)=>({
         meshIndex:index%windLeafMeshes.length,
         phase:campingLeafRandom()*18,
         speed:0.58+campingLeafRandom()*0.48,
@@ -7915,6 +8209,18 @@ export function Route40LowPolyOpening() {
         lift:0.85+campingLeafRandom()*1.2,
         flutter:campingLeafRandom()*Math.PI*2,
       }));
+      try{
+        campingBirdBodyMesh=createMesh(gl,buildCampingBirdBody());
+        campingBirdLeftWingMesh=createMesh(gl,buildCampingBirdWing(1));
+        campingBirdRightWingMesh=createMesh(gl,buildCampingBirdWing(-1));
+        campingFishMesh=createMesh(gl,buildCampingFish());
+        campingFishRippleMesh=createMesh(gl,buildCampingFishRipple());
+        campingFishSplashMesh=createMesh(gl,buildCampingFishSplash());
+      }catch(wildlifeMeshError){
+        console.warn("No se pudieron preparar las mallas de fauna; se conserva el camping",wildlifeMeshError);
+        campingBirdBodyMesh=null;campingBirdLeftWingMesh=null;campingBirdRightWingMesh=null;
+        campingFishMesh=null;campingFishRippleMesh=null;campingFishSplashMesh=null;
+      }
       const people=[
         // Bicicletas: circulación pausada, más lenta que la gente a pie.
         {kind:"bike" as const,baseZ:-112,speed:.28,lateral:-.34,reverse:false,color:"#bb653f"},
@@ -7990,6 +8296,7 @@ export function Route40LowPolyOpening() {
     const flashlightStrengthLocation = gl.getUniformLocation(program, "uFlashlightStrength");
     const campingWindLocation = gl.getUniformLocation(program, "uCampingWind");
     const campingWindTimeLocation = gl.getUniformLocation(program, "uCampingWindTime");
+    const campingWindDirectionLocation = gl.getUniformLocation(program, "uCampingWindDirection");
     const alienDiscMaterialLocation=gl.getUniformLocation(program,"uAlienDiscMaterial");
     gl.useProgram(program);
     gl.uniform1f(alienDiscMaterialLocation,0);
@@ -8175,6 +8482,10 @@ export function Route40LowPolyOpening() {
             campingObstacles.length=0;
             const treeCanopyBuilder = new MeshBuilder();
             campingApproachMesh=createMesh(gl,buildCampingApproach(campingObstacles,campingTreeShadowData,treeCanopyBuilder));
+            const reducedWildlife=navigator.maxTouchPoints>0||(navigator.hardwareConcurrency||8)<=4;
+            campingBirds=createCampingBirds(campingObstacles,campingTreeShadowData,now,reducedWildlife?3:5);
+            campingFishJump=null;campingFishSplashAt=0;
+            campingFishNextAt=now+8500+Math.random()*7500;
             campingForestGreyTree = campingTreeShadowData.find(tree =>
               Math.hypot(tree.x - CAMPING_GREY_TREE_ANCHOR.x, tree.z - CAMPING_GREY_TREE_ANCHOR.z) < 0.025 &&
               Math.abs(tree.height - CAMPING_GREY_TREE_ANCHOR.height) < 0.025
@@ -8368,6 +8679,7 @@ export function Route40LowPolyOpening() {
               campingAlienVaporMesh=null;campingGreyAlienMesh=null;surgeryJumpscareRig=null;
             }
             campingRiverGlintsMesh=createMesh(gl,buildCampingRiverGlints());
+            campingRiverWavesMesh=createMesh(gl,buildCampingRiverWaves());
             campingSkyMesh=createMesh(gl,buildCampingSkyDome());
             campingStarsMesh=createMesh(gl,buildCampingStarfield());
             campingCloudsMesh=createMesh(gl,buildCampingSunsetClouds());
@@ -8768,14 +9080,16 @@ export function Route40LowPolyOpening() {
       gl.uniform1f(meteorLightStrengthLocation,meteorLightStrength);
       const campingWindStrength = campingStage
         ? clamp(
-            0.78
-              + Math.sin(elapsed * 0.29 + 0.7) * 0.16
-              + Math.sin(elapsed * 0.73 + 1.9) * 0.13
-              + Math.pow(Math.max(0, Math.sin(elapsed * 0.22 - 1.1)), 4) * 0.30,
-            0.42,
-            1.30,
+            0.92
+              + Math.sin(elapsed * 0.23 + 0.7) * 0.17
+              + Math.sin(elapsed * 0.61 + 1.9) * 0.15
+              + Math.pow(Math.max(0, Math.sin(elapsed * 0.17 - 1.1)), 5) * 0.42,
+            0.48,
+            1.45,
           )
         : 0;
+      const campingWindDirection = Math.sin(elapsed * 0.043 + 0.5) * 0.62
+        + Math.sin(elapsed * 0.014 + 1.7) * 0.24;
       if(campingStage&&campingTreeShadowMesh&&Math.abs(campingNightProgress-lastCampingShadowProgress)>=0.055){
         const updatedShadows=buildCampingTreeShadows(campingTreeShadowData,campingNightProgress);
         gl.bindBuffer(gl.ARRAY_BUFFER,campingTreeShadowMesh.buffer);
@@ -9065,6 +9379,7 @@ export function Route40LowPolyOpening() {
         if(campingTreeCanopyMesh){
           const canopyModel=translation(campingOriginX,campingGroundY,campingOriginZ);
           gl.uniform1f(campingWindTimeLocation,elapsed);
+          gl.uniform1f(campingWindDirectionLocation,campingWindDirection);
           gl.uniform1f(campingWindLocation,campingWindStrength);
           bindMesh(gl,program,campingTreeCanopyMesh,viewProjection,view,canopyModel);
           gl.uniform1f(campingWindLocation,0);
@@ -9080,7 +9395,11 @@ export function Route40LowPolyOpening() {
         }
         if(campingWildflowersMesh){
           const vegetationModel=translation(campingOriginX,campingGroundY,campingOriginZ);
+          gl.uniform1f(campingWindTimeLocation,elapsed);
+          gl.uniform1f(campingWindDirectionLocation,campingWindDirection);
+          gl.uniform1f(campingWindLocation,campingWindStrength*0.42);
           bindMesh(gl,program,campingWildflowersMesh,viewProjection,view,vegetationModel);
+          gl.uniform1f(campingWindLocation,0);
         }
         if(campingRiverGlintsMesh){
           const riverDriftX=Math.sin(now*0.00042)*0.62;
@@ -9090,8 +9409,92 @@ export function Route40LowPolyOpening() {
           gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
           gl.depthMask(false);
           bindMesh(gl,program,campingRiverGlintsMesh,viewProjection,view,shimmerModel,0.24+Math.sin(now*0.003)*0.035);
+          if(campingRiverWavesMesh){
+            const flowX=Math.sin(elapsed*0.31)*0.78;
+            const flowZ=Math.cos(elapsed*0.24)*0.13;
+            const waveModel=translation(campingOriginX+flowX,campingGroundY+0.004,campingOriginZ+flowZ);
+            bindMesh(gl,program,campingRiverWavesMesh,viewProjection,view,waveModel,0.18+Math.sin(elapsed*1.4)*0.025);
+          }
           gl.depthMask(true);
           gl.disable(gl.BLEND);
+        }
+
+        const wildlifeStage=stageRef.current==="campingArrival"||stageRef.current==="campingParked"
+          ||stageRef.current==="campingExit"||stageRef.current==="campingOnFoot"
+          ||stageRef.current==="campingAssembly"||stageRef.current==="campingResting";
+        if(wildlifeStage){
+          const playerPosition=(stageRef.current==="campingOnFoot"||stageRef.current==="campingAssembly")
+            ?{x:campingPlayerX,z:campingPlayerZ}:null;
+          updateCampingBirds(campingBirds,campingObstacles,campingTreeShadowData,now,playerPosition);
+          if(campingBirdBodyMesh&&campingBirdLeftWingMesh&&campingBirdRightWingMesh){
+            for(const bird of campingBirds){
+              const worldX=campingOriginX+bird.x,worldZ=campingOriginZ+bird.z;
+              if(Math.hypot(eye[0]-worldX,eye[2]-worldZ)>96) continue;
+              const walkPhase=now*0.0034+bird.phase;
+              const peck=bird.mode==="fly"?-0.08:Math.max(0,Math.sin(walkPhase*0.64))*0.24;
+              const bob=bird.mode==="fly"?Math.sin(walkPhase*1.8)*0.025:Math.abs(Math.sin(walkPhase*2.2))*0.012;
+              const root=multiply(
+                translation(worldX,campingGroundY+bird.y+bob,worldZ),
+                multiply(rotationY(bird.yaw),scaling(bird.size,bird.size,bird.size)),
+              );
+              const bodyModel=multiply(root,rotationX(peck));
+              const alpha=1;
+              bindMesh(gl,program,campingBirdBodyMesh,viewProjection,view,bodyModel,alpha);
+              const flap=bird.mode==="fly"?Math.sin(now*0.020+bird.phase)*0.78:-0.08;
+              const leftWing=multiply(root,multiply(translation(-0.095,0.028,-0.045),rotationZ(-flap)));
+              const rightWing=multiply(root,multiply(translation(0.095,0.028,-0.045),rotationZ(flap)));
+              bindMesh(gl,program,campingBirdLeftWingMesh,viewProjection,view,leftWing,alpha);
+              bindMesh(gl,program,campingBirdRightWingMesh,viewProjection,view,rightWing,alpha);
+            }
+          }
+
+          if(!campingFishNextAt) campingFishNextAt=now+8500+Math.random()*7500;
+          if(!campingFishJump&&now>=campingFishNextAt){
+            let x=-205+Math.random()*410;
+            if(Math.abs(x-CAMPING_BRIDGE_X)<12) x+=x<32?-15:15;
+            campingFishJump={x,z:campingRiverCenter(x)+(Math.random()-0.5)*4.2,
+              direction:Math.random()<0.5?-1:1,startedAt:now,duration:880+Math.random()*170};
+          }
+          if(campingFishJump){
+            const jump=campingFishJump,age=now-jump.startedAt,t=clamp(age/jump.duration,0,1);
+            if(age>=jump.duration){
+              campingFishSplashAt=now;campingFishSplashX=jump.x+jump.direction*0.72;campingFishSplashZ=jump.z;
+              campingFishJump=null;campingFishNextAt=now+11500+Math.random()*15500;
+            }else if(campingFishMesh&&Math.hypot(eye[0]-(campingOriginX+jump.x),eye[2]-(campingOriginZ+jump.z))<86){
+              const fishX=jump.x+jump.direction*(t-0.28)*0.78;
+              const fishZ=jump.z+Math.sin(t*Math.PI)*0.10;
+              const fishY=-0.575+Math.sin(t*Math.PI)*1.22;
+              const pitch=jump.direction*(-0.55+1.1*t);
+              const fishModel=multiply(
+                translation(campingOriginX+fishX,campingGroundY+fishY,campingOriginZ+fishZ),
+                multiply(rotationY(jump.direction<0?Math.PI:0),rotationZ(pitch)),
+              );
+              bindMesh(gl,program,campingFishMesh,viewProjection,view,fishModel,1);
+            }
+          }
+          if(campingFishSplashAt>0){
+            const splashAge=now-campingFishSplashAt;
+            if(splashAge<1250&&campingFishRippleMesh){
+              const progress=clamp(splashAge/1250,0,1);
+              const ringModel=multiply(
+                translation(campingOriginX+campingFishSplashX,campingGroundY-0.558,campingOriginZ+campingFishSplashZ),
+                scaling(0.7+progress*3.1,1,0.7+progress*2.3),
+              );
+              gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+              bindMesh(gl,program,campingFishRippleMesh,viewProjection,view,ringModel,1-progress);
+              gl.depthMask(true);gl.disable(gl.BLEND);
+            }
+            if(splashAge<360&&campingFishSplashMesh){
+              const fade=1-clamp(splashAge/360,0,1);
+              const splashModel=multiply(
+                translation(campingOriginX+campingFishSplashX,campingGroundY-0.56,campingOriginZ+campingFishSplashZ),
+                scaling(0.75+0.42*(1-fade),0.8+0.25*(1-fade),0.75+0.42*(1-fade)),
+              );
+              gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+              bindMesh(gl,program,campingFishSplashMesh,viewProjection,view,splashModel,fade*0.82);
+              gl.depthMask(true);gl.disable(gl.BLEND);
+            }
+          }
         }
         if(campingWindLeaves.length>0&&windLeafMeshes.length>0){
           const viewForward=norm(sub(target,eye));
@@ -9610,7 +10013,11 @@ export function Route40LowPolyOpening() {
           translation(campingOriginX + campingTentX, campingGroundY + tentGround - 0.035, campingOriginZ + campingTentZ),
           rotationY(0.06),
         );
+        gl.uniform1f(campingWindTimeLocation,elapsed);
+        gl.uniform1f(campingWindDirectionLocation,campingWindDirection);
+        gl.uniform1f(campingWindLocation,0.16+campingWindStrength*0.055);
         bindMesh(gl, program, campingPlacedTentMesh, viewProjection, view, tentModel);
+        gl.uniform1f(campingWindLocation,0);
       }
       if(campingStage&&campingChairPlaced&&campingChairMesh){
         const chairGround=campingGroundHeight(campingChairX,campingChairZ);
@@ -10529,6 +10936,13 @@ export function Route40LowPolyOpening() {
       if (campingWildflowersMesh) gl.deleteBuffer(campingWildflowersMesh.buffer);
       if (campingTreeShadowMesh) gl.deleteBuffer(campingTreeShadowMesh.buffer);
       if (campingRiverGlintsMesh) gl.deleteBuffer(campingRiverGlintsMesh.buffer);
+      if (campingRiverWavesMesh) gl.deleteBuffer(campingRiverWavesMesh.buffer);
+      if (campingBirdBodyMesh) gl.deleteBuffer(campingBirdBodyMesh.buffer);
+      if (campingBirdLeftWingMesh) gl.deleteBuffer(campingBirdLeftWingMesh.buffer);
+      if (campingBirdRightWingMesh) gl.deleteBuffer(campingBirdRightWingMesh.buffer);
+      if (campingFishMesh) gl.deleteBuffer(campingFishMesh.buffer);
+      if (campingFishRippleMesh) gl.deleteBuffer(campingFishRippleMesh.buffer);
+      if (campingFishSplashMesh) gl.deleteBuffer(campingFishSplashMesh.buffer);
       if (campingSkyMesh) gl.deleteBuffer(campingSkyMesh.buffer);
       if (campingStarsMesh) gl.deleteBuffer(campingStarsMesh.buffer);
       if (campingCloudsMesh) gl.deleteBuffer(campingCloudsMesh.buffer);
