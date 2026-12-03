@@ -11207,7 +11207,7 @@ export function Route40LowPolyOpening() {
       engineAudioRef.current?.setGreySignalInterference(greySignalStrength);
 
       const attackAge=surgeryJumpscareTurnStartedAt>0?now-surgeryJumpscareTurnStartedAt:-1,recoveryAge=surgeryJumpscareFinished?now-surgeryJumpscareRecoveryStartedAt:0;
-      const visible=attackAge>=0&&(!surgeryJumpscareFinished||recoveryAge<SURGERY_TRANSITION_DELAY_MS+SURGERY_BLACKOUT_DURATION_MS+240),progress=attackAge>=0?clamp(attackAge/SURGERY_JUMPSCARE_DURATION_MS,0,1):0;
+      const visible=attackAge>=0&&(!surgeryJumpscareFinished||recoveryAge<SURGERY_TRANSITION_DELAY_MS+1180),progress=attackAge>=0?clamp(attackAge/SURGERY_JUMPSCARE_DURATION_MS,0,1):0;
       const peak=(surgeryJumpscareAudioSliceRef.current?.peakOffset??.9)*1000,peakAge=surgeryJumpscareSoundStarted?(surgeryJumpscareAudioStartedAt-surgeryJumpscareTurnStartedAt)+peak:1100;
       const pulse=attackAge>=0?Math.exp(-Math.pow((attackAge-peakAge)/115,2)):0;
       if(surgeryJumpscareLayerRef.current){surgeryJumpscareLayerRef.current.style.visibility=visible?"visible":"hidden";surgeryJumpscareLayerRef.current.style.opacity=visible?"1":"0";}
