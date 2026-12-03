@@ -180,6 +180,7 @@ export function UfoGame() {
  const cv=useRef<HTMLCanvasElement>(null), host=useRef<HTMLDivElement>(null), st=useRef(newState()), images=useRef<GameImages|null>(null), palette=useRef<Palette|null>(null);
  const [screen,setScreen]=useState<Screen>('title'), [ending,setEnding]=useState<Ending|null>(null), [touch,setTouch]=useState(false),[expanded,setExpanded]=useState(false),[nativeFullscreen,setNativeFullscreen]=useState(false),[loading,setLoading]=useState(true),[loadingProgress,setLoadingProgress]=useState(0),[loadingPhrase,setLoadingPhrase]=useState('Cargando Cerro Piltriquitrón'),[assetError,setAssetError]=useState(false),[context,setContext]=useState(false),[combat,setCombat]=useState(false);
  const [fullscreenNotice,setFullscreenNotice]=useState('');
+ const [standaloneApp,setStandaloneApp]=useState(false);
  const [action,setAction]=useState<string|null>(null), [intro,setIntro]=useState(false), [freeRoom,setFreeRoom]=useState(false), [specialCooldown,setSpecialCooldown]=useState(0),[catUltimateUsed,setCatUltimateUsed]=useState(false),[catUltimateReady,setCatUltimateReady]=useState(false),[agentMana,setAgentMana]=useState(0),[agentUltimateReady,setAgentUltimateReady]=useState(false);
  const [skipScene,setSkipScene]=useState<'opening'|'aftermath'|null>(null);
  const audio=useRef<GameAudio|null>(null);
@@ -237,6 +238,7 @@ export function UfoGame() {
   document.addEventListener('fullscreenchange',fs);document.addEventListener('webkitfullscreenchange',fs as EventListener);
   const nav=navigator as Navigator & {standalone?:boolean};
   const installedAsApp=Boolean(nav.standalone||window.matchMedia('(display-mode: standalone)').matches);
+  setStandaloneApp(installedAsApp);
   if(installedAsApp){setExpanded(true);setNativeFullscreen(false);}
   return()=>{window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);document.removeEventListener('fullscreenchange',fs);document.removeEventListener('webkitfullscreenchange',fs as EventListener);};
  },[]);
@@ -278,6 +280,7 @@ export function UfoGame() {
   const nav=navigator as Navigator & {standalone?:boolean};
   const installedAsApp=Boolean(nav.standalone||window.matchMedia('(display-mode: standalone)').matches);
   const touchDevice=navigator.maxTouchPoints>0&&window.matchMedia('(pointer: coarse)').matches;
+  const appleTouchDevice=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   if(installedAsApp){
    setNativeFullscreen(false);setExpanded(true);setFullscreenNotice('OVNIS: EL BOLSÓN ya está abierto como aplicación. La interfaz de Safari está oculta en este modo.');
    return;
@@ -297,9 +300,14 @@ export function UfoGame() {
     if(document.fullscreenElement||doc.webkitFullscreenElement){setNativeFullscreen(true);setExpanded(true);setFullscreenNotice('');return;}
    }
   }catch{/* Safari en iPhone puede rechazar el modo fullscreen para elementos HTML. */}
-  if(touchDevice){
+  if(touchDevice&&appleTouchDevice){
    setNativeFullscreen(false);setExpanded(false);
    setFullscreenNotice('Safari en iPhone no permite pantalla completa real para este juego. Tocá Compartir → Añadir a pantalla de inicio y abrí OVNIS: EL BOLSÓN desde el nuevo icono. Si aparece “Abrir como app web”, dejalo activado.');
+   return;
+  }
+  if(touchDevice){
+   setNativeFullscreen(false);setExpanded(false);
+   setFullscreenNotice('Este navegador no permite solicitar pantalla completa para el juego. Probá abrirlo desde una aplicación web agregada a la pantalla de inicio, si tu navegador ofrece esa opción.');
    return;
   }
   setNativeFullscreen(false);setExpanded(true);setFullscreenNotice('');
@@ -332,7 +340,7 @@ export function UfoGame() {
       <output htmlFor="ufo-game-volume">{Math.round(masterVolume*100)}%</output>
      </div>}
     </div>
-    <Button size="icon" variant="outline" title={expanded?(nativeFullscreen?'Salir de pantalla completa':'Salir del modo ampliado'):'Pantalla completa'} aria-label={expanded?(nativeFullscreen?'Salir de pantalla completa':'Salir del modo ampliado'):'Pantalla completa'} onClick={fullscreen}>{expanded?<Minimize/>:<Maximize/>}</Button>
+    <Button size="icon" variant="outline" title={standaloneApp?'OVNIS abierto como aplicación':expanded?(nativeFullscreen?'Salir de pantalla completa':'Salir del modo ampliado'):'Pantalla completa'} aria-label={standaloneApp?'OVNIS abierto como aplicación':expanded?(nativeFullscreen?'Salir de pantalla completa':'Salir del modo ampliado'):'Pantalla completa'} onClick={fullscreen}>{expanded?<Minimize/>:<Maximize/>}</Button>
    </div>}
    {fullscreenNotice&&<div className="game-fullscreen-notice" role="status" aria-live="polite">{fullscreenNotice}</div>}
           {screen==='play'&&!computer&&skipScene==='opening'&&<Button type="button" variant="outline" className="absolute left-1/2 top-14 z-30 -translate-x-1/2 border-white/60 bg-black/75 text-white shadow-lg hover:bg-black/90" onClick={()=>{if(skipOpeningScene(st.current)){setSkipScene(null);setIntro(false);setCombat(true);setContext(false);setAction(null);setFreeRoom(false);setSpecialCooldown(0);}}}>SALTAR ESCENA</Button>}
