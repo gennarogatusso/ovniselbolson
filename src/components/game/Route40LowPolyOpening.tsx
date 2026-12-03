@@ -3215,7 +3215,7 @@ function greyProfileAtAxis(profiles:GreyLoftProfile[],axis:number){
  const a=profiles[i]!,b=profiles[i+1]!,f=clamp((axis-a.axis)/Math.max(.0001,b.axis-a.axis),0,1);
  const p0=profiles[Math.max(0,i-1)]!,p3=profiles[Math.min(profiles.length-1,i+2)]!;
  const v=(k:"rx"|"rz"|"cx"|"cz")=>greyCatmull(p0[k]??0,a[k]??0,b[k]??0,p3[k]??0,f);
- return{rx:Math.max(.002,v("rx")),rz:Math.max(.002,v("rz")),cx:v("cx"),cz:v("cz)};
+ return{rx:Math.max(.002,v("rx")),rz:Math.max(.002,v("rz")),cx:v("cx"),cz:v("cz")};
 }
 function greySkinVertex(base:V3,p:V3,seed:number):V3{
  const broad=Math.sin(p[0]*7.7+p[1]*3.1+p[2]*5.9+seed)*.5;
