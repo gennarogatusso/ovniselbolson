@@ -10788,6 +10788,11 @@ export function Route40LowPolyOpening() {
                   >
                     {isStandaloneApp ? "MODO APP ACTIVADO" : isFullscreen ? "SALIR DE PANTALLA COMPLETA" : "PANTALLA COMPLETA"}
                   </button>
+                  {fullscreenNotice && (
+                    <p role="status" className="border-l border-amber-100/35 pl-3 pt-1 font-sans text-[11px] leading-relaxed tracking-normal text-amber-50/80">
+                      {fullscreenNotice}
+                    </p>
+                  )}
                 </div>
                 <p className="mt-6 text-center font-mono text-[9px] tracking-[.16em] text-white/40">PRESIONÁ ESC PARA REANUDAR</p>
               </>
