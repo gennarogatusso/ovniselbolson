@@ -3208,7 +3208,7 @@ function greyProfileSample(profiles:GreyLoftProfile[],t:number){
  const pos=clamp(t,0,1)*(profiles.length-1),i=Math.min(profiles.length-2,Math.floor(pos)),f=pos-i;
  const p0=profiles[Math.max(0,i-1)]!,p1=profiles[i]!,p2=profiles[i+1]!,p3=profiles[Math.min(profiles.length-1,i+2)]!;
  const v=(k:"axis"|"rx"|"rz"|"cx"|"cz")=>greyCatmull(p0[k]??0,p1[k]??0,p2[k]??0,p3[k]??0,f);
- return{axis:v("axis"),rx:Math.max(.002,v("rx")),rz:Math.max(.002,v("rz")),cx:v("cx"),cz:v("cz)};
+ return{axis:v("axis"),rx:Math.max(.002,v("rx")),rz:Math.max(.002,v("rz")),cx:v("cx"),cz:v("cz")};
 }
 function greyProfileAtAxis(profiles:GreyLoftProfile[],axis:number){
  let i=0;while(i<profiles.length-2&&axis>profiles[i+1]!.axis)i++;
