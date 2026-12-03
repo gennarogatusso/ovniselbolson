@@ -7109,13 +7109,18 @@ export function Route40LowPolyOpening() {
     let lastMobileQualityChangeAt = 0;
     let measuredCanvasWidth = 0;
     let measuredCanvasHeight = 0;
+    let measuredCanvasLeft = 0;
+    let measuredCanvasTop = 0;
     const measureCanvasSize = () => {
-      const rect = canvas.getBoundingClientRect();
-      const nextWidth = Math.max(1,rect.width);
-      const nextHeight = Math.max(1,rect.height);
-      if (Math.abs(nextWidth-measuredCanvasWidth)>.25 || Math.abs(nextHeight-measuredCanvasHeight)>.25) {
+      const bounds = canvas.getBoundingClientRect();
+      const nextWidth = Math.max(1,bounds.width);
+      const nextHeight = Math.max(1,bounds.height);
+      if (Math.abs(nextWidth-measuredCanvasWidth)>.25 || Math.abs(nextHeight-measuredCanvasHeight)>.25 ||
+          Math.abs(bounds.left-measuredCanvasLeft)>.25 || Math.abs(bounds.top-measuredCanvasTop)>.25) {
         measuredCanvasWidth = nextWidth;
         measuredCanvasHeight = nextHeight;
+        measuredCanvasLeft = bounds.left;
+        measuredCanvasTop = bounds.top;
       }
     };
     const canvasResizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measureCanvasSize) : null;
@@ -8647,6 +8652,7 @@ export function Route40LowPolyOpening() {
       }
       const width = Math.max(1,measuredCanvasWidth);
       const height = Math.max(1,measuredCanvasHeight);
+      const rect = { left:measuredCanvasLeft, top:measuredCanvasTop, width, height };
       const deviceScale = window.devicePixelRatio || 1;
       const dpr = mobileRenderTarget
         ? Math.min(1,deviceScale) * mobileResolutionScale
