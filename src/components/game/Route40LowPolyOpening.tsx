@@ -3201,8 +3201,8 @@ function buildAlienSurgeryGrey(){
 }
 
 function buildSurgeryAlienBody(){
- const m=new MeshBuilder(),black=hex("#17191b"),deep=hex("#0c1012"),skin=hex("#747c7e"),highlight=hex("#a4abad");
- m.ellipsoid(0,1.43,0,.34,.67,.235,black,20,14);m.ellipsoid(0,.91,.012,.205,.37,.16,deep,16,10);m.ellipsoid(0,.78,.015,.20,.20,.16,black,14,9);
+ const m=new MeshBuilder(),charcoal=hex("#333a3d"),deep=hex("#202729"),skin=hex("#8b9496"),highlight=hex("#b8c0c0");
+ m.ellipsoid(0,1.43,0,.34,.67,.235,charcoal,20,14);m.ellipsoid(0,.91,.012,.205,.37,.16,deep,16,10);m.ellipsoid(0,.78,.015,.20,.20,.16,charcoal,14,9);
  m.ellipsoid(-.115,1.60,-.145,.19,.19,.075,skin,14,9);m.ellipsoid(-.13,1.60,-.205,.12,.13,.026,highlight,12,8);
  m.ellipsoid(0,2.06,-.025,.092,.34,.09,skin,14,9);m.beam([0,1.91,-.01],[0,2.34,-.04],.105,skin);return m;
 }
@@ -3212,15 +3212,9 @@ function buildSurgeryAlienHead(){
  for(const side of [-1,1]){m.ellipsoid(side*.19,.055,-.258,.157,.205,.074,socket,18,12);m.ellipsoid(side*.19,.055,-.315,.126,.171,.052,black,18,12);m.ellipsoid(side*.215,.105,-.357,.027,.035,.012,hex("#9a9690"),9,6);}
  m.ellipsoid(0,-.055,-.294,.055,.185,.052,pale,12,9);m.ellipsoid(0,-.145,-.325,.064,.052,.038,shadow,10,7);m.ellipsoid(0,-.315,-.285,.132,.126,.052,mouth,16,10);m.ellipsoid(0,-.247,-.329,.108,.027,.019,lip,12,7);m.ellipsoid(0,-.387,-.315,.091,.024,.018,lip,12,7);return m;
 }
-function buildSurgeryAlienLimb(){const m=new MeshBuilder(),skin=hex("#171a1b"),edge=hex("#343a3c");m.beam([0,.055,0],[0,.945,0],.145,skin);m.ellipsoid(0,.055,0,.075,.075,.075,edge,10,7);m.ellipsoid(0,.945,0,.075,.075,.075,skin,10,7);return m;}
-function buildSurgeryAlienHand(){const m=new MeshBuilder(),skin=hex("#171a1b"),bone=hex("#343a3c");m.ellipsoid(0,0,0,.105,.16,.075,skin,12,8);for(let i=0;i<4;i++){const x=(i-1.5)*.052,len=(i===1||i===2)?.43:.34;m.beam([x,-.015,-.035],[x*1.18,-.055,-len],.034,skin);m.ellipsoid(x*1.18,-.055,-len,.022,.027,.028,bone,8,5);}m.beam([-.075,.005,-.005],[-.17,-.045,-.19],.042,skin);return m;}
+function buildSurgeryAlienLimb(){const m=new MeshBuilder(),skin=hex("#303638"),edge=hex("#596164");m.beam([0,.055,0],[0,.945,0],.145,skin);m.ellipsoid(0,.055,0,.075,.075,.075,edge,10,7);m.ellipsoid(0,.945,0,.075,.075,.075,skin,10,7);return m;}
+function buildSurgeryAlienHand(){const m=new MeshBuilder(),skin=hex("#41494b"),bone=hex("#788184");m.ellipsoid(0,0,0,.105,.16,.075,skin,12,8);for(let i=0;i<4;i++){const x=(i-1.5)*.052,len=(i===1||i===2)?.43:.34;m.beam([x,-.015,-.035],[x*1.18,-.055,-len],.034,skin);m.ellipsoid(x*1.18,-.055,-len,.022,.027,.028,bone,8,5);}m.beam([-.075,.005,-.005],[-.17,-.045,-.19],.042,skin);return m;}
 function buildSurgeryAlienFoot(){const m=new MeshBuilder();m.ellipsoid(0,0,-.075,.075,.055,.19,hex("#171a1b"),12,8);return m;}
-function buildSurgeryPlayerBody(){const m=new MeshBuilder(),j=hex("#252a2e"),d=hex("#11171b"),s=hex("#444b50");m.ellipsoid(0,1,0,.285,.47,.19,j,18,12);m.ellipsoid(0,.72,.005,.245,.16,.17,d,14,9);m.ellipsoid(0,1.33,-.008,.29,.16,.19,s,16,10);return m;}
-function buildSurgeryPlayerHead(){const m=new MeshBuilder(),skin=hex("#b28f7b"),hair=hex("#292321"),dark=hex("#171719");m.ellipsoid(0,0,0,.175,.225,.17,skin,16,11);m.ellipsoid(0,.125,.015,.18,.125,.178,hair,16,10);m.ellipsoid(0,.025,-.142,.14,.105,.035,dark,14,8);return m;}
-function buildSurgeryPlayerLimb(){const m=new MeshBuilder(),c=hex("#252a2e"),p=hex("#343b40");m.beam([0,.055,0],[0,.945,0],.125,c);m.ellipsoid(0,.055,0,.067,.07,.067,p,9,6);m.ellipsoid(0,.945,0,.067,.07,.067,c,9,6);return m;}
-function buildSurgeryPlayerHand(){const m=new MeshBuilder(),skin=hex("#b28f7b");m.ellipsoid(0,0,0,.075,.09,.055,skin,10,7);for(let i=0;i<4;i++){const x=(i-1.5)*.035;m.beam([x,-.025,-.025],[x,-.045,-.125],.022,skin);}return m;}
-function buildSurgeryPlayerFoot(){const m=new MeshBuilder();m.ellipsoid(0,0,-.055,.105,.06,.19,hex("#15191c"),11,7);return m;}
-function buildSurgeryGroundShadow(){const m=new MeshBuilder();m.ellipsoid(0,0,0,.66,.012,.38,hex("#6c7478"),18,6);return m;}
 function surgeryActorPoint(o:V3,y:number,p:V3):V3{const c=Math.cos(y),q=Math.sin(y);return[o[0]+c*p[0]+q*p[2],o[1]+p[1],o[2]-q*p[0]+c*p[2]];}
 function surgerySegmentModel(a:V3,b:V3,w:number):Float32Array{const d=sub(b,a),l=Math.max(.001,Math.hypot(d[0],d[1],d[2]));return multiply(translation(a[0],a[1],a[2]),multiply(rotationAlignY(d),scaling(w,l,w)));}
 function surgeryMixPoint(a:V3,b:V3,t:number):V3{return[mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)];}
@@ -6963,7 +6957,7 @@ export function Route40LowPolyOpening() {
     let campingPortalX=0,campingPortalZ=0,campingPortalYaw=0,campingPortalGroundY=0,campingPortalPositionReady=false;
     let campingPortalTransitionStartedAt=0,campingPortalDimensionActive=false;
     let surgeryDimensionEnteredAt=0,surgeryJumpscareTurnStartedAt=0,surgeryJumpscareAttackStartedAt=0,surgeryJumpscareRecoveryStartedAt=0;
-    let surgeryJumpscareProximityAt=0,surgeryJumpscareAudioStartedAt=0;
+    let surgeryJumpscareAudioStartedAt=0;
     let surgeryJumpscarePlayerStartX=0,surgeryJumpscarePlayerStartZ=0,surgeryJumpscarePlayerStartYaw=0;
     let surgeryJumpscareSoundStarted=false,surgeryJumpscareActive=false,surgeryJumpscareFinished=false;
     let campingPortalFloorY=0,campingMedicalBeepNextAt=0;
@@ -7551,7 +7545,7 @@ export function Route40LowPolyOpening() {
     let campingPortalApertureMesh:Mesh|null=null,campingPortalGlowMesh:Mesh|null=null;
     let alienDimensionFloorMesh:Mesh|null=null,alienSurgeryTableMesh:Mesh|null=null,alienSurgeryPatientMesh:Mesh|null=null;
     let alienSurgeryGreyMesh:Mesh|null=null,alienSurgeryArmsMesh:Mesh|null=null,alienSurgeryToolMesh:Mesh|null=null,alienSurgeryFieldMesh:Mesh|null=null;
-    let surgeryJumpscareRig:{alienBody:Mesh;alienHead:Mesh;alienLimb:Mesh;alienHand:Mesh;alienFoot:Mesh;playerBody:Mesh;playerHead:Mesh;playerLimb:Mesh;playerHand:Mesh;playerFoot:Mesh;shadow:Mesh}|null=null;
+    let surgeryJumpscareRig:{alienBody:Mesh;alienHead:Mesh;alienLimb:Mesh;alienHand:Mesh;alienFoot:Mesh}|null=null;
     let campingAshFlakeMesh: Mesh | null = null;
     let campingMeteorShockwaveMesh: Mesh | null = null;
     let campingPlacedTentMesh: Mesh | null = null;
@@ -8076,9 +8070,6 @@ export function Route40LowPolyOpening() {
                 surgeryJumpscareRig={
                   alienBody:createMesh(gl,buildSurgeryAlienBody()),alienHead:createMesh(gl,buildSurgeryAlienHead()),
                   alienLimb:createMesh(gl,buildSurgeryAlienLimb()),alienHand:createMesh(gl,buildSurgeryAlienHand()),alienFoot:createMesh(gl,buildSurgeryAlienFoot()),
-                  playerBody:createMesh(gl,buildSurgeryPlayerBody()),playerHead:createMesh(gl,buildSurgeryPlayerHead()),
-                  playerLimb:createMesh(gl,buildSurgeryPlayerLimb()),playerHand:createMesh(gl,buildSurgeryPlayerHand()),playerFoot:createMesh(gl,buildSurgeryPlayerFoot()),
-                  shadow:createMesh(gl,buildSurgeryGroundShadow()),
                 };
             }catch(alienSceneError){
               console.warn("No se pudo preparar la escena extraterrestre; se conserva el escenario del impacto",alienSceneError);
@@ -8394,7 +8385,7 @@ export function Route40LowPolyOpening() {
         if(portalAge>=980&&!campingPortalDimensionActive){
           campingPortalDimensionActive=true;
           surgeryDimensionEnteredAt=0;surgeryJumpscareTurnStartedAt=0;surgeryJumpscareAttackStartedAt=0;surgeryJumpscareRecoveryStartedAt=0;
-          surgeryJumpscareActive=false;surgeryJumpscareFinished=false;surgeryJumpscareProximityAt=0;surgeryJumpscareAudioStartedAt=0;surgeryJumpscareSoundStarted=false;surgeryJumpscareAudioSourceRef.current=null;
+          surgeryJumpscareActive=false;surgeryJumpscareFinished=false;surgeryJumpscareAudioStartedAt=0;surgeryJumpscareSoundStarted=false;surgeryJumpscareAudioSourceRef.current=null;
           campingPortalFloorY=campingWalkingHeight(0,0);
           campingPlayerX=0;campingPlayerZ=0;
           campingPlayerStartX=0;campingPlayerStartZ=0;campingMaxExploreDistance=0;
@@ -8431,29 +8422,23 @@ export function Route40LowPolyOpening() {
         const opacity=portalFadeAge>=0?smooth(0,760,portalFadeAge)*(1-smooth(1540,2450,portalFadeAge)):0;
         campingPortalTransitionRef.current.style.opacity=String(clamp(opacity,0,1));
       }
-      // El disparador depende de la proximidad real del jugador a la camilla.
-      if(campingPortalDimensionActive&&!surgeryJumpscareTurnStartedAt&&!surgeryJumpscareFinished){
-        const bedDistance=Math.hypot(campingPlayerX,campingPlayerZ+19.5);
-        if(bedDistance<=7.2){
-          if(!surgeryJumpscareProximityAt)surgeryJumpscareProximityAt=now;
-          else if(now-surgeryJumpscareProximityAt>=520){
-            surgeryJumpscareTurnStartedAt=now;surgeryJumpscareAttackStartedAt=now;surgeryJumpscareActive=true;
-            surgeryJumpscarePlayerStartX=campingPlayerX;surgeryJumpscarePlayerStartZ=campingPlayerZ;surgeryJumpscarePlayerStartYaw=onFootYaw;
-            surgeryJumpscareSoundStarted=false;surgeryJumpscareAudioStartedAt=0;
-            keys.clear();resetMobileTouchControls();onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
-          }
-        }else surgeryJumpscareProximityAt=0;
+      // Tres segundos de exploración libre después de atravesar el portal; luego el ataque se ejecuta una sola vez.
+      if(campingPortalDimensionActive&&surgeryDimensionEnteredAt>0&&!surgeryJumpscareTurnStartedAt&&!surgeryJumpscareFinished&&now-surgeryDimensionEnteredAt>=3000){
+        surgeryJumpscareTurnStartedAt=now;surgeryJumpscareAttackStartedAt=now;surgeryJumpscareActive=true;
+        surgeryJumpscarePlayerStartX=campingPlayerX;surgeryJumpscarePlayerStartZ=campingPlayerZ;surgeryJumpscarePlayerStartYaw=onFootYaw;
+        surgeryJumpscareSoundStarted=false;surgeryJumpscareAudioStartedAt=0;
+        keys.clear();resetMobileTouchControls();onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
       }
       const surgeryAge=surgeryJumpscareTurnStartedAt>0?now-surgeryJumpscareTurnStartedAt:-1;
-      if(surgeryAge>=720&&!surgeryJumpscareSoundStarted){
+      if(surgeryAge>=420&&!surgeryJumpscareSoundStarted){
         surgeryJumpscareSoundStarted=true;surgeryJumpscareAudioStartedAt=now;startSurgeryJumpscareAudio();
       }
-      if(surgeryAge>=4400&&!surgeryJumpscareFinished){
+      if(surgeryAge>=4550&&!surgeryJumpscareFinished){
         surgeryJumpscareFinished=true;surgeryJumpscareRecoveryStartedAt=now;
         try{surgeryJumpscareAudioSourceRef.current?.stop();}catch{}surgeryJumpscareAudioSourceRef.current=null;
       }
-      if(surgeryJumpscareFinished&&surgeryJumpscareActive&&now-surgeryJumpscareRecoveryStartedAt>=260)surgeryJumpscareActive=false;
-      if(campingPortalDimensionActive&&now>=campingMedicalBeepNextAt){
+      if(surgeryJumpscareFinished&&surgeryJumpscareActive&&now-surgeryJumpscareRecoveryStartedAt>=320)surgeryJumpscareActive=false;
+      if(campingPortalDimensionActive&&!surgeryJumpscareActive&&now>=campingMedicalBeepNextAt){
         playAlienMedicalBeep(engineAudioRef.current?.context,engineAudioRef.current?.master);
         campingMedicalBeepNextAt=now+7200+Math.random()*4800;
       }
@@ -8711,25 +8696,34 @@ export function Route40LowPolyOpening() {
         target=[cinematicTarget[0]+shakeX*0.42,cinematicTarget[1]+shakeY*0.55,cinematicTarget[2]];
         fov=mix(66,62,smooth(1200,3000,cinematicAge))*Math.PI/180;
       }
-      if(surgeryJumpscareTurnStartedAt>0&&(surgeryJumpscareActive||(surgeryJumpscareFinished&&now-surgeryJumpscareRecoveryStartedAt<260))){
-        const age=Math.max(0,now-surgeryJumpscareTurnStartedAt),fx=Math.sin(surgeryJumpscarePlayerStartYaw),fz=-Math.cos(surgeryJumpscarePlayerStartYaw),rx=Math.cos(surgeryJumpscarePlayerStartYaw),rz=Math.sin(surgeryJumpscarePlayerStartYaw);
+      let surgeryCameraRoll=0;
+      if(surgeryJumpscareTurnStartedAt>0&&(surgeryJumpscareActive||(surgeryJumpscareFinished&&now-surgeryJumpscareRecoveryStartedAt<320))){
+        const age=Math.max(0,now-surgeryJumpscareTurnStartedAt),baseYaw=surgeryJumpscarePlayerStartYaw;
+        const fx=Math.sin(baseYaw),fz=-Math.cos(baseYaw),rightX=Math.cos(baseYaw),rightZ=Math.sin(baseYaw);
         const px=campingOriginX+surgeryJumpscarePlayerStartX,pz=campingOriginZ+surgeryJumpscarePlayerStartZ,gy=campingGroundY+campingPortalFloorY;
-        const lift=smooth(1420,2480,age)*.98,dist=mix(8.6,1.42,smooth(0,1780,age)),ax=px+fx*dist,az=pz+fz*dist;
-        const head:V3=[ax-fx*.22,gy+2.61,az-fz*.22],thirdEye:V3=[px-fx*5.25+rx*3.25,gy+2.72,pz-fz*5.25+rz*3.25],thirdTarget:V3=[px+fx*1.6,gy+1.45+lift*.2,pz+fz*1.6];
-        const back=smooth(0,660,age);eye=[mix(eye[0],thirdEye[0],back),mix(eye[1],thirdEye[1],back),mix(eye[2],thirdEye[2],back)];target=[mix(target[0],thirdTarget[0],back),mix(target[1],thirdTarget[1],back),mix(target[2],thirdTarget[2],back)];
-        const close=smooth(2820,4050,age),faceDistance=mix(2.15,.56,close),faceX=-fx,faceZ=-fz,closeEye:V3=[head[0]+faceX*faceDistance,head[1]+.035,head[2]+faceZ*faceDistance];
-        eye=[mix(eye[0],closeEye[0],close),mix(eye[1],closeEye[1],close),mix(eye[2],closeEye[2],close)];target=[mix(target[0],head[0],close),mix(target[1],head[1]-.045,close),mix(target[2],head[2],close)];
-        const shake=(1-smooth(4100,4400,age)),sx=(Math.sin(age*.071)*.055+Math.sin(age*.137+1.2)*.024)*smooth(20,100,age)*shake,sy=(Math.sin(age*.083)*.043+Math.sin(age*.151)*.018)*smooth(20,100,age)*shake;
-        eye=[eye[0]+rx*sx,eye[1]+sy,eye[2]+rz*sx];target=[target[0]+rx*sx*1.35,target[1]+sy*1.2,target[2]+rz*sx*1.35];
-        fov=mix(fov,58*Math.PI/180,back*.72);fov=mix(fov,53*Math.PI/180,close*.78);
+        const turn=smooth(0,245,age),violentTurn=1-Math.pow(1-turn,4),scareYaw=baseYaw+Math.PI*violentTurn;
+        const lift=smooth(1450,2630,age)*.94,approach=smooth(240,1200,age),alienDistance=mix(4.8,.92,approach);
+        const alienX=px-fx*alienDistance,alienZ=pz-fz*alienDistance,headLunge=smooth(2710,4180,age)*.24;
+        const headTarget:V3=[alienX+fx*(.24+headLunge),gy+2.58+Math.sin(age*.004)*.018,alienZ+fz*(.24+headLunge)];
+        const cameraNudge=smooth(3000,4240,age)*.16,shakeEnvelope=smooth(80,220,age)*(1-smooth(4140,4550,age));
+        const shakeSide=(Math.sin(age*.061)*.075+Math.sin(age*.119+1.1)*.028)*shakeEnvelope;
+        const shakeUp=(Math.sin(age*.073)*.052+Math.sin(age*.151)*.022)*shakeEnvelope;
+        const eyeBase:V3=[px-fx*cameraNudge+rightX*shakeSide,gy+1.58+lift+shakeUp,pz-fz*cameraNudge+rightZ*shakeSide];
+        const lookHorizontal=Math.cos(onFootPitch*.45),turnTarget:V3=[eyeBase[0]+Math.sin(scareYaw)*lookHorizontal*28,eyeBase[1]+Math.sin(onFootPitch*.45)*28,eyeBase[2]-Math.cos(scareYaw)*lookHorizontal*28];
+        const faceBlend=smooth(2920,4300,age);
+        eye=eyeBase;target=[mix(turnTarget[0],headTarget[0],faceBlend),mix(turnTarget[1],headTarget[1],faceBlend),mix(turnTarget[2],headTarget[2],faceBlend)];
+        const kick=(1-smooth(0,190,age))*.20;eye=[eye[0]+rightX*kick,eye[1]+kick*.35,eye[2]+rightZ*kick];
+        surgeryCameraRoll=(Math.sin(age*.028)*.13+Math.sin(age*.047+1.4)*.055)*shakeEnvelope+(1-smooth(0,420,age))*.12;
+        fov=mix(fov,74*Math.PI/180,smooth(220,660,age)*.56);fov=mix(fov,49*Math.PI/180,faceBlend*.76);
       }
       const projection = perspective(fov, width / height, 0.1, 520);
       const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
       const cameraLean=onFootMoving?onFootCameraLean:0;
+      const scareViewYaw=surgeryJumpscareTurnStartedAt>0?surgeryJumpscarePlayerStartYaw+Math.PI:onFootYaw;
       const cameraUp: V3 = [
-        Math.sin(now * 0.021) * shake * 0.16 + runRoll + cameraLean,
+        Math.sin(now * 0.021) * shake * 0.16 + runRoll + cameraLean + Math.cos(scareViewYaw)*surgeryCameraRoll,
         1,
-        Math.sin(now * 0.017) * shake * 0.12 - runRoll,
+        Math.sin(now * 0.017) * shake * 0.12 - runRoll + Math.sin(scareViewYaw)*surgeryCameraRoll,
       ];
       const view = lookAt(eye, target, cameraUp);
       const viewProjection = multiply(projection, view);
@@ -9552,38 +9546,35 @@ export function Route40LowPolyOpening() {
           gl.depthMask(true);gl.disable(gl.BLEND);
         }
       }
-      if(campingPortalDimensionActive&&surgeryJumpscareRig&&surgeryJumpscareTurnStartedAt>0&&(surgeryJumpscareActive||(surgeryJumpscareFinished&&now-surgeryJumpscareRecoveryStartedAt<260))){
-        const age=Math.max(0,now-surgeryJumpscareTurnStartedAt),yaw=surgeryJumpscarePlayerStartYaw,fx=Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=Math.sin(yaw),gy=campingGroundY+campingPortalFloorY;
-        const player:V3=[campingOriginX+surgeryJumpscarePlayerStartX,gy+smooth(1420,2480,age)*.98,campingOriginZ+surgeryJumpscarePlayerStartZ],dist=mix(8.6,1.42,smooth(0,1780,age));
-        const alien:V3=[player[0]+fx*dist,gy,player[2]+fz*dist],pt=-yaw,at=Math.PI-yaw,contact=smooth(690,1450,age),lift=smooth(1420,2480,age),resist=smooth(850,1550,age)*(1-smooth(3650,4050,age)),roll=Math.sin(age*.017)*.055*resist;
-        const playerModel=multiply(translation(player[0],player[1],player[2]),multiply(rotationY(pt),rotationZ(roll))),alienModel=multiply(translation(alien[0],alien[1],alien[2]),rotationY(at));
-        const point=(root:V3,angle:number,local:V3)=>surgeryActorPoint(root,angle,local),seg=(mesh:Mesh,a:V3,b:V3,w:number)=>bindMesh(gl,program,mesh,viewProjection,view,surgerySegmentModel(a,b,w));
+      if(campingPortalDimensionActive&&surgeryJumpscareRig&&surgeryJumpscareTurnStartedAt>0&&(surgeryJumpscareActive||(surgeryJumpscareFinished&&now-surgeryJumpscareRecoveryStartedAt<320))){
+        const age=Math.max(0,now-surgeryJumpscareTurnStartedAt),yaw=surgeryJumpscarePlayerStartYaw;
+        const fx=Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=Math.sin(yaw),gy=campingGroundY+campingPortalFloorY;
+        const lift=smooth(1450,2630,age)*.94,approach=smooth(240,1200,age),distance=mix(4.8,.92,approach);
+        const player:V3=[campingOriginX+surgeryJumpscarePlayerStartX,gy+lift,campingOriginZ+surgeryJumpscarePlayerStartZ];
+        const alien:V3=[player[0]-fx*distance,gy,player[2]-fz*distance],alienYaw=-yaw;
+        const contact=smooth(610,1390,age),struggle=smooth(760,1540,age)*(1-smooth(3890,4270,age));
+        const torsoLean=smooth(260,1020,age)*-.16+smooth(2750,4080,age)*-.08;
+        const alienModel=multiply(translation(alien[0],alien[1],alien[2]),multiply(rotationY(alienYaw),rotationX(torsoLean)));
+        const point=(root:V3,angle:number,local:V3)=>surgeryActorPoint(root,angle,local);
+        const segment=(mesh:Mesh,a:V3,b:V3,width:number)=>bindMesh(gl,program,mesh,viewProjection,view,surgerySegmentModel(a,b,width));
         bindMesh(gl,program,surgeryJumpscareRig.alienBody,viewProjection,view,alienModel,1);
-        const headTilt=.12+smooth(2550,3800,age)*.48,headBase=multiply(translation(alien[0],alien[1],alien[2]),multiply(rotationY(at),translation(0,2.58,0)));
-        bindMesh(gl,program,surgeryJumpscareRig.alienHead,viewProjection,view,multiply(headBase,multiply(rotationX(-headTilt),translation(0,-2.58,0))),1);
-        bindMesh(gl,program,surgeryJumpscareRig.shadow,viewProjection,view,translation(player[0],gy+.025,player[2]),.23);
-        bindMesh(gl,program,surgeryJumpscareRig.playerBody,viewProjection,view,playerModel,1);
-        bindMesh(gl,program,surgeryJumpscareRig.playerHead,viewProjection,view,multiply(translation(player[0],player[1]+1.72,player[2]),multiply(rotationY(pt),rotationZ(roll*.65))),1);
-        const p=(x:number,y:number,z:number)=>point(player,pt,[x,y,z]),swing=Math.sin(age*.018)*.18*resist+lift*.11;
+        const headLean=smooth(2580,4160,age)*.26,headBase=multiply(translation(alien[0],alien[1],alien[2]),multiply(rotationY(alienYaw),translation(0,2.58,-headLean)));
+        const headTilt=.10+smooth(2600,3950,age)*.32+Math.sin(age*.004)*.018;
+        bindMesh(gl,program,surgeryJumpscareRig.alienHead,viewProjection,view,multiply(headBase,rotationX(-headTilt)),1);
         for(const side of [-1,1]){
-          const hip=p(side*.13,.68,0),knee=p(side*.16,.36,.055+swing*(side>0?1:-1)),ankle=p(side*.17,.075,-.07+swing*.75*(side>0?1:-1));
-          seg(surgeryJumpscareRig.playerLimb,hip,knee,.96);seg(surgeryJumpscareRig.playerLimb,knee,ankle,.82);
-          bindMesh(gl,program,surgeryJumpscareRig.playerFoot,viewProjection,view,multiply(translation(ankle[0],ankle[1],ankle[2]),multiply(rotationY(pt),rotationX(-.16+swing*.5))),1);
-          const shoulder=p(side*.26,1.38,-.005),elbow=p(side*.40,1.16,-.06-.13*resist),wrist=p(side*.47,1.20+.13*resist,-.12);
-          seg(surgeryJumpscareRig.playerLimb,shoulder,elbow,.78);seg(surgeryJumpscareRig.playerLimb,elbow,wrist,.65);
-          bindMesh(gl,program,surgeryJumpscareRig.playerHand,viewProjection,view,multiply(translation(wrist[0],wrist[1],wrist[2]),multiply(rotationY(pt),rotationX(.35))),1);
+          const stride=Math.sin(age*.018+side*.8)*.20*(1-approach*.72);
+          const hip=point(alien,alienYaw,[side*.17,.88,0]),knee=point(alien,alienYaw,[side*.19,.47,.035+stride]),ankle=point(alien,alienYaw,[side*.20,.065,.07-stride*.30]);
+          segment(surgeryJumpscareRig.alienLimb,hip,knee,.88);segment(surgeryJumpscareRig.alienLimb,knee,ankle,.68);
+          const foot=multiply(translation(ankle[0],ankle[1],ankle[2]),multiply(rotationY(alienYaw),rotationX(-.08+stride*.15)));
+          bindMesh(gl,program,surgeryJumpscareRig.alienFoot,viewProjection,view,foot,1);
         }
         for(const side of [-1,1]){
-          const hip=point(alien,at,[side*.17,.88,0]),knee=point(alien,at,[side*.19,.47,.035]),ankle=point(alien,at,[side*.20,.065,.07]);
-          seg(surgeryJumpscareRig.alienLimb,hip,knee,.88);seg(surgeryJumpscareRig.alienLimb,knee,ankle,.68);
-          bindMesh(gl,program,surgeryJumpscareRig.alienFoot,viewProjection,view,multiply(translation(ankle[0],ankle[1],ankle[2]),multiply(rotationY(at),rotationX(-.08))),1);
-        }
-        for(const side of [-1,1]){
-          const shoulder=point(alien,at,[side*.31,1.84,0]),openElbow=point(alien,at,[side*.52,1.36,-.42]),openWrist=point(alien,at,[side*.66,1.08,-1.28]);
-          const targetWrist:V3=[player[0]+rx*side*.245+fx*.02,player[1]+1.19,player[2]+rz*side*.245+fz*.02],wrist=surgeryMixPoint(openWrist,targetWrist,contact);
-          const targetElbow:V3=[mix(shoulder[0],wrist[0],.54)+rx*side*.12,mix(shoulder[1],wrist[1],.54)+.12,mix(shoulder[2],wrist[2],.54)+rz*side*.12],elbow=surgeryMixPoint(openElbow,targetElbow,contact);
-          seg(surgeryJumpscareRig.alienLimb,shoulder,elbow,1.08);seg(surgeryJumpscareRig.alienLimb,elbow,wrist,.82);
-          bindMesh(gl,program,surgeryJumpscareRig.alienHand,viewProjection,view,multiply(translation(wrist[0],wrist[1],wrist[2]),multiply(rotationY(at),multiply(rotationX(.28+contact*.24),scaling(1.08,1,1.05)))),1);
+          const shoulder=point(alien,alienYaw,[side*.31,1.91,.015]),openElbow=point(alien,alienYaw,[side*.50,1.48,-.48]),openWrist=point(alien,alienYaw,[side*.66,1.17,-1.48]);
+          const targetWrist:V3=[player[0]+rx*side*.265+fx*.10,player[1]+1.25,player[2]+rz*side*.265+fz*.10],wrist=surgeryMixPoint(openWrist,targetWrist,contact);
+          const targetElbow:V3=[mix(shoulder[0],wrist[0],.52)+rx*side*.14,mix(shoulder[1],wrist[1],.52)+.10,mix(shoulder[2],wrist[2],.52)+rz*side*.14],elbow=surgeryMixPoint(openElbow,targetElbow,contact);
+          segment(surgeryJumpscareRig.alienLimb,shoulder,elbow,.88);segment(surgeryJumpscareRig.alienLimb,elbow,wrist,.70);
+          const hand=multiply(translation(wrist[0],wrist[1],wrist[2]),multiply(rotationY(alienYaw),multiply(rotationX(.22+contact*.18+struggle*.08),scaling(1.02,1.04,1.02))));
+          bindMesh(gl,program,surgeryJumpscareRig.alienHand,viewProjection,view,hand,1);
         }
       }
       if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&campingAlienShipMesh){
@@ -10165,13 +10156,13 @@ export function Route40LowPolyOpening() {
       engineAudioRef.current?.setGreySignalInterference(greySignalStrength);
 
       const attackAge=surgeryJumpscareTurnStartedAt>0?now-surgeryJumpscareTurnStartedAt:-1,recoveryAge=surgeryJumpscareFinished?now-surgeryJumpscareRecoveryStartedAt:0;
-      const visible=attackAge>=0&&(!surgeryJumpscareFinished||recoveryAge<260),progress=attackAge>=0?clamp(attackAge/4400,0,1):0;
+      const visible=attackAge>=0&&(!surgeryJumpscareFinished||recoveryAge<320),progress=attackAge>=0?clamp(attackAge/4550,0,1):0;
       const peak=(surgeryJumpscareAudioSliceRef.current?.peakOffset??.9)*1000,peakAge=surgeryJumpscareSoundStarted?(surgeryJumpscareAudioStartedAt-surgeryJumpscareTurnStartedAt)+peak:1100;
       const pulse=attackAge>=0?Math.exp(-Math.pow((attackAge-peakAge)/115,2)):0;
       if(surgeryJumpscareLayerRef.current){surgeryJumpscareLayerRef.current.style.visibility=visible?"visible":"hidden";surgeryJumpscareLayerRef.current.style.opacity=visible?"1":"0";}
       if(surgeryJumpscareVignetteRef.current&&attackAge>=0)surgeryJumpscareVignetteRef.current.style.opacity=String(Math.min(.88,.28+progress*.38+pulse*.12));
       if(surgeryJumpscareFlashRef.current&&attackAge>=0){const grab=(1-smooth(710,900,attackAge))*.62;surgeryJumpscareFlashRef.current.style.opacity=String(Math.min(.76,grab+pulse*.60));}
-      if(surgeryJumpscareCutRef.current){const finalCut=attackAge>=0?smooth(4080,4400,attackAge):0,recoveryCut=surgeryJumpscareFinished?1-smooth(0,260,recoveryAge):0;surgeryJumpscareCutRef.current.style.opacity=String(Math.max(finalCut,recoveryCut));}
+      if(surgeryJumpscareCutRef.current){const finalCut=attackAge>=0?smooth(4180,4550,attackAge):0,recoveryCut=surgeryJumpscareFinished?1-smooth(0,320,recoveryAge):0;surgeryJumpscareCutRef.current.style.opacity=String(Math.max(finalCut,recoveryCut));}
 
       frame = window.requestAnimationFrame(animate);
     };
