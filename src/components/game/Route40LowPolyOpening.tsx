@@ -9570,7 +9570,7 @@ export function Route40LowPolyOpening() {
         }
         for(const side of [-1,1]){
           const shoulder=point(alien,alienYaw,[side*.31,1.91,.015]),openElbow=point(alien,alienYaw,[side*.50,1.48,-.48]),openWrist=point(alien,alienYaw,[side*.66,1.17,-1.48]);
-          const targetWrist:V3=[player[0]+rx*side*.265+fx*.10,player[1]+1.25,player[2]+rz*side*.265+fz*.10],wrist=surgeryMixPoint(openWrist,targetWrist,contact);
+          const targetWrist:V3=[player[0]+rx*side*.265-fx*.22,player[1]+1.25,player[2]+rz*side*.265-fz*.22],wrist=surgeryMixPoint(openWrist,targetWrist,contact);
           const targetElbow:V3=[mix(shoulder[0],wrist[0],.52)+rx*side*.14,mix(shoulder[1],wrist[1],.52)+.10,mix(shoulder[2],wrist[2],.52)+rz*side*.14],elbow=surgeryMixPoint(openElbow,targetElbow,contact);
           segment(surgeryJumpscareRig.alienLimb,shoulder,elbow,.88);segment(surgeryJumpscareRig.alienLimb,elbow,wrist,.70);
           const hand=multiply(translation(wrist[0],wrist[1],wrist[2]),multiply(rotationY(alienYaw),multiply(rotationX(.22+contact*.18+struggle*.08),scaling(1.02,1.04,1.02))));
