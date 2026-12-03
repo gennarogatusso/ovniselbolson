@@ -65,7 +65,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { name: "theme-color", content: "#080d18" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
-      { name: "apple-mobile-web-app-title", content: "PATAGONIA UNKNOWN" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { title: "Gennaro Montecino — Videojuegos e investigaciones" },
       { name: "description", content: "Página dedicada a la publicación de videojuegos y casos ufológicos de la zona." },
@@ -75,7 +74,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     links: [
       { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/imagens/logo%20gennaro.png.png", type: "image/png" },
-      { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/imagens/logo%20gennaro.png.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
