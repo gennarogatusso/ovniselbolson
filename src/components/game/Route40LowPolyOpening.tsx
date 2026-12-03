@@ -31,6 +31,14 @@ function releaseTouchStick(event: ReactPointerEvent<HTMLDivElement>, pointerRef:
 
 type V3 = [number, number, number];
 type Mesh = { buffer: WebGLBuffer; count: number };
+type MeshProgramLocations = {
+  position:number; normal:number; color:number;
+  viewProjection:WebGLUniformLocation|null; view:WebGLUniformLocation|null; model:WebGLUniformLocation|null;
+  opacity:WebGLUniformLocation|null; vehicleFinish:WebGLUniformLocation|null; campingSkyPass:WebGLUniformLocation|null;
+  alienWormMaterial:WebGLUniformLocation|null; cowMaterial:WebGLUniformLocation|null;
+  greySkinMaterial:WebGLUniformLocation|null; greyHandCurl:WebGLUniformLocation|null;
+};
+const meshProgramLocationsCache = new WeakMap<WebGLProgram,MeshProgramLocations>();
 type CampingObstacle = { x: number; z: number; radius: number };
 type CampingPrompt = "none" | "openTrunk" | "takeTent" | "assembleTent" | "takeToolbox" | "placeToolbox" | "collectWood" | "lightCampfire" | "openToolbox" | "takeFlashlight" | "takeMetalCase" | "sitRest" | "openRestCase" | "smoke" | "standUp";
 type CampingObjective = "none" | "assembleTent" | "findToolbox" | "placeToolbox" | "collectWood" | "openToolbox" | "sitRest" | "exploreImpact";
@@ -6018,25 +6026,41 @@ function bindMesh(
 ) {
   gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
   const stride = 9 * Float32Array.BYTES_PER_ELEMENT;
-  const position = gl.getAttribLocation(program, "aPosition");
-  const normal = gl.getAttribLocation(program, "aNormal");
-  const color = gl.getAttribLocation(program, "aColor");
-  gl.enableVertexAttribArray(position);
-  gl.vertexAttribPointer(position, 3, gl.FLOAT, false, stride, 0);
-  gl.enableVertexAttribArray(normal);
-  gl.vertexAttribPointer(normal, 3, gl.FLOAT, false, stride, 3 * Float32Array.BYTES_PER_ELEMENT);
-  gl.enableVertexAttribArray(color);
-  gl.vertexAttribPointer(color, 3, gl.FLOAT, false, stride, 6 * Float32Array.BYTES_PER_ELEMENT);
-  gl.uniformMatrix4fv(gl.getUniformLocation(program, "uViewProjection"), false, viewProjection);
-  gl.uniformMatrix4fv(gl.getUniformLocation(program, "uView"), false, view);
-  gl.uniformMatrix4fv(gl.getUniformLocation(program, "uModel"), false, model);
-  gl.uniform1f(gl.getUniformLocation(program, "uOpacity"), opacity);
-  gl.uniform1f(gl.getUniformLocation(program, "uVehicleFinish"), vehicleFinish);
-  gl.uniform1f(gl.getUniformLocation(program, "uCampingSkyPass"), skyPass);
-  gl.uniform1f(gl.getUniformLocation(program, "uAlienWormMaterial"), alienWormMaterial);
-  gl.uniform1f(gl.getUniformLocation(program, "uCowMaterial"), cowMaterial);
-  gl.uniform1f(gl.getUniformLocation(program, "uGreySkinMaterial"), greySkinMaterial);
-  gl.uniform1f(gl.getUniformLocation(program, "uGreyHandCurl"), greyHandCurl);
+  let locations = meshProgramLocationsCache.get(program);
+  if (!locations) {
+    locations = {
+      position:gl.getAttribLocation(program,"aPosition"),
+      normal:gl.getAttribLocation(program,"aNormal"),
+      color:gl.getAttribLocation(program,"aColor"),
+      viewProjection:gl.getUniformLocation(program,"uViewProjection"),
+      view:gl.getUniformLocation(program,"uView"),
+      model:gl.getUniformLocation(program,"uModel"),
+      opacity:gl.getUniformLocation(program,"uOpacity"),
+      vehicleFinish:gl.getUniformLocation(program,"uVehicleFinish"),
+      campingSkyPass:gl.getUniformLocation(program,"uCampingSkyPass"),
+      alienWormMaterial:gl.getUniformLocation(program,"uAlienWormMaterial"),
+      cowMaterial:gl.getUniformLocation(program,"uCowMaterial"),
+      greySkinMaterial:gl.getUniformLocation(program,"uGreySkinMaterial"),
+      greyHandCurl:gl.getUniformLocation(program,"uGreyHandCurl"),
+    };
+    meshProgramLocationsCache.set(program,locations);
+  }
+  gl.enableVertexAttribArray(locations.position);
+  gl.vertexAttribPointer(locations.position, 3, gl.FLOAT, false, stride, 0);
+  gl.enableVertexAttribArray(locations.normal);
+  gl.vertexAttribPointer(locations.normal, 3, gl.FLOAT, false, stride, 3 * Float32Array.BYTES_PER_ELEMENT);
+  gl.enableVertexAttribArray(locations.color);
+  gl.vertexAttribPointer(locations.color, 3, gl.FLOAT, false, stride, 6 * Float32Array.BYTES_PER_ELEMENT);
+  gl.uniformMatrix4fv(locations.viewProjection, false, viewProjection);
+  gl.uniformMatrix4fv(locations.view, false, view);
+  gl.uniformMatrix4fv(locations.model, false, model);
+  gl.uniform1f(locations.opacity, opacity);
+  gl.uniform1f(locations.vehicleFinish, vehicleFinish);
+  gl.uniform1f(locations.campingSkyPass, skyPass);
+  gl.uniform1f(locations.alienWormMaterial, alienWormMaterial);
+  gl.uniform1f(locations.cowMaterial, cowMaterial);
+  gl.uniform1f(locations.greySkinMaterial, greySkinMaterial);
+  gl.uniform1f(locations.greyHandCurl, greyHandCurl);
   gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
 }
 
@@ -6813,6 +6837,8 @@ export function Route40LowPolyOpening() {
   const pauseResumeActionRef = useRef<(() => void) | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenNotice, setFullscreenNotice] = useState("");
+  const [isStandaloneApp, setIsStandaloneApp] = useState(false);
+  const [graphicsContextLost, setGraphicsContextLost] = useState(false);
   const [gameVolume, setGameVolume] = useState(1);
   const [radioTrackIndex, setRadioTrackIndex] = useState<number | null>(null);
   const [radioPlaying, setRadioPlaying] = useState(false);
@@ -7003,6 +7029,13 @@ export function Route40LowPolyOpening() {
       webkitRequestFullscreen?: () => Promise<void> | void;
     };
     const currentFullscreenElement = fullscreenDocument.fullscreenElement ?? fullscreenDocument.webkitFullscreenElement ?? null;
+    const nav = navigator as Navigator & { standalone?: boolean };
+    const runningStandalone = Boolean(nav.standalone || window.matchMedia("(display-mode: standalone)").matches);
+
+    if (!currentFullscreenElement && runningStandalone) {
+      setFullscreenNotice("PATAGONIA UNKNOWN ya está abierto como aplicación independiente. En iPhone, Safari no permite solicitar pantalla completa adicional para el canvas.");
+      return;
+    }
 
     try {
       if (currentFullscreenElement) {
@@ -7015,7 +7048,10 @@ export function Route40LowPolyOpening() {
       if (root.requestFullscreen) await root.requestFullscreen();
       else if (fullscreenRoot.webkitRequestFullscreen) await fullscreenRoot.webkitRequestFullscreen();
       else {
-        setFullscreenNotice("Este navegador no ofrece pantalla completa para juegos web. Probá abrir el juego en un navegador compatible o agregarlo a la pantalla de inicio si tu dispositivo lo permite.");
+        const touchDevice = navigator.maxTouchPoints > 0 && window.matchMedia("(pointer: coarse)").matches;
+        setFullscreenNotice(touchDevice
+          ? "Safari en iPhone no permite pantalla completa real para este canvas. Para jugar sin las barras del navegador: tocá Compartir, elegí “Añadir a pantalla de inicio” y abrí PATAGONIA UNKNOWN desde el nuevo icono."
+          : "Este navegador no ofrece pantalla completa para juegos web. Podés agregar PATAGONIA UNKNOWN a la pantalla de inicio si tu dispositivo lo permite.");
         return;
       }
       setFullscreenNotice("");
@@ -7023,6 +7059,17 @@ export function Route40LowPolyOpening() {
       setFullscreenNotice("No se pudo activar la pantalla completa. Revisá los permisos del navegador e intentá nuevamente.");
     }
   };
+
+  useEffect(() => {
+    const syncStandaloneState = () => {
+      const nav = navigator as Navigator & { standalone?: boolean };
+      setIsStandaloneApp(Boolean(nav.standalone || window.matchMedia("(display-mode: standalone)").matches));
+    };
+    syncStandaloneState();
+    const displayMode = window.matchMedia("(display-mode: standalone)");
+    displayMode.addEventListener?.("change", syncStandaloneState);
+    return () => displayMode.removeEventListener?.("change", syncStandaloneState);
+  }, []);
 
   useEffect(() => {
     const syncFullscreenState = () => {
@@ -7054,6 +7101,29 @@ export function Route40LowPolyOpening() {
 
     let active = true;
     let frame = 0;
+    const mobileRenderTarget = navigator.maxTouchPoints > 0 && window.matchMedia("(pointer: coarse)").matches;
+    let mobileResolutionScale = 1;
+    let mobileFrameSampleTotal = 0;
+    let mobileFrameSampleCount = 0;
+    let nextMobileQualityCheckAt = 0;
+    let lastMobileQualityChangeAt = 0;
+    let measuredCanvasWidth = 0;
+    let measuredCanvasHeight = 0;
+    const measureCanvasSize = () => {
+      const rect = canvas.getBoundingClientRect();
+      const nextWidth = Math.max(1,rect.width);
+      const nextHeight = Math.max(1,rect.height);
+      if (Math.abs(nextWidth-measuredCanvasWidth)>.25 || Math.abs(nextHeight-measuredCanvasHeight)>.25) {
+        measuredCanvasWidth = nextWidth;
+        measuredCanvasHeight = nextHeight;
+      }
+    };
+    const canvasResizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measureCanvasSize) : null;
+    canvasResizeObserver?.observe(canvas);
+    window.addEventListener("resize",measureCanvasSize,{passive:true});
+    document.addEventListener("fullscreenchange",measureCanvasSize);
+    document.addEventListener("webkitfullscreenchange",measureCanvasSize);
+    measureCanvasSize();
     let startedAt = 0;
     let pauseStartedAt = 0;
     let started = false;
@@ -7444,6 +7514,9 @@ export function Route40LowPolyOpening() {
       campingMeteorSequenceStartedAt = shiftTimer(campingMeteorSequenceStartedAt);
       campingAfterMeteorStartedAt = shiftTimer(campingAfterMeteorStartedAt);
       campingPortalTransitionStartedAt = shiftTimer(campingPortalTransitionStartedAt);
+      campingForestGreyCinematicStartedAt = shiftTimer(campingForestGreyCinematicStartedAt);
+      campingMedicalBeepNextAt = shiftTimer(campingMedicalBeepNextAt);
+      campingAlienSoundNextAt = shiftTimer(campingAlienSoundNextAt);
       surgeryDimensionEnteredAt=shiftTimer(surgeryDimensionEnteredAt);
       surgeryJumpscareTurnStartedAt=shiftTimer(surgeryJumpscareTurnStartedAt);
       surgeryJumpscareAttackStartedAt=shiftTimer(surgeryJumpscareAttackStartedAt);
@@ -7558,7 +7631,25 @@ export function Route40LowPolyOpening() {
       resetMobileTouchControls();
       engineAudioRef.current?.pauseRadio();
     };
-    const onVisibilityChange = () => { if (document.hidden) onBlur(); };
+    let pausedForVisibility = false;
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        onBlur();
+        if (gameStartedRef.current && !pausedRef.current && !["finished","crashed"].includes(stageRef.current)) {
+          pausedRef.current = true;
+          pauseStartedAt = performance.now();
+          pausedForVisibility = true;
+        }
+        window.cancelAnimationFrame(frame);
+        return;
+      }
+      if (pausedForVisibility) {
+        pausedForVisibility = false;
+        resumeGame();
+      }
+      previousFrame = performance.now();
+      if (active) frame = window.requestAnimationFrame(animate);
+    };
     const onFocus = () => {
       if (!pausedRef.current && !["campingFade", "campingArrival", "campingParked", "campingExit", "campingOnFoot", "campingAssembly", "campingResting", "campingCinematic", "campingAfterMeteor", "finished", "crashed"].includes(stageRef.current)) {
         engineAudioRef.current?.resumeRadio();
@@ -7636,6 +7727,14 @@ export function Route40LowPolyOpening() {
       }
     };
     const onPointerUp = () => { dragging = false; };
+    const onWebGLContextLost = (event:Event) => {
+      event.preventDefault();
+      active = false;
+      window.cancelAnimationFrame(frame);
+      engineAudioRef.current?.pauseRadio();
+      setGraphicsContextLost(true);
+    };
+    canvas.addEventListener("webglcontextlost",onWebGLContextLost,false);
     canvas.style.touchAction = "none";
     canvas.style.cursor = "crosshair";
     document.addEventListener("pointerlockchange", onPointerLockChange);
@@ -7906,8 +8005,26 @@ export function Route40LowPolyOpening() {
         started = true;
       }
       const elapsed = Math.max(0, (now - startedAt) / 1000);
-      const dt = clamp((now - previousFrame) / 1000, 0, 0.05);
+      const frameDurationMs = previousFrame > 0 ? Math.max(0,now-previousFrame) : 16.67;
+      const dt = clamp(frameDurationMs / 1000, 0, 0.05);
       previousFrame = now;
+      if (mobileRenderTarget && gameStartedRef.current) {
+        mobileFrameSampleTotal += Math.min(frameDurationMs,100);
+        mobileFrameSampleCount += 1;
+        if (now >= nextMobileQualityCheckAt && mobileFrameSampleCount >= 24) {
+          const averageFrameMs = mobileFrameSampleTotal / mobileFrameSampleCount;
+          if (averageFrameMs > 23.5 && mobileResolutionScale > 0.70) {
+            mobileResolutionScale = Math.max(0.70,mobileResolutionScale-0.08);
+            lastMobileQualityChangeAt = now;
+          } else if (averageFrameMs < 17.2 && mobileResolutionScale < 1 && now-lastMobileQualityChangeAt > 6500) {
+            mobileResolutionScale = Math.min(1,mobileResolutionScale+0.04);
+            lastMobileQualityChangeAt = now;
+          }
+          mobileFrameSampleTotal = 0;
+          mobileFrameSampleCount = 0;
+          nextMobileQualityCheckAt = now + 2600;
+        }
+      }
       if (nitroStartedAt > 0 && now - nitroStartedAt >= NITRO_DURATION_MS) {
         nitroVisualFadeStartedAt = nitroStartedAt + NITRO_DURATION_MS;
         nitroCooldownUntil = nitroVisualFadeStartedAt + NITRO_COOLDOWN_MS;
@@ -8528,12 +8645,14 @@ export function Route40LowPolyOpening() {
           else{campingRestFinished=true;campingRestFinishedAt=now;activeCampingPrompt="standUp";setCampingPrompt("standUp");}
         }
       }
-      const rect = canvas.getBoundingClientRect();
-      const width = Math.max(1, rect.width);
-      const height = Math.max(1, rect.height);
-      const dpr = Math.min(1.25, window.devicePixelRatio || 1);
-      const pixelWidth = Math.max(1, Math.round(width * dpr));
-      const pixelHeight = Math.max(1, Math.round(height * dpr));
+      const width = Math.max(1,measuredCanvasWidth);
+      const height = Math.max(1,measuredCanvasHeight);
+      const deviceScale = window.devicePixelRatio || 1;
+      const dpr = mobileRenderTarget
+        ? Math.min(1,deviceScale) * mobileResolutionScale
+        : Math.min(1.25,deviceScale);
+      const pixelWidth = Math.max(1,Math.round(width*dpr));
+      const pixelHeight = Math.max(1,Math.round(height*dpr));
       if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
         canvas.width = pixelWidth;
         canvas.height = pixelHeight;
@@ -10382,6 +10501,11 @@ export function Route40LowPolyOpening() {
       window.removeEventListener("pagehide", onBlur);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener("resize",measureCanvasSize);
+      document.removeEventListener("fullscreenchange",measureCanvasSize);
+      document.removeEventListener("webkitfullscreenchange",measureCanvasSize);
+      canvasResizeObserver?.disconnect();
+      canvas.removeEventListener("webglcontextlost",onWebGLContextLost,false);
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);
@@ -10481,7 +10605,16 @@ export function Route40LowPolyOpening() {
   if (fallback) return <CanvasFallback />;
 
   return (
-    <div ref={gameRootRef} className="fixed inset-0 z-[2000] h-[100dvh] w-screen select-none overscroll-none overflow-hidden bg-[#17212a] text-white">
+    <div ref={gameRootRef} data-touch-controls={supportsTouchControls ? "true" : "false"} className="route40-game-root fixed inset-0 z-[2000] h-[100dvh] w-screen select-none overscroll-none overflow-hidden bg-[#17212a] text-white">
+      {graphicsContextLost && (
+        <div className="absolute inset-0 z-[300] flex items-center justify-center bg-[#03070d]/95 px-6 text-center" role="alert">
+          <div className="max-w-md border border-amber-100/35 bg-[#0a111a] p-6 shadow-[0_20px_80px_rgba(0,0,0,.75)]">
+            <h2 className="font-serif text-2xl tracking-[.12em] text-amber-50">SE INTERRUMPIÓ EL RENDERIZADO 3D</h2>
+            <p className="mt-4 text-sm leading-relaxed text-slate-200/80">El navegador perdió el contexto gráfico del dispositivo. Para reconstruir todos los recursos 3D, recargá el juego.</p>
+            <button type="button" onClick={() => window.location.reload()} className="mt-6 min-h-11 w-full border border-amber-100/45 bg-[#9d6945]/75 px-5 py-3 font-mono text-xs font-bold tracking-[.18em] text-amber-50">RECARGAR JUEGO</button>
+          </div>
+        </div>
+      )}
       {menuVisible && (
         <div className="absolute inset-0 z-[100] overflow-hidden bg-[#05080d]" role="dialog" aria-modal="true" aria-label="Menú principal de PATAGONIA UNKNOWN">
           <img
@@ -10542,8 +10675,8 @@ export function Route40LowPolyOpening() {
                     <button type="button" onClick={() => setMenuPanel("volume")} className="w-full border border-white/20 bg-[#101820]/55 px-5 py-3.5 text-left font-mono text-xs tracking-[.26em] text-white/90 transition hover:border-amber-100/60 hover:bg-[#1b2832]/85">
                       VOLUMEN
                     </button>
-                    <button type="button" onClick={toggleGameFullscreen} className="w-full border border-amber-100/40 bg-[#101820]/65 px-5 py-3.5 text-left font-mono text-xs tracking-[.22em] text-amber-50 transition hover:border-amber-100/75 hover:bg-[#1b2832]/90" aria-pressed={isFullscreen}>
-                      {isFullscreen ? "SALIR DE PANTALLA COMPLETA" : "PANTALLA COMPLETA"}
+                    <button type="button" onClick={toggleGameFullscreen} className="w-full border border-amber-100/40 bg-[#101820]/65 px-5 py-3.5 text-left font-mono text-xs tracking-[.22em] text-amber-50 transition hover:border-amber-100/75 hover:bg-[#1b2832]/90" aria-pressed={isFullscreen || isStandaloneApp}>
+                      {isStandaloneApp ? "MODO APP ACTIVADO" : isFullscreen ? "SALIR DE PANTALLA COMPLETA" : "PANTALLA COMPLETA"}
                     </button>
                     {fullscreenNotice && (
                       <p role="status" className="border-l border-amber-100/35 pl-3 pt-1 font-sans text-[11px] leading-relaxed tracking-normal text-amber-50/80">
@@ -10645,9 +10778,9 @@ export function Route40LowPolyOpening() {
                     type="button"
                     onClick={toggleGameFullscreen}
                     className="w-full border border-amber-100/35 bg-[#101820]/65 px-5 py-3.5 text-left font-mono text-xs tracking-[.22em] text-amber-50 transition hover:border-amber-100/65 hover:bg-[#1b2832]/90"
-                    aria-pressed={isFullscreen}
+                    aria-pressed={isFullscreen || isStandaloneApp}
                   >
-                    {isFullscreen ? "SALIR DE PANTALLA COMPLETA" : "PANTALLA COMPLETA"}
+                    {isStandaloneApp ? "MODO APP ACTIVADO" : isFullscreen ? "SALIR DE PANTALLA COMPLETA" : "PANTALLA COMPLETA"}
                   </button>
                 </div>
                 <p className="mt-6 text-center font-mono text-[9px] tracking-[.16em] text-white/40">PRESIONÁ ESC PARA REANUDAR</p>
@@ -11010,7 +11143,7 @@ export function Route40LowPolyOpening() {
         </p>
       </div>
       {!menuVisible && !pauseVisible && ["driving","climbing","signalEncounter","signalAim","escape"].includes(interactionStage) && (
-        <div className="pointer-events-none absolute left-4 top-[max(12px,env(safe-area-inset-top))] z-[70]">
+        <div className="game-skip-prologue pointer-events-none absolute left-4 top-[max(12px,env(safe-area-inset-top))] z-[70]">
           <button
             type="button"
             onClick={() => skipPrologueActionRef.current?.()}
@@ -11025,7 +11158,7 @@ export function Route40LowPolyOpening() {
       {radioTrackIndex !== null && ["driving","climbing","signalEncounter","signalAim","escape"].includes(interactionStage) && (
       <div
         ref={radioPanelRef}
-        className="pointer-events-none absolute right-3 top-3 z-40 w-[min(258px,calc(100vw-24px))] sm:right-6 sm:top-5 sm:w-[270px]"
+        className="game-radio-panel pointer-events-none absolute right-3 top-3 z-40 w-[min(258px,calc(100vw-24px))] sm:right-6 sm:top-5 sm:w-[270px]"
         style={{
           opacity:0,
           visibility:"hidden",
@@ -11085,7 +11218,7 @@ export function Route40LowPolyOpening() {
             <span>FM · STEREO</span>
           </div>
           <div
-            className="flex items-center justify-center gap-1.5 overflow-hidden font-mono text-[8px] font-bold tracking-[.12em] text-cyan-50/85"
+            className="game-nitro-key-hint flex items-center justify-center gap-1.5 overflow-hidden font-mono text-[8px] font-bold tracking-[.12em] text-cyan-50/85"
             style={{
               maxHeight:radioHintDismissed?0:22,
               marginTop:radioHintDismissed?0:6,
@@ -11103,19 +11236,19 @@ export function Route40LowPolyOpening() {
       )}
       <div ref={gameHudRef} className="pointer-events-none absolute inset-0 z-30 transition-opacity duration-300" style={{ opacity: 0 }}>
         <div
-          className="pointer-events-none absolute bottom-6 right-[clamp(12px,5vw,74px)] z-30 w-[min(224px,43vw)]"
+          className="game-nitro-hud pointer-events-none absolute bottom-6 right-[clamp(12px,5vw,74px)] z-30 w-[min(224px,43vw)]"
           style={{bottom:supportsTouchControls?"clamp(116px,15vh,168px)":"24px"}}
         >
           <div
             ref={nitroGaugeRef}
-            className="relative overflow-hidden rounded-[13px] border border-cyan-200/30 bg-[linear-gradient(145deg,rgba(5,16,29,.91),rgba(8,13,28,.83)_56%,rgba(17,15,43,.88))] px-3 pb-3 pt-2.5 backdrop-blur-xl"
+            className="game-nitro-panel relative overflow-hidden rounded-[13px] border border-cyan-200/30 bg-[linear-gradient(145deg,rgba(5,16,29,.91),rgba(8,13,28,.83)_56%,rgba(17,15,43,.88))] px-3 pb-3 pt-2.5 backdrop-blur-xl"
             style={{ boxShadow:"inset 0 1px 0 rgba(255,255,255,.08), 0 14px 44px rgba(0,0,0,.44)", transition:"border-color 180ms ease, box-shadow 180ms ease" }}
           >
             <div className="flex items-center justify-between gap-2 font-mono text-[7px] font-bold tracking-[.22em] text-cyan-100/65">
               <span>VEHICLE TELEMETRY</span>
               <span className="flex items-center gap-1.5 text-[7px] tracking-[.14em] text-slate-300/55"><i className="h-1 w-1 rounded-full bg-cyan-300 shadow-[0_0_7px_rgba(103,232,249,.95)]" /> LIVE</span>
             </div>
-            <div className="relative mt-1 h-[94px]">
+            <div className="game-nitro-dial relative mt-1 h-[94px]">
               <svg viewBox="0 0 200 100" className="absolute inset-x-0 top-0 h-[94px] w-full overflow-visible" aria-hidden="true">
                 <defs>
                   <linearGradient id="route40-vehicle-speed-gradient" x1="0" y1="1" x2="1" y2="0">
@@ -11129,7 +11262,7 @@ export function Route40LowPolyOpening() {
                 <path d="M 28 66 L 34 69 M 43 38 L 49 42 M 72 17 L 75 24 M 128 17 L 125 24 M 157 38 L 151 42 M 172 66 L 166 69" stroke="rgba(148,211,231,.34)" strokeWidth="1.4" strokeLinecap="round" fill="none" />
               </svg>
               <div className="absolute inset-x-0 top-[37px] flex flex-col items-center">
-                <span ref={vehicleSpeedValueRef} className="font-mono text-[31px] font-semibold leading-none tracking-[-.075em] text-white drop-shadow-[0_0_13px_rgba(103,232,249,.35)]">000</span>
+                <span ref={vehicleSpeedValueRef} className="game-nitro-speed font-mono text-[31px] font-semibold leading-none tracking-[-.075em] text-white drop-shadow-[0_0_13px_rgba(103,232,249,.35)]">000</span>
                 <span className="mt-1 font-mono text-[7px] font-bold tracking-[.34em] text-cyan-100/65">KM/H</span>
               </div>
               <div
@@ -11190,7 +11323,7 @@ export function Route40LowPolyOpening() {
             <div ref={progressRef} className="h-full w-0 bg-amber-200 shadow-[0_0_12px_rgba(255,206,137,.9)] transition-[width] duration-100" />
           </div>
         </div>
-        <div className="pointer-events-none absolute inset-0" style={{ display: supportsTouchControls ? "block" : "none" }}>
+        <div className="game-driving-touch-controls pointer-events-none absolute inset-0" style={{ display: supportsTouchControls ? "block" : "none" }}>
           <div className="pointer-events-auto absolute left-3" style={{ bottom:"max(12px, env(safe-area-inset-bottom))" }}>
             <div role="group" aria-label="Joystick para dirigir el vehículo" onContextMenu={(event) => event.preventDefault()}
               onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); if (mobileDrivePointerRef.current !== null) return; mobileDrivePointerRef.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); updateTouchStick(event, mobileDrivePointerRef, mobileDriveStickRef, setDriveStickVisual, true); }}
@@ -11198,14 +11331,14 @@ export function Route40LowPolyOpening() {
               onPointerUp={(event) => releaseTouchStick(event, mobileDrivePointerRef, mobileDriveStickRef, setDriveStickVisual)}
               onLostPointerCapture={(event) => releaseTouchStick(event, mobileDrivePointerRef, mobileDriveStickRef, setDriveStickVisual)}
               onPointerCancel={(event) => releaseTouchStick(event, mobileDrivePointerRef, mobileDriveStickRef, setDriveStickVisual)}
-              className="relative grid h-[clamp(96px,28vw,116px)] w-[clamp(96px,28vw,116px)] touch-none select-none place-items-center rounded-full border border-amber-100/50 bg-[#09131c]/60 shadow-[0_6px_24px_rgba(0,0,0,.42)] backdrop-blur-sm" style={{ touchAction: "none" }}>
+              className="game-drive-stick relative grid h-[clamp(96px,28vw,116px)] w-[clamp(96px,28vw,116px)] touch-none select-none place-items-center rounded-full border border-amber-100/50 bg-[#09131c]/60 shadow-[0_6px_24px_rgba(0,0,0,.42)] backdrop-blur-sm" style={{ touchAction: "none" }}>
               <span className="pointer-events-none absolute inset-[9px] rounded-full border border-white/15" />
               <span className="pointer-events-none select-none font-mono text-[9px] font-bold tracking-[.2em] text-white/45">DIRECCIÓN</span>
               <span className="pointer-events-none absolute left-1/2 top-1/2 h-11 w-11 rounded-full border border-amber-50/70 bg-[radial-gradient(circle_at_35%_28%,rgba(255,255,255,.34),rgba(190,145,94,.48)_45%,rgba(16,24,32,.9))] shadow-[0_2px_10px_rgba(0,0,0,.55)]"
                 style={{ transform: `translate(calc(-50% + ${driveStickVisual.x * 24}px), calc(-50% + ${driveStickVisual.y * 24}px))` }} />
             </div>
           </div>
-          <div className="pointer-events-auto absolute right-3 flex items-end gap-3" style={{ bottom:"max(12px, env(safe-area-inset-bottom))" }}>
+          <div className="game-drive-pedals pointer-events-auto absolute right-3 flex items-end gap-3" style={{ bottom:"max(12px, env(safe-area-inset-bottom))" }}>
             <button type="button" onContextMenu={(event) => event.preventDefault()}
               onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); if (mobileBrakePointerRef.current !== null) return; mobileBrakePointerRef.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); mobileDriveBrakeRef.current = true; setMobileBrakeActive(true); }}
               onPointerUp={(event) => { if (mobileBrakePointerRef.current !== event.pointerId) return; mobileBrakePointerRef.current = null; mobileDriveBrakeRef.current = false; setMobileBrakeActive(false); }}
@@ -11302,7 +11435,7 @@ export function Route40LowPolyOpening() {
         <div className="inline-flex max-w-[min(540px,calc(100vw-32px))] items-center justify-center gap-3 text-center">
           {campingObjective==="exploreImpact" && (<span className="shrink-0 font-mono text-[10.35px] font-bold tracking-[.25em] text-amber-100/65">Objetivo:</span>)}
           <span
-            className={`min-w-0 max-w-full font-serif text-[20.7px] font-medium leading-snug tracking-[.105em] drop-shadow-[0_2px_12px_rgba(0,0,0,.82)] transition-colors duration-500 sm:text-[23px] ${campingObjectiveCompleted ? "text-[#d7efb8]" : "text-[#f4e4c9]"}`}
+            className={`game-objective-label min-w-0 max-w-full font-serif text-[20.7px] font-medium leading-snug tracking-[.105em] drop-shadow-[0_2px_12px_rgba(0,0,0,.82)] transition-colors duration-500 sm:text-[23px] ${campingObjectiveCompleted ? "text-[#d7efb8]" : "text-[#f4e4c9]"}`}
             style={{
               animation: campingObjectiveCompleted
                 ? "route40-objective-complete 620ms cubic-bezier(.2,.85,.25,1.1) both"
@@ -11346,7 +11479,7 @@ export function Route40LowPolyOpening() {
         </div>
       )}
       {supportsTouchControls && !menuVisible && !pauseVisible && (interactionStage==="campingOnFoot" || interactionStage==="campingAfterMeteor") && (
-        <div className="pointer-events-none absolute inset-0 z-[80]">
+        <div className="game-onfoot-touch-controls pointer-events-none absolute inset-0 z-[80]">
           <div className="pointer-events-auto absolute left-3" style={{ bottom:"max(12px, env(safe-area-inset-bottom))" }}>
             <div role="group" aria-label="Joystick virtual para caminar por el camping" onContextMenu={(event) => event.preventDefault()}
               onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); if (mobileWalkPointerRef.current !== null) return; mobileWalkPointerRef.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); updateTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual); }}
@@ -11354,14 +11487,14 @@ export function Route40LowPolyOpening() {
               onPointerUp={(event) => releaseTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual)}
               onLostPointerCapture={(event) => releaseTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual)}
               onPointerCancel={(event) => releaseTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual)}
-              className="relative grid h-[clamp(96px,28vw,116px)] w-[clamp(96px,28vw,116px)] touch-none select-none place-items-center rounded-full border-2 border-amber-100/65 bg-[#09131c]/75 shadow-[0_8px_30px_rgba(0,0,0,.58),0_0_20px_rgba(245,190,125,.13)] backdrop-blur-md" style={{ touchAction: "none" }}>
+              className="game-walk-stick relative grid h-[clamp(96px,28vw,116px)] w-[clamp(96px,28vw,116px)] touch-none select-none place-items-center rounded-full border-2 border-amber-100/65 bg-[#09131c]/75 shadow-[0_8px_30px_rgba(0,0,0,.58),0_0_20px_rgba(245,190,125,.13)] backdrop-blur-md" style={{ touchAction: "none" }}>
               <span className="pointer-events-none absolute inset-[10px] rounded-full border border-white/25" />
               <span className="pointer-events-none select-none font-mono text-[10px] font-black tracking-[.2em] text-amber-50/80">MOVER</span>
               <span className="pointer-events-none absolute left-1/2 top-1/2 h-12 w-12 rounded-full border-2 border-amber-50/85 bg-[radial-gradient(circle_at_35%_28%,rgba(255,255,255,.52),rgba(190,145,94,.72)_45%,rgba(16,24,32,.96))] shadow-[0_3px_14px_rgba(0,0,0,.7)]"
                 style={{ transform: `translate(calc(-50% + ${walkStickVisual.x * 23}px), calc(-50% + ${walkStickVisual.y * 23}px))` }} />
             </div>
           </div>
-          <div className="pointer-events-auto absolute right-3 grid grid-cols-2 gap-2" style={{ bottom:"max(12px, env(safe-area-inset-bottom))" }}>
+          <div className="game-foot-buttons pointer-events-auto absolute right-3 grid grid-cols-2 gap-2" style={{ bottom:"max(12px, env(safe-area-inset-bottom))" }}>
             {interactionStage==="campingAfterMeteor" && (
               <button type="button" onClick={() => flashlightToggleActionRef.current?.()} onContextMenu={(event) => event.preventDefault()}
                 className={flashlightEnabled ? "grid h-[60px] w-[60px] touch-none select-none place-items-center rounded-full border border-amber-100 bg-amber-100/30 font-mono text-[9px] font-black text-amber-50 shadow-[0_5px_22px_rgba(0,0,0,.55)] transition active:scale-95" : "grid h-[60px] w-[60px] touch-none select-none place-items-center rounded-full border border-amber-100/65 bg-[#101820]/90 font-mono text-[9px] font-black text-white shadow-[0_5px_22px_rgba(0,0,0,.55)] transition active:scale-95"}
