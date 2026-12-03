@@ -6628,6 +6628,7 @@ export function Route40LowPolyOpening() {
   const openRestCaseActionRef = useRef<(() => void) | null>(null);
   const smokeActionRef = useRef<(() => void) | null>(null);
   const standUpActionRef = useRef<(() => void) | null>(null);
+  const skipPrologueActionRef = useRef<(() => void) | null>(null);
   const flashlightToggleActionRef = useRef<(() => void) | null>(null);
   const flashlightEnabledRef = useRef(false);
   const flashlightObjectiveRevealedRef = useRef(false);
@@ -7032,6 +7033,35 @@ export function Route40LowPolyOpening() {
       setStage("campingExit");
     };
     exitVehicleActionRef.current = requestVehicleExit;
+    const skipPrologue = () => {
+      const prologueStages = ["driving","climbing","signalEncounter","signalAim","escape"];
+      if (!prologueStages.includes(stageRef.current)) return;
+
+      // Ubicación equivalente al final del escape normal: conserva la misma carretera y la llegada al camping.
+      const arrivalZ = THREAT_Z - 2.35 - 138;
+      campingOriginX = roadCenter(arrivalZ);
+      campingOriginZ = arrivalZ;
+      campingGroundY = roadHeightAt(arrivalZ) - 0.18;
+      campingProgress = 0;
+      campingFadeStartedAt = performance.now();
+
+      driveSpeed = 0;
+      laneOffset = 0;
+      steeringAngle = 0;
+      steeringTarget = 0;
+      keys.clear();
+      resetMobileTouchControls();
+      lookYawTarget = 0; lookYaw = 0; lookPitchTarget = 0; lookPitch = 0;
+      npcImpactAt = 0;
+      nitroStartedAt = 0; nitroVisualFadeStartedAt = 0; nitroCooldownUntil = 0; nitroBurstStartedAt = 0;
+      setWantedStarsVisible(false);
+      setRadioHintDismissed(true);
+      setNitroHintDismissed(true);
+      if (document.pointerLockElement) document.exitPointerLock();
+      engineAudioRef.current?.stop();
+      setStage("campingFade");
+    };
+    skipPrologueActionRef.current = skipPrologue;
     const trunkLocalPoint = () => ({
       x: campingPathCenter(-campingProgress),
       z: -campingProgress + 2.35,
@@ -10210,6 +10240,7 @@ export function Route40LowPolyOpening() {
       openRestCaseActionRef.current = null;
       smokeActionRef.current = null;
       standUpActionRef.current = null;
+      skipPrologueActionRef.current = null;
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
@@ -10843,6 +10874,19 @@ export function Route40LowPolyOpening() {
           30 minutos más tarde...
         </p>
       </div>
+      {!menuVisible && !pauseVisible && ["driving","climbing","signalEncounter","signalAim","escape"].includes(interactionStage) && (
+        <div className="pointer-events-none absolute left-4 top-[max(12px,env(safe-area-inset-top))] z-[70]">
+          <button
+            type="button"
+            onClick={() => skipPrologueActionRef.current?.()}
+            className="pointer-events-auto min-h-10 touch-manipulation border border-amber-100/45 bg-[#07111b]/78 px-4 py-2 font-mono text-[10px] font-bold tracking-[.12em] text-amber-50 shadow-[0_5px_22px_rgba(0,0,0,.38)] backdrop-blur-md transition hover:border-amber-100/80 hover:bg-[#172531]/95 active:translate-y-px sm:text-[11px]"
+            aria-label="Saltar prólogo de conducción y pasar a la llegada al camping"
+            title="Ir directamente a la llegada al camping"
+          >
+            Saltar Prólogo
+          </button>
+        </div>
+      )}
       {radioTrackIndex !== null && ["driving","climbing","signalEncounter","signalAim","escape"].includes(interactionStage) && (
       <div
         ref={radioPanelRef}
