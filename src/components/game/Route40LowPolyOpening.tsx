@@ -5566,13 +5566,26 @@ uniform mat4 uView;
 uniform mat4 uModel;
 uniform float uCampingWindTime;
 uniform float uCampingWind;
+uniform float uGreyHandCurl;
 varying vec3 vColor;
 varying vec3 vNormal;
 varying float vDepth;
 varying vec3 vWorldPosition;
 varying vec3 vLocalPosition;
 void main() {
-  vec4 world = uModel * vec4(aPosition, 1.0);
+  vec3 localPosition = aPosition;
+  vec3 localNormal = aNormal;
+  float fingerWeight = smoothstep(0.18, 0.49, -aPosition.z);
+  float fingerCurl = clamp(uGreyHandCurl, 0.0, 1.0) * 0.96 * fingerWeight;
+  float curlCos = cos(fingerCurl);
+  float curlSin = sin(fingerCurl);
+  float fingerY = aPosition.y;
+  float fingerZ = aPosition.z + 0.145;
+  localPosition.y = fingerY * curlCos - fingerZ * curlSin;
+  localPosition.z = fingerY * curlSin + fingerZ * curlCos - 0.145;
+  localNormal.y = aNormal.y * curlCos - aNormal.z * curlSin;
+  localNormal.z = aNormal.y * curlSin + aNormal.z * curlCos;
+  vec4 world = uModel * vec4(localPosition, 1.0);
   if (uCampingWind > 0.001) {
     float heightWeight = smoothstep(0.25, 4.2, aPosition.y);
     float treePhase = sin(aPosition.x * 0.173 + aPosition.z * 0.117);
@@ -5584,9 +5597,9 @@ void main() {
   }
   vec4 viewPosition = uView * world;
   vDepth = length(viewPosition.xyz);
-  vNormal = mat3(uModel) * aNormal;
+  vNormal = mat3(uModel) * localNormal;
   vWorldPosition = world.xyz;
-  vLocalPosition = aPosition;
+  vLocalPosition = localPosition;
   vColor = aColor;
   gl_Position = uViewProjection * world;
 }
@@ -6001,6 +6014,7 @@ function bindMesh(
   alienWormMaterial = 0,
   cowMaterial = 0,
   greySkinMaterial = 0,
+  greyHandCurl = 0,
 ) {
   gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
   const stride = 9 * Float32Array.BYTES_PER_ELEMENT;
@@ -6022,6 +6036,7 @@ function bindMesh(
   gl.uniform1f(gl.getUniformLocation(program, "uAlienWormMaterial"), alienWormMaterial);
   gl.uniform1f(gl.getUniformLocation(program, "uCowMaterial"), cowMaterial);
   gl.uniform1f(gl.getUniformLocation(program, "uGreySkinMaterial"), greySkinMaterial);
+  gl.uniform1f(gl.getUniformLocation(program, "uGreyHandCurl"), greyHandCurl);
   gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
 }
 
@@ -9724,7 +9739,7 @@ export function Route40LowPolyOpening() {
           const targetElbow:V3=[mix(shoulder[0],wrist[0],.52)+rx*side*.14,mix(shoulder[1],wrist[1],.52)+.10,mix(shoulder[2],wrist[2],.52)+rz*side*.14],elbow=surgeryMixPoint(openElbow,targetElbow,contact);
           segment(surgeryJumpscareRig.alienLimb,shoulder,elbow,.88);segment(surgeryJumpscareRig.alienLimb,elbow,wrist,.70);
           const hand=multiply(translation(wrist[0],wrist[1],wrist[2]),multiply(rotationY(alienYaw),multiply(rotationX(.22+contact*.18+struggle*.08),scaling(1.02,1.04,1.02))));
-          bindMesh(gl,program,surgeryJumpscareRig.alienHand,viewProjection,view,hand,1,0,0,0,0,1);
+          bindMesh(gl,program,surgeryJumpscareRig.alienHand,viewProjection,view,hand,1,0,0,0,0,1,clamp(contact*.94+struggle*.06,0,1));
         }
       }
       if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&campingAlienShipMesh){
