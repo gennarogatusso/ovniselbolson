@@ -1,8 +1,9 @@
 {
-  "name": "Gennaro Montecino",
-  "short_name": "Gennaro",
-  "description": "Videojuegos y casos ufológicos de la zona.",
-  "start_url": "/",
+  "id": "/la-senal-ruta-40",
+  "name": "PATAGONIA UNKNOWN",
+  "short_name": "PATAGONIA",
+  "description": "Videojuego 3D de terror y misterio ambientado en la Patagonia argentina.",
+  "start_url": "/la-senal-ruta-40",
   "scope": "/",
   "display": "standalone",
   "background_color": "#080d18",
