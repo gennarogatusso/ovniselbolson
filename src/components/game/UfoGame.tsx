@@ -179,6 +179,7 @@ const LOADING_PHRASES = [
 export function UfoGame() {
  const cv=useRef<HTMLCanvasElement>(null), host=useRef<HTMLDivElement>(null), st=useRef(newState()), images=useRef<GameImages|null>(null), palette=useRef<Palette|null>(null);
  const [screen,setScreen]=useState<Screen>('title'), [ending,setEnding]=useState<Ending|null>(null), [touch,setTouch]=useState(false),[expanded,setExpanded]=useState(false),[nativeFullscreen,setNativeFullscreen]=useState(false),[loading,setLoading]=useState(true),[loadingProgress,setLoadingProgress]=useState(0),[loadingPhrase,setLoadingPhrase]=useState('Cargando Cerro Piltriquitrón'),[assetError,setAssetError]=useState(false),[context,setContext]=useState(false),[combat,setCombat]=useState(false);
+ const [fullscreenNotice,setFullscreenNotice]=useState('');
  const [action,setAction]=useState<string|null>(null), [intro,setIntro]=useState(false), [freeRoom,setFreeRoom]=useState(false), [specialCooldown,setSpecialCooldown]=useState(0),[catUltimateUsed,setCatUltimateUsed]=useState(false),[catUltimateReady,setCatUltimateReady]=useState(false),[agentMana,setAgentMana]=useState(0),[agentUltimateReady,setAgentUltimateReady]=useState(false);
  const [skipScene,setSkipScene]=useState<'opening'|'aftermath'|null>(null);
  const audio=useRef<GameAudio|null>(null);
@@ -232,7 +233,11 @@ export function UfoGame() {
   const up=(e:KeyboardEvent)=>{const k=map[e.key.toLowerCase()];if(k)st.current.keys[k]=false;};
   const blur=()=>{clear();setScreen(s=>s==='play'?'paused':s);};
   window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',blur);
-  const fs=()=>{const nativeDocument=document as Document & {webkitFullscreenElement?:Element|null};const active=Boolean(document.fullscreenElement||nativeDocument.webkitFullscreenElement);setNativeFullscreen(active);setExpanded(active);};document.addEventListener('fullscreenchange',fs);document.addEventListener('webkitfullscreenchange',fs as EventListener);
+  const fs=()=>{const nativeDocument=document as Document & {webkitFullscreenElement?:Element|null};const active=Boolean(document.fullscreenElement||nativeDocument.webkitFullscreenElement);setNativeFullscreen(active);setExpanded(active);};
+  document.addEventListener('fullscreenchange',fs);document.addEventListener('webkitfullscreenchange',fs as EventListener);
+  const nav=navigator as Navigator & {standalone?:boolean};
+  const installedAsApp=Boolean(nav.standalone||window.matchMedia('(display-mode: standalone)').matches);
+  if(installedAsApp){setExpanded(true);setNativeFullscreen(false);}
   return()=>{window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);document.removeEventListener('fullscreenchange',fs);document.removeEventListener('webkitfullscreenchange',fs as EventListener);};
  },[]);
  useEffect(()=>{if(screen!=='play'&&!expanded)return;const previousBody=document.body.style.overflow,previousRoot=document.documentElement.style.overflow,previousOverscroll=document.body.style.overscrollBehavior;document.body.style.overflow='hidden';document.documentElement.style.overflow='hidden';document.body.style.overscrollBehavior='none';return()=>{document.body.style.overflow=previousBody;document.documentElement.style.overflow=previousRoot;document.body.style.overscrollBehavior=previousOverscroll;};},[screen,expanded]);
@@ -266,7 +271,39 @@ export function UfoGame() {
  },[screen,loading,assetError]);
  const start=()=>{setCreditsOpen(false);setControlsOpen(false);setVolumeOpen(false);audio.current??=new GameAudio();try{audio.current.unlock();audio.current.setVolume(masterVolume);audio.current.resetForestAudio();}catch{ /* Audio must never block gameplay. */ }st.current=newIntroState();setSkipScene(null);setComputer(false);setIntro(true);setAction(null);setEnding(null);setContext(false);setCombat(false);setCatUltimateUsed(false);setCatUltimateReady(false);setAgentMana(0);setAgentUltimateReady(false);setScreen('play');};
  const pause=()=>{st.current.keys={};st.current.fire=false;setScreen('paused');};
- const fullscreen=async()=>{const el=host.current as (HTMLDivElement & {webkitRequestFullscreen?:()=>Promise<void>|void})|null;const doc=document as Document & {webkitFullscreenElement?:Element|null;webkitExitFullscreen?:()=>Promise<void>|void;webkitFullscreenEnabled?:boolean};if(!el)return;const active=document.fullscreenElement||doc.webkitFullscreenElement;if(active){try{if(document.exitFullscreen)await document.exitFullscreen();else await doc.webkitExitFullscreen?.();}catch{/* Safari can reject a native fullscreen transition; keep the in-page fallback available. */}return;}if(expanded){setExpanded(false);setNativeFullscreen(false);return;}try{const request=el.requestFullscreen?.bind(el)??el.webkitRequestFullscreen?.bind(el);const enabled=document.fullscreenEnabled??doc.webkitFullscreenEnabled;if(request&&enabled!==false){await request();if(document.fullscreenElement||doc.webkitFullscreenElement){setNativeFullscreen(true);setExpanded(true);return;}}}catch{/* Use the CSS immersive mode when the browser does not allow element fullscreen. */}setNativeFullscreen(false);setExpanded(true);};
+ const fullscreen=async()=>{
+  const el=host.current as (HTMLDivElement & {webkitRequestFullscreen?:()=>Promise<void>|void})|null;
+  const doc=document as Document & {webkitFullscreenElement?:Element|null;webkitExitFullscreen?:()=>Promise<void>|void;webkitFullscreenEnabled?:boolean};
+  if(!el)return;
+  const nav=navigator as Navigator & {standalone?:boolean};
+  const installedAsApp=Boolean(nav.standalone||window.matchMedia('(display-mode: standalone)').matches);
+  const touchDevice=navigator.maxTouchPoints>0&&window.matchMedia('(pointer: coarse)').matches;
+  if(installedAsApp){
+   setNativeFullscreen(false);setExpanded(true);setFullscreenNotice('OVNIS: EL BOLSÓN ya está abierto como aplicación. La interfaz de Safari está oculta en este modo.');
+   return;
+  }
+  const active=document.fullscreenElement||doc.webkitFullscreenElement;
+  if(active){
+   try{if(document.exitFullscreen)await document.exitFullscreen();else await doc.webkitExitFullscreen?.();}
+   catch{setFullscreenNotice('El navegador no permitió salir de pantalla completa.');}
+   return;
+  }
+  if(expanded){setExpanded(false);setNativeFullscreen(false);setFullscreenNotice('');return;}
+  try{
+   const request=el.requestFullscreen?.bind(el)??el.webkitRequestFullscreen?.bind(el);
+   const enabled=document.fullscreenEnabled??doc.webkitFullscreenEnabled;
+   if(request&&enabled!==false){
+    await request();
+    if(document.fullscreenElement||doc.webkitFullscreenElement){setNativeFullscreen(true);setExpanded(true);setFullscreenNotice('');return;}
+   }
+  }catch{/* Safari en iPhone puede rechazar el modo fullscreen para elementos HTML. */}
+  if(touchDevice){
+   setNativeFullscreen(false);setExpanded(false);
+   setFullscreenNotice('Safari en iPhone no permite pantalla completa real para este juego. Tocá Compartir → Añadir a pantalla de inicio y abrí OVNIS: EL BOLSÓN desde el nuevo icono. Si aparece “Abrir como app web”, dejalo activado.');
+   return;
+  }
+  setNativeFullscreen(false);setExpanded(true);setFullscreenNotice('');
+ };
   const hold=(k:string)=>({onPointerDown:(e:PointerEvent<HTMLButtonElement>)=>{e.preventDefault();try{e.currentTarget.setPointerCapture(e.pointerId);}catch{/* Pointer capture may be unavailable after cancellation. */}st.current.keys[k]=true;},onPointerUp:()=>{st.current.keys[k]=false;},onPointerCancel:()=>{st.current.keys[k]=false;},onLostPointerCapture:()=>{st.current.keys[k]=false;}});
  const joystickMove=(e:PointerEvent<HTMLDivElement>)=>{if(!e.currentTarget.hasPointerCapture(e.pointerId))return;const r=e.currentTarget.getBoundingClientRect(),dx=(e.clientX-(r.left+r.width/2))/(r.width*.34),dy=(e.clientY-(r.top+r.height/2))/(r.height*.34);st.current.keys.l=dx<-.18;st.current.keys.r=dx>.18;if(roomIsFree(st.current)||forestIsFree(st.current)||st.current.ship.stage==='crossFree'||st.current.ship.stage==='soldierFight'||st.current.ship.stage==='agentFight'||st.current.ship.stage==='soldierExit'){st.current.keys.j=dy<-.25;st.current.keys.c=dy>.25;}};
  const joystickStart=(e:PointerEvent<HTMLDivElement>)=>{e.preventDefault();try{e.currentTarget.setPointerCapture(e.pointerId);}catch{/* Touch may be cancelled by the browser or an orientation change. */}joystickMove(e);};
@@ -297,6 +334,7 @@ export function UfoGame() {
     </div>
     <Button size="icon" variant="outline" title={expanded?(nativeFullscreen?'Salir de pantalla completa':'Salir del modo ampliado'):'Pantalla completa'} aria-label={expanded?(nativeFullscreen?'Salir de pantalla completa':'Salir del modo ampliado'):'Pantalla completa'} onClick={fullscreen}>{expanded?<Minimize/>:<Maximize/>}</Button>
    </div>}
+   {fullscreenNotice&&<div className="game-fullscreen-notice" role="status" aria-live="polite">{fullscreenNotice}</div>}
           {screen==='play'&&!computer&&skipScene==='opening'&&<Button type="button" variant="outline" className="absolute left-1/2 top-14 z-30 -translate-x-1/2 border-white/60 bg-black/75 text-white shadow-lg hover:bg-black/90" onClick={()=>{if(skipOpeningScene(st.current)){setSkipScene(null);setIntro(false);setCombat(true);setContext(false);setAction(null);setFreeRoom(false);setSpecialCooldown(0);}}}>SALTAR ESCENA</Button>}
     {screen==='play'&&!computer&&skipScene==='aftermath'&&<Button type="button" variant="outline" className="absolute left-1/2 top-14 z-30 -translate-x-1/2 border-white/60 bg-black/75 text-white shadow-lg hover:bg-black/90" onClick={()=>{if(skipAftermathScene(st.current)){setSkipScene(null);setIntro(false);setCombat(false);setContext(false);setAction(null);setComputer(false);setFreeRoom(false);}}}>SALTAR ESCENA</Button>}
 {screen==='play'&&!computer&&touch&&st.current.ship.stage==='trailWalk'&&<div className="pointer-events-none absolute inset-x-0 bottom-5 z-10 flex justify-center"><Button className={`${controlClass} game-trail-forward-control pointer-events-auto`} aria-label="Avanzar por el sendero" {...hold('j')}><ArrowUp/><span>W</span></Button></div>}
