@@ -1,0 +1,23 @@
+{
+  "id": "/juego",
+  "name": "OVNIS: El Bolsón",
+  "short_name": "OVNIS BOLSÓN",
+  "description": "Videojuego 2D de OVNIs y misterio en El Bolsón. Recuperá a tu gato.",
+  "start_url": "/juego",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone"
+  ],
+  "background_color": "#171d2c",
+  "theme_color": "#171d2c",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/imagens/logo%20gennaro.png.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
