@@ -2217,8 +2217,7 @@ function findCampingBirdGroundSpot(
     if(Math.abs(z-campingRiverCenter(x))<13.8) continue;
     if(isCampingAccessTrail(x,z,3.0)||isCampingBridgeAccess(x,z,4.4)) continue;
     if(isCampingTentClearing(x,z,3.8)||campingTerrainSlope(x,z)>0.48) continue;
-    if(Math.abs(z+campingProgress)<8.5 && Math.abs(x-campingPathCenter(z))<8) continue;
-    if(avoid.some(p=>Math.hypot(p.x-x,p.z-z)<8.5)) continue;
+remove out-of-scope road-progress reference    if(avoid.some(p=>Math.hypot(p.x-x,p.z-z)<8.5)) continue;
     let blocked=false;
     for(const obstacle of obstacles){
       const dx=x-obstacle.x,dz=z-obstacle.z,gap=obstacle.radius+1.0;
@@ -2337,11 +2336,11 @@ function updateCampingBirds(
       bird.x=bird.anchorX+Math.sin(walk)*0.48;
       bird.z=bird.anchorZ+Math.cos(walk*0.83)*0.32;
       bird.y=campingGroundHeight(bird.x,bird.z)+0.18+Math.abs(Math.sin(walk*3.4))*0.018;
-      if(Math.sin(walk*0.7)>0.94) bird.yaw+=0.002;
+      bird.yaw=bird.phase+Math.sin(walk*0.21)*0.14;
     }else{
       bird.x=bird.anchorX+Math.sin(now*0.00028+bird.phase)*0.035;
       bird.z=bird.anchorZ;
-      bird.y+=Math.sin(now*0.002+bird.phase)*0.0007;
+      // El balanceo se aplica al modelo al dibujarlo; la altura de la rama permanece estable.
     }
   }
 }
