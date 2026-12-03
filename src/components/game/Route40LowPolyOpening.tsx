@@ -2396,8 +2396,6 @@ function createCampingBirds(
   return birds;
 }
 
-function updateCampingBirds(
-
 function createCampingAwakeningBirds(
   obstacles:CampingObstacle[],
   trees:Array<{x:number;z:number;height:number}>,
@@ -2487,6 +2485,7 @@ function createCampingAwakeningBirds(
   return birds;
 }
 
+function updateCampingBirds(
   birds:CampingBird[],
   obstacles:CampingObstacle[],
   trees:Array<{x:number;z:number;height:number}>,
