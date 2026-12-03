@@ -499,3 +499,125 @@
 .game-controls-dismiss:hover { background: rgb(120 170 220 / 28%); }
 .game-controls-dismiss:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 @media(max-width:600px) { .game-controls-heading { margin-bottom: 12px; } .game-controls-dismiss { padding: 7px 8px; font-size: 10px; } }
+
+
+/* PATAGONIA UNKNOWN: viewport completo y controles adaptados solo a pantallas táctiles. */
+.route40-game-root {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 100svh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.route40-game-root canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+@media (pointer: coarse) and (max-width: 920px) {
+  .route40-game-root .game-nitro-hud {
+    width: min(154px, 40vw) !important;
+    right: max(8px, env(safe-area-inset-right)) !important;
+    bottom: max(84px, calc(env(safe-area-inset-bottom) + 76px)) !important;
+  }
+  .route40-game-root .game-nitro-panel {
+    border-radius: 9px;
+    padding: 6px 7px 7px;
+    backdrop-filter: blur(9px);
+  }
+  .route40-game-root .game-nitro-dial { height: 65px !important; }
+  .route40-game-root .game-nitro-dial > svg { height: 65px !important; }
+  .route40-game-root .game-nitro-dial .absolute.inset-x-0 { top: 25px !important; }
+  .route40-game-root .game-nitro-speed { font-size: 22px !important; }
+  .route40-game-root .game-nitro-key-hint { display: none !important; }
+  .route40-game-root .game-radio-panel {
+    width: min(196px, 51vw) !important;
+    right: max(8px, env(safe-area-inset-right)) !important;
+  }
+  .route40-game-root .game-skip-prologue {
+    left: max(8px, env(safe-area-inset-left)) !important;
+    top: max(8px, env(safe-area-inset-top)) !important;
+  }
+  .route40-game-root .game-skip-prologue button {
+    min-height: 32px !important;
+    padding: 5px 9px !important;
+    font-size: 9px !important;
+    letter-spacing: .06em !important;
+  }
+  .route40-game-root .game-objective-label {
+    font-size: clamp(15px, 4vw, 18px) !important;
+    letter-spacing: .06em !important;
+  }
+  .route40-game-root .game-driving-touch-controls > div:first-child,
+  .route40-game-root .game-onfoot-touch-controls > div:first-child {
+    left: max(8px, env(safe-area-inset-left)) !important;
+  }
+  .route40-game-root .game-driving-touch-controls .game-drive-stick {
+    width: 90px !important;
+    height: 90px !important;
+  }
+  .route40-game-root .game-driving-touch-controls .game-drive-stick > span:last-child {
+    width: 38px !important;
+    height: 38px !important;
+  }
+  .route40-game-root .game-drive-pedals {
+    right: max(8px, env(safe-area-inset-right)) !important;
+    gap: 7px !important;
+  }
+  .route40-game-root .game-drive-pedals button:first-child {
+    width: 54px !important;
+    height: 54px !important;
+    font-size: 9px !important;
+  }
+  .route40-game-root .game-drive-pedals button:last-child {
+    width: 62px !important;
+    height: 62px !important;
+    font-size: 9px !important;
+  }
+  .route40-game-root .game-onfoot-touch-controls .game-walk-stick {
+    width: 88px !important;
+    height: 88px !important;
+  }
+  .route40-game-root .game-onfoot-touch-controls .game-walk-stick > span:last-child {
+    width: 42px !important;
+    height: 42px !important;
+  }
+  .route40-game-root .game-foot-buttons {
+    right: max(8px, env(safe-area-inset-right)) !important;
+    gap: 6px !important;
+  }
+  .route40-game-root .game-foot-buttons button {
+    width: 50px !important;
+    height: 50px !important;
+    font-size: 8px !important;
+  }
+  .route40-game-root .game-foot-buttons button span:first-child { font-size: 18px !important; }
+}
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .route40-game-root .game-nitro-hud {
+    bottom: max(68px, calc(env(safe-area-inset-bottom) + 60px)) !important;
+  }
+  .route40-game-root .game-driving-touch-controls .game-drive-stick {
+    width: 76px !important;
+    height: 76px !important;
+  }
+  .route40-game-root .game-drive-pedals button:first-child {
+    width: 48px !important;
+    height: 48px !important;
+  }
+  .route40-game-root .game-drive-pedals button:last-child {
+    width: 54px !important;
+    height: 54px !important;
+  }
+  .route40-game-root .game-onfoot-touch-controls .game-walk-stick {
+    width: 76px !important;
+    height: 76px !important;
+  }
+  .route40-game-root .game-foot-buttons button {
+    width: 46px !important;
+    height: 46px !important;
+  }
+  .route40-game-root .game-skip-prologue button { min-height: 30px !important; }
+}
