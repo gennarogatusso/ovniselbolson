@@ -8633,8 +8633,10 @@ export function Route40LowPolyOpening() {
               Math.hypot(b.x-(crossAnchor.x+17),b.z-(crossAnchor.z+20))
             );
             campingAwakeningTree=awakeningCandidates[0]??campingTreeShadowData
-              .filter(tree=>Math.hypot(tree.x-crossAnchor.x,tree.z-crossAnchor.z)>14&&Math.hypot(tree.x-crossAnchor.x,tree.z-crossAnchor.z)<52)
-              .sort((a,b)=>Math.hypot(a.x-(crossAnchor.x+18),a.z-(crossAnchor.z+18))-Math.hypot(b.x-(crossAnchor.x+18),b.z-(crossAnchor.z+18)))[0]??null;
+              .filter(tree=>Math.hypot(tree.x-crossAnchor.x,tree.z-crossAnchor.z)>12&&Math.hypot(tree.x-crossAnchor.x,tree.z-crossAnchor.z)<86)
+              .sort((a,b)=>Math.hypot(a.x-(crossAnchor.x+18),a.z-(crossAnchor.z+18))-Math.hypot(b.x-(crossAnchor.x+18),b.z-(crossAnchor.z+18)))[0]??campingTreeShadowData
+                .filter(tree=>Math.hypot(tree.x-crossAnchor.x,tree.z-crossAnchor.z)>12)
+                .sort((a,b)=>Math.hypot(a.x-(crossAnchor.x+18),a.z-(crossAnchor.z+18))-Math.hypot(b.x-(crossAnchor.x+18),b.z-(crossAnchor.z+18)))[0]??null;
             if(campingAwakeningTree){
               const dx=campingAwakeningTree.x-crossAnchor.x,dz=campingAwakeningTree.z-crossAnchor.z;
               const length=Math.max(.001,Math.hypot(dx,dz)),forwardX=dx/length,forwardZ=dz/length;
@@ -8643,7 +8645,7 @@ export function Route40LowPolyOpening() {
               campingAwakeningBodyYaw=Math.atan2(forwardX,forwardZ);
               campingAwakeningPlayerX=campingAwakeningTree.x+forwardX*7.2;
               campingAwakeningPlayerZ=campingAwakeningTree.z+forwardZ*7.2;
-              campingAwakeningLookYaw=campingAwakeningBodyYaw+Math.PI;
+              campingAwakeningLookYaw=-campingAwakeningBodyYaw;
               const sideX=-forwardZ,sideZ=forwardX;
               campingAwakeningBinocularX=campingAwakeningBodyX+forwardX*.98+sideX*.32;
               campingAwakeningBinocularZ=campingAwakeningBodyZ+forwardZ*.98+sideZ*.32;
@@ -9269,7 +9271,7 @@ export function Route40LowPolyOpening() {
           campingPlayerX=campingAwakeningPlayerX;campingPlayerZ=campingAwakeningPlayerZ;
           campingPlayerStartX=campingPlayerX;campingPlayerStartZ=campingPlayerZ;
           campingPortalFloorY=campingWalkingHeight(campingPlayerX,campingPlayerZ);
-          campingAwakeningLookYaw=campingAwakeningBodyYaw+Math.PI;
+          campingAwakeningLookYaw=-campingAwakeningBodyYaw;
           onFootYaw=campingAwakeningLookYaw-.62;onFootPitch=-.34;
         }else{
           campingPlayerX=CAMPING_CROSS_LOOKOUT_ANCHOR.x+9;
