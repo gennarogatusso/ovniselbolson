@@ -48,6 +48,7 @@ type CampingBird = {
   fromX:number; fromZ:number; fromY:number; targetX:number; targetZ:number; targetY:number;
   anchorX:number; anchorZ:number; startAt:number; duration:number; nextActionAt:number;
   phase:number; size:number; flightArc:number;
+  perchTreeX?:number; perchTreeZ?:number; perchTreeHeight?:number; perchYaw?:number;
 };
 type CampingFishJump = { x:number; z:number; direction:number; startedAt:number; duration:number };
 
@@ -2180,6 +2181,37 @@ function buildCampingBirdWing(side:number) {
   return wing;
 }
 
+function buildCampingAwakeningHands(){
+  const m=new MeshBuilder();
+  const sleeve=hex("#343b39"),sleeveLight=hex("#535b55"),skin=hex("#9e907d"),skinLight=hex("#b7a58d");
+  for(const side of [-1,1]){
+    const shoulder:V3=[side*.82,-.91,.13];
+    const elbow:V3=[side*.63,-.78,.48];
+    const wrist:V3=[side*.34,-.64,.91];
+    m.beam(shoulder,elbow,.205,sleeve);
+    m.beam(elbow,wrist,.145,sleeveLight);
+    m.ellipsoid(wrist[0],wrist[1],wrist[2]+.045,.115,.052,.145,skin,9,6);
+    m.ellipsoid(wrist[0],wrist[1]+.022,wrist[2]+.055,.105,.042,.12,skinLight,8,5);
+    for(let finger=-1;finger<=1;finger++){
+      const start:V3=[wrist[0]+finger*.055,wrist[1]-.006,wrist[2]+.10];
+      const end:V3=[wrist[0]+finger*.066,wrist[1]-.035,wrist[2]+.235-Math.abs(finger)*.035];
+      m.beam(start,end,.027,skin);
+    }
+    m.beam([wrist[0]+side*.075,wrist[1],wrist[2]+.035],
+      [wrist[0]+side*.145,wrist[1]-.022,wrist[2]+.13],.038,skin);
+  }
+  return m;
+}
+
+function buildCampingBirdBranch(){
+  const m=new MeshBuilder(),bark=hex("#5b4937"),light=hex("#80664a");
+  m.beam([0,0,0],[0,0,.98],.065,bark);
+  m.beam([0,.015,.43],[-.10,.035,.69],.035,light);
+  m.beam([0,.012,.72],[.10,.035,.90],.026,bark);
+  return m;
+}
+
+
 function buildCampingFish() {
   const fish=new MeshBuilder();
   fish.ellipsoid(0,0,0,0.34,0.092,0.145,hex("#8fa9a0"),9,5);
@@ -2288,7 +2320,7 @@ function findCampingBirdPerch(
     const tree=trees[Math.floor(Math.random()*trees.length)]!;
     if(tree.height<6.2||tree.z>-20||tree.z<-270) continue;
     const side=Math.random()<0.5?-1:1;
-    const x=tree.x+side*(0.48+Math.random()*0.28);
+    const x=tree.x+side*(tree.height*.24+0.48);
     const z=tree.z+(Math.random()-0.5)*0.7;
     if(avoid.some(p=>Math.hypot(p.x-x,p.z-z)<9.5)) continue;
     let blocked=false;
@@ -2297,7 +2329,7 @@ function findCampingBirdPerch(
       if(Math.hypot(item.x-x,item.z-z)<item.radius+2.0){blocked=true;break;}
     }
     if(blocked) continue;
-    return {x,z,y:campingGroundHeight(tree.x,tree.z)+tree.height*0.78,mode:"perch"};
+    return {x,z,y:campingGroundHeight(tree.x,tree.z)+tree.height*0.665,mode:"perch"};
   }
   return null;
 }
@@ -2365,6 +2397,96 @@ function createCampingBirds(
 }
 
 function updateCampingBirds(
+
+function createCampingAwakeningBirds(
+  obstacles:CampingObstacle[],
+  trees:Array<{x:number;z:number;height:number}>,
+  now:number,
+  center:{x:number;z:number},
+):CampingBird[]{
+  const birds:CampingBird[]=[];
+  const isClearGround=(x:number,z:number,minimumPlayerGap:number)=>{
+    if(x < -232||x > 232||z < -252||z > -172)return false;
+    if(Math.hypot(x-center.x,z-center.z)<minimumPlayerGap)return false;
+    if(campingMountainElevation(x,z)>.08||campingTerrainSlope(x,z)>.46)return false;
+    if(Math.abs(z-campingRiverCenter(x))<13.8)return false;
+    if(isCampingAccessTrail(x,z,2.5)||isCampingBridgeAccess(x,z,3.5)||isCampingTentClearing(x,z,3.0))return false;
+    if(!campingHasStableFooting(x,z,.42,.38,.22,.24))return false;
+    if(obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.radius+.72))return false;
+    if(birds.some(b=>Math.hypot(x-b.anchorX,z-b.anchorZ)<4.2))return false;
+    return true;
+  };
+  const addGround=(x:number,z:number)=>{
+    if(!isClearGround(x,z,4.6))return false;
+    const y=campingGroundHeight(x,z)+.19;
+    birds.push({
+      x,z,y,yaw:Math.atan2(center.x-x,center.z-z),mode:"ground",targetMode:"ground",
+      fromX:x,fromZ:z,fromY:y,targetX:x,targetZ:z,targetY:y,anchorX:x,anchorZ:z,
+      startAt:now,duration:0,nextActionAt:now+6500+Math.random()*6500,
+      phase:Math.random()*Math.PI*2,size:.82+Math.random()*.16,flightArc:1.8,
+    });
+    return true;
+  };
+  const offsets:Array<[number,number]>=[
+    [5.4,2.4],[-7.2,3.1],[8.8,-4.8],[-9.1,-4.0],[4.3,8.2],[-5.0,-8.4],
+    [10.2,1.8],[-11.0,2.5],[2.2,-10.5],[-2.5,11.0],
+  ];
+  for(const [dx,dz] of offsets){
+    if(birds.filter(b=>b.mode==="ground").length>=2)break;
+    addGround(center.x+dx,center.z+dz);
+  }
+  if(birds.filter(b=>b.mode==="ground").length<2){
+    for(const radius of [5.6,7.8,10.0]){
+      for(let step=0;step<12&&birds.filter(b=>b.mode==="ground").length<2;step++){
+        const angle=step*Math.PI/6+.19;
+        addGround(center.x+Math.cos(angle)*radius,center.z+Math.sin(angle)*radius);
+      }
+      if(birds.filter(b=>b.mode==="ground").length>=2)break;
+    }
+  }
+
+  const nearbyTrees=trees
+    .filter(tree=>tree.height>=6.2&&tree.z>=-252&&tree.z<=-172&&
+      campingMountainElevation(tree.x,tree.z)<=.08&&campingTerrainSlope(tree.x,tree.z)<.52)
+    .map(tree=>({tree,distance:Math.hypot(tree.x-center.x,tree.z-center.z)}))
+    .filter(item=>item.distance>=6.2&&item.distance<=25)
+    .sort((a,b)=>a.distance-b.distance);
+  for(const item of nearbyTrees){
+    if(birds.filter(b=>b.mode==="perch").length>=2)break;
+    const tree=item.tree;
+    const toPlayerX=center.x-tree.x,toPlayerZ=center.z-tree.z;
+    const length=Math.max(.001,Math.hypot(toPlayerX,toPlayerZ));
+    const dirX=toPlayerX/length,dirZ=toPlayerZ/length;
+    const branchLength=tree.height*.24+.48;
+    const x=tree.x+dirX*branchLength,z=tree.z+dirZ*branchLength;
+    if(Math.hypot(x-center.x,z-center.z)<5.8||Math.hypot(x-center.x,z-center.z)>24)continue;
+    if(birds.some(b=>Math.hypot(x-b.anchorX,z-b.anchorZ)<4.5))continue;
+    const y=campingGroundHeight(tree.x,tree.z)+tree.height*.665;
+    const birdYaw=Math.atan2(center.x-x,center.z-z);
+    birds.push({
+      x,z,y,yaw:birdYaw,mode:"perch",targetMode:"perch",fromX:x,fromZ:z,fromY:y,
+      targetX:x,targetZ:z,targetY:y,anchorX:x,anchorZ:z,startAt:now,duration:0,
+      nextActionAt:now+9500+Math.random()*8500,phase:Math.random()*Math.PI*2,
+      size:.86+Math.random()*.12,flightArc:2.0,
+      perchTreeX:tree.x,perchTreeZ:tree.z,perchTreeHeight:tree.height,perchYaw:Math.atan2(dirX,dirZ),
+    });
+  }
+
+  const landing=birds.find(b=>b.mode==="ground");
+  if(landing){
+    const startX=center.x-8.5,startZ=center.z+7.2;
+    const startY=campingGroundHeight(startX,startZ)+4.7;
+    birds.push({
+      x:startX,z:startZ,y:startY,yaw:Math.atan2(landing.x-startX,landing.z-startZ),
+      mode:"fly",targetMode:"ground",fromX:startX,fromZ:startZ,fromY:startY,
+      targetX:landing.x,targetZ:landing.z,targetY:landing.y,
+      anchorX:startX,anchorZ:startZ,startAt:now,duration:5.4,nextActionAt:now+14000,
+      phase:Math.random()*Math.PI*2,size:.90,flightArc:2.6,
+    });
+  }
+  return birds;
+}
+
   birds:CampingBird[],
   obstacles:CampingObstacle[],
   trees:Array<{x:number;z:number;height:number}>,
@@ -3464,11 +3586,11 @@ function buildCampingGreyAlien(includeRelaxedArms = true) {
 
 function buildCampingForestDeadExplorer(){
   const m=new MeshBuilder();
-  const jacket=hex("#343a3a"),jacketLight=hex("#4a514e"),jacketShadow=hex("#202728");
+  const jacket=hex("#414a47"),jacketLight=hex("#66706a"),jacketShadow=hex("#292f2f");
   const trousers=hex("#292f32"),trousersLight=hex("#3b4142");
   const skin=hex("#a49a87"),skinShadow=hex("#746f67"),hair=hex("#282725");
   const boots=hex("#211f1c"),sole=hex("#5a5044");
-  const blood=hex("#542b2b"),bloodDark=hex("#351d21");
+  const blood=hex("#812c2a"),bloodDark=hex("#54191f");
   m.ellipsoid(0,.91,-.045,.34,.48,.245,jacket,14,9);
   m.ellipsoid(-.035,.63,.018,.31,.23,.235,jacketShadow,12,8);
   m.ellipsoid(.015,1.17,-.015,.345,.20,.245,jacketLight,13,8);
@@ -7453,6 +7575,43 @@ export function Route40LowPolyOpening() {
     panner.positionZ.setTargetAtTime(position[2],now,0.075);
   };
 
+  const playCampingNightBirdCall=(context:AudioContext,destination:AudioNode,position:V3,variation:number)=>{
+    if(context.state!=="running")return;
+    const now=context.currentTime;
+    let panner:PannerNode|null=null;
+    try{
+      panner=context.createPanner();
+      panner.panningModel="HRTF";panner.distanceModel="inverse";
+      panner.refDistance=7;panner.maxDistance=74;panner.rolloffFactor=.9;
+      panner.positionX.setValueAtTime(position[0],now);
+      panner.positionY.setValueAtTime(position[1],now);
+      panner.positionZ.setValueAtTime(position[2],now);
+      panner.connect(destination);
+      const base=390+(Math.abs(Math.sin(variation))*145);
+      const addNote=(offset:number,duration:number,startHz:number,endHz:number,volume:number)=>{
+        const oscillator=context.createOscillator(),envelope=context.createGain(),filter=context.createBiquadFilter();
+        const start=now+offset;
+        oscillator.type="sine";
+        oscillator.frequency.setValueAtTime(startHz,start);
+        oscillator.frequency.exponentialRampToValueAtTime(endHz,start+duration);
+        filter.type="lowpass";filter.frequency.setValueAtTime(1900,start);filter.Q.value=.7;
+        envelope.gain.setValueAtTime(.0001,start);
+        envelope.gain.exponentialRampToValueAtTime(volume,start+.07);
+        envelope.gain.exponentialRampToValueAtTime(.0001,start+duration);
+        oscillator.connect(filter);filter.connect(envelope);envelope.connect(panner!);
+        oscillator.onended=()=>{try{oscillator.disconnect();filter.disconnect();envelope.disconnect();}catch{}};
+        oscillator.start(start);oscillator.stop(start+duration+.025);
+      };
+      addNote(0,.46,base,base*.83,.032);
+      addNote(.34,.62,base*.91,base*.72,.026);
+      window.setTimeout(()=>{try{panner?.disconnect();}catch{}},1450);
+    }catch(error){
+      try{panner?.disconnect();}catch{}
+      console.warn("No se pudo reproducir el canto nocturno de las aves",error);
+    }
+  };
+
+
   const ensureEngineAudio = () => {
     if (!engineAudioRef.current) {
       engineAudioRef.current = createEngineAudio((track, playing) => {
@@ -8255,6 +8414,8 @@ export function Route40LowPolyOpening() {
     let campingRiverGlintsMesh: Mesh | null = null;
     let campingRiverWavesMesh: Mesh | null = null;
     let campingBirdBodyMesh: Mesh | null = null;
+    let campingBirdBranchMesh: Mesh | null = null;
+    let campingAwakeningHandsMesh: Mesh | null = null;
     let campingBirdLeftWingMesh: Mesh | null = null;
     let campingBirdRightWingMesh: Mesh | null = null;
     let campingBirdLegMesh: Mesh | null = null;
@@ -8267,6 +8428,7 @@ export function Route40LowPolyOpening() {
     let campingFishSplashAt = 0;
     let campingFishSplashX = 0;
     let campingFishSplashZ = 0;
+    let campingNightBirdNextAt=0;
     let campingSkyMesh: Mesh | null = null;
     let campingStarsMesh: Mesh | null = null;
     let campingCloudsMesh: Mesh | null = null;
@@ -8420,6 +8582,8 @@ export function Route40LowPolyOpening() {
       }));
       try{
         campingBirdBodyMesh=createMesh(gl,buildCampingBirdBody());
+        campingBirdBranchMesh=createMesh(gl,buildCampingBirdBranch());
+        campingAwakeningHandsMesh=createMesh(gl,buildCampingAwakeningHands());
         campingBirdLeftWingMesh=createMesh(gl,buildCampingBirdWing(1));
         campingBirdRightWingMesh=createMesh(gl,buildCampingBirdWing(-1));
         campingBirdLegMesh=createMesh(gl,buildCampingBirdLeg());
@@ -8428,7 +8592,7 @@ export function Route40LowPolyOpening() {
         campingFishSplashMesh=createMesh(gl,buildCampingFishSplash());
       }catch(wildlifeMeshError){
         console.warn("No se pudieron preparar las mallas de fauna; se conserva el camping",wildlifeMeshError);
-        campingBirdBodyMesh=null;campingBirdLeftWingMesh=null;campingBirdRightWingMesh=null;campingBirdLegMesh=null;
+        campingBirdBodyMesh=null;campingBirdBranchMesh=null;campingAwakeningHandsMesh=null;campingBirdLeftWingMesh=null;campingBirdRightWingMesh=null;campingBirdLegMesh=null;
         campingFishMesh=null;campingFishRippleMesh=null;campingFishSplashMesh=null;
       }
       const people=[
@@ -8744,17 +8908,64 @@ export function Route40LowPolyOpening() {
             if(campingAwakeningTree){
               const dx=campingAwakeningTree.x-forestAwakeningAnchor.x,dz=campingAwakeningTree.z-forestAwakeningAnchor.z;
               const length=Math.max(.001,Math.hypot(dx,dz)),forwardX=dx/length,forwardZ=dz/length;
-              campingAwakeningBodyX=campingAwakeningTree.x+forwardX*.48;
-              campingAwakeningBodyZ=campingAwakeningTree.z+forwardZ*.48;
-              campingAwakeningBodyYaw=Math.atan2(forwardX,forwardZ);
+              // Se preservan exactamente las coordenadas de aparición ya validadas en el bosque inferior.
               campingAwakeningPlayerX=campingAwakeningTree.x+forwardX*7.2;
               campingAwakeningPlayerZ=campingAwakeningTree.z+forwardZ*7.2;
+              let bodyTree=campingAwakeningTree;
+              const nearbyCorpseTrees=campingTreeShadowData
+                .filter(tree=>Math.hypot(tree.x-campingAwakeningPlayerX,tree.z-campingAwakeningPlayerZ)>=2.65&&
+                  Math.hypot(tree.x-campingAwakeningPlayerX,tree.z-campingAwakeningPlayerZ)<=5.8&&
+                  tree.height>=6.2&&tree.z>=-252&&tree.z<=-172&&campingMountainElevation(tree.x,tree.z)<=.08&&
+                  campingTerrainSlope(tree.x,tree.z)<.48)
+                .map(tree=>{
+                  const distance=Math.hypot(tree.x-campingAwakeningPlayerX,tree.z-campingAwakeningPlayerZ);
+                  const toPlayerX=(campingAwakeningPlayerX-tree.x)/Math.max(.001,distance);
+                  const toPlayerZ=(campingAwakeningPlayerZ-tree.z)/Math.max(.001,distance);
+                  const bodyX=tree.x+toPlayerX*.58,bodyZ=tree.z+toPlayerZ*.58;
+                  const bodyDX=bodyX-campingAwakeningPlayerX,bodyDZ=bodyZ-campingAwakeningPlayerZ;
+                  const lengthSquared=Math.max(.001,bodyDX*bodyDX+bodyDZ*bodyDZ);
+                  const blocked=campingObstacles.some(obstacle=>{
+                    if(Math.hypot(obstacle.x-tree.x,obstacle.z-tree.z)<.08)return false;
+                    const along=clamp(((obstacle.x-campingAwakeningPlayerX)*bodyDX+
+                      (obstacle.z-campingAwakeningPlayerZ)*bodyDZ)/lengthSquared,0,1);
+                    if(along>.88)return false;
+                    const nearestX=campingAwakeningPlayerX+bodyDX*along,nearestZ=campingAwakeningPlayerZ+bodyDZ*along;
+                    return Math.hypot(obstacle.x-nearestX,obstacle.z-nearestZ)<obstacle.radius+.16;
+                  });
+                  return {tree,distance,blocked};
+                })
+                .filter(item=>!item.blocked)
+                .sort((a,b)=>a.distance-b.distance);
+              if(nearbyCorpseTrees.length>0)bodyTree=nearbyCorpseTrees[0]!.tree;
+              const bodyDX=campingAwakeningPlayerX-bodyTree.x,bodyDZ=campingAwakeningPlayerZ-bodyTree.z;
+              const bodyLength=Math.max(.001,Math.hypot(bodyDX,bodyDZ));
+              const towardPlayerX=bodyDX/bodyLength,towardPlayerZ=bodyDZ/bodyLength;
+              campingAwakeningTree=bodyTree;
+              campingAwakeningBodyX=bodyTree.x+towardPlayerX*.58;
+              campingAwakeningBodyZ=bodyTree.z+towardPlayerZ*.58;
+              campingAwakeningBodyYaw=Math.atan2(towardPlayerX,towardPlayerZ);
               campingAwakeningLookYaw=-campingAwakeningBodyYaw;
-              const sideX=-forwardZ,sideZ=forwardX;
-              campingAwakeningBinocularX=campingAwakeningBodyX+forwardX*.98+sideX*.32;
-              campingAwakeningBinocularZ=campingAwakeningBodyZ+forwardZ*.98+sideZ*.32;
+              const sideX=-towardPlayerZ,sideZ=towardPlayerX;
+              campingAwakeningBinocularX=campingAwakeningBodyX+towardPlayerX*.82+sideX*.30;
+              campingAwakeningBinocularZ=campingAwakeningBodyZ+towardPlayerZ*.82+sideZ*.30;
+              console.info("Despertar validado: jugador y descubrimiento en el bosque bajo",{
+                player:{x:campingAwakeningPlayerX,z:campingAwakeningPlayerZ},
+                corpse:{x:campingAwakeningBodyX,z:campingAwakeningBodyZ},
+                binoculars:{x:campingAwakeningBinocularX,z:campingAwakeningBinocularZ},
+                playerToCorpse:Math.hypot(campingAwakeningPlayerX-campingAwakeningBodyX,campingAwakeningPlayerZ-campingAwakeningBodyZ),
+                playerToBinoculars:Math.hypot(campingAwakeningPlayerX-campingAwakeningBinocularX,campingAwakeningPlayerZ-campingAwakeningBinocularZ),
+              });
             }else{
-              console.warn("No se encontró un árbol seguro en el bosque bajo para el descubrimiento; no se usará una ubicación sobre la montaña");
+              console.warn("No se encontró un árbol seguro en el bosque bajo; se conserva la aparición del bosque y el descubrimiento se ubicará junto a ella");
+              campingAwakeningPlayerX=forestAwakeningAnchor.x;
+              campingAwakeningPlayerZ=forestAwakeningAnchor.z;
+              campingAwakeningBodyX=campingAwakeningPlayerX+1.65;
+              campingAwakeningBodyZ=campingAwakeningPlayerZ+1.10;
+              campingAwakeningBodyYaw=Math.atan2(-1.65,-1.10);
+              campingAwakeningLookYaw=-campingAwakeningBodyYaw;
+              campingAwakeningBinocularX=campingAwakeningBodyX+.72;
+              campingAwakeningBinocularZ=campingAwakeningBodyZ+.22;
+              campingAwakeningTree={x:campingAwakeningPlayerX,z:campingAwakeningPlayerZ,height:0};
             }
             try{
               campingForestDeadExplorerMesh=createMesh(gl,buildCampingForestDeadExplorer());
@@ -8764,7 +8975,9 @@ export function Route40LowPolyOpening() {
               campingForestDeadExplorerMesh=null;campingForestBinocularsMesh=null;
             }
             const reducedWildlife=navigator.maxTouchPoints>0||(navigator.hardwareConcurrency||8)<=4;
-            campingBirds=createCampingBirds(campingObstacles,campingTreeShadowData,now,reducedWildlife?3:5);
+            campingBirds=createCampingBirds(campingObstacles,campingTreeShadowData,now,reducedWildlife?2:3);
+            campingBirds.push(...createCampingAwakeningBirds(campingObstacles,campingTreeShadowData,now,{x:campingAwakeningPlayerX,z:campingAwakeningPlayerZ}));
+            campingNightBirdNextAt=now+5200+Math.random()*3600;
             campingFishJump=null;campingFishSplashAt=0;
             campingFishNextAt=now+8500+Math.random()*7500;
             campingForestGreyTree = campingTreeShadowData.find(tree =>
@@ -9405,7 +9618,7 @@ export function Route40LowPolyOpening() {
         const audio=engineAudioRef.current;
         if(audio){audio.setCampingAmbience(true);audio.setAfterMeteorMusic(false);audio.setCampingMusic(false);}
       }
-      if(campingAwakeningAge>=12800&&campingForestAwakeningSceneReady&&campingForestAwakeningControlsLocked){
+      if(campingAwakeningAge>=14400&&campingForestAwakeningSceneReady&&campingForestAwakeningControlsLocked){
         campingForestAwakeningControlsLocked=false;
         setAwakeningSequenceActive(false);
         onFootYaw=campingAwakeningLookYaw;
@@ -9705,21 +9918,40 @@ export function Route40LowPolyOpening() {
       let awakeningCameraUp:V3|null=null;
       if(campingForestAwakeningStartedAt>0&&campingForestAwakeningSceneReady&&campingAwakeningTree&&campingForestAwakeningControlsLocked){
         const age=now-campingForestAwakeningStartedAt;
-        const stand=smooth(4450,7700,age),lookTurn=smooth(10300,12500,age);
-        const lookYaw=mix(campingAwakeningLookYaw-.62,campingAwakeningLookYaw,lookTurn);
+        const headLift=smooth(4380,5650,age);
+        const brace=smooth(5250,6700,age)*(1-smooth(8350,9400,age));
+        const sitUp=smooth(6650,9100,age);
+        const standUp=smooth(9050,11900,age);
+        const balance=smooth(11800,13900,age);
+        const lookTurn=smooth(6350,9300,age);
+        const lookYaw=mix(campingAwakeningLookYaw-.82,campingAwakeningLookYaw,lookTurn);
         const floorY=campingGroundY+campingWalkingHeight(campingPlayerX,campingPlayerZ);
         const bodyGround=campingGroundY+campingGroundHeight(campingAwakeningBodyX,campingAwakeningBodyZ);
-        const eyeY=floorY+.18+stand*1.40;
-        const wobble=Math.sin(Math.max(0,age-4450)*.0062)*.035*(1-smooth(7600,9600,age));
-        eye=[campingOriginX+campingPlayerX+Math.sin(lookYaw)*(.035+.22*stand),eyeY+wobble,campingOriginZ+campingPlayerZ-Math.cos(lookYaw)*(.035+.22*stand)];
-        const pitch=mix(-.14,-.075,stand)+Math.sin(age*.0042)*.008*(1-smooth(7600,9400,age));
+        const bracePush=Math.sin(brace*Math.PI)*.19;
+        const sitShift=-sitUp*.12;
+        const sway=Math.sin(Math.max(0,age-4800)*.010)*.025*(1-balance);
+        const eyeY=floorY+.12+headLift*.20+sitUp*.69+standUp*.58;
+        const wobble=(Math.sin(Math.max(0,age-9000)*.009)*.045+
+          Math.sin(Math.max(0,age-10800)*.017)*.018)*(1-balance*.82);
+        eye=[
+          campingOriginX+campingPlayerX+Math.sin(lookYaw)*(.025+bracePush*.30+sway),
+          eyeY+wobble,
+          campingOriginZ+campingPlayerZ-Math.cos(lookYaw)*(.025+bracePush+sitShift),
+        ];
+        let pitch=mix(-.34,.15,headLift);
+        pitch=mix(pitch,-.02,sitUp);
+        pitch=mix(pitch,-.075,standUp);
+        pitch+=Math.sin(Math.max(0,age-9500)*.011)*.025*(1-balance*.78);
         const horizontal=Math.cos(pitch);
         const naturalTarget:V3=[eye[0]+Math.sin(lookYaw)*horizontal*11,eye[1]+Math.sin(pitch)*11,eye[2]-Math.cos(lookYaw)*horizontal*11];
         const bodyFocus:V3=[campingOriginX+campingAwakeningBodyX,bodyGround+1.06,campingOriginZ+campingAwakeningBodyZ];
-        target=[mix(naturalTarget[0],bodyFocus[0],lookTurn),mix(naturalTarget[1],bodyFocus[1],lookTurn),mix(naturalTarget[2],bodyFocus[2],lookTurn)];
-        const roll=1.08*(1-smooth(4300,7900,age))+wobble*.48,rightX=Math.cos(lookYaw),rightZ=Math.sin(lookYaw);
+        const bodyLook=smooth(6100,9600,age);
+        target=[mix(naturalTarget[0],bodyFocus[0],bodyLook),mix(naturalTarget[1],bodyFocus[1],bodyLook),mix(naturalTarget[2],bodyFocus[2],bodyLook)];
+        const roll=1.24*(1-smooth(4550,9300,age))+
+          Math.sin(Math.max(0,age-9300)*.009)*.045*(1-balance*.82);
+        const rightX=Math.cos(lookYaw),rightZ=Math.sin(lookYaw);
         awakeningCameraUp=[rightX*Math.sin(roll),Math.cos(roll),rightZ*Math.sin(roll)];
-        fov=mix(64,58,stand*.55+lookTurn*.45)*Math.PI/180;
+        fov=mix(67,59,sitUp*.28+standUp*.72)*Math.PI/180;
       }
       const projection = perspective(fov, width / height, 0.1, 520);
       const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
@@ -9799,7 +10031,7 @@ export function Route40LowPolyOpening() {
           bindMesh(gl,program,campingWildflowersMesh,viewProjection,view,vegetationModel);
           gl.uniform1f(campingWindLocation,0);
         }
-        if(campingForestAwakeningSceneReady&&campingAwakeningTree&&campingForestDeadExplorerMesh){
+        if(campingForestAwakeningSceneReady&&campingForestDeadExplorerMesh){
           const bodyGround=campingGroundHeight(campingAwakeningBodyX,campingAwakeningBodyZ);
           const bodyModel=multiply(translation(campingOriginX+campingAwakeningBodyX,campingGroundY+bodyGround,campingOriginZ+campingAwakeningBodyZ),rotationY(campingAwakeningBodyYaw));
           gl.disable(gl.BLEND);gl.depthMask(true);
@@ -9833,10 +10065,11 @@ export function Route40LowPolyOpening() {
 
         const wildlifeStage=stageRef.current==="campingArrival"||stageRef.current==="campingParked"
           ||stageRef.current==="campingExit"||stageRef.current==="campingOnFoot"
-          ||stageRef.current==="campingAssembly"||stageRef.current==="campingResting";
+          ||stageRef.current==="campingAssembly"||stageRef.current==="campingResting"
+          ||stageRef.current==="campingAfterMeteor";
         if(wildlifeStage){
           let playerPosition:{x:number;z:number}|null=null;
-          if(stageRef.current==="campingOnFoot"||stageRef.current==="campingAssembly"||stageRef.current==="campingExit"){
+          if(stageRef.current==="campingOnFoot"||stageRef.current==="campingAssembly"||stageRef.current==="campingExit"||stageRef.current==="campingAfterMeteor"){
             playerPosition={x:campingPlayerX,z:campingPlayerZ};
           }else if(stageRef.current==="campingResting"){
             playerPosition={x:campingChairPlaced?campingChairX:campingPlayerX,z:campingChairPlaced?campingChairZ:campingPlayerZ};
@@ -9853,6 +10086,19 @@ export function Route40LowPolyOpening() {
           if(campingChairPlaced) addBirdObstacle(campingChairX,campingChairZ,1.55);
           if(campingCampfireLit) addBirdObstacle(campingCampfireX,campingCampfireZ,2.2);
           updateCampingBirds(campingBirds,campingObstacles,campingTreeShadowData,now,playerPosition,campingBirdDynamicObstacles,occupiedCount);
+          if(campingNightProgress>.78&&campingBirds.length>0&&now>=campingNightBirdNextAt){
+            const nearbyBirds=campingBirds
+              .map(bird=>({bird,distance:Math.hypot(bird.x-campingPlayerX,bird.z-campingPlayerZ)}))
+              .filter(item=>item.distance<68)
+              .sort((a,b)=>a.distance-b.distance);
+            const caller=nearbyBirds[0]?.bird;
+            const audio=engineAudioRef.current;
+            if(caller&&audio&&audio.context.state==="running"){
+              playCampingNightBirdCall(audio.context,audio.master,
+                [campingOriginX+caller.x,campingGroundY+caller.y,campingOriginZ+caller.z],caller.phase);
+            }
+            campingNightBirdNextAt=now+11200+Math.random()*15500;
+          }
           if(campingBirdBodyMesh&&campingBirdLeftWingMesh&&campingBirdRightWingMesh&&campingBirdLegMesh){
             for(const bird of campingBirds){
               const worldX=campingOriginX+bird.x,worldZ=campingOriginZ+bird.z;
@@ -9864,8 +10110,19 @@ export function Route40LowPolyOpening() {
                 translation(worldX,campingGroundY+bird.y+bob,worldZ),
                 multiply(rotationY(bird.yaw),scaling(bird.size,bird.size,bird.size)),
               );
-              const bodyModel=multiply(root,rotationX(peck));
+              const headTurn=bird.mode==="fly"?0:Math.sin(walkPhase*.38)*.10;
+              const bodyModel=multiply(root,multiply(rotationY(headTurn),rotationX(peck)));
               const alpha=1;
+              if(bird.mode==="perch"&&campingBirdBranchMesh&&bird.perchTreeX!==undefined&&
+                bird.perchTreeZ!==undefined&&bird.perchTreeHeight!==undefined&&bird.perchYaw!==undefined){
+                const branchGround=campingGroundHeight(bird.perchTreeX,bird.perchTreeZ);
+                const branchLength=Math.hypot(bird.x-bird.perchTreeX,bird.z-bird.perchTreeZ);
+                const branchModel=multiply(
+                  translation(campingOriginX+bird.perchTreeX,campingGroundY+branchGround+bird.perchTreeHeight*.64,campingOriginZ+bird.perchTreeZ),
+                  multiply(rotationY(bird.perchYaw),scaling(1,1,branchLength)),
+                );
+                bindMesh(gl,program,campingBirdBranchMesh,viewProjection,view,branchModel,.96);
+              }
               bindMesh(gl,program,campingBirdBodyMesh,viewProjection,view,bodyModel,alpha);
               const flap=bird.mode==="fly"?Math.sin(now*0.020+bird.phase)*0.78:-0.08;
               const leftWing=multiply(root,multiply(translation(-0.095,0.028,-0.045),rotationZ(-flap)));
@@ -10943,6 +11200,18 @@ export function Route40LowPolyOpening() {
         }
         gl.disable(gl.DEPTH_TEST);bindMesh(gl,program,flashlightHandMesh,viewProjection,view,handModel);gl.enable(gl.DEPTH_TEST);
       }
+      if(campingForestAwakeningStartedAt>0&&campingForestAwakeningSceneReady&&
+        campingForestAwakeningControlsLocked&&campingAwakeningHandsMesh){
+        const awakeningAge=now-campingForestAwakeningStartedAt;
+        const braceOpacity=smooth(5200,6300,awakeningAge)*(1-smooth(8800,9900,awakeningAge));
+        if(braceOpacity>.008){
+          const handsView=multiply(translation(eye[0],eye[1],eye[2]),flashlightBasis);
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+          gl.disable(gl.DEPTH_TEST);
+          bindMesh(gl,program,campingAwakeningHandsMesh,viewProjection,view,handsView,braceOpacity);
+          gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
+        }
+      }
       const lightVisibility = smooth(4.8, 5.65, elapsed);
       if (stageRef.current !== "crashed" && lightVisibility > 0.01) {
         const showCockpit = stageRef.current !== "campingOnFoot" && stageRef.current !== "campingAssembly" && stageRef.current !== "campingResting" && stageRef.current !== "campingCinematic" && stageRef.current !== "campingAfterMeteor" &&
@@ -11443,6 +11712,8 @@ export function Route40LowPolyOpening() {
       if (campingRiverGlintsMesh) gl.deleteBuffer(campingRiverGlintsMesh.buffer);
       if (campingRiverWavesMesh) gl.deleteBuffer(campingRiverWavesMesh.buffer);
       if (campingBirdBodyMesh) gl.deleteBuffer(campingBirdBodyMesh.buffer);
+      if (campingBirdBranchMesh) gl.deleteBuffer(campingBirdBranchMesh.buffer);
+      if (campingAwakeningHandsMesh) gl.deleteBuffer(campingAwakeningHandsMesh.buffer);
       if (campingBirdLeftWingMesh) gl.deleteBuffer(campingBirdLeftWingMesh.buffer);
       if (campingBirdRightWingMesh) gl.deleteBuffer(campingBirdRightWingMesh.buffer);
       if (campingBirdLegMesh) gl.deleteBuffer(campingBirdLegMesh.buffer);
