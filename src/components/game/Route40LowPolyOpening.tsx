@@ -8673,7 +8673,7 @@ export function Route40LowPolyOpening() {
         driveSpeed=0;
         if(now-campingFadeStartedAt>=820){
           try{
-            campingObstacles.length=0;
+            campingObstacles.length=0;campingTreeShadowData.length=0;
             const treeCanopyBuilder = new MeshBuilder();
             campingApproachMesh=createMesh(gl,buildCampingApproach(campingObstacles,campingTreeShadowData,treeCanopyBuilder));
             // El despertar y el cadáver quedan en el bosque bajo, no en la ladera del mirador.
@@ -8726,7 +8726,7 @@ export function Route40LowPolyOpening() {
               .sort(lowerForestSort);
             campingAwakeningTree=preferredLowerForestTrees[0]??extendedLowerForestTrees[0]??null;
             if(campingAwakeningTree){
-              const dx=campingAwakeningTree.x-crossAnchor.x,dz=campingAwakeningTree.z-crossAnchor.z;
+              const dx=campingAwakeningTree.x-forestAwakeningAnchor.x,dz=campingAwakeningTree.z-forestAwakeningAnchor.z;
               const length=Math.max(.001,Math.hypot(dx,dz)),forwardX=dx/length,forwardZ=dz/length;
               campingAwakeningBodyX=campingAwakeningTree.x+forwardX*.48;
               campingAwakeningBodyZ=campingAwakeningTree.z+forwardZ*.48;
@@ -9365,9 +9365,10 @@ export function Route40LowPolyOpening() {
           campingAwakeningLookYaw=-campingAwakeningBodyYaw;
           onFootYaw=campingAwakeningLookYaw-.62;onFootPitch=-.34;
         }else{
-          campingPlayerX=CAMPING_CROSS_LOOKOUT_ANCHOR.x+9;
-          campingPlayerZ=CAMPING_CROSS_LOOKOUT_ANCHOR.z+12;
-          onFootYaw=0;onFootPitch=-.30;
+          campingPlayerX=-43;
+          campingPlayerZ=-218;
+          campingPortalFloorY=campingWalkingHeight(campingPlayerX,campingPlayerZ);
+          onFootYaw=0;onFootPitch=-.075;
         }
         campingMaxExploreDistance=0;onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;onFootStepPhase=0;
         campingForestGreyCinematicStartedAt=0;campingForestGreyCinematicFinished=true;
