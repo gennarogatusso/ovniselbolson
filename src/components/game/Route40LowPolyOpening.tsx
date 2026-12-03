@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Route40Opening as CanvasFallback } from "./Route40Opening";
+import { AlienJumpscareOverlay } from "./AlienJumpscareOverlay";
 
 type MobileStick = { x: number; y: number };
 type TouchPointerRef = { current: number | null };
@@ -54,6 +55,7 @@ type CampingPrompt = "none" | "openTrunk" | "takeTent" | "assembleTent" | "takeT
 type CampingObjective = "none" | "assembleTent" | "findToolbox" | "placeToolbox" | "collectWood" | "openToolbox" | "sitRest" | "exploreImpact";
 
 const DURATION = 14.4;
+const SURGERY_JUMPSCARE_DURATION_MS = 14470;
 // Pino preexistente del bosque de la margen opuesta, identificado en el generador seeded 93417.
 const CAMPING_GREY_TREE_ANCHOR = { x: 100.6485794175, z: -202.4944472936, height: 13.5142130234 };
 const CAMPING_GREY_TRIGGER_POINT = { x: 93.0188440391, z: -212.0015635470 };
@@ -7306,9 +7308,11 @@ export function Route40LowPolyOpening() {
   const surgeryJumpscareAudioSliceRef=useRef<{start:number;duration:number;peakOffset:number}|null>(null);
   const surgeryJumpscareAudioLoadingRef=useRef(false);
   const surgeryJumpscareAudioSourceRef=useRef<AudioBufferSourceNode|null>(null);
+  const surgeryJumpscareModelReadyRef=useRef(false);
   const [interactionStage, setInteractionStage] = useState<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed">("driving");
   const [fallback, setFallback] = useState(false);
   const [awakeningSequenceActive, setAwakeningSequenceActive] = useState(false);
+  const [alienJumpscareStartAt, setAlienJumpscareStartAt] = useState(0);
   const setStage = (next: "driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed") => {
     resetMobileTouchControls();
     stageRef.current = next;
@@ -9233,6 +9237,7 @@ export function Route40LowPolyOpening() {
       // Tres segundos de exploración libre después de atravesar el portal; luego el ataque se ejecuta una sola vez.
       if(campingPortalDimensionActive&&surgeryDimensionEnteredAt>0&&!surgeryJumpscareTurnStartedAt&&!surgeryJumpscareFinished&&now-surgeryDimensionEnteredAt>=3000){
         surgeryJumpscareTurnStartedAt=now;surgeryJumpscareAttackStartedAt=now;surgeryJumpscareActive=true;
+        setAlienJumpscareStartAt(now);
         surgeryJumpscarePlayerStartX=campingPlayerX;surgeryJumpscarePlayerStartZ=campingPlayerZ;surgeryJumpscarePlayerStartYaw=onFootYaw;
         surgeryJumpscareSoundStarted=false;surgeryJumpscareAudioStartedAt=0;
         keys.clear();resetMobileTouchControls();onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
@@ -9241,7 +9246,7 @@ export function Route40LowPolyOpening() {
       if(surgeryAge>=420&&!surgeryJumpscareSoundStarted){
         surgeryJumpscareSoundStarted=true;surgeryJumpscareAudioStartedAt=now;startSurgeryJumpscareAudio();
       }
-      if(surgeryAge>=4550&&!surgeryJumpscareFinished){
+      if(surgeryAge>=SURGERY_JUMPSCARE_DURATION_MS&&!surgeryJumpscareFinished){
         surgeryJumpscareFinished=true;surgeryJumpscareRecoveryStartedAt=now;
         try{surgeryJumpscareAudioSourceRef.current?.stop();}catch{}surgeryJumpscareAudioSourceRef.current=null;
       }
@@ -10546,7 +10551,7 @@ export function Route40LowPolyOpening() {
           gl.depthMask(true);gl.disable(gl.BLEND);
         }
       }
-      if(campingPortalDimensionActive&&surgeryJumpscareRig&&surgeryJumpscareTurnStartedAt>0&&(surgeryJumpscareActive||(surgeryJumpscareFinished&&now-surgeryJumpscareRecoveryStartedAt<320))){
+      if(campingPortalDimensionActive&&!surgeryJumpscareModelReadyRef.current&&surgeryJumpscareRig&&surgeryJumpscareTurnStartedAt>0&&(surgeryJumpscareActive||(surgeryJumpscareFinished&&now-surgeryJumpscareRecoveryStartedAt<320))){
         const age=Math.max(0,now-surgeryJumpscareTurnStartedAt),yaw=surgeryJumpscarePlayerStartYaw;
         const fx=Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=Math.sin(yaw),gy=campingGroundY+campingPortalFloorY;
         const lift=smooth(1450,2630,age)*.94,approach=smooth(240,1200,age),distance=mix(4.8,.92,approach);
@@ -11156,13 +11161,13 @@ export function Route40LowPolyOpening() {
       engineAudioRef.current?.setGreySignalInterference(greySignalStrength);
 
       const attackAge=surgeryJumpscareTurnStartedAt>0?now-surgeryJumpscareTurnStartedAt:-1,recoveryAge=surgeryJumpscareFinished?now-surgeryJumpscareRecoveryStartedAt:0;
-      const visible=attackAge>=0&&(!surgeryJumpscareFinished||recoveryAge<320),progress=attackAge>=0?clamp(attackAge/4550,0,1):0;
+      const visible=attackAge>=0&&(!surgeryJumpscareFinished||recoveryAge<320),progress=attackAge>=0?clamp(attackAge/SURGERY_JUMPSCARE_DURATION_MS,0,1):0;
       const peak=(surgeryJumpscareAudioSliceRef.current?.peakOffset??.9)*1000,peakAge=surgeryJumpscareSoundStarted?(surgeryJumpscareAudioStartedAt-surgeryJumpscareTurnStartedAt)+peak:1100;
       const pulse=attackAge>=0?Math.exp(-Math.pow((attackAge-peakAge)/115,2)):0;
       if(surgeryJumpscareLayerRef.current){surgeryJumpscareLayerRef.current.style.visibility=visible?"visible":"hidden";surgeryJumpscareLayerRef.current.style.opacity=visible?"1":"0";}
       if(surgeryJumpscareVignetteRef.current&&attackAge>=0)surgeryJumpscareVignetteRef.current.style.opacity=String(Math.min(.88,.28+progress*.38+pulse*.12));
       if(surgeryJumpscareFlashRef.current&&attackAge>=0){const grab=(1-smooth(710,900,attackAge))*.62;surgeryJumpscareFlashRef.current.style.opacity=String(Math.min(.76,grab+pulse*.60));}
-      if(surgeryJumpscareCutRef.current){const finalCut=attackAge>=0?smooth(4180,4550,attackAge):0,recoveryCut=surgeryJumpscareFinished?1-smooth(0,320,recoveryAge):0;surgeryJumpscareCutRef.current.style.opacity=String(Math.max(finalCut,recoveryCut));}
+      if(surgeryJumpscareCutRef.current){const finalCut=attackAge>=0?smooth(SURGERY_JUMPSCARE_DURATION_MS-370,SURGERY_JUMPSCARE_DURATION_MS,attackAge):0,recoveryCut=surgeryJumpscareFinished?1-smooth(0,320,recoveryAge):0;surgeryJumpscareCutRef.current.style.opacity=String(Math.max(finalCut,recoveryCut));}
       if(campingForestAwakeningStartedAt>0){
         const age=now-campingForestAwakeningStartedAt;
         let fadeOpacity=age<900?smooth(0,900,age):age<1320?1:age<2650?1-smooth(1320,2650,age):age<16000?0:smooth(16000,17600,age);
@@ -12315,7 +12320,8 @@ export function Route40LowPolyOpening() {
       </div>
       <div ref={surgeryJumpscareLayerRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[180] overflow-hidden"
         style={{visibility:"hidden",opacity:0,background:"transparent",willChange:"opacity"}}>
-        <div ref={surgeryJumpscareVignetteRef} className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse at 50% 46%,transparent 14%,rgba(0,0,0,.28) 56%,rgba(0,0,0,.86) 100%)",willChange:"opacity"}} />
+        <AlienJumpscareOverlay preload={interactionStage==="campingAfterMeteor"} startAt={alienJumpscareStartAt} modelReadyRef={surgeryJumpscareModelReadyRef} />
+      <div ref={surgeryJumpscareVignetteRef} className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse at 50% 46%,transparent 14%,rgba(0,0,0,.28) 56%,rgba(0,0,0,.86) 100%)",willChange:"opacity"}} />
         <div ref={surgeryJumpscareFlashRef} className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse at 50% 43%,rgba(255,255,255,.82) 0%,rgba(226,238,244,.48) 30%,rgba(170,20,30,.18) 65%,rgba(0,0,0,.05) 100%)",mixBlendMode:"screen",willChange:"opacity"}} />
         <div ref={surgeryJumpscareCutRef} className="absolute inset-0 bg-black" style={{opacity:0,willChange:"opacity"}} />
       </div>
