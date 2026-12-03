@@ -2217,7 +2217,7 @@ function findCampingBirdGroundSpot(
     if(Math.abs(z-campingRiverCenter(x))<13.8) continue;
     if(isCampingAccessTrail(x,z,3.0)||isCampingBridgeAccess(x,z,4.4)) continue;
     if(isCampingTentClearing(x,z,3.8)||campingTerrainSlope(x,z)>0.48) continue;
-remove out-of-scope road-progress reference    if(avoid.some(p=>Math.hypot(p.x-x,p.z-z)<8.5)) continue;
+    if(avoid.some(p=>Math.hypot(p.x-x,p.z-z)<8.5)) continue;
     let blocked=false;
     for(const obstacle of obstacles){
       const dx=x-obstacle.x,dz=z-obstacle.z,gap=obstacle.radius+1.0;
