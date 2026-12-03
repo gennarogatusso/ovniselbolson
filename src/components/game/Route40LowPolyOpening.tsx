@@ -11223,7 +11223,7 @@ export function Route40LowPolyOpening() {
         staticCanvas.style.opacity=interferenceActive
           ?String(1-smooth(SURGERY_INTERFERENCE_DURATION_MS-170,SURGERY_INTERFERENCE_DURATION_MS,recoveryAge))
           :"0";
-        if(interferenceActive&&now-(Number(staticCanvas.dataset.frameAt)||0)>=38){
+        if(interferenceActive&&now-(Number(staticCanvas.dataset["frameAt"])||0)>=38){
           const context=staticCanvas.getContext("2d");
           if(context){
             const width=staticCanvas.width,height=staticCanvas.height;
@@ -11251,7 +11251,7 @@ export function Route40LowPolyOpening() {
             }
             context.globalAlpha=1;
           }
-          staticCanvas.dataset.frameAt=String(now);
+          staticCanvas.dataset["frameAt"]=String(now);
         }
       }
       if(surgeryJumpscareCutRef.current){
@@ -12414,7 +12414,7 @@ export function Route40LowPolyOpening() {
         <AlienJumpscareOverlay preload={interactionStage==="campingAfterMeteor"} startAt={alienJumpscareStartAt} modelReadyRef={surgeryJumpscareModelReadyRef} />
       <div ref={surgeryJumpscareVignetteRef} className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse at 50% 46%,rgba(20,0,0,0) 12%,rgba(95,0,0,.24) 46%,rgba(205,0,12,.88) 100%)",mixBlendMode:"screen",willChange:"opacity"}} />
         <div ref={surgeryJumpscareFlashRef} className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse at 50% 43%,rgba(255,255,255,.58) 0%,rgba(255,225,225,.28) 30%,rgba(205,0,12,.24) 68%,rgba(0,0,0,.08) 100%)",mixBlendMode:"screen",willChange:"opacity"}} />
-        <canvas ref={surgeryJumpscareInterferenceRef} width={256} height={144} aria-hidden="true" className="absolute inset-0 h-full w-full" style={{visibility:"hidden",opacity:0,objectFit:"fill",imageRendering:"pixelated",filter:"contrast(1.4) brightness(1.12)",mixBlendMode:"screen",willChange:"opacity"}} />
+        <canvas ref={surgeryJumpscareInterferenceRef} width={256} height={144} aria-hidden="true" className="absolute inset-0 h-full w-full" style={{visibility:"hidden",opacity:0,objectFit:"fill",imageRendering:"pixelated",filter:"contrast(1.4) brightness(1.12)",mixBlendMode:"normal",willChange:"opacity"}} />
         <div ref={surgeryJumpscareCutRef} className="absolute inset-0 bg-black" style={{opacity:0,willChange:"opacity"}} />
       </div>
       {interactionStage !== "campingCinematic" && !(interactionStage === "finished" && campingMeteorEndingRef.current) && (
