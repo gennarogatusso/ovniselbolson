@@ -2123,11 +2123,15 @@ function buildCampingBirdBody() {
   bird.ellipsoid(-0.046,0.067,0.235,0.014,0.014,0.012,hex("#e5d6b4"),6,4);
   bird.ellipsoid(0.049,0.068,0.244,0.007,0.009,0.007,hex("#191a18"),6,4);
   bird.ellipsoid(-0.049,0.068,0.244,0.007,0.009,0.007,hex("#191a18"),6,4);
-  bird.beam([-0.055,-0.052,0.025],[-0.055,-0.155,0.055],0.014,hex("#9a7950"));
-  bird.beam([0.055,-0.052,0.025],[0.055,-0.155,0.055],0.014,hex("#9a7950"));
-  bird.beam([-0.055,-0.155,0.055],[-0.095,-0.16,0.105],0.012,hex("#9a7950"));
-  bird.beam([0.055,-0.155,0.055],[0.095,-0.16,0.105],0.012,hex("#9a7950"));
   return bird;
+}
+
+function buildCampingBirdLeg() {
+  const leg=new MeshBuilder(),color=hex("#9a7950");
+  leg.beam([0,0,0],[0,-0.105,0.025],0.014,color);
+  leg.beam([0,-0.105,0.025],[-0.035,-0.112,0.084],0.012,color);
+  leg.beam([0,-0.105,0.025],[0.035,-0.112,0.084],0.012,color);
+  return leg;
 }
 
 function buildCampingBirdWing(side:number) {
@@ -8049,6 +8053,7 @@ export function Route40LowPolyOpening() {
     let campingBirdBodyMesh: Mesh | null = null;
     let campingBirdLeftWingMesh: Mesh | null = null;
     let campingBirdRightWingMesh: Mesh | null = null;
+    let campingBirdLegMesh: Mesh | null = null;
     let campingFishMesh: Mesh | null = null;
     let campingFishRippleMesh: Mesh | null = null;
     let campingFishSplashMesh: Mesh | null = null;
@@ -8212,12 +8217,13 @@ export function Route40LowPolyOpening() {
         campingBirdBodyMesh=createMesh(gl,buildCampingBirdBody());
         campingBirdLeftWingMesh=createMesh(gl,buildCampingBirdWing(1));
         campingBirdRightWingMesh=createMesh(gl,buildCampingBirdWing(-1));
+        campingBirdLegMesh=createMesh(gl,buildCampingBirdLeg());
         campingFishMesh=createMesh(gl,buildCampingFish());
         campingFishRippleMesh=createMesh(gl,buildCampingFishRipple());
         campingFishSplashMesh=createMesh(gl,buildCampingFishSplash());
       }catch(wildlifeMeshError){
         console.warn("No se pudieron preparar las mallas de fauna; se conserva el camping",wildlifeMeshError);
-        campingBirdBodyMesh=null;campingBirdLeftWingMesh=null;campingBirdRightWingMesh=null;
+        campingBirdBodyMesh=null;campingBirdLeftWingMesh=null;campingBirdRightWingMesh=null;campingBirdLegMesh=null;
         campingFishMesh=null;campingFishRippleMesh=null;campingFishSplashMesh=null;
       }
       const people=[
@@ -9425,7 +9431,7 @@ export function Route40LowPolyOpening() {
           const playerPosition=(stageRef.current==="campingOnFoot"||stageRef.current==="campingAssembly")
             ?{x:campingPlayerX,z:campingPlayerZ}:null;
           updateCampingBirds(campingBirds,campingObstacles,campingTreeShadowData,now,playerPosition);
-          if(campingBirdBodyMesh&&campingBirdLeftWingMesh&&campingBirdRightWingMesh){
+          if(campingBirdBodyMesh&&campingBirdLeftWingMesh&&campingBirdRightWingMesh&&campingBirdLegMesh){
             for(const bird of campingBirds){
               const worldX=campingOriginX+bird.x,worldZ=campingOriginZ+bird.z;
               if(Math.hypot(eye[0]-worldX,eye[2]-worldZ)>96) continue;
@@ -9444,6 +9450,15 @@ export function Route40LowPolyOpening() {
               const rightWing=multiply(root,multiply(translation(0.095,0.028,-0.045),rotationZ(flap)));
               bindMesh(gl,program,campingBirdLeftWingMesh,viewProjection,view,leftWing,alpha);
               bindMesh(gl,program,campingBirdRightWingMesh,viewProjection,view,rightWing,alpha);
+              const legSwing=bird.mode==="ground"?Math.sin(walkPhase*2.8)*0.34:bird.mode==="perch"?0.035:0.78;
+              for(const side of [-1,1]){
+                const legAngle=bird.mode==="fly"?0.92:bird.mode==="perch"?0.035:legSwing*side;
+                const legModel=multiply(
+                  root,
+                  multiply(translation(side*0.055,-0.052,0.025),rotationX(legAngle)),
+                );
+                bindMesh(gl,program,campingBirdLegMesh,viewProjection,view,legModel,alpha);
+              }
             }
           }
 
@@ -9507,9 +9522,9 @@ export function Route40LowPolyOpening() {
             const lateral=Math.sin(flutter*0.48)* (5.2+(i%3)*1.35)
               +Math.cos(flutter*0.31+leaf.phase)*1.35;
             const leafX=eye[0]+viewForward[0]*forwardDistance+viewRight[0]*lateral
-              +campingWindStrength*0.42;
+              +Math.cos(campingWindDirection)*campingWindStrength*0.48;
             const leafZ=eye[2]+viewForward[2]*forwardDistance+viewRight[2]*lateral
-              +campingWindStrength*0.18;
+              +Math.sin(campingWindDirection)*campingWindStrength*0.48;
             const localX=clamp(leafX-campingOriginX,-258,258);
             const localZ=clamp(leafZ-campingOriginZ,-520,24);
             const groundY=campingGroundY+campingGroundHeight(localX,localZ);
@@ -10939,6 +10954,7 @@ export function Route40LowPolyOpening() {
       if (campingBirdBodyMesh) gl.deleteBuffer(campingBirdBodyMesh.buffer);
       if (campingBirdLeftWingMesh) gl.deleteBuffer(campingBirdLeftWingMesh.buffer);
       if (campingBirdRightWingMesh) gl.deleteBuffer(campingBirdRightWingMesh.buffer);
+      if (campingBirdLegMesh) gl.deleteBuffer(campingBirdLegMesh.buffer);
       if (campingFishMesh) gl.deleteBuffer(campingFishMesh.buffer);
       if (campingFishRippleMesh) gl.deleteBuffer(campingFishRippleMesh.buffer);
       if (campingFishSplashMesh) gl.deleteBuffer(campingFishSplashMesh.buffer);
