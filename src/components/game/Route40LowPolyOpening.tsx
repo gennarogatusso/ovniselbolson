@@ -7631,6 +7631,7 @@ export function Route40LowPolyOpening() {
     let surgeryJumpscarePlayerStartX=0,surgeryJumpscarePlayerStartZ=0,surgeryJumpscarePlayerStartYaw=0;
     let surgeryJumpscareSoundStarted=false,surgeryJumpscareActive=false,surgeryJumpscareFinished=false;
     let campingForestAwakeningStartedAt=0,campingForestAwakeningSceneReady=false;
+    let campingForestAwakeningControlsLocked=false,campingAwakeningDiscoveryObservedAt=0;
     let campingAwakeningTree:{x:number;z:number;height:number}|null=null;
     let campingAwakeningBodyX=0,campingAwakeningBodyZ=0,campingAwakeningBodyYaw=0;
     let campingAwakeningPlayerX=0,campingAwakeningPlayerZ=0,campingAwakeningLookYaw=0;
@@ -8011,7 +8012,7 @@ export function Route40LowPolyOpening() {
     };
     pauseResumeActionRef.current = resumeGame;
     const pauseGame = () => {
-      if (pausedRef.current || stageRef.current === "crashed" || stageRef.current === "finished" || stageRef.current === "campingCinematic" || campingForestAwakeningStartedAt>0 || (campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)) return;
+      if (pausedRef.current || stageRef.current === "crashed" || stageRef.current === "finished" || stageRef.current === "campingCinematic" || campingForestAwakeningControlsLocked || (campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)) return;
       pausedRef.current = true;
       pauseStartedAt = performance.now();
       keys.clear();
@@ -8034,7 +8035,7 @@ export function Route40LowPolyOpening() {
         return;
       }
       if (pausedRef.current) return;
-      if(campingForestAwakeningStartedAt>0){event.preventDefault();return;}
+      if(campingForestAwakeningControlsLocked){event.preventDefault();return;}
       if(stageRef.current==="campingCinematic" || (campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)){event.preventDefault();return;}
       if(surgeryJumpscareActive){event.preventDefault();return;}
       if(stageRef.current==="campingAfterMeteor"&&campingPortalTransitionStartedAt>0){event.preventDefault();return;}
@@ -8147,7 +8148,7 @@ export function Route40LowPolyOpening() {
     };
     const onPointerLockError = () => { pointerLockFallback = true; };
     const onPointerDown = (event: PointerEvent) => {
-      if(campingForestAwakeningStartedAt>0){event.preventDefault();return;}
+      if(campingForestAwakeningControlsLocked){event.preventDefault();return;}
       if(stageRef.current==="campingAfterMeteor"&&campingPortalTransitionStartedAt>0){event.preventDefault();return;}
       if(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished){event.preventDefault();return;}
       dragging = true;
@@ -8175,7 +8176,7 @@ export function Route40LowPolyOpening() {
       }
     };
     const onPointerMove = (event: PointerEvent) => {
-      if(campingForestAwakeningStartedAt>0)return;
+      if(campingForestAwakeningControlsLocked)return;
       if(stageRef.current==="campingAfterMeteor"&&campingPortalTransitionStartedAt>0)return;
       if(surgeryJumpscareActive)return;
       let dx = 0, dy = 0;
@@ -8670,22 +8671,50 @@ export function Route40LowPolyOpening() {
             const treeCanopyBuilder = new MeshBuilder();
             campingApproachMesh=createMesh(gl,buildCampingApproach(campingObstacles,campingTreeShadowData,treeCanopyBuilder));
             const crossAnchor=CAMPING_CROSS_LOOKOUT_ANCHOR;
-            const awakeningCandidates=campingTreeShadowData.filter(tree=>{
-              const distanceToCross=Math.hypot(tree.x-crossAnchor.x,tree.z-crossAnchor.z);
-              if(distanceToCross<16||distanceToCross>44||tree.x<-126||tree.x>18||tree.z<-286||tree.z>-238)return false;
-              if(tree.height<6.2||campingTerrainSlope(tree.x,tree.z)>.58)return false;
-              const playerX=tree.x+(tree.x-crossAnchor.x)/distanceToCross*7.2;
-              const playerZ=tree.z+(tree.z-crossAnchor.z)/distanceToCross*7.2;
-              return campingHasStableFooting(playerX,playerZ,.42,.34,.62,.58);
-            }).sort((a,b)=>
+            const isSafeAwakeningTree=(tree:{x:number;z:number;height:number},extended:boolean)=>{
+              const dx=tree.x-crossAnchor.x,dz=tree.z-crossAnchor.z;
+              const distanceToCross=Math.hypot(dx,dz);
+              if(distanceToCross<16||distanceToCross>(extended?92:54))return false;
+              if(extended){
+                if(tree.x<-156||tree.x>38||tree.z<-310||tree.z>-218)return false;
+              }else if(tree.x<-126||tree.x>18||tree.z<-286||tree.z>-238)return false;
+              if(tree.height<6.2||campingTerrainSlope(tree.x,tree.z)>.50)return false;
+              const forwardX=dx/distanceToCross,forwardZ=dz/distanceToCross;
+              const playerX=tree.x+forwardX*7.2,playerZ=tree.z+forwardZ*7.2;
+              if(playerX<-260||playerX>260||playerZ<-526||playerZ>24)return false;
+              if(campingTerrainSlope(playerX,playerZ)>.28)return false;
+              if(!campingHasStableFooting(playerX,playerZ,.58,.48,.27,.22))return false;
+              const groundHeight=campingGroundHeight(playerX,playerZ);
+              const walkingHeight=campingWalkingHeight(playerX,playerZ);
+              if(!Number.isFinite(groundHeight)||!Number.isFinite(walkingHeight)||Math.abs(groundHeight-walkingHeight)>.12)return false;
+              const blocked=campingObstacles.some(obstacle=>{
+                // El pino elegido sirve de apoyo al cadáver; el jugador aparece a más de siete metros.
+                if(Math.hypot(obstacle.x-tree.x,obstacle.z-tree.z)<.08)return false;
+                return Math.hypot(playerX-obstacle.x,playerZ-obstacle.z)<obstacle.radius+1.02;
+              });
+              if(blocked)return false;
+              const bodyX=tree.x+forwardX*.48,bodyZ=tree.z+forwardZ*.48;
+              const sightDX=bodyX-playerX,sightDZ=bodyZ-playerZ;
+              const sightLengthSquared=sightDX*sightDX+sightDZ*sightDZ;
+              const blockedView=campingObstacles.some(obstacle=>{
+                if(Math.hypot(obstacle.x-tree.x,obstacle.z-tree.z)<.08)return false;
+                const along=clamp(((obstacle.x-playerX)*sightDX+(obstacle.z-playerZ)*sightDZ)/sightLengthSquared,0,1);
+                if(along>.94)return false;
+                const nearestX=playerX+sightDX*along,nearestZ=playerZ+sightDZ*along;
+                return Math.hypot(obstacle.x-nearestX,obstacle.z-nearestZ)<obstacle.radius+.22;
+              });
+              return !blockedView;
+            };
+            const awakeningSort=(a:{x:number;z:number;height:number},b:{x:number;z:number;height:number})=>
               Math.hypot(a.x-(crossAnchor.x+17),a.z-(crossAnchor.z+20))-
-              Math.hypot(b.x-(crossAnchor.x+17),b.z-(crossAnchor.z+20))
-            );
-            campingAwakeningTree=awakeningCandidates[0]??campingTreeShadowData
-              .filter(tree=>Math.hypot(tree.x-crossAnchor.x,tree.z-crossAnchor.z)>12&&Math.hypot(tree.x-crossAnchor.x,tree.z-crossAnchor.z)<86)
-              .sort((a,b)=>Math.hypot(a.x-(crossAnchor.x+18),a.z-(crossAnchor.z+18))-Math.hypot(b.x-(crossAnchor.x+18),b.z-(crossAnchor.z+18)))[0]??campingTreeShadowData
-                .filter(tree=>Math.hypot(tree.x-crossAnchor.x,tree.z-crossAnchor.z)>12)
-                .sort((a,b)=>Math.hypot(a.x-(crossAnchor.x+18),a.z-(crossAnchor.z+18))-Math.hypot(b.x-(crossAnchor.x+18),b.z-(crossAnchor.z+18)))[0]??null;
+              Math.hypot(b.x-(crossAnchor.x+17),b.z-(crossAnchor.z+20));
+            const preferredAwakeningTrees=campingTreeShadowData
+              .filter(tree=>isSafeAwakeningTree(tree,false))
+              .sort(awakeningSort);
+            const extendedAwakeningTrees=preferredAwakeningTrees.length>0?[]:campingTreeShadowData
+              .filter(tree=>isSafeAwakeningTree(tree,true))
+              .sort(awakeningSort);
+            campingAwakeningTree=preferredAwakeningTrees[0]??extendedAwakeningTrees[0]??null;
             if(campingAwakeningTree){
               const dx=campingAwakeningTree.x-crossAnchor.x,dz=campingAwakeningTree.z-crossAnchor.z;
               const length=Math.max(.001,Math.hypot(dx,dz)),forwardX=dx/length,forwardZ=dz/length;
@@ -8958,7 +8987,7 @@ export function Route40LowPolyOpening() {
              campingPortalTransitionStartedAt=0;campingPortalDimensionActive=false;campingPortalFloorY=0;campingMedicalBeepNextAt=0;campingAlienSoundNextAt=0;
               surgeryDimensionEnteredAt=0;surgeryJumpscareTurnStartedAt=0;surgeryJumpscareAttackStartedAt=0;surgeryJumpscareRecoveryStartedAt=0;
               surgeryJumpscareActive=false;surgeryJumpscareFinished=false;
-              campingForestAwakeningStartedAt=0;campingForestAwakeningSceneReady=false;campingAwakeningTree=null;
+              campingForestAwakeningStartedAt=0;campingForestAwakeningSceneReady=false;campingForestAwakeningControlsLocked=false;campingAwakeningDiscoveryObservedAt=0;campingAwakeningTree=null;
               setAwakeningSequenceActive(false);
               try{surgeryJumpscareAudioSourceRef.current?.stop();}catch{}surgeryJumpscareAudioSourceRef.current=null;
              campingForestGreyCinematicStartedAt=0;campingForestGreyCinematicFinished=false;campingForestGreyStingerPlayed=false;
@@ -9033,7 +9062,7 @@ export function Route40LowPolyOpening() {
       if((stageRef.current==="campingOnFoot"||stageRef.current==="campingAfterMeteor")&&campingCampfireIgnitionStartedAt<=0){
         const portalTransitionLock=campingPortalTransitionStartedAt>0;
         const forestGreyMovementLock=campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished;
-        const alienMovementLock=portalTransitionLock||forestGreyMovementLock||surgeryJumpscareActive;
+        const alienMovementLock=portalTransitionLock||forestGreyMovementLock||surgeryJumpscareActive||campingForestAwakeningControlsLocked;
         const forward=alienMovementLock?0:clamp((keys.has("w")?1:0)-(keys.has("s")?1:0)-mobileWalkStickRef.current.y,-1,1);
         const strafe=alienMovementLock?0:clamp((keys.has("d")?1:0)-(keys.has("a")?1:0)+mobileWalkStickRef.current.x,-1,1);
         const magnitude=Math.hypot(forward,strafe);
@@ -9300,6 +9329,7 @@ export function Route40LowPolyOpening() {
       if(stageRef.current==="campingAfterMeteor"&&campingPortalDimensionActive&&surgeryJumpscareFinished&&
         !surgeryJumpscareActive&&campingForestAwakeningStartedAt<=0&&now-surgeryJumpscareRecoveryStartedAt>=SURGERY_TRANSITION_DELAY_MS){
         campingForestAwakeningStartedAt=now;
+        campingForestAwakeningControlsLocked=true;campingAwakeningDiscoveryObservedAt=0;
         keys.clear();resetMobileTouchControls();onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
         activeCampingPrompt="none";setCampingPrompt("none");setAwakeningSequenceActive(true);
         if(gameHudRef.current)gameHudRef.current.style.display="none";
@@ -9338,6 +9368,23 @@ export function Route40LowPolyOpening() {
         flashlightObjectiveRevealedRef.current=false;campingForestAwakeningSceneReady=true;
         const audio=engineAudioRef.current;
         if(audio){audio.setCampingAmbience(true);audio.setAfterMeteorMusic(false);audio.setCampingMusic(false);}
+      }
+      if(campingAwakeningAge>=12800&&campingForestAwakeningSceneReady&&campingForestAwakeningControlsLocked){
+        campingForestAwakeningControlsLocked=false;
+        onFootYaw=campingAwakeningLookYaw;
+        onFootPitch=-.075;
+        onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+        keys.clear();resetMobileTouchControls();
+      }
+      if(campingForestAwakeningSceneReady&&!campingForestAwakeningControlsLocked&&campingAwakeningDiscoveryObservedAt<=0){
+        const bodyDistance=Math.hypot(campingPlayerX-campingAwakeningBodyX,campingPlayerZ-campingAwakeningBodyZ);
+        const binocularDistance=Math.hypot(campingPlayerX-campingAwakeningBinocularX,campingPlayerZ-campingAwakeningBinocularZ);
+        const focusDistance=Math.min(bodyDistance,binocularDistance);
+        const focusX=bodyDistance<=binocularDistance?campingAwakeningBodyX:campingAwakeningBinocularX;
+        const focusZ=bodyDistance<=binocularDistance?campingAwakeningBodyZ:campingAwakeningBinocularZ;
+        const desiredYaw=Math.atan2(focusX-campingPlayerX,-(focusZ-campingPlayerZ));
+        const yawDifference=Math.atan2(Math.sin(onFootYaw-desiredYaw),Math.cos(onFootYaw-desiredYaw));
+        if(focusDistance<=5.2&&Math.abs(yawDifference)<1.15)campingAwakeningDiscoveryObservedAt=now;
       }
       if(campingPortalDimensionActive&&!surgeryJumpscareActive&&now>=campingMedicalBeepNextAt){
         playAlienMedicalBeep(engineAudioRef.current?.context,engineAudioRef.current?.master);
@@ -9620,16 +9667,16 @@ export function Route40LowPolyOpening() {
         fov=mix(fov,74*Math.PI/180,smooth(220,660,age)*.56);fov=mix(fov,49*Math.PI/180,faceBlend*.76);
       }
       let awakeningCameraUp:V3|null=null;
-      if(campingForestAwakeningStartedAt>0&&campingForestAwakeningSceneReady&&campingAwakeningTree){
+      if(campingForestAwakeningStartedAt>0&&campingForestAwakeningSceneReady&&campingAwakeningTree&&campingForestAwakeningControlsLocked){
         const age=now-campingForestAwakeningStartedAt;
         const stand=smooth(4450,7700,age),lookTurn=smooth(10300,12500,age);
         const lookYaw=mix(campingAwakeningLookYaw-.62,campingAwakeningLookYaw,lookTurn);
         const floorY=campingGroundY+campingWalkingHeight(campingPlayerX,campingPlayerZ);
         const bodyGround=campingGroundY+campingGroundHeight(campingAwakeningBodyX,campingAwakeningBodyZ);
-        const eyeY=floorY+.20+stand*1.37;
+        const eyeY=floorY+.30+stand*1.28;
         const wobble=Math.sin(Math.max(0,age-4450)*.0062)*.035*(1-smooth(7600,9600,age));
         eye=[campingOriginX+campingPlayerX+Math.sin(lookYaw)*(.08+.22*stand),eyeY+wobble,campingOriginZ+campingPlayerZ-Math.cos(lookYaw)*(.08+.22*stand)];
-        const pitch=mix(-.38,.018,stand)+Math.sin(age*.0042)*.012*(1-smooth(7600,9400,age));
+        const pitch=mix(.055,-.075,stand)+Math.sin(age*.0042)*.008*(1-smooth(7600,9400,age));
         const horizontal=Math.cos(pitch);
         const naturalTarget:V3=[eye[0]+Math.sin(lookYaw)*horizontal*11,eye[1]+Math.sin(pitch)*11,eye[2]-Math.cos(lookYaw)*horizontal*11];
         const bodyFocus:V3=[campingOriginX+campingAwakeningBodyX,bodyGround+1.06,campingOriginZ+campingAwakeningBodyZ];
@@ -11260,7 +11307,7 @@ export function Route40LowPolyOpening() {
       }
       if(campingForestAwakeningStartedAt>0){
         const age=now-campingForestAwakeningStartedAt;
-        let fadeOpacity=age<900?smooth(0,900,age):age<1320?1:age<2650?1-smooth(1320,2650,age):age<16000?0:smooth(16000,17600,age);
+        let fadeOpacity=age<900?smooth(0,900,age):age<1320?1:age<2650?1-smooth(1320,2650,age):0;
         const blink=(start:number)=>{
           if(age<start||age>start+225)return 0;
           if(age<start+48)return smooth(start,start+48,age);
@@ -11271,7 +11318,7 @@ export function Route40LowPolyOpening() {
         if(campingAwakeningFadeRef.current){campingAwakeningFadeRef.current.style.visibility="visible";campingAwakeningFadeRef.current.style.opacity=String(clamp(fadeOpacity,0,1));}
         const dialogueOpacity=smooth(7900,8250,age)*(1-smooth(10050,10600,age));
         if(campingAwakeningDialogueRef.current){campingAwakeningDialogueRef.current.style.visibility=dialogueOpacity>.005?"visible":"hidden";campingAwakeningDialogueRef.current.style.opacity=String(dialogueOpacity);}
-        const titleOpacity=smooth(17400,18100,age);
+        const titleOpacity=campingAwakeningDiscoveryObservedAt>0?smooth(0,900,now-campingAwakeningDiscoveryObservedAt):0;
         if(campingAwakeningContinueRef.current){campingAwakeningContinueRef.current.style.visibility=titleOpacity>.005?"visible":"hidden";campingAwakeningContinueRef.current.style.opacity=String(titleOpacity);}
       }
 
