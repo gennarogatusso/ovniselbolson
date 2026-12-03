@@ -302,7 +302,7 @@ export function UfoGame() {
   }catch{/* Safari en iPhone puede rechazar el modo fullscreen para elementos HTML. */}
   if(touchDevice&&appleTouchDevice){
    setNativeFullscreen(false);setExpanded(false);
-   setFullscreenNotice('Safari en iPhone no permite pantalla completa real para este juego. Tocá Compartir → Añadir a pantalla de inicio y abrí OVNIS: EL BOLSÓN desde el nuevo icono. Si aparece “Abrir como app web”, dejalo activado.');
+   setFullscreenNotice('Safari no ofrece pantalla completa real para este juego en este dispositivo. Tocá Compartir → Añadir a pantalla de inicio y abrí OVNIS: EL BOLSÓN desde el nuevo icono. Si aparece “Abrir como app web”, dejalo activado.');
    return;
   }
   if(touchDevice){
