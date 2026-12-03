@@ -3200,21 +3200,122 @@ function buildAlienSurgeryGrey(){
   return m;
 }
 
+
+type GreyLoftProfile={axis:number;rx:number;rz:number;cx?:number;cz?:number};
+type GreyVertex={p:V3;n:V3;c:V3};
+function greyCatmull(a:number,b:number,c:number,d:number,t:number){const t2=t*t,t3=t2*t;return .5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t2+(-a+3*b-3*c+d)*t3);}
+function greyProfileSample(profiles:GreyLoftProfile[],t:number){
+ const pos=clamp(t,0,1)*(profiles.length-1),i=Math.min(profiles.length-2,Math.floor(pos)),f=pos-i;
+ const p0=profiles[Math.max(0,i-1)]!,p1=profiles[i]!,p2=profiles[i+1]!,p3=profiles[Math.min(profiles.length-1,i+2)]!;
+ const v=(k:"axis"|"rx"|"rz"|"cx"|"cz")=>greyCatmull(p0[k]??0,p1[k]??0,p2[k]??0,p3[k]??0,f);
+ return{axis:v("axis"),rx:Math.max(.002,v("rx")),rz:Math.max(.002,v("rz")),cx:v("cx"),cz:v("cz)};
+}
+function greyProfileAtAxis(profiles:GreyLoftProfile[],axis:number){
+ let i=0;while(i<profiles.length-2&&axis>profiles[i+1]!.axis)i++;
+ const a=profiles[i]!,b=profiles[i+1]!,f=clamp((axis-a.axis)/Math.max(.0001,b.axis-a.axis),0,1);
+ const p0=profiles[Math.max(0,i-1)]!,p3=profiles[Math.min(profiles.length-1,i+2)]!;
+ const v=(k:"rx"|"rz"|"cx"|"cz")=>greyCatmull(p0[k]??0,a[k]??0,b[k]??0,p3[k]??0,f);
+ return{rx:Math.max(.002,v("rx")),rz:Math.max(.002,v("rz")),cx:v("cx"),cz:v("cz)};
+}
+function greySkinVertex(base:V3,p:V3,seed:number):V3{
+ const broad=Math.sin(p[0]*7.7+p[1]*3.1+p[2]*5.9+seed)*.5;
+ const fine=Math.sin(p[0]*31.7-p[1]*24.1+p[2]*28.3+seed*2.3)*.5;
+ const mottling=Math.sin(p[0]*17.3+p[1]*43.1-p[2]*19.7+seed*4.1)*.5;
+ const f=1+broad*.035+fine*.018+mottling*.012;
+ return[clamp(base[0]*f,0,1),clamp(base[1]*(f+.003),0,1),clamp(base[2]*(f+.009)+.003,0,1)];
+}
+function greyPushVertex(m:MeshBuilder,v:GreyVertex){m.values.push(v.p[0],v.p[1],v.p[2],v.n[0],v.n[1],v.n[2],v.c[0],v.c[1],v.c[2]);}
+function greyPushTriangle(m:MeshBuilder,a:GreyVertex,b:GreyVertex,c:GreyVertex){greyPushVertex(m,a);greyPushVertex(m,b);greyPushVertex(m,c);}
+function greyPushQuad(m:MeshBuilder,a:GreyVertex,b:GreyVertex,c:GreyVertex,d:GreyVertex){greyPushTriangle(m,a,b,c);greyPushTriangle(m,a,c,d);}
+function addGreyLoftY(m:MeshBuilder,profiles:GreyLoftProfile[],base:V3,rows=64,around=56,deform?:(p:V3,t:number,a:number)=>V3,seed=1){
+ const point=(t:number,a:number):V3=>{const q=greyProfileSample(profiles,t),p:V3=[(q.cx??0)+q.rx*Math.cos(a),q.axis,(q.cz??0)+q.rz*Math.sin(a)];return deform?deform(p,t,a):p;};
+ const vertex=(t:number,a:number):GreyVertex=>{const p=point(t,a),e=.0015,dy=sub(point(Math.min(1,t+e),a),point(Math.max(0,t-e),a)),da=sub(point(t,a+e),point(t,a-e));return{p,n:norm(cross(dy,da)),c:greySkinVertex(base,p,seed+t*2.1+a*.31)};};
+ for(let y=0;y<rows;y++)for(let x=0;x<around;x++){const t0=y/rows,t1=(y+1)/rows,a0=x/around*Math.PI*2,a1=(x+1)/around*Math.PI*2;greyPushQuad(m,vertex(t0,a0),vertex(t1,a0),vertex(t1,a1),vertex(t0,a1));}
+}
+function addGreyLoftZ(m:MeshBuilder,profiles:GreyLoftProfile[],base:V3,rows=32,around=30,seed=2){
+ const point=(t:number,a:number):V3=>{const q=greyProfileSample(profiles,t);return[(q.cx??0)+q.rx*Math.cos(a),(q.cz??0)+q.rz*Math.sin(a),q.axis];};
+ const vertex=(t:number,a:number):GreyVertex=>{const p=point(t,a),e=.0015,dz=sub(point(Math.min(1,t+e),a),point(Math.max(0,t-e),a)),da=sub(point(t,a+e),point(t,a-e));return{p,n:norm(cross(dz,da)),c:greySkinVertex(base,p,seed+t*2.7+a*.23)};};
+ for(let y=0;y<rows;y++)for(let x=0;x<around;x++){const t0=y/rows,t1=(y+1)/rows,a0=x/around*Math.PI*2,a1=(x+1)/around*Math.PI*2;greyPushQuad(m,vertex(t0,a0),vertex(t1,a0),vertex(t1,a1),vertex(t0,a1));}
+}
+function addGreyTubePath(m:MeshBuilder,points:V3[],radii:number[],base:V3,sides=12,seed=3){
+ const sample=(t:number)=>{const u=clamp(t,0,1)*(points.length-1),i=Math.min(points.length-2,Math.floor(u)),f=u-i,p0=points[Math.max(0,i-1)]!,p1=points[i]!,p2=points[i+1]!,p3=points[Math.min(points.length-1,i+2)]!,r0=radii[Math.max(0,i-1)]!,r1=radii[i]!,r2=radii[i+1]!,r3=radii[Math.min(radii.length-1,i+2)]!;return{p:[0,1,2].map(k=>greyCatmull(p0[k]!,p1[k]!,p2[k]!,p3[k]!,f)) as V3,r:Math.max(.003,greyCatmull(r0,r1,r2,r3,f))};};
+ const point=(t:number,a:number)=>{const q=sample(t),tangent=norm(sub(sample(Math.min(1,t+.002)).p,sample(Math.max(0,t-.002)).p)),ref:V3=Math.abs(tangent[1])>.86?[0,0,1]:[0,1,0],side=norm(cross(tangent,ref)),up=norm(cross(side,tangent)),c=Math.cos(a),s=Math.sin(a);return{p:add(q.p,add(scale(side,q.r*c),scale(up,q.r*s))),n:norm(add(scale(side,c),scale(up,s)))};};
+ const rows=Math.max(22,(points.length-1)*12);
+ for(let y=0;y<rows;y++)for(let x=0;x<sides;x++){const t0=y/rows,t1=(y+1)/rows,a0=x/sides*Math.PI*2,a1=(x+1)/sides*Math.PI*2,make=(t:number,a:number):GreyVertex=>{const q=point(t,a);return{p:q.p,n:q.n,c:greySkinVertex(base,q.p,seed+t*3+a)};};greyPushQuad(m,make(t0,a0),make(t1,a0),make(t1,a1),make(t0,a1));}
+}
+function greyHeadFrontZ(profiles:GreyLoftProfile[],x:number,y:number){const q=greyProfileAtAxis(profiles,y);return(q.cz??0)-q.rz*Math.sqrt(clamp(1-(x/Math.max(.05,q.rx))**2,.035,1));}
+function addGreyFacePatch(m:MeshBuilder,cx:number,cy:number,w:number,h:number,base:V3,depth:number,frontZ:(x:number,y:number)=>number,seed=4){
+ const rings=7,sides=42;
+ const point=(r:number,a:number):GreyVertex=>{const c=Math.cos(a),s=Math.sin(a),x=cx+w*r*c,y=cy+h*r*s*(.78+.22*Math.abs(c)),z=frontZ(x,y)+depth-.010*(1-r*r),e=.002,dx=(frontZ(x+e,y)-frontZ(x-e,y))/(2*e),dy=(frontZ(x,y+e)-frontZ(x,y-e))/(2*e),shade=1+Math.sin(a*3+seed)*.018+r*.012;return{p:[x,y,z],n:norm([dx,dy,-1]),c:[clamp(base[0]*shade,0,1),clamp(base[1]*shade,0,1),clamp(base[2]*shade,0,1)]};};
+ for(let r=0;r<rings;r++)for(let i=0;i<sides;i++){const r0=r/rings,r1=(r+1)/rings,a0=i/sides*Math.PI*2,a1=(i+1)/sides*Math.PI*2;greyPushQuad(m,point(r0,a0),point(r1,a0),point(r1,a1),point(r0,a1));}
+}
+function addGreyNail(m:MeshBuilder,x:number,y:number,z:number,w:number,length:number){
+ const vertex=(r:number,a:number):GreyVertex=>{const c=Math.cos(a),s=Math.sin(a);return{p:[x+w*r*c,y+.003+.007*(1-r*r),z-length*r*s],n:norm([c*.24,1,s*.20]),c:[.34,.39,.41]};};
+ for(let r=0;r<4;r++)for(let i=0;i<20;i++){const r0=r/4,r1=(r+1)/4,a0=i/20*Math.PI*2,a1=(i+1)/20*Math.PI*2;greyPushQuad(m,vertex(r0,a0),vertex(r1,a0),vertex(r1,a1),vertex(r0,a1));}
+}
+
 function buildSurgeryAlienBody(){
- const m=new MeshBuilder(),charcoal=hex("#333a3d"),deep=hex("#202729"),skin=hex("#8b9496"),highlight=hex("#b8c0c0");
- m.ellipsoid(0,1.43,0,.34,.67,.235,charcoal,20,14);m.ellipsoid(0,.91,.012,.205,.37,.16,deep,16,10);m.ellipsoid(0,.78,.015,.20,.20,.16,charcoal,14,9);
- m.ellipsoid(-.115,1.60,-.145,.19,.19,.075,skin,14,9);m.ellipsoid(-.13,1.60,-.205,.12,.13,.026,highlight,12,8);
- m.ellipsoid(0,2.06,-.025,.092,.34,.09,skin,14,9);m.beam([0,1.91,-.01],[0,2.34,-.04],.105,skin);return m;
+ const m=new MeshBuilder(),profiles:GreyLoftProfile[]=[
+  {axis:.43,rx:.055,rz:.062},{axis:.54,rx:.12,rz:.105},{axis:.70,rx:.165,rz:.13},{axis:.91,rx:.17,rz:.135},
+  {axis:1.12,rx:.145,rz:.12},{axis:1.35,rx:.17,rz:.135},{axis:1.59,rx:.22,rz:.16},{axis:1.82,rx:.285,rz:.185},
+  {axis:2.02,rx:.335,rz:.19},{axis:2.15,rx:.265,rz:.15},{axis:2.29,rx:.125,rz:.102},{axis:2.47,rx:.073,rz:.068},{axis:2.57,rx:.065,rz:.061},
+ ];
+ const deform=(p:V3)=>{const front=clamp(-p[2]/.20,0,1),rib=Math.exp(-Math.pow((p[1]-1.67)/.32,2))*front,sternum=Math.exp(-Math.pow(p[0]/.055,2))*rib;p[2]-=.012*rib+.009*sternum;p[2]+=.004*Math.sin(p[1]*37+p[0]*8)*rib;return p;};
+ addGreyLoftY(m,profiles,[.48,.55,.57],72,64,p=>deform(p),11);return m;
 }
 function buildSurgeryAlienHead(){
- const m=new MeshBuilder(),bone=hex("#b8baba"),pale=hex("#d1d0c9"),shadow=hex("#65686a"),socket=hex("#211d20"),black=hex("#08090b"),mouth=hex("#160b0d"),lip=hex("#482326");
- m.ellipsoid(0,0,0,.385,.535,.315,bone,26,18);m.ellipsoid(0,.225,-.035,.345,.29,.285,pale,22,14);m.ellipsoid(0,-.265,-.115,.235,.265,.205,shadow,18,12);
- for(const side of [-1,1]){m.ellipsoid(side*.19,.055,-.258,.157,.205,.074,socket,18,12);m.ellipsoid(side*.19,.055,-.315,.126,.171,.052,black,18,12);m.ellipsoid(side*.215,.105,-.357,.027,.035,.012,hex("#9a9690"),9,6);}
- m.ellipsoid(0,-.055,-.294,.055,.185,.052,pale,12,9);m.ellipsoid(0,-.145,-.325,.064,.052,.038,shadow,10,7);m.ellipsoid(0,-.315,-.285,.132,.126,.052,mouth,16,10);m.ellipsoid(0,-.247,-.329,.108,.027,.019,lip,12,7);m.ellipsoid(0,-.387,-.315,.091,.024,.018,lip,12,7);return m;
+ const m=new MeshBuilder(),profiles:GreyLoftProfile[]=[
+  {axis:-.565,rx:.018,rz:.028,cz:-.018},{axis:-.525,rx:.085,rz:.105,cz:-.025},{axis:-.445,rx:.165,rz:.18,cz:-.032},
+  {axis:-.335,rx:.235,rz:.235,cz:-.026},{axis:-.18,rx:.302,rz:.285,cz:-.005},{axis:.015,rx:.355,rz:.326,cz:.012},
+  {axis:.205,rx:.385,rz:.345,cz:.026},{axis:.385,rx:.355,rz:.316,cz:.036},{axis:.505,rx:.245,rz:.223,cz:.043},
+  {axis:.56,rx:.095,rz:.094,cz:.044},{axis:.572,rx:.012,rz:.016,cz:.044},
+ ];
+ const deform=(p:V3)=>{const front=clamp(-Math.sin(Math.atan2(p[2],Math.max(.001,Math.abs(p[0]))))*.95,0,1);
+  for(const side of [-1,1]){const dx=p[0]-side*.188,dy=p[1]-.065,eye=Math.exp(-Math.pow(dx/.118,2)-Math.pow(dy/.158,2))*Math.pow(front,5),radius=Math.sqrt(Math.pow(dx/.143,2)+Math.pow(dy/.185,2)),orbit=Math.exp(-Math.pow((radius-1.08)/.19,2))*Math.pow(front,5);p[2]+=.054*eye-.012*orbit;}
+  const bridge=Math.exp(-Math.pow(p[0]/.046,2)-Math.pow((p[1]+.025)/.18,2))*Math.pow(front,4),tip=Math.exp(-Math.pow(p[0]/.064,2)-Math.pow((p[1]+.14)/.058,2))*Math.pow(front,4),cheek=Math.exp(-Math.pow((Math.abs(p[0])-.235)/.085,2)-Math.pow((p[1]+.115)/.095,2))*Math.pow(front,4);
+  p[2]-=.025*bridge+.018*tip+.009*cheek;return p;
+ };
+ addGreyLoftY(m,profiles,[.70,.77,.79],88,72,p=>deform(p),17);
+ const faceZ=(x:number,y:number)=>greyHeadFrontZ(profiles,x,y);
+ for(const side of [-1,1]){
+  addGreyFacePatch(m,side*.188,.065,.145,.183,[.15,.18,.20],.046,faceZ,side+9);
+  addGreyFacePatch(m,side*.188,.065,.116,.151,[.008,.011,.015],.057,faceZ,side+15);
+  addGreyFacePatch(m,side*.213,.135,.035,.010,[.20,.24,.26],.060,faceZ,side+21);
+ }
+ for(const side of [-1,1])addGreyFacePatch(m,side*.022,-.153,.012,.007,[.19,.22,.23],.017,faceZ,side+31);
+ addGreyFacePatch(m,0,-.315,.094,.021,[.025,.018,.021],.020,faceZ,42);
+ addGreyFacePatch(m,0,-.351,.064,.008,[.46,.52,.53],.014,faceZ,47);
+ return m;
 }
-function buildSurgeryAlienLimb(){const m=new MeshBuilder(),skin=hex("#303638"),edge=hex("#596164");m.beam([0,.055,0],[0,.945,0],.145,skin);m.ellipsoid(0,.055,0,.075,.075,.075,edge,10,7);m.ellipsoid(0,.945,0,.075,.075,.075,skin,10,7);return m;}
-function buildSurgeryAlienHand(){const m=new MeshBuilder(),skin=hex("#41494b"),bone=hex("#788184");m.ellipsoid(0,0,0,.105,.16,.075,skin,12,8);for(let i=0;i<4;i++){const x=(i-1.5)*.052,len=(i===1||i===2)?.43:.34;m.beam([x,-.015,-.035],[x*1.18,-.055,-len],.034,skin);m.ellipsoid(x*1.18,-.055,-len,.022,.027,.028,bone,8,5);}m.beam([-.075,.005,-.005],[-.17,-.045,-.19],.042,skin);return m;}
-function buildSurgeryAlienFoot(){const m=new MeshBuilder();m.ellipsoid(0,0,-.075,.075,.055,.19,hex("#171a1b"),12,8);return m;}
+function buildSurgeryAlienLimb(){
+ const m=new MeshBuilder(),profiles:GreyLoftProfile[]=[
+  {axis:0,rx:.054,rz:.048},{axis:.07,rx:.079,rz:.067},{axis:.20,rx:.102,rz:.085},{axis:.39,rx:.091,rz:.077},
+  {axis:.51,rx:.080,rz:.069},{axis:.68,rx:.074,rz:.063},{axis:.84,rx:.063,rz:.056},{axis:.94,rx:.047,rz:.043},{axis:.985,rx:.018,rz:.022},
+ ];
+ addGreyLoftY(m,profiles,[.57,.64,.66],44,36,undefined,23);return m;
+}
+function buildSurgeryAlienHand(){
+ const m=new MeshBuilder(),palm:GreyLoftProfile[]=[
+  {axis:.16,rx:.052,rz:.038,cz:0},{axis:.10,rx:.083,rz:.052,cz:0},{axis:.015,rx:.112,rz:.064,cz:0},
+  {axis:-.075,rx:.121,rz:.058,cz:0},{axis:-.16,rx:.091,rz:.047,cz:0},{axis:-.205,rx:.060,rz:.035,cz:0},
+ ];
+ addGreyLoftZ(m,palm,[.57,.65,.67],38,36,29);
+ const fingers=[{x:-.078,length:.285,spread:-.018,r:.027},{x:-.027,length:.365,spread:-.006,r:.029},{x:.029,length:.335,spread:.010,r:.027},{x:.081,length:.270,spread:.026,r:.024}];
+ for(let i=0;i<fingers.length;i++){const f=fingers[i]!,z=-.145,pts:V3=[[f.x,.010,z],[f.x+f.spread*.20,.018,z-f.length*.30],[f.x+f.spread*.56,.016,z-f.length*.58],[f.x+f.spread*.88,.010,z-f.length*.82],[f.x+f.spread,0,z-f.length]],r=f.r;
+  addGreyTubePath(m,pts,[r*.92,r*.86,r*.82,r*.60,r*.38],[.62,.70,.72],12,36+i);addGreyNail(m,pts[4]![0],pts[4]![1],pts[4]![2]-.009,.010,.024);
+ }
+ const thumb:V3=[[-.095,-.004,-.045],[-.145,.004,-.105],[-.202,.012,-.166],[-.231,.008,-.236],[-.226,.003,-.278]];
+ addGreyTubePath(m,thumb,[.040,.037,.031,.023,.015],[.58,.66,.68],14,44);addGreyNail(m,thumb[4]![0],thumb[4]![1],thumb[4]![2]-.006,.010,.020);
+ return m;
+}
+function buildSurgeryAlienFoot(){
+ const m=new MeshBuilder(),profiles:GreyLoftProfile[]=[
+  {axis:.12,rx:.035,rz:.028,cz:0},{axis:.055,rx:.060,rz:.040,cz:0},{axis:-.055,rx:.083,rz:.048,cz:0},
+  {axis:-.18,rx:.079,rz:.043,cz:0},{axis:-.285,rx:.060,rz:.032,cz:0},{axis:-.335,rx:.022,rz:.016,cz:0},
+ ];
+ addGreyLoftZ(m,profiles,[.53,.60,.62],32,32,51);return m;
+}
+
 function surgeryActorPoint(o:V3,y:number,p:V3):V3{const c=Math.cos(y),q=Math.sin(y);return[o[0]+c*p[0]+q*p[2],o[1]+p[1],o[2]-q*p[0]+c*p[2]];}
 function surgerySegmentModel(a:V3,b:V3,w:number):Float32Array{const d=sub(b,a),l=Math.max(.001,Math.hypot(d[0],d[1],d[2]));return multiply(translation(a[0],a[1],a[2]),multiply(rotationAlignY(d),scaling(w,l,w)));}
 function surgeryMixPoint(a:V3,b:V3,t:number):V3{return[mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)];}
@@ -5511,6 +5612,7 @@ uniform float uAlienDiscMaterial;
 uniform float uOpacity;
 uniform float uAlienWormMaterial;
 uniform float uCowMaterial;
+uniform float uGreySkinMaterial;
 uniform float uCampingNightProgress;
 uniform float uCampingSkyPass;
 varying vec3 vColor;
@@ -5657,6 +5759,22 @@ void main() {
     float subtleRim = pow(1.0 - max(dot(n, eyeDirection), 0.0), 3.2);
     color += vec3(0.27, 0.62, 0.72) * wetSpecular * flashlightLight * 2.15;
     color += vec3(0.025, 0.095, 0.12) * subtleRim * (0.025 + flashlightLight * 0.12);
+  }
+  if (uGreySkinMaterial > 0.5) {
+    float broadPores = valueNoise(vWorldPosition.xy * 4.2 + vWorldPosition.zz * 1.3);
+    float finePores = valueNoise(vWorldPosition.xz * 27.0 + vWorldPosition.yy * 11.0);
+    float poreGrain = hash(floor(vWorldPosition.xy * 118.0) + floor(vWorldPosition.z * 113.0));
+    float microRoughness = 0.62 + broadPores * 0.13;
+    vec3 skinView = normalize(uCameraPosition - vWorldPosition);
+    vec3 skinLightDirection = normalize(mix(sunsetSun, moonDirection, night));
+    vec3 skinHalf = normalize(skinView + skinLightDirection);
+    float softSpecular = pow(max(dot(n, skinHalf), 0.0), mix(30.0, 13.0, microRoughness));
+    float skinRim = pow(1.0 - max(dot(n, skinView), 0.0), 3.1);
+    float eyeMask = 1.0 - smoothstep(0.035, 0.13, dot(vColor, vec3(0.333)));
+    color *= 0.982 + (broadPores - 0.5) * 0.075 + (finePores - 0.5) * 0.038 + (poreGrain - 0.5) * 0.018;
+    color += vec3(0.095, 0.12, 0.14) * softSpecular * (0.28 + flashlightLight * 0.9);
+    color += vec3(0.025, 0.055, 0.07) * skinRim * 0.085;
+    color += vec3(0.20, 0.23, 0.26) * pow(max(dot(n, normalize(skinView + normalize(vec3(-0.22, 0.48, -0.85)))), 0.0), 46.0) * eyeMask * 0.24;
   }
   vec3 fromCampfire = uCampfirePosition - vWorldPosition;
   float campfireDistance = length(fromCampfire);
@@ -5882,6 +6000,7 @@ function bindMesh(
   skyPass = 0,
   alienWormMaterial = 0,
   cowMaterial = 0,
+  greySkinMaterial = 0,
 ) {
   gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
   const stride = 9 * Float32Array.BYTES_PER_ELEMENT;
@@ -5902,6 +6021,7 @@ function bindMesh(
   gl.uniform1f(gl.getUniformLocation(program, "uCampingSkyPass"), skyPass);
   gl.uniform1f(gl.getUniformLocation(program, "uAlienWormMaterial"), alienWormMaterial);
   gl.uniform1f(gl.getUniformLocation(program, "uCowMaterial"), cowMaterial);
+  gl.uniform1f(gl.getUniformLocation(program, "uGreySkinMaterial"), greySkinMaterial);
   gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
 }
 
@@ -9586,17 +9706,17 @@ export function Route40LowPolyOpening() {
         const torsoLean=smooth(260,1020,age)*-.16+smooth(2750,4080,age)*-.08;
         const alienModel=multiply(translation(alien[0],alien[1],alien[2]),multiply(rotationY(alienYaw),rotationX(torsoLean)));
         const point=(root:V3,angle:number,local:V3)=>surgeryActorPoint(root,angle,local);
-        const segment=(mesh:Mesh,a:V3,b:V3,width:number)=>bindMesh(gl,program,mesh,viewProjection,view,surgerySegmentModel(a,b,width));
-        bindMesh(gl,program,surgeryJumpscareRig.alienBody,viewProjection,view,alienModel,1);
+        const segment=(mesh:Mesh,a:V3,b:V3,width:number)=>bindMesh(gl,program,mesh,viewProjection,view,surgerySegmentModel(a,b,width),1,0,0,0,0,1);
+        bindMesh(gl,program,surgeryJumpscareRig.alienBody,viewProjection,view,alienModel,1,0,0,0,0,1);
         const headLean=smooth(2580,4160,age)*.26,headBase=multiply(translation(alien[0],alien[1],alien[2]),multiply(rotationY(alienYaw),translation(0,2.58,-headLean)));
         const headTilt=.10+smooth(2600,3950,age)*.32+Math.sin(age*.004)*.018;
-        bindMesh(gl,program,surgeryJumpscareRig.alienHead,viewProjection,view,multiply(headBase,rotationX(-headTilt)),1);
+        bindMesh(gl,program,surgeryJumpscareRig.alienHead,viewProjection,view,multiply(headBase,rotationX(-headTilt)),1,0,0,0,0,1);
         for(const side of [-1,1]){
           const stride=Math.sin(age*.018+side*.8)*.20*(1-approach*.72);
           const hip=point(alien,alienYaw,[side*.17,.88,0]),knee=point(alien,alienYaw,[side*.19,.47,.035+stride]),ankle=point(alien,alienYaw,[side*.20,.065,.07-stride*.30]);
           segment(surgeryJumpscareRig.alienLimb,hip,knee,.88);segment(surgeryJumpscareRig.alienLimb,knee,ankle,.68);
           const foot=multiply(translation(ankle[0],ankle[1],ankle[2]),multiply(rotationY(alienYaw),rotationX(-.08+stride*.15)));
-          bindMesh(gl,program,surgeryJumpscareRig.alienFoot,viewProjection,view,foot,1);
+          bindMesh(gl,program,surgeryJumpscareRig.alienFoot,viewProjection,view,foot,1,0,0,0,0,1);
         }
         for(const side of [-1,1]){
           const shoulder=point(alien,alienYaw,[side*.31,1.91,.015]),openElbow=point(alien,alienYaw,[side*.50,1.48,-.48]),openWrist=point(alien,alienYaw,[side*.66,1.17,-1.48]);
@@ -9604,7 +9724,7 @@ export function Route40LowPolyOpening() {
           const targetElbow:V3=[mix(shoulder[0],wrist[0],.52)+rx*side*.14,mix(shoulder[1],wrist[1],.52)+.10,mix(shoulder[2],wrist[2],.52)+rz*side*.14],elbow=surgeryMixPoint(openElbow,targetElbow,contact);
           segment(surgeryJumpscareRig.alienLimb,shoulder,elbow,.88);segment(surgeryJumpscareRig.alienLimb,elbow,wrist,.70);
           const hand=multiply(translation(wrist[0],wrist[1],wrist[2]),multiply(rotationY(alienYaw),multiply(rotationX(.22+contact*.18+struggle*.08),scaling(1.02,1.04,1.02))));
-          bindMesh(gl,program,surgeryJumpscareRig.alienHand,viewProjection,view,hand,1);
+          bindMesh(gl,program,surgeryJumpscareRig.alienHand,viewProjection,view,hand,1,0,0,0,0,1);
         }
       }
       if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&campingAlienShipMesh){
