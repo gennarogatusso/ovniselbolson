@@ -8,13 +8,7 @@ type AlienJumpscareOverlayProps = {
   modelReadyRef: ModelReadyRef;
 };
 
-const SEQUENCE_NAMES = [
-  "Alien_Approach",
-  "Alien_Attack",
-  "Alien_Grab",
-  "Alien_Retreat",
-  "Alien_Idle",
-];
+const SEQUENCE_NAMES = ["Alien_Attack", "Alien_Grab", "Alien_Idle"];
 
 const smoothStep = (from: number, to: number, value: number) => {
   const amount = Math.max(0, Math.min(1, (value - from) / (to - from)));
@@ -50,7 +44,7 @@ export function AlienJumpscareOverlay({
     let activeActionName = "";
     let lastStartAt = 0;
     let lastFrameAt = performance.now();
-    let timeline: Array<{ name: string; start: number; duration: number; end: number }> = [];
+    let timeline: Array<{ name: string; start: number; playDuration: number; clipDuration: number; end: number }> = [];
 
     modelReadyRef.current = false;
 
@@ -115,29 +109,25 @@ export function AlienJumpscareOverlay({
             activeAction = mixer.clipAction(gltfScene.animationsByName.get(currentEntry.name));
             activeAction.reset();
             activeAction.enabled = true;
-            activeAction.clampWhenFinished = currentEntry.name !== "Alien_Idle";
-            activeAction.setLoop(
-              currentEntry.name === "Alien_Idle" ? 2201 : 2200,
-              currentEntry.name === "Alien_Idle" ? Infinity : 1,
-            );
+            activeAction.clampWhenFinished = true;
+            activeAction.setLoop(2200, 1);
             activeAction.play();
             activeActionName = currentEntry.name;
           }
 
           if (activeAction) {
             const localTime = Math.max(0, elapsed - currentEntry.start);
-            activeAction.time = currentEntry.name === "Alien_Idle"
-              ? localTime % currentEntry.duration
-              : Math.min(Math.max(0, currentEntry.duration - 0.001), localTime);
+            const clipProgress = Math.min(1, localTime / currentEntry.playDuration);
+            activeAction.time = Math.min(currentEntry.clipDuration - 0.001, clipProgress * currentEntry.clipDuration);
             mixer.update(0);
           }
         }
 
         const shakeEnvelope =
-          smoothStep(4.55, 5.2, elapsed) * (1 - smoothStep(7.1, 7.65, elapsed));
+          smoothStep(1.55, 1.92, elapsed) * (1 - smoothStep(2.78, 3.02, elapsed));
         camera.position.set(
-          Math.sin(now * 0.047) * 0.026 * shakeEnvelope,
-          1.62 + Math.sin(now * 0.059) * 0.018 * shakeEnvelope,
+          Math.sin(now * 0.047) * 0.038 * shakeEnvelope,
+          1.62 + Math.sin(now * 0.059) * 0.026 * shakeEnvelope,
           3.77,
         );
         camera.lookAt(0, 1.6, 2.35);
@@ -262,13 +252,12 @@ export function AlienJumpscareOverlay({
         scene.add(gltfScene);
         mixer = new THREE.AnimationMixer(gltfScene);
 
-        let cursor = 0;
-        timeline = SEQUENCE_NAMES.map((name) => {
-          const duration = clipsByName.get(name).duration;
-          const entry = { name, start: cursor, duration, end: cursor + duration };
-          cursor += duration;
-          return entry;
-        });
+        const attackClipDuration = clipsByName.get("Alien_Attack").duration;
+        const grabClipDuration = clipsByName.get("Alien_Grab").duration;
+        timeline = [
+          { name: "Alien_Attack", start: 0, playDuration: 0.97, clipDuration: attackClipDuration, end: 0.97 },
+          { name: "Alien_Grab", start: 0.97, playDuration: 2.03, clipDuration: grabClipDuration, end: 3.0 },
+        ];
 
         activeAction = mixer.clipAction(clipsByName.get("Alien_Idle"));
         activeAction.setLoop(2201, Infinity);

@@ -55,7 +55,11 @@ type CampingPrompt = "none" | "openTrunk" | "takeTent" | "assembleTent" | "takeT
 type CampingObjective = "none" | "assembleTent" | "findToolbox" | "placeToolbox" | "collectWood" | "openToolbox" | "sitRest" | "exploreImpact";
 
 const DURATION = 14.4;
-const SURGERY_JUMPSCARE_DURATION_MS = 14470;
+const SURGERY_JUMPSCARE_DURATION_MS = 3000;
+const SURGERY_INTERFERENCE_DURATION_MS = 760;
+const SURGERY_BLACKOUT_START_MS = 620;
+const SURGERY_BLACKOUT_DURATION_MS = 180;
+const SURGERY_TRANSITION_DELAY_MS = 1050;
 // Pino preexistente del bosque de la margen opuesta, identificado en el generador seeded 93417.
 const CAMPING_GREY_TREE_ANCHOR = { x: 100.6485794175, z: -202.4944472936, height: 13.5142130234 };
 const CAMPING_GREY_TRIGGER_POINT = { x: 93.0188440391, z: -212.0015635470 };
@@ -7304,6 +7308,8 @@ export function Route40LowPolyOpening() {
   const surgeryJumpscareVignetteRef=useRef<HTMLDivElement|null>(null);
   const surgeryJumpscareFlashRef=useRef<HTMLDivElement|null>(null);
   const surgeryJumpscareCutRef=useRef<HTMLDivElement|null>(null);
+  const surgeryJumpscareInterferenceRef=useRef<HTMLCanvasElement|null>(null);
+  const surgeryJumpscareInterferenceAudioRef=useRef<AudioBufferSourceNode|null>(null);
   const surgeryJumpscareAudioBufferRef=useRef<AudioBuffer|null>(null);
   const surgeryJumpscareAudioSliceRef=useRef<{start:number;duration:number;peakOffset:number}|null>(null);
   const surgeryJumpscareAudioLoadingRef=useRef(false);
@@ -7391,6 +7397,45 @@ export function Route40LowPolyOpening() {
       if(engine.context.state!=="running")void engine.context.resume();
       source.start(engine.context.currentTime,slice.start,Math.min(3,slice.duration));
     }catch(error){console.warn("No se pudo reproducir el audio del jumpscare",error);}
+  };
+  const startSurgeryJumpscareInterferenceAudio=()=>{
+    const engine=engineAudioRef.current;
+    if(!engine)return;
+    try{
+      const duration=.84,sampleRate=engine.context.sampleRate;
+      const buffer=engine.context.createBuffer(1,Math.ceil(sampleRate*duration),sampleRate);
+      const samples=buffer.getChannelData(0);
+      let lowNoise=0;
+      for(let i=0;i<samples.length;i++){
+        const time=i/sampleRate,white=Math.random()*2-1;
+        lowNoise=lowNoise*.82+white*.18;
+        const crackle=Math.random()>.985?(Math.random()*2-1)*1.35:0;
+        const attack=Math.min(1,time/.018),release=clamp((duration-time)/.18,0,1);
+        const pulse=.78+.22*Math.sin(time*2*Math.PI*17);
+        samples[i]=(white*.66+lowNoise*.30+crackle*.38)*attack*release*pulse*.78;
+      }
+      const source=engine.context.createBufferSource();
+      const highpass=engine.context.createBiquadFilter();
+      const lowpass=engine.context.createBiquadFilter();
+      const gain=engine.context.createGain();
+      source.buffer=buffer;
+      highpass.type="highpass";highpass.frequency.value=210;highpass.Q.value=.72;
+      lowpass.type="lowpass";lowpass.frequency.value=8200;lowpass.Q.value=.55;
+      gain.gain.setValueAtTime(0,engine.context.currentTime);
+      const volume=clamp(gameVolumeRef.current*.86,0,.82),start=engine.context.currentTime;
+      gain.gain.linearRampToValueAtTime(volume,start+.025);
+      gain.gain.setValueAtTime(volume*.82,start+.52);
+      gain.gain.linearRampToValueAtTime(0,start+duration);
+      source.connect(highpass);highpass.connect(lowpass);lowpass.connect(gain);gain.connect(engine.master);
+      source.onended=()=>{
+        try{source.disconnect();highpass.disconnect();lowpass.disconnect();gain.disconnect();}catch{}
+        if(surgeryJumpscareInterferenceAudioRef.current===source)surgeryJumpscareInterferenceAudioRef.current=null;
+      };
+      surgeryJumpscareInterferenceAudioRef.current=source;
+      if(engine.context.state!=="running")void engine.context.resume();
+      source.start(start);
+      source.stop(start+duration);
+    }catch(error){console.warn("No se pudo reproducir la interferencia del jumpscare",error);}
   };
   const setSpatialAudioPosition=(panner:PannerNode|null,position:V3,context:AudioContext)=>{
     if(!panner)return;
@@ -9249,10 +9294,11 @@ export function Route40LowPolyOpening() {
       if(surgeryAge>=SURGERY_JUMPSCARE_DURATION_MS&&!surgeryJumpscareFinished){
         surgeryJumpscareFinished=true;surgeryJumpscareRecoveryStartedAt=now;
         try{surgeryJumpscareAudioSourceRef.current?.stop();}catch{}surgeryJumpscareAudioSourceRef.current=null;
+        startSurgeryJumpscareInterferenceAudio();
       }
-      if(surgeryJumpscareFinished&&surgeryJumpscareActive&&now-surgeryJumpscareRecoveryStartedAt>=320)surgeryJumpscareActive=false;
+      if(surgeryJumpscareFinished&&surgeryJumpscareActive&&now-surgeryJumpscareRecoveryStartedAt>=SURGERY_TRANSITION_DELAY_MS)surgeryJumpscareActive=false;
       if(stageRef.current==="campingAfterMeteor"&&campingPortalDimensionActive&&surgeryJumpscareFinished&&
-        !surgeryJumpscareActive&&campingForestAwakeningStartedAt<=0&&now-surgeryJumpscareRecoveryStartedAt>=320){
+        !surgeryJumpscareActive&&campingForestAwakeningStartedAt<=0&&now-surgeryJumpscareRecoveryStartedAt>=SURGERY_TRANSITION_DELAY_MS){
         campingForestAwakeningStartedAt=now;
         keys.clear();resetMobileTouchControls();onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
         activeCampingPrompt="none";setCampingPrompt("none");setAwakeningSequenceActive(true);
@@ -11161,13 +11207,57 @@ export function Route40LowPolyOpening() {
       engineAudioRef.current?.setGreySignalInterference(greySignalStrength);
 
       const attackAge=surgeryJumpscareTurnStartedAt>0?now-surgeryJumpscareTurnStartedAt:-1,recoveryAge=surgeryJumpscareFinished?now-surgeryJumpscareRecoveryStartedAt:0;
-      const visible=attackAge>=0&&(!surgeryJumpscareFinished||recoveryAge<320),progress=attackAge>=0?clamp(attackAge/SURGERY_JUMPSCARE_DURATION_MS,0,1):0;
+      const visible=attackAge>=0&&(!surgeryJumpscareFinished||recoveryAge<SURGERY_TRANSITION_DELAY_MS+SURGERY_BLACKOUT_DURATION_MS+240),progress=attackAge>=0?clamp(attackAge/SURGERY_JUMPSCARE_DURATION_MS,0,1):0;
       const peak=(surgeryJumpscareAudioSliceRef.current?.peakOffset??.9)*1000,peakAge=surgeryJumpscareSoundStarted?(surgeryJumpscareAudioStartedAt-surgeryJumpscareTurnStartedAt)+peak:1100;
       const pulse=attackAge>=0?Math.exp(-Math.pow((attackAge-peakAge)/115,2)):0;
       if(surgeryJumpscareLayerRef.current){surgeryJumpscareLayerRef.current.style.visibility=visible?"visible":"hidden";surgeryJumpscareLayerRef.current.style.opacity=visible?"1":"0";}
-      if(surgeryJumpscareVignetteRef.current&&attackAge>=0)surgeryJumpscareVignetteRef.current.style.opacity=String(Math.min(.88,.28+progress*.38+pulse*.12));
+      if(surgeryJumpscareVignetteRef.current&&attackAge>=0&&!surgeryJumpscareFinished){
+        const dangerPulse=.045*Math.sin(now*.026)+.035*Math.sin(now*.041+1.2);
+        surgeryJumpscareVignetteRef.current.style.opacity=String(clamp(.20+progress*.68+pulse*.10+dangerPulse,.12,.96));
+      }
       if(surgeryJumpscareFlashRef.current&&attackAge>=0){const grab=(1-smooth(710,900,attackAge))*.62;surgeryJumpscareFlashRef.current.style.opacity=String(Math.min(.76,grab+pulse*.60));}
-      if(surgeryJumpscareCutRef.current){const finalCut=attackAge>=0?smooth(SURGERY_JUMPSCARE_DURATION_MS-370,SURGERY_JUMPSCARE_DURATION_MS,attackAge):0,recoveryCut=surgeryJumpscareFinished?1-smooth(0,320,recoveryAge):0;surgeryJumpscareCutRef.current.style.opacity=String(Math.max(finalCut,recoveryCut));}
+      if(surgeryJumpscareInterferenceRef.current){
+        const staticCanvas=surgeryJumpscareInterferenceRef.current;
+        const interferenceActive=surgeryJumpscareFinished&&recoveryAge<SURGERY_INTERFERENCE_DURATION_MS;
+        staticCanvas.style.visibility=interferenceActive?"visible":"hidden";
+        staticCanvas.style.opacity=interferenceActive
+          ?String(1-smooth(SURGERY_INTERFERENCE_DURATION_MS-170,SURGERY_INTERFERENCE_DURATION_MS,recoveryAge))
+          :"0";
+        if(interferenceActive&&now-(Number(staticCanvas.dataset.frameAt)||0)>=38){
+          const context=staticCanvas.getContext("2d");
+          if(context){
+            const width=staticCanvas.width,height=staticCanvas.height;
+            const frame=context.createImageData(width,height),pixels=frame.data;
+            for(let i=0;i<pixels.length;i+=4){
+              const noise=Math.floor(Math.random()*256),chroma=Math.random();
+              if(chroma<.018){pixels[i]=255;pixels[i+1]=Math.floor(noise*.24);pixels[i+2]=Math.floor(noise*.30);}
+              else if(chroma<.034){pixels[i]=Math.floor(noise*.22);pixels[i+1]=Math.floor(noise*.74);pixels[i+2]=255;}
+              else{pixels[i]=noise;pixels[i+1]=noise;pixels[i+2]=noise;}
+              pixels[i+3]=255;
+            }
+            context.putImageData(frame,0,0);
+            context.globalAlpha=.36;
+            for(let y=1;y<height;y+=3){
+              context.fillStyle="rgba(0,0,0,.9)";
+              context.fillRect(0,y,width,1);
+            }
+            context.globalAlpha=.72;
+            for(let band=0;band<10;band++){
+              const y=Math.floor(Math.random()*height);
+              const bandHeight=1+Math.floor(Math.random()*5);
+              const tone=Math.random()>.52?"rgba(255,255,255,.82)":"rgba(0,0,0,.9)";
+              context.fillStyle=tone;
+              context.fillRect(0,y,width,bandHeight);
+            }
+            context.globalAlpha=1;
+          }
+          staticCanvas.dataset.frameAt=String(now);
+        }
+      }
+      if(surgeryJumpscareCutRef.current){
+        const blackout=surgeryJumpscareFinished?smooth(SURGERY_BLACKOUT_START_MS,SURGERY_BLACKOUT_START_MS+SURGERY_BLACKOUT_DURATION_MS,recoveryAge):0;
+        surgeryJumpscareCutRef.current.style.opacity=String(blackout);
+      }
       if(campingForestAwakeningStartedAt>0){
         const age=now-campingForestAwakeningStartedAt;
         let fadeOpacity=age<900?smooth(0,900,age):age<1320?1:age<2650?1-smooth(1320,2650,age):age<16000?0:smooth(16000,17600,age);
@@ -11197,6 +11287,7 @@ export function Route40LowPolyOpening() {
       }
       keys.clear();
       try{surgeryJumpscareAudioSourceRef.current?.stop();}catch{}surgeryJumpscareAudioSourceRef.current=null;
+      try{surgeryJumpscareInterferenceAudioRef.current?.stop();}catch{}surgeryJumpscareInterferenceAudioRef.current=null;
       surgeryJumpscareAudioBufferRef.current=null;surgeryJumpscareAudioSliceRef.current=null;surgeryJumpscareAudioLoadingRef.current=false;
       for(const media of [cowVoiceAudioRef.current,forestFootstepsAudioRef.current,forestGreyAppearanceAudioRef.current]){
         if(media){media.pause();media.removeAttribute("src");media.load();}
@@ -12321,8 +12412,9 @@ export function Route40LowPolyOpening() {
       <div ref={surgeryJumpscareLayerRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[180] overflow-hidden"
         style={{visibility:"hidden",opacity:0,background:"transparent",willChange:"opacity"}}>
         <AlienJumpscareOverlay preload={interactionStage==="campingAfterMeteor"} startAt={alienJumpscareStartAt} modelReadyRef={surgeryJumpscareModelReadyRef} />
-      <div ref={surgeryJumpscareVignetteRef} className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse at 50% 46%,transparent 14%,rgba(0,0,0,.28) 56%,rgba(0,0,0,.86) 100%)",willChange:"opacity"}} />
-        <div ref={surgeryJumpscareFlashRef} className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse at 50% 43%,rgba(255,255,255,.82) 0%,rgba(226,238,244,.48) 30%,rgba(170,20,30,.18) 65%,rgba(0,0,0,.05) 100%)",mixBlendMode:"screen",willChange:"opacity"}} />
+      <div ref={surgeryJumpscareVignetteRef} className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse at 50% 46%,rgba(20,0,0,0) 12%,rgba(95,0,0,.24) 46%,rgba(205,0,12,.88) 100%)",mixBlendMode:"screen",willChange:"opacity"}} />
+        <div ref={surgeryJumpscareFlashRef} className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse at 50% 43%,rgba(255,255,255,.58) 0%,rgba(255,225,225,.28) 30%,rgba(205,0,12,.24) 68%,rgba(0,0,0,.08) 100%)",mixBlendMode:"screen",willChange:"opacity"}} />
+        <canvas ref={surgeryJumpscareInterferenceRef} width={256} height={144} aria-hidden="true" className="absolute inset-0 h-full w-full" style={{visibility:"hidden",opacity:0,objectFit:"fill",imageRendering:"pixelated",filter:"contrast(1.4) brightness(1.12)",mixBlendMode:"screen",willChange:"opacity"}} />
         <div ref={surgeryJumpscareCutRef} className="absolute inset-0 bg-black" style={{opacity:0,willChange:"opacity"}} />
       </div>
       {interactionStage !== "campingCinematic" && !(interactionStage === "finished" && campingMeteorEndingRef.current) && (
