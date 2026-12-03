@@ -9224,7 +9224,7 @@ export function Route40LowPolyOpening() {
         } else if(stageRef.current==="campingAfterMeteor"){
           let nextPrompt:CampingPrompt="none";
           if(campingForestAwakeningSceneReady&&!campingForestAwakeningControlsLocked&&
-            campingAwakeningDiscoveryObservedAt>0&&now-campingAwakeningDiscoveryObservedAt>=3900&&
+            campingAwakeningDiscoveryObservedAt>0&&now-campingAwakeningDiscoveryObservedAt>=4800&&
             !campingAwakeningBinocularsTaken){
             const binocularDistance=Math.hypot(campingPlayerX-campingAwakeningBinocularX,campingPlayerZ-campingAwakeningBinocularZ);
             if(binocularDistance<=2.35)nextPrompt="takeBinoculars";
