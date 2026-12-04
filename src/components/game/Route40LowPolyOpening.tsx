@@ -3962,9 +3962,10 @@ function buildCampingTriangularUfo(){
 function buildCampingTriangularUfoLights(){
   const m=new MeshBuilder();
   const white=hex("#f4ffff"),cyan=hex("#8beaff"),warm=hex("#ffe4a3");
-  m.ellipsoid(0,-.035,-1.72,.13,.10,.13,white,14,9);
-  m.ellipsoid(-1.34,-.035,1.16,.13,.10,.13,warm,14,9);
-  m.ellipsoid(1.34,-.035,1.16,.13,.10,.13,cyan,14,9);
+  // Las lámparas sobresalen por la cara inferior para que se lean desde el bosque.
+  m.ellipsoid(0,-.165,-1.72,.14,.11,.14,white,14,9);
+  m.ellipsoid(-1.34,-.165,1.16,.14,.11,.14,warm,14,9);
+  m.ellipsoid(1.34,-.165,1.16,.14,.11,.14,cyan,14,9);
   return m;
 }
 function buildCampingPortalRing(){
@@ -10893,7 +10894,7 @@ export function Route40LowPolyOpening() {
           eye[1]+Math.sin(onFootPitch)*28,
           eye[2]-Math.cos(onFootYaw)*horizontalLook*28,
         ];
-        if(ufoAge>=1580)campingAwakeningUfoFinished=true;
+        if(ufoAge>=1700)campingAwakeningUfoFinished=true;
       }
       const unzoomedFov=fov;
       if(stageRef.current==="campingAfterMeteor"&&campingAwakeningBinocularsTaken&&campingAwakeningBinocularsEquipBlend>.001){
@@ -11050,14 +11051,14 @@ export function Route40LowPolyOpening() {
             multiply(rotationY(ufoYaw),scaling(3.0,1.0,3.0)),
           );
           const ufoFade=1-smooth(1320,1700,ufoAge);
-          gl.disable(gl.BLEND);gl.depthMask(true);
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
           bindMesh(gl,program,campingTriangularUfoMesh,viewProjection,view,ufoModel,ufoFade);
           if(campingTriangularUfoLightsMesh){
-            gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+            gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
             const lightPulse=.82+.18*Math.sin(now*.026);
             bindMesh(gl,program,campingTriangularUfoLightsMesh,viewProjection,view,ufoModel,ufoFade*lightPulse);
-            gl.depthMask(true);gl.disable(gl.BLEND);
           }
+          gl.depthMask(true);gl.disable(gl.BLEND);
         }
         if(campingRiverGlintsMesh){
           const riverDriftX=Math.sin(now*0.00042)*0.62;
