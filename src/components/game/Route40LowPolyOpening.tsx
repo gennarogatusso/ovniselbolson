@@ -6680,7 +6680,7 @@ function destroyMotionBlurPipeline(gl: WebGLRenderingContext, pipeline: MotionBl
 
 const MOTION_BLUR_PREFERENCES_KEY = "patagonia-unknown-graphics-preferences";
 function readMotionBlurPreferences() {
-  const defaults = { enabled: true, intensity: 4 };
+  const defaults = { enabled: false, intensity: 4 };
   if (typeof window === "undefined") return defaults;
   try {
     const stored = window.localStorage.getItem(MOTION_BLUR_PREFERENCES_KEY);
