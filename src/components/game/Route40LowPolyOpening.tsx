@@ -9588,8 +9588,8 @@ export function Route40LowPolyOpening() {
                   const sideX=-(tree.z-campingAwakeningPlayerZ)/Math.max(.001,distance);
                   const sideZ=(tree.x-campingAwakeningPlayerX)/Math.max(.001,distance);
                   const axisLength=Math.max(.001,Math.hypot(bodyDX,bodyDZ));
-                  const binocularX=bodyX+(bodyDX/axisLength)*.72+sideX*.24;
-                  const binocularZ=bodyZ+(bodyDZ/axisLength)*.72+sideZ*.24;
+                  const binocularX=bodyX+(bodyDX/axisLength)*1.15+sideX*.24;
+                  const binocularZ=bodyZ+(bodyDZ/axisLength)*1.15+sideZ*.24;
                   const binocularGround=campingGroundHeight(binocularX,binocularZ);
                   const binocularWalking=campingWalkingHeight(binocularX,binocularZ);
                   const binocularStable=campingHasStableFooting(binocularX,binocularZ,.24,.24,.18,.20)&&
@@ -9612,8 +9612,8 @@ export function Route40LowPolyOpening() {
               campingAwakeningBodyYaw=Math.atan2(towardPlayerX,towardPlayerZ);
               campingAwakeningLookYaw=-campingAwakeningBodyYaw;
               const sideX=-towardPlayerZ,sideZ=towardPlayerX;
-              campingAwakeningBinocularX=campingAwakeningBodyX+towardPlayerX*.72+sideX*.24;
-              campingAwakeningBinocularZ=campingAwakeningBodyZ+towardPlayerZ*.72+sideZ*.24;
+              campingAwakeningBinocularX=campingAwakeningBodyX+towardPlayerX*1.15+sideX*.24;
+              campingAwakeningBinocularZ=campingAwakeningBodyZ+towardPlayerZ*1.15+sideZ*.24;
               console.info("Despertar validado: jugador y descubrimiento en el bosque bajo",{
                 player:{x:campingAwakeningPlayerX,z:campingAwakeningPlayerZ},
                 corpse:{x:campingAwakeningBodyX,z:campingAwakeningBodyZ},
@@ -9629,8 +9629,13 @@ export function Route40LowPolyOpening() {
               campingAwakeningBodyZ=campingAwakeningPlayerZ+1.10;
               campingAwakeningBodyYaw=Math.atan2(-1.65,-1.10);
               campingAwakeningLookYaw=-campingAwakeningBodyYaw;
-              campingAwakeningBinocularX=campingAwakeningBodyX+.72;
-              campingAwakeningBinocularZ=campingAwakeningBodyZ+.22;
+              const fallbackToPlayerX=campingAwakeningPlayerX-campingAwakeningBodyX;
+              const fallbackToPlayerZ=campingAwakeningPlayerZ-campingAwakeningBodyZ;
+              const fallbackLength=Math.max(.001,Math.hypot(fallbackToPlayerX,fallbackToPlayerZ));
+              const fallbackForwardX=fallbackToPlayerX/fallbackLength;
+              const fallbackForwardZ=fallbackToPlayerZ/fallbackLength;
+              campingAwakeningBinocularX=campingAwakeningBodyX+fallbackForwardX*1.15-fallbackForwardZ*.24;
+              campingAwakeningBinocularZ=campingAwakeningBodyZ+fallbackForwardZ*1.15+fallbackForwardX*.24;
               campingAwakeningTree={x:campingAwakeningPlayerX,z:campingAwakeningPlayerZ,height:0};
             }
             try{
@@ -10128,7 +10133,7 @@ export function Route40LowPolyOpening() {
             campingAwakeningDiscoveryObservedAt>0&&now-campingAwakeningDiscoveryObservedAt>=4800&&
             !campingAwakeningBinocularsTaken){
             const binocularDistance=Math.hypot(campingPlayerX-campingAwakeningBinocularX,campingPlayerZ-campingAwakeningBinocularZ);
-            if(binocularDistance<=2.35)nextPrompt="takeBinoculars";
+            if(binocularDistance<=3.8)nextPrompt="takeBinoculars";
           }
           if(nextPrompt!==activeCampingPrompt){activeCampingPrompt=nextPrompt;setCampingPrompt(nextPrompt);}
         }
@@ -10327,7 +10332,7 @@ export function Route40LowPolyOpening() {
         onFootPitch=-.075;
         onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
         keys.clear();resetMobileTouchControls();
-        revealCampingObjective("returnToCar");
+        revealCampingObjective("exploreImpact");
         flashlightObjectiveRevealedRef.current=true;
         // La linterna conserva su malla original, pero no se enciende ni aparece sola al recuperar el control.
         // El jugador la activa con F o con el botón habitual cuando termina la secuencia.
@@ -10338,7 +10343,10 @@ export function Route40LowPolyOpening() {
         const bodyDistance=Math.hypot(campingPlayerX-campingAwakeningBodyX,campingPlayerZ-campingAwakeningBodyZ);
         const desiredYaw=Math.atan2(campingAwakeningBodyX-campingPlayerX,-(campingAwakeningBodyZ-campingPlayerZ));
         const yawDifference=Math.atan2(Math.sin(onFootYaw-desiredYaw),Math.cos(onFootYaw-desiredYaw));
-        if(bodyDistance<=5.2&&Math.abs(yawDifference)<1.0)campingAwakeningDiscoveryObservedAt=now;
+        if(bodyDistance<=5.2&&Math.abs(yawDifference)<1.0){
+          campingAwakeningDiscoveryObservedAt=now;
+          if(campingObjectiveRef.current==="exploreImpact")completeCampingObjective("none");
+        }
       }
       if(campingPortalDimensionActive&&!surgeryJumpscareActive&&now>=campingMedicalBeepNextAt){
         playAlienMedicalBeep(engineAudioRef.current?.context,engineAudioRef.current?.master);
@@ -13576,7 +13584,7 @@ export function Route40LowPolyOpening() {
             {campingObjective === "returnToCar"
               ? "OBJETIVO: VUELVE AL AUTO"
               : campingObjective === "exploreImpact"
-                ? "Explora el lugar del impacto."
+                ? "Explora la Zona."
               : campingObjective === "assembleTent"
               ? "Objetivo: Armar la carpa"
               : campingObjective === "findToolbox"
