@@ -50,6 +50,7 @@ type CampingBird = {
   anchorX:number; anchorZ:number; startAt:number; duration:number; nextActionAt:number;
   phase:number; size:number; flightArc:number;
   flightVectorX?:number; flightVectorZ?:number; fledFromMeteor?:boolean;
+  alertStartedAt?:number; alertOriginX?:number; alertOriginZ?:number;
   perchTreeX?:number; perchTreeZ?:number; perchTreeHeight?:number; perchYaw?:number;
 };
 type CampingFishJump = { x:number; z:number; direction:number; startedAt:number; duration:number };
@@ -2625,11 +2626,23 @@ function updateCampingBirds(
       if(Math.hypot(bird.x-item.x,bird.z-item.z)<item.radius+0.8){overlapsPlacedObject=true;break;}
     }
     const playerDistance=playerPosition?Math.hypot(bird.x-playerPosition.x,bird.z-playerPosition.z):Infinity;
-    if((playerPosition&&playerDistance<7.8)||overlapsPlacedObject){
+    const playerThreat=!!playerPosition&&playerDistance<7.8;
+    if((playerThreat||overlapsPlacedObject)&&bird.alertStartedAt===undefined){
       const nearestObstacle=occupiedCount>0
         ? occupied.slice(0,occupiedCount).reduce((best,item)=>Math.hypot(item.x-bird.x,item.z-bird.z)<Math.hypot(best.x-bird.x,best.z-bird.z)?item:best)
         : null;
-      const fleeOrigin=playerPosition&&playerDistance<7.8?playerPosition:nearestObstacle??{x:bird.x-Math.sin(bird.yaw),z:bird.z-Math.cos(bird.yaw)};
+      const alertOrigin=playerThreat?playerPosition!:nearestObstacle??{x:bird.x-Math.sin(bird.yaw),z:bird.z-Math.cos(bird.yaw)};
+      bird.alertStartedAt=now;bird.alertOriginX=alertOrigin.x;bird.alertOriginZ=alertOrigin.z;
+    }
+    if(bird.alertStartedAt!==undefined){
+      if(now-bird.alertStartedAt<260){
+        if(bird.alertOriginX!==undefined&&bird.alertOriginZ!==undefined){
+          bird.yaw=Math.atan2(bird.alertOriginX-bird.x,bird.alertOriginZ-bird.z);
+        }
+        continue;
+      }
+      const fleeOrigin={x:bird.alertOriginX??bird.x-Math.sin(bird.yaw),z:bird.alertOriginZ??bird.z-Math.cos(bird.yaw)};
+      delete bird.alertStartedAt;delete bird.alertOriginX;delete bird.alertOriginZ;
       startCampingBirdFlight(bird,obstacles,trees,now,true,occupied,occupiedCount,fleeOrigin);
       continue;
     }
@@ -10456,14 +10469,19 @@ export function Route40LowPolyOpening() {
               const birdRenderRange=stageRef.current==="campingCinematic"?470:310;
               if(Math.hypot(eye[0]-worldX,eye[2]-worldZ)>birdRenderRange) continue;
               const walkPhase=now*0.0034+bird.phase;
+              const alertAge=bird.alertStartedAt!==undefined?now-bird.alertStartedAt:-1;
+              const alertProgress=alertAge>=0?smooth(0,260,alertAge):0;
+              const alertCrouch=alertAge>=0?Math.sin(alertProgress*Math.PI)*.15:0;
               const peck=bird.mode==="fly"?-0.08:Math.max(0,Math.sin(walkPhase*0.64))*0.24;
               const bob=bird.mode==="fly"?Math.sin(walkPhase*1.8)*0.025:Math.abs(Math.sin(walkPhase*2.2))*0.012;
               const root=multiply(
                 translation(worldX,campingGroundY+bird.y+bob,worldZ),
                 multiply(rotationY(bird.yaw),scaling(bird.size,bird.size,bird.size)),
               );
-              const headTurn=bird.mode==="fly"?0:Math.sin(walkPhase*.38)*.10;
-              const bodyModel=multiply(root,multiply(rotationY(headTurn),rotationX(peck)));
+              const headTurn=bird.mode==="fly"?0:alertAge>=0
+                ?Math.sin(alertProgress*Math.PI)*.30
+                :Math.sin(walkPhase*.38)*.10;
+              const bodyModel=multiply(root,multiply(rotationY(headTurn),rotationX(peck+alertCrouch)));
               const alpha=1;
               if(bird.mode==="perch"&&campingBirdBranchMesh&&bird.perchTreeX!==undefined&&
                 bird.perchTreeZ!==undefined&&bird.perchTreeHeight!==undefined&&bird.perchYaw!==undefined){
