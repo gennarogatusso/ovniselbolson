@@ -49,7 +49,7 @@ type CampingBird = {
   fromX:number; fromZ:number; fromY:number; targetX:number; targetZ:number; targetY:number;
   anchorX:number; anchorZ:number; startAt:number; duration:number; nextActionAt:number;
   phase:number; size:number; flightArc:number;
-  flightVectorX?:number; flightVectorZ?:number; fledFromMeteor?:boolean;
+  flightVectorX?:number; flightVectorZ?:number; fledFromMeteor?:boolean; targetYaw?:number;
   alertStartedAt?:number; alertOriginX?:number; alertOriginZ?:number;
   perchTreeX?:number; perchTreeZ?:number; perchTreeHeight?:number; perchYaw?:number;
 };
@@ -2431,8 +2431,8 @@ function startCampingBirdFlight(
     bird.duration=3.55+(bird.id%4)*0.32;
     bird.flightArc=Math.max(8.8,highestCanopy+4.2-(bird.fromY+targetY)*0.5);
     bird.mode="fly";
-    bird.yaw=Math.atan2(flightX,flightZ);
-    bird.nextActionAt=now+bird.duration+11500+Math.random()*6500;
+    bird.targetYaw=Math.atan2(flightX,flightZ);
+    bird.nextActionAt=now+bird.duration*1000+11500+Math.random()*6500;
     bird.flightVectorX=flightX;bird.flightVectorZ=flightZ;
     delete bird.perchTreeX;delete bird.perchTreeZ;delete bird.perchTreeHeight;delete bird.perchYaw;
     return;
@@ -2468,9 +2468,23 @@ function startCampingBirdFlight(
     delete bird.perchTreeHeight;delete bird.perchYaw;
   }
   bird.duration=2.8+Math.random()*2.6;
-  bird.flightArc=blocked?5.8:1.55+Math.random()*0.8;
+  const routeDx=target.x-bird.x,routeDz=target.z-bird.z;
+  const routeLengthSquared=Math.max(0.001,routeDx*routeDx+routeDz*routeDz);
+  let canopyClearanceArc=0;
+  for(const tree of trees){
+    const along=clamp(((tree.x-bird.x)*routeDx+(tree.z-bird.z)*routeDz)/routeLengthSquared,0,1);
+    if(along<0.07||along>0.93)continue;
+    const nearestX=bird.x+routeDx*along,nearestZ=bird.z+routeDz*along;
+    if(Math.hypot(tree.x-nearestX,tree.z-nearestZ)>6.6)continue;
+    const easedAlong=along*along*(3-2*along);
+    const baseHeight=mix(bird.fromY,bird.targetY,easedAlong);
+    const arcWeight=Math.max(0.2,Math.sin(along*Math.PI));
+    const canopyTop=campingGroundHeight(tree.x,tree.z)+tree.height+2.2;
+    canopyClearanceArc=Math.max(canopyClearanceArc,(canopyTop-baseHeight)/arcWeight);
+  }
+  bird.flightArc=Math.max(blocked?5.8:1.55+Math.random()*0.8,canopyClearanceArc);
   bird.mode="fly";
-  bird.yaw=Math.atan2(target.x-bird.x,target.z-bird.z);
+  bird.targetYaw=Math.atan2(routeDx,routeDz);
 }
 function createCampingBirds(
   obstacles:CampingObstacle[],
@@ -2579,17 +2593,24 @@ function updateCampingBirds(
   obstacles:CampingObstacle[],
   trees:Array<{x:number;z:number;height:number}>,
   now:number,
+  dt:number,
   playerPosition:{x:number;z:number}|null,
   occupied:CampingObstacle[] = [],
   occupiedCount=0,
 ) {
+  const turnBlend=1-Math.exp(-7.5*clamp(dt,0,0.05));
   for(const bird of birds){
     if(bird.mode==="fly"){
-      const t=clamp((now-bird.startAt)/Math.max(0.1,bird.duration),0,1);
+      // performance.now() está en ms; las duraciones de vuelo se definen en segundos.
+      const flightDurationMs=Math.max(100,bird.duration*1000);
+      const t=clamp((now-bird.startAt)/flightDurationMs,0,1);
       const eased=t*t*(3-2*t);
       bird.x=mix(bird.fromX,bird.targetX,eased);
       bird.z=mix(bird.fromZ,bird.targetZ,eased);
       bird.y=mix(bird.fromY,bird.targetY,eased)+Math.sin(t*Math.PI)*bird.flightArc;
+      const desiredYaw=bird.targetYaw??Math.atan2(bird.targetX-bird.fromX,bird.targetZ-bird.fromZ);
+      const yawDelta=Math.atan2(Math.sin(desiredYaw-bird.yaw),Math.cos(desiredYaw-bird.yaw));
+      bird.yaw+=yawDelta*turnBlend;
       if(t>=1){
         bird.x=bird.targetX;bird.z=bird.targetZ;bird.y=bird.targetY;
         if(bird.targetMode==="fly"){
@@ -2610,13 +2631,12 @@ function updateCampingBirds(
           bird.anchorX=bird.x;bird.anchorZ=bird.z;
           bird.startAt=now;bird.duration=5.9+(bird.id%4)*.38;
           bird.flightArc=2.8+(bird.id%3)*.65;
-          bird.yaw=Math.atan2(dirX,dirZ);
+          bird.targetYaw=Math.atan2(dirX,dirZ);
         }else{
           bird.mode=bird.targetMode;bird.anchorX=bird.x;bird.anchorZ=bird.z;
+          delete bird.targetYaw;
           bird.nextActionAt=now+7500+Math.random()*17500;
         }
-      }else{
-        bird.yaw=Math.atan2(bird.targetX-bird.fromX,bird.targetZ-bird.fromZ);
       }
       continue;
     }
@@ -2637,7 +2657,9 @@ function updateCampingBirds(
     if(bird.alertStartedAt!==undefined){
       if(now-bird.alertStartedAt<260){
         if(bird.alertOriginX!==undefined&&bird.alertOriginZ!==undefined){
-          bird.yaw=Math.atan2(bird.alertOriginX-bird.x,bird.alertOriginZ-bird.z);
+          const alertYaw=Math.atan2(bird.alertOriginX-bird.x,bird.alertOriginZ-bird.z);
+          const alertDelta=Math.atan2(Math.sin(alertYaw-bird.yaw),Math.cos(alertYaw-bird.yaw));
+          bird.yaw+=alertDelta*turnBlend;
         }
         continue;
       }
@@ -2706,7 +2728,7 @@ function startCampingBirdFlockEscape(
     bird.size=Math.max(bird.size,1.44+(index%3)*0.12);
     bird.mode="fly";bird.targetMode="fly";
     bird.flightVectorX=flightX;bird.flightVectorZ=flightZ;
-    bird.yaw=Math.atan2(flightX,flightZ);
+    bird.targetYaw=Math.atan2(flightX,flightZ);
     bird.nextActionAt=Number.MAX_SAFE_INTEGER;
     bird.fledFromMeteor=true;
     delete bird.perchTreeX;delete bird.perchTreeZ;delete bird.perchTreeHeight;delete bird.perchYaw;
@@ -8003,6 +8025,8 @@ export function Route40LowPolyOpening() {
     let pauseStartedAt = 0;
     let started = false;
     let previousFrame = 0;
+    // El reloj de las aves avanza con deltaTime limitado y se congela durante pausas.
+    let campingBirdClock = 0;
     let driveElapsed = 0;
     let climbElapsed = 0;
     let travelled = 0;
@@ -8943,6 +8967,7 @@ export function Route40LowPolyOpening() {
       const frameDurationMs = previousFrame > 0 ? Math.max(0,now-previousFrame) : 16.67;
       const dt = clamp(frameDurationMs / 1000, 0, 0.05);
       previousFrame = now;
+      campingBirdClock = campingBirdClock > 0 ? campingBirdClock + dt * 1000 : now;
       if (mobileRenderTarget && gameStartedRef.current) {
         mobileFrameSampleTotal += Math.min(frameDurationMs,100);
         mobileFrameSampleCount += 1;
@@ -9291,7 +9316,7 @@ export function Route40LowPolyOpening() {
             campingMeteorImpactLocalX = clamp(impactAnchor.x + 4.2, CAMPING_BRIDGE_X + 48, 192);
             campingMeteorImpactLocalZ = clamp(impactAnchor.z - 3.6, -282, bridgeFarEdge - 6);
             campingBirds=createCampingBirds(
-              campingObstacles,campingTreeShadowData,now,
+              campingObstacles,campingTreeShadowData,campingBirdClock,
               {x:campingMeteorImpactLocalX,z:campingMeteorImpactLocalZ},
             );
             campingBirdFlockFledAt=0;
@@ -10434,12 +10459,12 @@ export function Route40LowPolyOpening() {
           if(campingToolboxPlaced) addBirdObstacle(campingToolboxX,campingToolboxZ,1.5);
           if(campingChairPlaced) addBirdObstacle(campingChairX,campingChairZ,1.55);
           if(campingCampfireLit) addBirdObstacle(campingCampfireX,campingCampfireZ,2.2);
-          updateCampingBirds(campingBirds,campingObstacles,campingTreeShadowData,now,playerPosition,campingBirdDynamicObstacles,occupiedCount);
+          updateCampingBirds(campingBirds,campingObstacles,campingTreeShadowData,campingBirdClock,dt,playerPosition,campingBirdDynamicObstacles,occupiedCount);
           if(stageRef.current==="campingCinematic"&&campingMeteorSequenceStartedAt>0&&
             meteorImpactAge>=0&&campingBirdFlockFledAt<=0){
             campingBirdFlockFledAt=campingMeteorSequenceStartedAt+CAMPING_METEOR_IMPACT_OFFSET_MS;
             const fleeingCount=startCampingBirdFlockEscape(
-              campingBirds,campingTreeShadowData,campingMeteorImpactLocalX,campingMeteorImpactLocalZ,campingChairX,campingChairZ,now,
+              campingBirds,campingTreeShadowData,campingMeteorImpactLocalX,campingMeteorImpactLocalZ,campingChairX,campingChairZ,campingBirdClock,
             );
             const uniqueFleeingIds=new Set(campingBirds.filter(bird=>bird.fledFromMeteor).map(bird=>bird.id)).size;
             console.info("Bandada del impacto: mismas aves del camping, sin crear entidades nuevas",{
@@ -10468,8 +10493,9 @@ export function Route40LowPolyOpening() {
               const worldX=campingOriginX+bird.x,worldZ=campingOriginZ+bird.z;
               const birdRenderRange=stageRef.current==="campingCinematic"?470:310;
               if(Math.hypot(eye[0]-worldX,eye[2]-worldZ)>birdRenderRange) continue;
-              const walkPhase=now*0.0034+bird.phase;
-              const alertAge=bird.alertStartedAt!==undefined?now-bird.alertStartedAt:-1;
+              const birdNow=campingBirdClock;
+              const walkPhase=birdNow*0.0034+bird.phase;
+              const alertAge=bird.alertStartedAt!==undefined?birdNow-bird.alertStartedAt:-1;
               const alertProgress=alertAge>=0?smooth(0,260,alertAge):0;
               const alertCrouch=alertAge>=0?Math.sin(alertProgress*Math.PI)*.15:0;
               const peck=bird.mode==="fly"?-0.08:Math.max(0,Math.sin(walkPhase*0.64))*0.24;
@@ -10494,7 +10520,7 @@ export function Route40LowPolyOpening() {
                 bindMesh(gl,program,campingBirdBranchMesh,viewProjection,view,branchModel,.96);
               }
               bindMesh(gl,program,campingBirdBodyMesh,viewProjection,view,bodyModel,alpha);
-              const flap=bird.mode==="fly"?Math.sin(now*0.024+bird.phase)*0.94:-0.08;
+              const flap=bird.mode==="fly"?Math.sin(birdNow*0.024+bird.phase)*0.94:-0.08;
               const leftWing=multiply(root,multiply(translation(-0.095,0.028,-0.045),rotationZ(-flap)));
               const rightWing=multiply(root,multiply(translation(0.095,0.028,-0.045),rotationZ(flap)));
               bindMesh(gl,program,campingBirdLeftWingMesh,viewProjection,view,leftWing,alpha);
