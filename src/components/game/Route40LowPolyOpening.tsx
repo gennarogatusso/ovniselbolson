@@ -2371,8 +2371,8 @@ function startCampingBirdFlight(
     bird.perchTreeX=target.treeX;bird.perchTreeZ=target.treeZ;
     bird.perchTreeHeight=target.treeHeight;bird.perchYaw=target.perchYaw;
   }else{
-    bird.perchTreeX=undefined;bird.perchTreeZ=undefined;
-    bird.perchTreeHeight=undefined;bird.perchYaw=undefined;
+    delete bird.perchTreeX;delete bird.perchTreeZ;
+    delete bird.perchTreeHeight;delete bird.perchYaw;
   }
   bird.duration=forceEscape?1.45+Math.random()*0.7:2.8+Math.random()*2.6;
   bird.flightArc=blocked?5.8:1.55+Math.random()*0.8;
