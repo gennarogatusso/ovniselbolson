@@ -3921,6 +3921,52 @@ function buildCampingForestBinoculars(){
   m.beam([.29,-.02,-.36],[.24,.015,-.16],.024,strap);
   return m;
 }
+function buildCampingFirstPersonBinoculars(){
+  const m=new MeshBuilder();
+  const rubber=hex("#20272a"),rubberEdge=hex("#465257"),metal=hex("#778287");
+  const darkMetal=hex("#303b40"),glass=hex("#648a91"),glassGlow=hex("#a6c4c6");
+  for(const side of [-1,1]){
+    const x=side*.18;
+    // Objetivos hacia -Z; oculares y soporte hacia el rostro (+Z).
+    m.ellipsoid(x,0,-.075,.145,.145,.30,rubber,16,10);
+    m.ellipsoid(x,0,-.285,.153,.153,.055,metal,16,9);
+    m.ellipsoid(x,0,-.327,.128,.128,.025,darkMetal,16,9);
+    m.ellipsoid(x,0,-.347,.104,.104,.016,glass,16,9);
+    m.ellipsoid(x,0,-.356,.071,.071,.008,glassGlow,14,8);
+    m.ellipsoid(x,0,.155,.123,.123,.135,rubberEdge,14,9);
+    m.ellipsoid(x,0,.263,.108,.108,.055,rubber,14,9);
+    m.ellipsoid(x,0,.302,.082,.082,.018,darkMetal,14,8);
+    m.ellipsoid(x,0,-.12,.151,.151,.025,metal,14,8);
+    m.ellipsoid(x,0,.045,.151,.151,.022,darkMetal,14,8);
+    m.beam([x*1.48,-.105,-.04],[x*1.48,.105,-.04],.018,metal);
+  }
+  m.box([0,0,-.015],[.22,.13,.24],darkMetal,rubber);
+  m.ellipsoid(0,0,.02,.135,.105,.16,metal,14,8);
+  m.ellipsoid(0,0,.02,.078,.12,.105,rubberEdge,12,8);
+  m.beam([-.18,.02,.13],[.18,.02,.13],.085,metal);
+  m.beam([-.31,-.08,-.16],[-.39,-.15,-.34],.026,rubber);
+  m.beam([.31,-.08,-.16],[.39,-.15,-.34],.026,rubber);
+  return m;
+}
+function buildCampingTriangularUfo(){
+  const m=new MeshBuilder();
+  const hull=hex("#10171b"),upper=hex("#263238"),edge=hex("#718187"),dark=hex("#080e12");
+  const nose:V3=[0,-.075,-1.72],left:V3=[-1.34,-.075,1.16],right:V3=[1.34,-.075,1.16];
+  m.triangle(nose,left,right,hull);
+  m.triangle([0,.035,-1.64],[1.24,.035,1.08],[-1.24,.035,1.08],upper);
+  m.beam(nose,left,.055,edge);m.beam(nose,right,.055,edge);m.beam(left,right,.055,dark);
+  m.ellipsoid(0,.075,-.18,.23,.085,.62,dark,14,8);
+  m.ellipsoid(0,.103,-.18,.12,.026,.43,edge,12,7);
+  return m;
+}
+function buildCampingTriangularUfoLights(){
+  const m=new MeshBuilder();
+  const white=hex("#f4ffff"),cyan=hex("#8beaff"),warm=hex("#ffe4a3");
+  m.ellipsoid(0,-.035,-1.72,.13,.10,.13,white,14,9);
+  m.ellipsoid(-1.34,-.035,1.16,.13,.10,.13,warm,14,9);
+  m.ellipsoid(1.34,-.035,1.16,.13,.10,.13,cyan,14,9);
+  return m;
+}
 function buildCampingPortalRing(){
   const m=new MeshBuilder();
   // Un único borde blanco fino, ovalado verticalmente al escalarlo en el render.
@@ -7896,6 +7942,9 @@ export function Route40LowPolyOpening() {
   const campingAwakeningDialogueRef = useRef<HTMLDivElement | null>(null);
   const campingAwakeningDiscoveryDialogueRef = useRef<HTMLDivElement | null>(null);
   const campingAwakeningContinueRef = useRef<HTMLDivElement | null>(null);
+  const campingBinocularsOverlayRef = useRef<HTMLDivElement | null>(null);
+  const campingBinocularsPickupHintRef = useRef<HTMLDivElement | null>(null);
+  const campingBinocularsZoomLabelRef = useRef<HTMLSpanElement | null>(null);
   const campingMeteorFlashRef = useRef<HTMLDivElement | null>(null);
   const campingMeteorFadeRef = useRef<HTMLDivElement | null>(null);
   const campingMeteorEndingRef = useRef(false);
@@ -8441,6 +8490,20 @@ export function Route40LowPolyOpening() {
     let campingAwakeningPlayerX=0,campingAwakeningPlayerZ=0,campingAwakeningLookYaw=0;
     let campingAwakeningBinocularX=0,campingAwakeningBinocularZ=0;
     let campingAwakeningBinocularsTaken=false,campingAwakeningBinocularsTakenAt=0;
+    let campingAwakeningBinocularsEquipped=false,campingAwakeningBinocularsEquipBlend=0;
+    let campingAwakeningBinocularsZoom=2,campingAwakeningBinocularsZoomTarget=2;
+    let campingAwakeningSkyObservationMs=0;
+    let campingAwakeningUfoStartedAt=0,campingAwakeningUfoDiscovered=false,campingAwakeningUfoFinished=false;
+    let campingAwakeningUfoStart:V3=[0,0,0],campingAwakeningUfoTravel:V3=[0,0,0];
+    let campingBinocularZoomOscillator:OscillatorNode|null=null;
+    const campingAwakeningUfoPositionAt=(at:number):V3=>{
+      const progress=clamp((at-campingAwakeningUfoStartedAt)/1350,0,1);
+      return [
+        campingAwakeningUfoStart[0]+campingAwakeningUfoTravel[0]*progress,
+        campingAwakeningUfoStart[1]+campingAwakeningUfoTravel[1]*progress,
+        campingAwakeningUfoStart[2]+campingAwakeningUfoTravel[2]*progress,
+      ];
+    };
     let campingPortalFloorY=0,campingMedicalBeepNextAt=0;
     let alienDimensionAmbienceStop:(()=>void)|null=null;
     let campingAlienSoundNextAt=0;
@@ -9117,6 +9180,7 @@ export function Route40LowPolyOpening() {
     let campingPortalRingMesh:Mesh|null=null;
     let campingPortalApertureMesh:Mesh|null=null,campingPortalGlowMesh:Mesh|null=null;
     let campingForestDeadExplorerMesh:Mesh|null=null,campingForestBinocularsMesh:Mesh|null=null;
+    let campingFirstPersonBinocularsMesh:Mesh|null=null,campingTriangularUfoMesh:Mesh|null=null,campingTriangularUfoLightsMesh:Mesh|null=null;
     let campingAwakeningBloodTrailMesh:Mesh|null=null;
     let alienDimensionFloorMesh:Mesh|null=null,alienSurgeryTableMesh:Mesh|null=null,alienSurgeryPatientMesh:Mesh|null=null;
     let alienSurgeryGreyMesh:Mesh|null=null,alienSurgeryArmsMesh:Mesh|null=null,alienSurgeryToolMesh:Mesh|null=null,alienSurgeryFieldMesh:Mesh|null=null;
@@ -9644,6 +9708,14 @@ export function Route40LowPolyOpening() {
             }catch(discoveryModelError){
               console.warn("No se pudieron preparar los modelos 3D del descubrimiento",discoveryModelError);
               campingForestDeadExplorerMesh=null;campingForestBinocularsMesh=null;
+            }
+            try{
+              campingFirstPersonBinocularsMesh=createMesh(gl,buildCampingFirstPersonBinoculars());
+              campingTriangularUfoMesh=createMesh(gl,buildCampingTriangularUfo());
+              campingTriangularUfoLightsMesh=createMesh(gl,buildCampingTriangularUfoLights());
+            }catch(binocularOrUfoMeshError){
+              console.warn("No se pudieron preparar los modelos 3D de binoculares/OVNI",binocularOrUfoMeshError);
+              campingFirstPersonBinocularsMesh=null;campingTriangularUfoMesh=null;campingTriangularUfoLightsMesh=null;
             }
             try{
               const trailStartX=campingAwakeningPlayerX+(campingAwakeningBodyX-campingAwakeningPlayerX)*.08;
