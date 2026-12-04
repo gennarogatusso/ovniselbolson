@@ -13976,6 +13976,7 @@ export function Route40LowPolyOpening() {
               <rect width="100" height="100" fill="white" />
               <ellipse cx="35" cy="51" rx="24" ry="37.5" fill="black" />
               <ellipse cx="65" cy="51" rx="24" ry="37.5" fill="black" />
+              <path d="M28 80 Q28 76 32 76 H68 Q72 76 72 80 V100 H28Z" fill="black" />
             </mask>
             <radialGradient id="route40-binocular-glass-vignette">
               <stop offset="72%" stopColor="#081016" stopOpacity="0" />
@@ -13988,6 +13989,7 @@ export function Route40LowPolyOpening() {
           <ellipse cx="65" cy="51" rx="24" ry="37.5" fill="url(#route40-binocular-glass-vignette)" />
           <ellipse cx="35" cy="51" rx="23.6" ry="37.1" fill="none" stroke="rgba(176,204,202,.54)" strokeWidth=".38" />
           <ellipse cx="65" cy="51" rx="23.6" ry="37.1" fill="none" stroke="rgba(176,204,202,.54)" strokeWidth=".38" />
+          <path d="M28 80 Q28 76 32 76 H68 Q72 76 72 80 V100 H28Z" fill="none" stroke="rgba(176,204,202,.24)" strokeWidth=".34" />
           <path d="M49 51h2 M50 50v2" stroke="rgba(213,238,231,.68)" strokeWidth=".16" />
           <path d="M49.1 51h1.8 M50 50.1v1.8" stroke="rgba(213,238,231,.68)" strokeWidth=".12" />
         </svg>
