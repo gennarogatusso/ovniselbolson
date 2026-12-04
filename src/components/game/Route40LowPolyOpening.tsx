@@ -8498,7 +8498,7 @@ export function Route40LowPolyOpening() {
     let campingAwakeningUfoStart:V3=[0,0,0],campingAwakeningUfoTravel:V3=[0,0,0];
     let campingBinocularZoomOscillator:OscillatorNode|null=null;
     const campingAwakeningUfoPositionAt=(at:number):V3=>{
-      const progress=clamp((at-campingAwakeningUfoStartedAt)/1350,0,1);
+      const progress=clamp((at-campingAwakeningUfoStartedAt)/1600,0,1);
       return [
         campingAwakeningUfoStart[0]+campingAwakeningUfoTravel[0]*progress,
         campingAwakeningUfoStart[1]+campingAwakeningUfoTravel[1]*progress,
@@ -8937,7 +8937,7 @@ export function Route40LowPolyOpening() {
       if (!gameStartedRef.current) return;
       const key = event.key.toLowerCase();
       if(campingAwakeningUfoStartedAt>0&&!campingAwakeningUfoFinished){event.preventDefault();return;}
-      if(stageRef.current==="campingAfterMeteor"&&campingAwakeningBinocularsTaken&&key==="t"&&!event.repeat){
+      if(!pausedRef.current&&stageRef.current==="campingAfterMeteor"&&campingAwakeningBinocularsTaken&&key==="t"&&!event.repeat){
         event.preventDefault();
         campingAwakeningBinocularsEquipped=!campingAwakeningBinocularsEquipped;
         campingAwakeningSkyObservationMs=0;
@@ -9124,7 +9124,7 @@ export function Route40LowPolyOpening() {
     };
     const onPointerUp = () => { dragging = false; };
     const onWheel = (event:WheelEvent) => {
-      if(stageRef.current!=="campingAfterMeteor"||!campingAwakeningBinocularsTaken||
+      if(pausedRef.current||stageRef.current!=="campingAfterMeteor"||!campingAwakeningBinocularsTaken||
         !campingAwakeningBinocularsEquipped||
         (campingAwakeningUfoStartedAt>0&&!campingAwakeningUfoFinished))return;
       event.preventDefault();
@@ -9150,7 +9150,7 @@ export function Route40LowPolyOpening() {
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerup", onPointerUp);
     canvas.addEventListener("pointercancel", onPointerUp);
-    canvas.addEventListener("wheel",onWheel,{passive:false});
+    window.addEventListener("wheel",onWheel,{passive:false});
     let worldMesh: Mesh | null = null;
     let destinationSignMesh: Mesh | null = null;
     let skyMesh: Mesh | null = null;
@@ -12808,7 +12808,7 @@ export function Route40LowPolyOpening() {
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);
       canvas.removeEventListener("pointercancel", onPointerUp);
-      canvas.removeEventListener("wheel",onWheel);
+      window.removeEventListener("wheel",onWheel);
       document.removeEventListener("pointerlockchange", onPointerLockChange);
       document.removeEventListener("pointerlockerror", onPointerLockError);
       if (document.pointerLockElement === canvas) document.exitPointerLock();
