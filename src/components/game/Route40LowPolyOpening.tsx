@@ -11040,6 +11040,25 @@ export function Route40LowPolyOpening() {
             bindMesh(gl,program,campingForestBinocularsMesh,viewProjection,view,binocularModel);
           }
         }
+        if(stageRef.current==="campingAfterMeteor"&&campingForestAwakeningSceneReady&&
+          campingAwakeningUfoStartedAt>0&&now-campingAwakeningUfoStartedAt<1700&&campingTriangularUfoMesh){
+          const ufoAge=now-campingAwakeningUfoStartedAt;
+          const ufoPosition=campingAwakeningUfoPositionAt(now);
+          const ufoYaw=Math.atan2(-campingAwakeningUfoTravel[0],-campingAwakeningUfoTravel[2]);
+          const ufoModel=multiply(
+            translation(ufoPosition[0],ufoPosition[1],ufoPosition[2]),
+            multiply(rotationY(ufoYaw),scaling(3.0,1.0,3.0)),
+          );
+          const ufoFade=1-smooth(1320,1700,ufoAge);
+          gl.disable(gl.BLEND);gl.depthMask(true);
+          bindMesh(gl,program,campingTriangularUfoMesh,viewProjection,view,ufoModel,ufoFade);
+          if(campingTriangularUfoLightsMesh){
+            gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+            const lightPulse=.82+.18*Math.sin(now*.026);
+            bindMesh(gl,program,campingTriangularUfoLightsMesh,viewProjection,view,ufoModel,ufoFade*lightPulse);
+            gl.depthMask(true);gl.disable(gl.BLEND);
+          }
+        }
         if(campingRiverGlintsMesh){
           const riverDriftX=Math.sin(now*0.00042)*0.62;
           const riverDriftZ=Math.cos(now*0.00068)*0.11;
@@ -12269,6 +12288,29 @@ export function Route40LowPolyOpening() {
         bindMesh(gl,program,flashlightHandMesh,viewProjection,view,postMotionBlurFlashlightHandModel,1);
         gl.enable(gl.DEPTH_TEST);
       }
+      if(stageRef.current==="campingAfterMeteor"&&campingAwakeningBinocularsTaken&&
+        campingFirstPersonBinocularsMesh&&campingAwakeningBinocularsEquipBlend>.012){
+        const equipBlend=campingAwakeningBinocularsEquipBlend;
+        const binocularHandOrigin=add(
+          eye,
+          add(scale(flashlightUp,-.46-(1-equipBlend)*.48),scale(flashlightForward,.88-(1-equipBlend)*.34)),
+        );
+        const binocularBasis=new Float32Array([
+          flashlightRight[0],flashlightRight[1],flashlightRight[2],0,
+          flashlightUp[0],flashlightUp[1],flashlightUp[2],0,
+          -flashlightForward[0],-flashlightForward[1],-flashlightForward[2],0,
+          0,0,0,1,
+        ]);
+        const binocularModel=multiply(
+          translation(binocularHandOrigin[0],binocularHandOrigin[1],binocularHandOrigin[2]),
+          multiply(binocularBasis,scaling(.45+equipBlend*.55,.45+equipBlend*.55,.45+equipBlend*.55)),
+        );
+        // El accesorio se compone por encima del mundo; el bosque conserva su propia proyección de zoom.
+        const binocularHandProjection=multiply(perspective(66*Math.PI/180,width/height,.1,520),view);
+        gl.disable(gl.DEPTH_TEST);gl.depthMask(false);
+        bindMesh(gl,program,campingFirstPersonBinocularsMesh,binocularHandProjection,view,binocularModel,equipBlend);
+        gl.depthMask(true);gl.enable(gl.DEPTH_TEST);
+      }
       if (motionBlurSceneTargetActive && motionBlurLagEye && motionBlurLagTarget && motionBlurLagUp) {
         const lagBlend = 1 - Math.exp(-dt * 11);
         motionBlurLagEye = [
@@ -12685,6 +12727,19 @@ export function Route40LowPolyOpening() {
         const pickedAge=campingAwakeningBinocularsTakenAt>0?now-campingAwakeningBinocularsTakenAt:-1;
         const titleOpacity=pickedAge>=0?smooth(450,900,pickedAge)*(1-smooth(4300,4900,pickedAge)):0;
         if(campingAwakeningContinueRef.current){campingAwakeningContinueRef.current.style.visibility=titleOpacity>.005?"visible":"hidden";campingAwakeningContinueRef.current.style.opacity=String(titleOpacity);}
+        const pickupHintOpacity=pickedAge>=0?smooth(120,360,pickedAge)*(1-smooth(3900,4550,pickedAge))*(campingAwakeningBinocularsEquipped?0:1):0;
+        if(campingBinocularsPickupHintRef.current){
+          campingBinocularsPickupHintRef.current.style.visibility=pickupHintOpacity>.005?"visible":"hidden";
+          campingBinocularsPickupHintRef.current.style.opacity=String(pickupHintOpacity);
+        }
+        const opticBlend=stageRef.current==="campingAfterMeteor"?campingAwakeningBinocularsEquipBlend:0;
+        if(campingBinocularsOverlayRef.current){
+          campingBinocularsOverlayRef.current.style.visibility=opticBlend>.008?"visible":"hidden";
+          campingBinocularsOverlayRef.current.style.opacity=String(opticBlend);
+        }
+        if(campingBinocularsZoomLabelRef.current){
+          campingBinocularsZoomLabelRef.current.textContent="ZOOM "+Math.round(campingAwakeningBinocularsZoom)+"x";
+        }
       }
 
       frame = window.requestAnimationFrame(animate);
@@ -12757,6 +12812,8 @@ export function Route40LowPolyOpening() {
       document.removeEventListener("pointerlockerror", onPointerLockError);
       if (document.pointerLockElement === canvas) document.exitPointerLock();
       window.cancelAnimationFrame(frame);
+      if(campingBinocularsOverlayRef.current){campingBinocularsOverlayRef.current.style.opacity="0";campingBinocularsOverlayRef.current.style.visibility="hidden";}
+      if(campingBinocularsPickupHintRef.current){campingBinocularsPickupHintRef.current.style.opacity="0";campingBinocularsPickupHintRef.current.style.visibility="hidden";}
       if (worldMesh) gl.deleteBuffer(worldMesh.buffer);
       if (campingApproachMesh) gl.deleteBuffer(campingApproachMesh.buffer);
       if (campingTreeCanopyMesh) gl.deleteBuffer(campingTreeCanopyMesh.buffer);
@@ -12821,6 +12878,9 @@ export function Route40LowPolyOpening() {
       if(campingPortalApertureMesh)gl.deleteBuffer(campingPortalApertureMesh.buffer);
       if(campingForestDeadExplorerMesh)gl.deleteBuffer(campingForestDeadExplorerMesh.buffer);
       if(campingForestBinocularsMesh)gl.deleteBuffer(campingForestBinocularsMesh.buffer);
+      if(campingFirstPersonBinocularsMesh)gl.deleteBuffer(campingFirstPersonBinocularsMesh.buffer);
+      if(campingTriangularUfoMesh)gl.deleteBuffer(campingTriangularUfoMesh.buffer);
+      if(campingTriangularUfoLightsMesh)gl.deleteBuffer(campingTriangularUfoLightsMesh.buffer);
       if(campingPortalGlowMesh)gl.deleteBuffer(campingPortalGlowMesh.buffer);
       if(alienDimensionFloorMesh)gl.deleteBuffer(alienDimensionFloorMesh.buffer);
       if(alienSurgeryTableMesh)gl.deleteBuffer(alienSurgeryTableMesh.buffer);
@@ -13899,6 +13959,49 @@ export function Route40LowPolyOpening() {
         <div className="px-6 text-center">
           <p className="font-serif text-4xl tracking-[.24em] text-[#f0e4d3] drop-shadow-[0_3px_24px_rgba(0,0,0,.95)] sm:text-6xl">CONTINUARÁ</p>
           <div className="mx-auto mt-5 h-px w-28 bg-[#d4b89b]/65 shadow-[0_0_14px_rgba(212,184,155,.32)]" />
+        </div>
+      </div>
+      <div ref={campingBinocularsPickupHintRef} className="pointer-events-none absolute inset-x-4 bottom-[16%] z-[214] flex justify-center px-4 text-center"
+        style={{opacity:0,visibility:"hidden",transition:"opacity 300ms ease"}}>
+        <p className="border border-white/15 bg-[#071018]/75 px-5 py-3 font-mono text-[10px] font-bold tracking-[.13em] text-[#e8f0e8] shadow-[0_8px_28px_rgba(0,0,0,.48)] backdrop-blur-md sm:text-xs">
+          Presiona T para usar los binoculares.
+        </p>
+      </div>
+      <div ref={campingBinocularsOverlayRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[215] overflow-hidden"
+        style={{opacity:0,visibility:"hidden",transition:"opacity 160ms ease",willChange:"opacity"}}>
+        <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <defs>
+            <mask id="route40-binocular-optic-mask">
+              <rect width="100" height="100" fill="white" />
+              <ellipse cx="35" cy="51" rx="24" ry="37.5" fill="black" />
+              <ellipse cx="65" cy="51" rx="24" ry="37.5" fill="black" />
+            </mask>
+            <radialGradient id="route40-binocular-glass-vignette">
+              <stop offset="72%" stopColor="#081016" stopOpacity="0" />
+              <stop offset="96%" stopColor="#05090d" stopOpacity=".24" />
+              <stop offset="100%" stopColor="#020508" stopOpacity=".56" />
+            </radialGradient>
+          </defs>
+          <rect width="100" height="100" fill="#02060a" mask="url(#route40-binocular-optic-mask)" />
+          <ellipse cx="35" cy="51" rx="24" ry="37.5" fill="url(#route40-binocular-glass-vignette)" />
+          <ellipse cx="65" cy="51" rx="24" ry="37.5" fill="url(#route40-binocular-glass-vignette)" />
+          <ellipse cx="35" cy="51" rx="23.6" ry="37.1" fill="none" stroke="rgba(176,204,202,.54)" strokeWidth=".38" />
+          <ellipse cx="65" cy="51" rx="23.6" ry="37.1" fill="none" stroke="rgba(176,204,202,.54)" strokeWidth=".38" />
+          <path d="M49 51h2 M50 50v2" stroke="rgba(213,238,231,.68)" strokeWidth=".16" />
+          <path d="M49.1 51h1.8 M50 50.1v1.8" stroke="rgba(213,238,231,.68)" strokeWidth=".12" />
+        </svg>
+        <div className="absolute left-[13%] top-[10%] font-mono text-[7px] font-bold tracking-[.22em] text-[#d9e7e2]/60 sm:text-[9px]">
+          PATAGONIA UNKNOWN <span className="text-[#a7c6c4]/65">· FIELD OPTICS</span>
+        </div>
+        <div className="absolute right-[13%] top-[10%] text-right font-mono text-[8px] font-bold tracking-[.16em] text-[#e3eeea]/75 sm:text-[10px]">
+          <span ref={campingBinocularsZoomLabelRef}>ZOOM 2x</span>
+          <div className="mt-1 text-[6px] tracking-[.2em] text-[#a9c0bd]/60 sm:text-[8px]">FOCUS · AUTO</div>
+          <div className="ml-auto mt-1 h-[2px] w-16 overflow-hidden bg-white/15">
+            <div className="h-full w-[64%] bg-[#b7d7d2]/80 shadow-[0_0_6px_rgba(183,215,210,.45)]" />
+          </div>
+        </div>
+        <div className="absolute bottom-[9%] inset-x-0 flex justify-center">
+          <span className="border border-white/15 bg-[#04090e]/65 px-3 py-1.5 font-mono text-[7px] font-bold tracking-[.18em] text-[#d5e5df]/70 sm:text-[9px]">T · GUARDAR BINOCULARES</span>
         </div>
       </div>
       <div ref={surgeryJumpscareLayerRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[180] overflow-hidden"
