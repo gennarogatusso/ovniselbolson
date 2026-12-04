@@ -44,10 +44,10 @@ type CampingObstacle = { x: number; z: number; radius: number };
 type CampingBirdMode = "ground" | "perch" | "fly";
 type CampingBirdSpot = { x:number; z:number; y:number; mode:"ground"|"perch"; treeX?:number; treeZ?:number; treeHeight?:number; perchYaw?:number };
 type CampingBird = {
-  x:number; z:number; y:number; yaw:number; mode:CampingBirdMode; targetMode:"ground"|"perch";
+  x:number; z:number; y:number; yaw:number; mode:CampingBirdMode; targetMode:"ground"|"perch"|"fly";
   fromX:number; fromZ:number; fromY:number; targetX:number; targetZ:number; targetY:number;
   anchorX:number; anchorZ:number; startAt:number; duration:number; nextActionAt:number;
-  phase:number; size:number; flightArc:number;
+  phase:number; size:number; flightArc:number; fadeAt?:number;
   perchTreeX?:number; perchTreeZ?:number; perchTreeHeight?:number; perchYaw?:number;
 };
 type CampingFishJump = { x:number; z:number; direction:number; startedAt:number; duration:number };
@@ -2334,6 +2334,67 @@ function findCampingBirdPerch(
   return null;
 }
 
+function findCampingBirdGroundSpotNear(
+  center:{x:number;z:number},
+  obstacles:CampingObstacle[],
+  avoid:Array<{x:number;z:number}> = [],
+  minRadius=6,
+  maxRadius=18,
+):CampingBirdSpot|null {
+  for(let attempt=0;attempt<132;attempt++){
+    const angle=attempt*2.399963229728653;
+    const fraction=(attempt%12)/11;
+    const radius=mix(minRadius,maxRadius,fraction);
+    const x=center.x+Math.cos(angle)*radius+Math.sin(attempt*1.71)*.42;
+    const z=center.z+Math.sin(angle)*radius+Math.cos(attempt*1.23)*.42;
+    if(x < -232||x > 232||z > 14||z < -282)continue;
+    if(Math.abs(z-campingRiverCenter(x))<14.2)continue;
+    if(isCampingAccessTrail(x,z,2.2)||isCampingBridgeAccess(x,z,3.0)||isCampingTentClearing(x,z,2.7))continue;
+    if(Math.abs(z+47)<12&&Math.abs(x)<9.5)continue;
+    if(campingMountainElevation(x,z)>.08||campingTerrainSlope(x,z)>.56)continue;
+    if(!campingHasStableFooting(x,z,.30,.26,.56,.34))continue;
+    const ground=campingGroundHeight(x,z),walking=campingWalkingHeight(x,z);
+    if(!Number.isFinite(ground)||!Number.isFinite(walking)||Math.abs(ground-walking)>.12)continue;
+    if(obstacles.some(item=>Math.hypot(item.x-x,item.z-z)<item.radius+.68))continue;
+    if(avoid.some(item=>Math.hypot(item.x-x,item.z-z)<4.4))continue;
+    return {x,z,y:ground+.19,mode:"ground"};
+  }
+  return null;
+}
+
+function findCampingBirdPerchNear(
+  center:{x:number;z:number},
+  trees:Array<{x:number;z:number;height:number}>,
+  obstacles:CampingObstacle[],
+  avoid:Array<{x:number;z:number}> = [],
+  minDistance=7,
+  maxDistance=36,
+):CampingBirdSpot|null {
+  const candidates=trees
+    .filter(tree=>tree.height>=6.2&&tree.z>=-282&&tree.z<=14&&
+      campingMountainElevation(tree.x,tree.z)<=.08&&campingTerrainSlope(tree.x,tree.z)<.58)
+    .map(tree=>({tree,distance:Math.hypot(tree.x-center.x,tree.z-center.z)}))
+    .filter(item=>item.distance>=minDistance&&item.distance<=maxDistance)
+    .sort((a,b)=>a.distance-b.distance);
+  for(const item of candidates){
+    const tree=item.tree;
+    const toCenterX=center.x-tree.x,toCenterZ=center.z-tree.z;
+    const length=Math.max(.001,Math.hypot(toCenterX,toCenterZ));
+    const dirX=toCenterX/length,dirZ=toCenterZ/length;
+    const branchLength=tree.height*.42+.72;
+    const x=tree.x+dirX*branchLength,z=tree.z+dirZ*branchLength;
+    if(avoid.some(other=>Math.hypot(other.x-x,other.z-z)<4.5))continue;
+    const blocked=obstacles.some(obstacle=>{
+      if(Math.hypot(obstacle.x-tree.x,obstacle.z-tree.z)<.08)return false;
+      return Math.hypot(obstacle.x-x,obstacle.z-z)<obstacle.radius+.28;
+    });
+    if(blocked)continue;
+    const y=campingGroundHeight(tree.x,tree.z)+tree.height*.665;
+    return {x,z,y,mode:"perch",treeX:tree.x,treeZ:tree.z,treeHeight:tree.height,perchYaw:Math.atan2(dirX,dirZ)};
+  }
+  return null;
+}
+
 function startCampingBirdFlight(
   bird:CampingBird,
   obstacles:CampingObstacle[],
@@ -2385,116 +2446,64 @@ function createCampingBirds(
   trees:Array<{x:number;z:number;height:number}>,
   now:number,
   count:number,
-):CampingBird[] {
-  const birds:CampingBird[]=[];
-  for(let i=0;i<count;i++){
-    const avoid=birds.map(b=>({x:b.anchorX,z:b.anchorZ}));
-    const spot=(i===1||i===4)?findCampingBirdPerch(trees,avoid):findCampingBirdGroundSpot(obstacles,avoid);
-    const chosen=spot??findCampingBirdGroundSpot(obstacles,avoid);
-    if(!chosen) continue;
-    const bird:CampingBird={
-      x:chosen.x,z:chosen.z,y:chosen.y,yaw:Math.random()*Math.PI*2,mode:chosen.mode,targetMode:chosen.mode,
-      fromX:chosen.x,fromZ:chosen.z,fromY:chosen.y,targetX:chosen.x,targetZ:chosen.z,targetY:chosen.y,
-      anchorX:chosen.x,anchorZ:chosen.z,startAt:now,duration:0,nextActionAt:now+6500+Math.random()*15500,
-      phase:Math.random()*Math.PI*2,size:0.78+Math.random()*0.28,flightArc:1.8,
-      ...(chosen.treeX!==undefined?{perchTreeX:chosen.treeX,perchTreeZ:chosen.treeZ,
-        perchTreeHeight:chosen.treeHeight,perchYaw:chosen.perchYaw}:{}),
-    };
-    birds.push(bird);
-  }
-  if(birds.length>3) startCampingBirdFlight(birds[3]!,obstacles,trees,now,false);
-  return birds;
-}
-
-function createCampingAwakeningBirds(
-  obstacles:CampingObstacle[],
-  trees:Array<{x:number;z:number;height:number}>,
-  now:number,
-  center:{x:number;z:number;yaw?:number},
+  impact:{x:number;z:number},
 ):CampingBird[]{
   const birds:CampingBird[]=[];
-  const forwardX=Math.sin(center.yaw??0),forwardZ=-Math.cos(center.yaw??0);
-  const rightX=Math.cos(center.yaw??0),rightZ=Math.sin(center.yaw??0);
-  const isClearGround=(x:number,z:number,minimumPlayerGap:number)=>{
-    if(x < -232||x > 232||z < -252||z > -172)return false;
-    if(Math.hypot(x-center.x,z-center.z)<minimumPlayerGap)return false;
-    if(campingMountainElevation(x,z)>.08||campingTerrainSlope(x,z)>.54)return false;
-    if(Math.abs(z-campingRiverCenter(x))<11.8)return false;
-    if(isCampingAccessTrail(x,z,1.7)||isCampingBridgeAccess(x,z,2.6)||isCampingTentClearing(x,z,2.0))return false;
-    if(!campingHasStableFooting(x,z,.42,.38,.22,.24))return false;
-    if(obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.radius+.72))return false;
-    if(birds.some(b=>Math.hypot(x-b.anchorX,z-b.anchorZ)<4.2))return false;
-    return true;
+  const arrival={x:0,z:-48};
+  const tent=campingTentSpot();
+  const bridge={x:CAMPING_BRIDGE_X+11,z:campingRiverCenter(CAMPING_BRIDGE_X)+26};
+  const avoid=()=>birds.map(bird=>({x:bird.anchorX,z:bird.anchorZ}));
+  const addSpot=(spot:CampingBirdSpot|null,size:number,nextActionAt:number)=>{
+    if(!spot)return null;
+    const bird:CampingBird={
+      x:spot.x,z:spot.z,y:spot.y,yaw:spot.mode==="perch"?(spot.perchYaw??0):Math.random()*Math.PI*2,
+      mode:spot.mode,targetMode:spot.mode,
+      fromX:spot.x,fromZ:spot.z,fromY:spot.y,targetX:spot.x,targetZ:spot.z,targetY:spot.y,
+      anchorX:spot.x,anchorZ:spot.z,startAt:now,duration:0,nextActionAt,
+      phase:Math.random()*Math.PI*2,size,flightArc:1.8,
+      ...(spot.treeX!==undefined?{perchTreeX:spot.treeX,perchTreeZ:spot.treeZ,
+        perchTreeHeight:spot.treeHeight,perchYaw:spot.perchYaw}:{}),
+    };
+    birds.push(bird);
+    return bird;
   };
-  const addGround=(x:number,z:number)=>{
-    if(!isClearGround(x,z,4.6))return false;
-    const y=campingGroundHeight(x,z)+.19;
-    birds.push({
-      x,z,y,yaw:Math.atan2(center.x-x,center.z-z),mode:"ground",targetMode:"ground",
-      fromX:x,fromZ:z,fromY:y,targetX:x,targetZ:z,targetY:y,anchorX:x,anchorZ:z,
-      startAt:now,duration:0,nextActionAt:now+21000+Math.random()*6500,
-      phase:Math.random()*Math.PI*2,size:1.08+Math.random()*.14,flightArc:1.8,
-    });
-    return true;
-  };
-  const offsets:Array<[number,number]>=[
-    [6.3,-2.3],[7.2,2.8],[9.5,-4.4],[10.2,4.2],[5.2,4.8],[5.5,-5.1],
-    [12.5,-1.0],[12.8,2.0],[4.9,0.0],[8.0,-6.2],[8.4,6.1],
-  ];
-  for(const [forward,right] of offsets){
-    if(birds.filter(b=>b.mode==="ground").length>=2)break;
-    addGround(center.x+forwardX*forward+rightX*right,
-      center.z+forwardZ*forward+rightZ*right);
+  const groundArrival=findCampingBirdGroundSpotNear(arrival,obstacles,avoid(),7,17);
+  const arrivalGround=groundArrival??findCampingBirdGroundSpot(obstacles,avoid());
+  addSpot(arrivalGround,.98,now+10500+Math.random()*7000);
+  if(count>=2){
+    const perch=findCampingBirdPerchNear(arrival,trees,obstacles,avoid(),7,30);
+    addSpot(perch,1.04,now+22000+Math.random()*7000);
   }
-  if(birds.filter(b=>b.mode==="ground").length<2){
-    for(const forward of [5.2,7.2,9.4,12.0]){
-      for(let step=-4;step<=4&&birds.filter(b=>b.mode==="ground").length<2;step++){
-        const right=step*1.65;
-        addGround(center.x+forwardX*forward+rightX*right,
-          center.z+forwardZ*forward+rightZ*right);
-      }
-      if(birds.filter(b=>b.mode==="ground").length>=2)break;
-    }
-  }
-
-  const nearbyTrees=trees
-    .filter(tree=>tree.height>=6.2&&tree.z>=-252&&tree.z<=-172&&
-      campingMountainElevation(tree.x,tree.z)<=.08&&campingTerrainSlope(tree.x,tree.z)<.52)
-    .map(tree=>({tree,distance:Math.hypot(tree.x-center.x,tree.z-center.z)}))
-    .filter(item=>item.distance>=6.2&&item.distance<=25)
-    .sort((a,b)=>a.distance-b.distance);
-  for(const item of nearbyTrees){
-    if(birds.filter(b=>b.mode==="perch").length>=2)break;
-    const tree=item.tree;
-    const toPlayerX=center.x-tree.x,toPlayerZ=center.z-tree.z;
-    const length=Math.max(.001,Math.hypot(toPlayerX,toPlayerZ));
-    const dirX=toPlayerX/length,dirZ=toPlayerZ/length;
-    const branchLength=tree.height*.42+.72;
-    const x=tree.x+dirX*branchLength,z=tree.z+dirZ*branchLength;
-    if(Math.hypot(x-center.x,z-center.z)<5.8||Math.hypot(x-center.x,z-center.z)>24)continue;
-    if(birds.some(b=>Math.hypot(x-b.anchorX,z-b.anchorZ)<4.5))continue;
-    const y=campingGroundHeight(tree.x,tree.z)+tree.height*.665;
-    const birdYaw=Math.atan2(center.x-x,center.z-z);
+  if(count>=3&&arrivalGround){
+    const startX=arrivalGround.x-7.5,startZ=arrivalGround.z-8.8;
+    const startY=campingGroundHeight(startX,startZ)+12.5;
     birds.push({
-      x,z,y,yaw:birdYaw,mode:"perch",targetMode:"perch",fromX:x,fromZ:z,fromY:y,
-      targetX:x,targetZ:z,targetY:y,anchorX:x,anchorZ:z,startAt:now,duration:0,
-      nextActionAt:now+21500+Math.random()*6500,phase:Math.random()*Math.PI*2,
-      size:1.04+Math.random()*.12,flightArc:2.0,
-      perchTreeX:tree.x,perchTreeZ:tree.z,perchTreeHeight:tree.height,perchYaw:Math.atan2(dirX,dirZ),
-    });
-  }
-
-  const landing=birds.find(b=>b.mode==="ground");
-  if(landing){
-    const startX=center.x+forwardX*12-rightX*5.4,startZ=center.z+forwardZ*12-rightZ*5.4;
-    const startY=campingGroundHeight(startX,startZ)+14.5;
-    birds.push({
-      x:startX,z:startZ,y:startY,yaw:Math.atan2(landing.x-startX,landing.z-startZ),
+      x:startX,z:startZ,y:startY,yaw:Math.atan2(arrivalGround.x-startX,arrivalGround.z-startZ),
       mode:"fly",targetMode:"ground",fromX:startX,fromZ:startZ,fromY:startY,
-      targetX:landing.x,targetZ:landing.z,targetY:landing.y,
-      anchorX:startX,anchorZ:startZ,startAt:now,duration:7.2,nextActionAt:now+23500,
-      phase:Math.random()*Math.PI*2,size:1.12,flightArc:1.8,
+      targetX:arrivalGround.x,targetZ:arrivalGround.z,targetY:arrivalGround.y,
+      anchorX:startX,anchorZ:startZ,startAt:now,duration:8.4,nextActionAt:now+10500,
+      phase:Math.random()*Math.PI*2,size:1.10,flightArc:2.2,
     });
+  }
+  if(count>=4){
+    const perch=findCampingBirdPerchNear(bridge,trees,obstacles,avoid(),8,38);
+    addSpot(perch,1.02,now+19000+Math.random()*7000);
+  }
+  if(count>=5){
+    const perch=findCampingBirdPerchNear(impact,trees,obstacles,avoid(),7,34);
+    addSpot(perch,1.08,now+600000);
+  }
+  if(count>=6){
+    const perch=findCampingBirdPerchNear(impact,trees,obstacles,avoid(),7,39);
+    addSpot(perch,1.06,now+600000);
+  }
+  if(count>=7){
+    const riverside=findCampingBirdGroundSpotNear(tent,obstacles,avoid(),12,25);
+    addSpot(riverside,.96,now+13000+Math.random()*8500);
+  }
+  if(count>=8){
+    const perch=findCampingBirdPerchNear(impact,trees,obstacles,avoid(),8,44);
+    addSpot(perch,1.04,now+600000);
   }
   return birds;
 }
@@ -2508,7 +2517,12 @@ function updateCampingBirds(
   occupied:CampingObstacle[] = [],
   occupiedCount=0,
 ) {
-  for(const bird of birds){
+  for(let birdIndex=birds.length-1;birdIndex>=0;birdIndex--){
+    const bird=birds[birdIndex]!;
+    if(bird.fadeAt!==undefined&&now>bird.fadeAt+1700){
+      birds.splice(birdIndex,1);
+      continue;
+    }
     if(bird.mode==="fly"){
       const t=clamp((now-bird.startAt)/Math.max(0.1,bird.duration),0,1);
       const eased=t*t*(3-2*t);
@@ -2517,8 +2531,12 @@ function updateCampingBirds(
       bird.y=mix(bird.fromY,bird.targetY,eased)+Math.sin(t*Math.PI)*bird.flightArc;
       if(t>=1){
         bird.x=bird.targetX;bird.z=bird.targetZ;bird.y=bird.targetY;
-        bird.mode=bird.targetMode;bird.anchorX=bird.x;bird.anchorZ=bird.z;
-        bird.nextActionAt=now+7500+Math.random()*17500;
+        if(bird.targetMode==="fly"){
+          bird.mode="fly";bird.nextActionAt=Number.MAX_SAFE_INTEGER;
+        }else{
+          bird.mode=bird.targetMode;bird.anchorX=bird.x;bird.anchorZ=bird.z;
+          bird.nextActionAt=now+7500+Math.random()*17500;
+        }
       }else{
         bird.yaw=Math.atan2(bird.targetX-bird.fromX,bird.targetZ-bird.fromZ);
       }
@@ -2546,9 +2564,42 @@ function updateCampingBirds(
     }else{
       bird.x=bird.anchorX+Math.sin(now*0.00028+bird.phase)*0.035;
       bird.z=bird.anchorZ;
-      // El balanceo se aplica al modelo al dibujarlo; la altura de la rama permanece estable.
     }
   }
+}
+
+function startCampingBirdFlockEscape(
+  birds:CampingBird[],
+  impactX:number,
+  impactZ:number,
+  awayX:number,
+  awayZ:number,
+  now:number,
+):number{
+  let dirX=awayX-impactX,dirZ=awayZ-impactZ;
+  const directionLength=Math.max(.001,Math.hypot(dirX,dirZ));
+  dirX/=directionLength;dirZ/=directionLength;
+  const baseAngle=Math.atan2(dirZ,dirX);
+  const escaping=birds.filter(bird=>Math.hypot(bird.x-impactX,bird.z-impactZ)<=112);
+  for(let index=0;index<escaping.length;index++){
+    const bird=escaping[index]!;
+    const spread=(index-(escaping.length-1)*.5)*.065;
+    const angle=baseAngle+spread;
+    const flightX=Math.cos(angle),flightZ=Math.sin(angle);
+    const distance=43+(index%3)*5.5;
+    bird.fromX=bird.x;bird.fromZ=bird.z;bird.fromY=bird.y;
+    bird.targetX=bird.x+flightX*distance;
+    bird.targetZ=bird.z+flightZ*distance;
+    bird.targetY=bird.y+13+(index%3)*1.7;
+    bird.anchorX=bird.x;bird.anchorZ=bird.z;
+    bird.startAt=now;bird.duration=5600+(index%3)*420;
+    bird.flightArc=4.4+(index%2)*.8;
+    bird.mode="fly";bird.targetMode="fly";
+    bird.yaw=Math.atan2(flightX,flightZ);
+    bird.nextActionAt=Number.MAX_SAFE_INTEGER;
+    bird.fadeAt=now+bird.duration+600;
+  }
+  return escaping.length;
 }
 
 function buildCampingRiverGlints() {
@@ -3596,6 +3647,70 @@ function buildCampingGreyAlien(includeRelaxedArms = true) {
   return mesh;
 }
 
+
+function buildCampingAwakeningBloodTrail(
+  startX:number,
+  startZ:number,
+  endX:number,
+  endZ:number,
+  obstacles:CampingObstacle[],
+  supportTree:{x:number;z:number;height:number}|null,
+){
+  const mesh=new MeshBuilder();
+  const dx=endX-startX,dz=endZ-startZ;
+  const length=Math.hypot(dx,dz);
+  if(length<.35)return mesh;
+  const direction=Math.atan2(dz,dx);
+  const dirX=dx/length,dirZ=dz/length;
+  const sideX=-dirZ,sideZ=dirX;
+  const dark=hex("#4b171d"),middle=hex("#682027"),fresh=hex("#842b30");
+  const canPlace=(x:number,z:number)=>{
+    return !obstacles.some(obstacle=>{
+      if(supportTree&&Math.hypot(obstacle.x-supportTree.x,obstacle.z-supportTree.z)<.08)return false;
+      return Math.hypot(obstacle.x-x,obstacle.z-z)<obstacle.radius+.14;
+    });
+  };
+  const stain=(cx:number,cz:number,longRadius:number,shortRadius:number,angle:number,color:V3,seed:number)=>{
+    if(!canPlace(cx,cz))return;
+    const count=7+(seed%3);
+    const center:V3=[cx,campingGroundHeight(cx,cz)+.052,cz];
+    for(let point=0;point<count;point++){
+      const a=point/count*Math.PI*2;
+      const wobble=1+Math.sin(point*2.13+seed*1.7)*.17+Math.cos(point*1.31+seed)*.09;
+      const along=Math.cos(a)*longRadius*wobble;
+      const lateral=Math.sin(a)*shortRadius*(.86+Math.sin(point*1.9+seed)*.12);
+      const px=cx+Math.cos(angle)*along-Math.sin(angle)*lateral;
+      const pz=cz+Math.sin(angle)*along+Math.cos(angle)*lateral;
+      const nextA=(point+1)/count*Math.PI*2;
+      const nextWobble=1+Math.sin((point+1)*2.13+seed*1.7)*.17+Math.cos((point+1)*1.31+seed)*.09;
+      const nextAlong=Math.cos(nextA)*longRadius*nextWobble;
+      const nextLateral=Math.sin(nextA)*shortRadius*(.86+Math.sin((point+1)*1.9+seed)*.12);
+      const nx=cx+Math.cos(angle)*nextAlong-Math.sin(angle)*nextLateral;
+      const nz=cz+Math.sin(angle)*nextAlong+Math.cos(angle)*nextLateral;
+      const aPoint:V3=[px,campingGroundHeight(px,pz)+.044,pz];
+      const bPoint:V3=[nx,campingGroundHeight(nx,nz)+.044,nz];
+      mesh.triangle(center,bPoint,aPoint,color);
+    }
+  };
+  for(let index=0;index<21;index++){
+    const t=.035+(index/21)*.84+Math.sin(index*1.83)*.012;
+    const side=Math.sin(index*2.41)*(.045+(index%4)*.025);
+    const x=startX+dx*t+sideX*side;
+    const z=startZ+dz*t+sideZ*side;
+    const longRadius=.075+(index%5)*.022;
+    const shortRadius=.038+(index%3)*.017;
+    stain(x,z,longRadius,shortRadius,direction, index%4===0?fresh:middle,index+1);
+    if(index%3===1){
+      const offset=(index%2===0?1:-1)*(.16+(index%4)*.035);
+      stain(x+sideX*offset,z+sideZ*offset,.052+(index%3)*.014,.035,
+        direction+(index%2?-.25:.25),dark,index+23);
+    }
+  }
+  stain(endX-dirX*.24,endZ-dirZ*.24,.30,.19,direction,fresh,41);
+  stain(endX-dirX*.48,endZ-dirZ*.48,.19,.13,direction,middle,42);
+  stain(startX+dirX*.12,startZ+dirZ*.12,.12,.075,direction,dark,43);
+  return mesh;
+}
 
 function buildCampingForestDeadExplorer(){
   const m=new MeshBuilder();
@@ -7811,6 +7926,7 @@ export function Route40LowPolyOpening() {
     let surgeryJumpscarePlayerStartX=0,surgeryJumpscarePlayerStartZ=0,surgeryJumpscarePlayerStartYaw=0;
     let surgeryJumpscareSoundStarted=false,surgeryJumpscareActive=false,surgeryJumpscareFinished=false;
     let campingForestAwakeningStartedAt=0,campingForestAwakeningSceneReady=false;
+    let campingBirdFlockFledAt=0;
     let campingForestAwakeningControlsLocked=false,campingAwakeningDiscoveryObservedAt=0;
     let campingAwakeningTree:{x:number;z:number;height:number}|null=null;
     let campingAwakeningBodyX=0,campingAwakeningBodyZ=0,campingAwakeningBodyYaw=0;
@@ -8493,6 +8609,7 @@ export function Route40LowPolyOpening() {
     let campingPortalRingMesh:Mesh|null=null;
     let campingPortalApertureMesh:Mesh|null=null,campingPortalGlowMesh:Mesh|null=null;
     let campingForestDeadExplorerMesh:Mesh|null=null,campingForestBinocularsMesh:Mesh|null=null;
+    let campingAwakeningBloodTrailMesh:Mesh|null=null;
     let alienDimensionFloorMesh:Mesh|null=null,alienSurgeryTableMesh:Mesh|null=null,alienSurgeryPatientMesh:Mesh|null=null;
     let alienSurgeryGreyMesh:Mesh|null=null,alienSurgeryArmsMesh:Mesh|null=null,alienSurgeryToolMesh:Mesh|null=null,alienSurgeryFieldMesh:Mesh|null=null;
     let surgeryJumpscareRig:{alienBody:Mesh;alienHead:Mesh;alienLimb:Mesh;alienHand:Mesh;alienFoot:Mesh}|null=null;
@@ -9008,8 +9125,20 @@ export function Route40LowPolyOpening() {
               console.warn("No se pudieron preparar los modelos 3D del descubrimiento",discoveryModelError);
               campingForestDeadExplorerMesh=null;campingForestBinocularsMesh=null;
             }
-            const reducedWildlife=navigator.maxTouchPoints>0||(navigator.hardwareConcurrency||8)<=4;
-            campingBirds=createCampingBirds(campingObstacles,campingTreeShadowData,now,reducedWildlife?2:3);
+            try{
+              const trailStartX=campingAwakeningPlayerX+(campingAwakeningBodyX-campingAwakeningPlayerX)*.08;
+              const trailStartZ=campingAwakeningPlayerZ+(campingAwakeningBodyZ-campingAwakeningPlayerZ)*.08;
+              campingAwakeningBloodTrailMesh=createMesh(gl,buildCampingAwakeningBloodTrail(
+                trailStartX,trailStartZ,campingAwakeningBodyX,campingAwakeningBodyZ,campingObstacles,campingAwakeningTree,
+              ));
+              console.info("Rastro de sangre preparado entre el punto de despertar y el cadáver",{
+                distancia:Math.hypot(campingAwakeningPlayerX-campingAwakeningBodyX,campingAwakeningPlayerZ-campingAwakeningBodyZ),
+                gotas:campingAwakeningBloodTrailMesh.count/3,
+              });
+            }catch(bloodTrailError){
+              console.warn("No se pudo preparar el rastro de sangre del descubrimiento",bloodTrailError);
+              campingAwakeningBloodTrailMesh=null;
+            }
             campingFishJump=null;campingFishSplashAt=0;
             campingFishNextAt=now+8500+Math.random()*7500;
             campingForestGreyTree = campingTreeShadowData.find(tree =>
@@ -9045,6 +9174,18 @@ export function Route40LowPolyOpening() {
             const impactAnchor = impactCandidates[0] ?? rightForestFallbacks[0] ?? {x:128,z:-242,height:9};
             campingMeteorImpactLocalX = clamp(impactAnchor.x + 4.2, CAMPING_BRIDGE_X + 48, 192);
             campingMeteorImpactLocalZ = clamp(impactAnchor.z - 3.6, -282, bridgeFarEdge - 6);
+            const reducedWildlife=navigator.maxTouchPoints>0||(navigator.hardwareConcurrency||8)<=4;
+            campingBirds=createCampingBirds(
+              campingObstacles,campingTreeShadowData,now,reducedWildlife?7:8,
+              {x:campingMeteorImpactLocalX,z:campingMeteorImpactLocalZ},
+            );
+            campingBirdFlockFledAt=0;
+            console.info("Aves del camping distribuidas desde la llegada",{
+              total:campingBirds.length,
+              suelo:campingBirds.filter(bird=>bird.mode==="ground").length,
+              ramas:campingBirds.filter(bird=>bird.mode==="perch").length,
+              vuelo:campingBirds.filter(bird=>bird.mode==="fly").length,
+            });
             campingMeteorBurnTrees = campingTreeShadowData
               .filter(tree => tree.x > CAMPING_BRIDGE_X + 3 && tree.z < bridgeFarEdge - 3 && Math.hypot(tree.x - campingMeteorImpactLocalX, tree.z - campingMeteorImpactLocalZ) < 26)
               .sort((a,b) => Math.hypot(a.x - campingMeteorImpactLocalX, a.z - campingMeteorImpactLocalZ) - Math.hypot(b.x - campingMeteorImpactLocalX, b.z - campingMeteorImpactLocalZ))
@@ -9259,6 +9400,7 @@ export function Route40LowPolyOpening() {
               surgeryDimensionEnteredAt=0;surgeryJumpscareTurnStartedAt=0;surgeryJumpscareAttackStartedAt=0;surgeryJumpscareRecoveryStartedAt=0;
               surgeryJumpscareActive=false;surgeryJumpscareFinished=false;
               campingForestAwakeningStartedAt=0;campingForestAwakeningSceneReady=false;campingForestAwakeningControlsLocked=false;campingAwakeningDiscoveryObservedAt=0;campingAwakeningTree=null;
+              campingBirdFlockFledAt=0;
               campingAwakeningBinocularsTaken=false;campingAwakeningBinocularsTakenAt=0;
               setAwakeningSequenceActive(false);
               try{surgeryJumpscareAudioSourceRef.current?.stop();}catch{}surgeryJumpscareAudioSourceRef.current=null;
@@ -9647,22 +9789,12 @@ export function Route40LowPolyOpening() {
         surgeryJumpscareActive=false;surgeryJumpscareFinished=false;surgeryJumpscareSoundStarted=false;
         flashlightEnabledRef.current=false;setFlashlightEnabled(false);setFlashlightHintVisible(false);
         flashlightObjectiveRevealedRef.current=false;campingForestAwakeningSceneReady=true;
-        const awakeningBirds=createCampingAwakeningBirds(
-          campingObstacles,campingTreeShadowData,now,
-          {x:campingPlayerX,z:campingPlayerZ,yaw:campingAwakeningLookYaw},
-        );
-        campingBirds.push(...awakeningBirds);
         campingNightBirdNextAt=now+5200+Math.random()*2600;
-        console.info("Fauna nocturna inicializada junto al despertar",{
-          total:awakeningBirds.length,
-          suelo:awakeningBirds.filter(bird=>bird.mode==="ground").length,
-          ramas:awakeningBirds.filter(bird=>bird.mode==="perch").length,
-          vuelo:awakeningBirds.filter(bird=>bird.mode==="fly").length,
-        });
+        console.info("Se conserva la fauna que ya estaba presente en el camping para la escena posterior al impacto");
         const audio=engineAudioRef.current;
         if(audio){audio.setCampingAmbience(true);audio.setAfterMeteorMusic(false);audio.setCampingMusic(false);}
       }
-      if(campingAwakeningAge>=14400&&campingForestAwakeningSceneReady&&campingForestAwakeningControlsLocked){
+      if(campingAwakeningAge>=15400&&campingForestAwakeningSceneReady&&campingForestAwakeningControlsLocked){
         campingForestAwakeningControlsLocked=false;
         setAwakeningSequenceActive(false);
         onFootYaw=campingAwakeningLookYaw;
@@ -9962,40 +10094,43 @@ export function Route40LowPolyOpening() {
       let awakeningCameraUp:V3|null=null;
       if(campingForestAwakeningStartedAt>0&&campingForestAwakeningSceneReady&&campingAwakeningTree&&campingForestAwakeningControlsLocked){
         const age=now-campingForestAwakeningStartedAt;
-        const headLift=smooth(4380,5650,age);
-        const brace=smooth(5250,6700,age)*(1-smooth(8350,9400,age));
-        const sitUp=smooth(6650,9100,age);
-        const standUp=smooth(9050,11900,age);
-        const balance=smooth(11800,13900,age);
-        const lookTurn=smooth(6350,9300,age);
-        const lookYaw=mix(campingAwakeningLookYaw-.82,campingAwakeningLookYaw,lookTurn);
+        // Primero permanece de costado durante los dos parpadeos; recién después rota la cabeza.
+        const headLift=smooth(4580,5920,age);
+        const brace=smooth(5350,7050,age)*(1-smooth(9250,10800,age));
+        const sitUp=smooth(6900,9680,age);
+        const standUp=smooth(9450,12850,age);
+        const balance=smooth(12700,15100,age);
+        const lookTurn=smooth(4750,8750,age);
+        const lookYaw=mix(campingAwakeningLookYaw-.94,campingAwakeningLookYaw,lookTurn);
         const floorY=campingGroundY+campingWalkingHeight(campingPlayerX,campingPlayerZ);
         const bodyGround=campingGroundY+campingGroundHeight(campingAwakeningBodyX,campingAwakeningBodyZ);
-        const bracePush=Math.sin(brace*Math.PI)*.19;
-        const sitShift=-sitUp*.12;
-        const sway=Math.sin(Math.max(0,age-4800)*.010)*.025*(1-balance);
-        const eyeY=floorY+.12+headLift*.20+sitUp*.69+standUp*.58;
-        const wobble=(Math.sin(Math.max(0,age-9000)*.009)*.045+
-          Math.sin(Math.max(0,age-10800)*.017)*.018)*(1-balance*.82);
-        eye=[
-          campingOriginX+campingPlayerX+Math.sin(lookYaw)*(.025+bracePush*.30+sway),
-          eyeY+wobble,
-          campingOriginZ+campingPlayerZ-Math.cos(lookYaw)*(.025+bracePush+sitShift),
-        ];
-        let pitch=mix(-.34,.15,headLift);
-        pitch=mix(pitch,-.02,sitUp);
-        pitch=mix(pitch,-.075,standUp);
-        pitch+=Math.sin(Math.max(0,age-9500)*.011)*.025*(1-balance*.78);
-        const horizontal=Math.cos(pitch);
-        const naturalTarget:V3=[eye[0]+Math.sin(lookYaw)*horizontal*11,eye[1]+Math.sin(pitch)*11,eye[2]-Math.cos(lookYaw)*horizontal*11];
-        const bodyFocus:V3=[campingOriginX+campingAwakeningBodyX,bodyGround+1.06,campingOriginZ+campingAwakeningBodyZ];
-        const bodyLook=smooth(6100,9600,age);
-        target=[mix(naturalTarget[0],bodyFocus[0],bodyLook),mix(naturalTarget[1],bodyFocus[1],bodyLook),mix(naturalTarget[2],bodyFocus[2],bodyLook)];
-        const roll=1.24*(1-smooth(4550,9300,age))+
-          Math.sin(Math.max(0,age-9300)*.009)*.045*(1-balance*.82);
+        const bracePush=Math.sin(brace*Math.PI)*.30;
+        const breathing=Math.sin(age*.0045)*.012+Math.sin(age*.0091+1.2)*.005;
+        const sway=Math.sin(Math.max(0,age-4900)*.009)*.023*(1-balance);
         const rightX=Math.cos(lookYaw),rightZ=Math.sin(lookYaw);
+        const forwardShift=bracePush-sitUp*.105+standUp*.035+sway;
+        const sideShift=-.16*(1-sitUp)+bracePush*.20+Math.sin(Math.max(0,age-5200)*.008)*.018;
+        const eyeY=floorY+.19+headLift*.18+sitUp*.62+standUp*.57+breathing;
+        const wobble=(Math.sin(Math.max(0,age-9700)*.0085)*.045+
+          Math.sin(Math.max(0,age-11200)*.016)*.018)*(1-balance*.84);
+        eye=[
+          campingOriginX+campingPlayerX+rightX*sideShift+Math.sin(lookYaw)*forwardShift,
+          eyeY+wobble,
+          campingOriginZ+campingPlayerZ+rightZ*sideShift-Math.cos(lookYaw)*forwardShift,
+        ];
+        let pitch=mix(-.23,.16,headLift);
+        pitch=mix(pitch,-.035,sitUp);
+        pitch=mix(pitch,-.075,standUp);
+        pitch+=Math.sin(Math.max(0,age-9800)*.010)*.022*(1-balance*.80);
+        const horizontal=Math.cos(pitch);
+        const naturalTarget:V3=[eye[0]+Math.sin(lookYaw)*horizontal*12,eye[1]+Math.sin(pitch)*12,eye[2]-Math.cos(lookYaw)*horizontal*12];
+        const bodyFocus:V3=[campingOriginX+campingAwakeningBodyX,bodyGround+1.06,campingOriginZ+campingAwakeningBodyZ];
+        const bodyLook=smooth(6250,10100,age);
+        target=[mix(naturalTarget[0],bodyFocus[0],bodyLook),mix(naturalTarget[1],bodyFocus[1],bodyLook),mix(naturalTarget[2],bodyFocus[2],bodyLook)];
+        const roll=1.42*(1-smooth(4580,9480,age))+
+          Math.sin(Math.max(0,age-9650)*.0085)*.038*(1-balance*.84);
         awakeningCameraUp=[rightX*Math.sin(roll),Math.cos(roll),rightZ*Math.sin(roll)];
-        fov=mix(67,59,sitUp*.28+standUp*.72)*Math.PI/180;
+        fov=mix(68,59,sitUp*.28+standUp*.72)*Math.PI/180;
       }
       const projection = perspective(fov, width / height, 0.1, 520);
       const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
@@ -10075,6 +10210,11 @@ export function Route40LowPolyOpening() {
           bindMesh(gl,program,campingWildflowersMesh,viewProjection,view,vegetationModel);
           gl.uniform1f(campingWindLocation,0);
         }
+        if(campingForestAwakeningSceneReady&&campingAwakeningBloodTrailMesh){
+          const bloodTrailModel=translation(campingOriginX,campingGroundY,campingOriginZ);
+          gl.disable(gl.BLEND);gl.depthMask(true);
+          bindMesh(gl,program,campingAwakeningBloodTrailMesh,viewProjection,view,bloodTrailModel,1);
+        }
         if(campingForestAwakeningSceneReady&&campingForestDeadExplorerMesh){
           const bodyGround=campingGroundHeight(campingAwakeningBodyX,campingAwakeningBodyZ);
           const bodyModel=multiply(translation(campingOriginX+campingAwakeningBodyX,campingGroundY+bodyGround,campingOriginZ+campingAwakeningBodyZ),rotationY(campingAwakeningBodyYaw));
@@ -10110,12 +10250,12 @@ export function Route40LowPolyOpening() {
         const wildlifeStage=stageRef.current==="campingArrival"||stageRef.current==="campingParked"
           ||stageRef.current==="campingExit"||stageRef.current==="campingOnFoot"
           ||stageRef.current==="campingAssembly"||stageRef.current==="campingResting"
-          ||stageRef.current==="campingAfterMeteor";
+          ||stageRef.current==="campingCinematic"||stageRef.current==="campingAfterMeteor";
         if(wildlifeStage){
           let playerPosition:{x:number;z:number}|null=null;
           if(stageRef.current==="campingAfterMeteor"&&campingForestAwakeningControlsLocked){
             playerPosition=null;
-          }else if(stageRef.current==="campingOnFoot"||stageRef.current==="campingAssembly"||stageRef.current==="campingExit"||stageRef.current==="campingAfterMeteor"){
+          }else if(stageRef.current==="campingOnFoot"||stageRef.current==="campingAssembly"||stageRef.current==="campingExit"||stageRef.current==="campingCinematic"||stageRef.current==="campingAfterMeteor"){
             playerPosition={x:campingPlayerX,z:campingPlayerZ};
           }else if(stageRef.current==="campingResting"){
             playerPosition={x:campingChairPlaced?campingChairX:campingPlayerX,z:campingChairPlaced?campingChairZ:campingPlayerZ};
@@ -10132,6 +10272,14 @@ export function Route40LowPolyOpening() {
           if(campingChairPlaced) addBirdObstacle(campingChairX,campingChairZ,1.55);
           if(campingCampfireLit) addBirdObstacle(campingCampfireX,campingCampfireZ,2.2);
           updateCampingBirds(campingBirds,campingObstacles,campingTreeShadowData,now,playerPosition,campingBirdDynamicObstacles,occupiedCount);
+          if(stageRef.current==="campingCinematic"&&campingMeteorSequenceStartedAt>0&&
+            campingBirdFlockFledAt<=0&&now-campingMeteorSequenceStartedAt>=7600){
+            campingBirdFlockFledAt=campingMeteorSequenceStartedAt+7600;
+            const fleeingCount=startCampingBirdFlockEscape(
+              campingBirds,campingMeteorImpactLocalX,campingMeteorImpactLocalZ,campingPlayerX,campingPlayerZ,now,
+            );
+            console.info("Las aves existentes huyen juntas al impactar el meteorito",{aves:fleeingCount});
+          }
           if(campingNightProgress>.78&&campingBirds.length>0&&now>=campingNightBirdNextAt){
             const nearbyBirds=campingBirds
               .map(bird=>({bird,distance:Math.hypot(bird.x-campingPlayerX,bird.z-campingPlayerZ)}))
@@ -10158,7 +10306,8 @@ export function Route40LowPolyOpening() {
               );
               const headTurn=bird.mode==="fly"?0:Math.sin(walkPhase*.38)*.10;
               const bodyModel=multiply(root,multiply(rotationY(headTurn),rotationX(peck)));
-              const alpha=1;
+              const alpha=bird.fadeAt!==undefined?1-smooth(bird.fadeAt,bird.fadeAt+1600,now):1;
+              if(alpha<=.002)continue;
               if(bird.mode==="perch"&&campingBirdBranchMesh&&bird.perchTreeX!==undefined&&
                 bird.perchTreeZ!==undefined&&bird.perchTreeHeight!==undefined&&bird.perchYaw!==undefined){
                 const branchGround=campingGroundHeight(bird.perchTreeX,bird.perchTreeZ);
@@ -11249,9 +11398,11 @@ export function Route40LowPolyOpening() {
       if(campingForestAwakeningStartedAt>0&&campingForestAwakeningSceneReady&&
         campingForestAwakeningControlsLocked&&campingAwakeningHandsMesh){
         const awakeningAge=now-campingForestAwakeningStartedAt;
-        const braceOpacity=smooth(5050,6200,awakeningAge)*(1-smooth(9000,10100,awakeningAge));
+        const braceProgress=smooth(5350,6900,awakeningAge)*(1-smooth(9100,10500,awakeningAge));
+        const braceOpacity=smooth(5100,6250,awakeningAge)*(1-smooth(9100,10500,awakeningAge));
         if(braceOpacity>.008){
-          const handsView=multiply(translation(eye[0],eye[1],eye[2]),flashlightBasis);
+          const handsMotion=multiply(translation(0,-.10+braceProgress*.13,.14-braceProgress*.24),rotationX(-braceProgress*.14));
+          const handsView=multiply(translation(eye[0],eye[1],eye[2]),multiply(flashlightBasis,handsMotion));
           gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
           gl.disable(gl.DEPTH_TEST);
           bindMesh(gl,program,campingAwakeningHandsMesh,viewProjection,view,handsView,braceOpacity);
