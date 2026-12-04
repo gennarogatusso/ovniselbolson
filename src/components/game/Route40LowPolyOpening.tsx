@@ -6363,6 +6363,340 @@ function makeShader(gl: WebGLRenderingContext, type: number, source: string) {
   return shader;
 }
 
+
+type MotionBlurPipeline = {
+  framebuffer: WebGLFramebuffer;
+  colorTexture: WebGLTexture;
+  depthTexture: WebGLTexture | null;
+  depthRenderbuffer: WebGLRenderbuffer | null;
+  program: WebGLProgram;
+  quadBuffer: WebGLBuffer;
+  positionLocation: number;
+  sceneLocation: WebGLUniformLocation | null;
+  depthLocation: WebGLUniformLocation | null;
+  inverseViewProjectionLocation: WebGLUniformLocation | null;
+  lagViewProjectionLocation: WebGLUniformLocation | null;
+  fallbackVelocityLocation: WebGLUniformLocation | null;
+  useDepthTextureLocation: WebGLUniformLocation | null;
+  exposureLocation: WebGLUniformLocation | null;
+  width: number;
+  height: number;
+  useDepthTexture: boolean;
+  ready: boolean;
+};
+
+const MOTION_BLUR_VERTEX_SHADER = \`
+attribute vec2 aPosition;
+varying vec2 vUv;
+void main() {
+  vUv = aPosition * 0.5 + 0.5;
+  gl_Position = vec4(aPosition, 0.0, 1.0);
+}
+\`;
+
+function createMotionBlurFragmentShader(precision: string) {
+  return \`
+precision \${precision} float;
+uniform sampler2D uSceneTexture;
+uniform sampler2D uDepthTexture;
+uniform mat4 uInverseViewProjection;
+uniform mat4 uLagViewProjection;
+uniform vec2 uFallbackVelocity;
+uniform float uUseDepthTexture;
+uniform float uExposure;
+varying vec2 vUv;
+
+vec2 cameraVelocity() {
+  if (uUseDepthTexture > 0.5) {
+    float depth = texture2D(uDepthTexture, vUv).r;
+    vec4 world = uInverseViewProjection * vec4(vUv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+    if (abs(world.w) > 0.00001) {
+      world /= world.w;
+      vec4 lagClip = uLagViewProjection * world;
+      if (lagClip.w > 0.00001) {
+        vec2 lagUv = lagClip.xy / lagClip.w * 0.5 + 0.5;
+        vec2 velocity = vUv - lagUv;
+        if (all(lessThan(abs(velocity), vec2(0.5)))) return velocity;
+      }
+    }
+    return vec2(0.0);
+  }
+  return uFallbackVelocity;
+}
+
+void main() {
+  vec2 velocity = cameraVelocity();
+  float movement = length(velocity);
+  float movementGate = smoothstep(0.00004, 0.00065, movement);
+  vec2 blurOffset = velocity * uExposure * movementGate;
+  float blurLength = length(blurOffset);
+  if (blurLength > 0.045) blurOffset *= 0.045 / blurLength;
+
+  vec2 uv0 = clamp(vUv - blurOffset * 0.50, vec2(0.0), vec2(1.0));
+  vec2 uv1 = clamp(vUv - blurOffset * 0.25, vec2(0.0), vec2(1.0));
+  vec2 uv2 = vUv;
+  vec2 uv3 = clamp(vUv + blurOffset * 0.25, vec2(0.0), vec2(1.0));
+  vec2 uv4 = clamp(vUv + blurOffset * 0.50, vec2(0.0), vec2(1.0));
+
+  vec4 c0 = texture2D(uSceneTexture, uv0);
+  vec4 c1 = texture2D(uSceneTexture, uv1);
+  vec4 c2 = texture2D(uSceneTexture, uv2);
+  vec4 c3 = texture2D(uSceneTexture, uv3);
+  vec4 c4 = texture2D(uSceneTexture, uv4);
+
+  float alpha = c0.a * 0.12 + c1.a * 0.20 + c2.a * 0.36 + c3.a * 0.20 + c4.a * 0.12;
+  vec3 premultiplied = c0.rgb * c0.a * 0.12
+    + c1.rgb * c1.a * 0.20
+    + c2.rgb * c2.a * 0.36
+    + c3.rgb * c3.a * 0.20
+    + c4.rgb * c4.a * 0.12;
+  vec3 color = alpha > 0.0001 ? premultiplied / alpha : vec3(0.0);
+  gl_FragColor = vec4(color, alpha);
+}
+\`;
+}
+
+function createMotionBlurPipeline(gl: WebGLRenderingContext): MotionBlurPipeline | null {
+  let vertex: WebGLShader | null = null;
+  let fragment: WebGLShader | null = null;
+  let program: WebGLProgram | null = null;
+  let framebuffer: WebGLFramebuffer | null = null;
+  let colorTexture: WebGLTexture | null = null;
+  let depthTexture: WebGLTexture | null = null;
+  let depthRenderbuffer: WebGLRenderbuffer | null = null;
+  let quadBuffer: WebGLBuffer | null = null;
+  try {
+    const precisionInfo = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
+    const precision = precisionInfo && precisionInfo.precision > 0 ? "highp" : "mediump";
+    vertex = makeShader(gl, gl.VERTEX_SHADER, MOTION_BLUR_VERTEX_SHADER);
+    fragment = makeShader(gl, gl.FRAGMENT_SHADER, createMotionBlurFragmentShader(precision));
+    program = gl.createProgram();
+    if (!program) throw new Error("No se pudo crear el shader de motion blur");
+    gl.attachShader(program, vertex);
+    gl.attachShader(program, fragment);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(program) || "No se pudo enlazar el shader de motion blur");
+    }
+    gl.deleteShader(vertex); vertex = null;
+    gl.deleteShader(fragment); fragment = null;
+
+    framebuffer = gl.createFramebuffer();
+    colorTexture = gl.createTexture();
+    if (!framebuffer || !colorTexture) throw new Error("No se pudieron crear los recursos del motion blur");
+    gl.bindTexture(gl.TEXTURE_2D, colorTexture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colorTexture, 0);
+
+    let useDepthTexture = false;
+    if (gl.getExtension("WEBGL_depth_texture")) {
+      const candidate = gl.createTexture();
+      if (candidate) {
+        gl.bindTexture(gl.TEXTURE_2D, candidate);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT, 1, 1, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, candidate, 0);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) {
+          depthTexture = candidate;
+          useDepthTexture = true;
+        } else {
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, null, 0);
+          gl.deleteTexture(candidate);
+        }
+      }
+    }
+    if (!useDepthTexture) {
+      depthRenderbuffer = gl.createRenderbuffer();
+      if (!depthRenderbuffer) throw new Error("No se pudo crear el buffer de profundidad");
+      gl.bindRenderbuffer(gl.RENDERBUFFER, depthRenderbuffer);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, 1, 1);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthRenderbuffer);
+    }
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+      throw new Error("El framebuffer de motion blur no está completo");
+    }
+
+    quadBuffer = gl.createBuffer();
+    if (!quadBuffer) throw new Error("No se pudo crear la geometría de postprocesamiento");
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+      -1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1,
+    ]), gl.STATIC_DRAW);
+    const positionLocation = gl.getAttribLocation(program, "aPosition");
+    if (positionLocation < 0) throw new Error("No se encontró el atributo del postprocesamiento");
+
+    const pipeline: MotionBlurPipeline = {
+      framebuffer, colorTexture, depthTexture, depthRenderbuffer, program, quadBuffer, positionLocation,
+      sceneLocation: gl.getUniformLocation(program, "uSceneTexture"),
+      depthLocation: gl.getUniformLocation(program, "uDepthTexture"),
+      inverseViewProjectionLocation: gl.getUniformLocation(program, "uInverseViewProjection"),
+      lagViewProjectionLocation: gl.getUniformLocation(program, "uLagViewProjection"),
+      fallbackVelocityLocation: gl.getUniformLocation(program, "uFallbackVelocity"),
+      useDepthTextureLocation: gl.getUniformLocation(program, "uUseDepthTexture"),
+      exposureLocation: gl.getUniformLocation(program, "uExposure"),
+      width: 1, height: 1, useDepthTexture, ready: true,
+    };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    return pipeline;
+  } catch (error) {
+    if (vertex) gl.deleteShader(vertex);
+    if (fragment) gl.deleteShader(fragment);
+    if (program) gl.deleteProgram(program);
+    if (quadBuffer) gl.deleteBuffer(quadBuffer);
+    if (depthRenderbuffer) gl.deleteRenderbuffer(depthRenderbuffer);
+    if (depthTexture) gl.deleteTexture(depthTexture);
+    if (colorTexture) gl.deleteTexture(colorTexture);
+    if (framebuffer) gl.deleteFramebuffer(framebuffer);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    console.warn("Motion Blur no disponible; se conserva el renderizado original", error);
+    return null;
+  }
+}
+
+function resizeMotionBlurPipeline(gl: WebGLRenderingContext, pipeline: MotionBlurPipeline, width: number, height: number) {
+  const safeWidth = Math.max(1, Math.floor(width));
+  const safeHeight = Math.max(1, Math.floor(height));
+  if (pipeline.width === safeWidth && pipeline.height === safeHeight) return pipeline.ready;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, pipeline.framebuffer);
+  gl.bindTexture(gl.TEXTURE_2D, pipeline.colorTexture);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, safeWidth, safeHeight, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  if (pipeline.depthTexture) {
+    gl.bindTexture(gl.TEXTURE_2D, pipeline.depthTexture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT, safeWidth, safeHeight, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+  } else if (pipeline.depthRenderbuffer) {
+    gl.bindRenderbuffer(gl.RENDERBUFFER, pipeline.depthRenderbuffer);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, safeWidth, safeHeight);
+  }
+  const complete = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.bindTexture(gl.TEXTURE_2D, null);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+  if (!complete) {
+    pipeline.ready = false;
+    console.warn("No se pudo redimensionar el framebuffer de motion blur; se desactiva el efecto para conservar la escena");
+    return false;
+  }
+  pipeline.width = safeWidth;
+  pipeline.height = safeHeight;
+  return true;
+}
+
+function drawMotionBlurComposite(
+  gl: WebGLRenderingContext, pipeline: MotionBlurPipeline, inverseViewProjection: Float32Array,
+  lagViewProjection: Float32Array, fallbackVelocity: [number, number], intensity: number, width: number, height: number,
+) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, width, height);
+  gl.disable(gl.DEPTH_TEST);
+  gl.disable(gl.BLEND);
+  gl.depthMask(false);
+  gl.useProgram(pipeline.program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, pipeline.quadBuffer);
+  gl.enableVertexAttribArray(pipeline.positionLocation);
+  gl.vertexAttribPointer(pipeline.positionLocation, 2, gl.FLOAT, false, 0, 0);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, pipeline.colorTexture);
+  gl.uniform1i(pipeline.sceneLocation, 0);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, pipeline.depthTexture ?? pipeline.colorTexture);
+  gl.uniform1i(pipeline.depthLocation, 1);
+  gl.uniformMatrix4fv(pipeline.inverseViewProjectionLocation, false, inverseViewProjection);
+  gl.uniformMatrix4fv(pipeline.lagViewProjectionLocation, false, lagViewProjection);
+  gl.uniform2f(pipeline.fallbackVelocityLocation, fallbackVelocity[0], fallbackVelocity[1]);
+  gl.uniform1f(pipeline.useDepthTextureLocation, pipeline.useDepthTexture ? 1 : 0);
+  gl.uniform1f(pipeline.exposureLocation, 0.16 + clamp(intensity, 1, 10) * 0.10);
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, null);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, null);
+  gl.depthMask(true);
+  gl.enable(gl.DEPTH_TEST);
+}
+
+function invertMatrix4(matrix: Float32Array): Float32Array | null {
+  const rows = Array.from({ length: 4 }, (_, row) => {
+    const values = new Float64Array(8);
+    for (let column = 0; column < 4; column++) values[column] = matrix[column * 4 + row] ?? 0;
+    values[row + 4] = 1;
+    return values;
+  });
+  for (let column = 0; column < 4; column++) {
+    let pivot = column;
+    for (let row = column + 1; row < 4; row++) {
+      if (Math.abs(rows[row]![column]!) > Math.abs(rows[pivot]![column]!)) pivot = row;
+    }
+    const pivotValue = rows[pivot]![column]!;
+    if (Math.abs(pivotValue) < 1e-12) return null;
+    if (pivot !== column) [rows[pivot], rows[column]] = [rows[column]!, rows[pivot]!];
+    const pivotRow = rows[column]!;
+    for (let index = 0; index < 8; index++) pivotRow[index] = pivotRow[index]! / pivotValue;
+    for (let row = 0; row < 4; row++) {
+      if (row === column) continue;
+      const currentRow = rows[row]!;
+      const factor = currentRow[column]!;
+      for (let index = 0; index < 8; index++) currentRow[index] = currentRow[index]! - factor * pivotRow[index]!;
+    }
+  }
+  const inverse = new Float32Array(16);
+  for (let row = 0; row < 4; row++) {
+    for (let column = 0; column < 4; column++) inverse[column * 4 + row] = rows[row]![column + 4]!;
+  }
+  return inverse;
+}
+
+function projectPointToUv(point: V3, matrix: Float32Array): [number, number] | null {
+  const x = matrix[0]! * point[0] + matrix[4]! * point[1] + matrix[8]! * point[2] + matrix[12]!;
+  const y = matrix[1]! * point[0] + matrix[5]! * point[1] + matrix[9]! * point[2] + matrix[13]!;
+  const w = matrix[3]! * point[0] + matrix[7]! * point[1] + matrix[11]! * point[2] + matrix[15]!;
+  if (w <= 0.00001) return null;
+  return [x / w * 0.5 + 0.5, y / w * 0.5 + 0.5];
+}
+
+function destroyMotionBlurPipeline(gl: WebGLRenderingContext, pipeline: MotionBlurPipeline | null) {
+  if (!pipeline) return;
+  gl.deleteBuffer(pipeline.quadBuffer);
+  gl.deleteProgram(pipeline.program);
+  gl.deleteTexture(pipeline.colorTexture);
+  if (pipeline.depthTexture) gl.deleteTexture(pipeline.depthTexture);
+  if (pipeline.depthRenderbuffer) gl.deleteRenderbuffer(pipeline.depthRenderbuffer);
+  gl.deleteFramebuffer(pipeline.framebuffer);
+}
+
+const MOTION_BLUR_PREFERENCES_KEY = "patagonia-unknown-graphics-preferences";
+function readMotionBlurPreferences() {
+  const defaults = { enabled: true, intensity: 4 };
+  if (typeof window === "undefined") return defaults;
+  try {
+    const stored = window.localStorage.getItem(MOTION_BLUR_PREFERENCES_KEY);
+    if (!stored) return defaults;
+    const parsed = JSON.parse(stored) as { motionBlurEnabled?: unknown; motionBlurIntensity?: unknown };
+    return {
+      enabled: typeof parsed.motionBlurEnabled === "boolean" ? parsed.motionBlurEnabled : defaults.enabled,
+      intensity: typeof parsed.motionBlurIntensity === "number" && Number.isFinite(parsed.motionBlurIntensity)
+        ? clamp(Math.round(parsed.motionBlurIntensity), 1, 10)
+        : defaults.intensity,
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+
 const VERTEX_SHADER = `
 attribute vec3 aPosition;
 attribute vec3 aNormal;
@@ -7536,6 +7870,7 @@ function playNpcImpactSequence(context: AudioContext, destination: AudioNode = c
 }
 
 export function Route40LowPolyOpening() {
+  const [initialMotionBlurPreferences] = useState(readMotionBlurPreferences);
   const gameRootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const titleRef = useRef<HTMLDivElement | null>(null);
@@ -7648,6 +7983,30 @@ export function Route40LowPolyOpening() {
   const [isStandaloneApp, setIsStandaloneApp] = useState(false);
   const [graphicsContextLost, setGraphicsContextLost] = useState(false);
   const [gameVolume, setGameVolume] = useState(1);
+  const [motionBlurEnabled, setMotionBlurEnabled] = useState(initialMotionBlurPreferences.enabled);
+  const [motionBlurIntensity, setMotionBlurIntensity] = useState(initialMotionBlurPreferences.intensity);
+  const [motionBlurAvailable, setMotionBlurAvailable] = useState(false);
+  const motionBlurEnabledRef = useRef(initialMotionBlurPreferences.enabled);
+  const motionBlurIntensityRef = useRef(initialMotionBlurPreferences.intensity);
+  const updateMotionBlurEnabled = (enabled: boolean) => {
+    motionBlurEnabledRef.current = enabled;
+    setMotionBlurEnabled(enabled);
+  };
+  const updateMotionBlurIntensity = (intensity: number) => {
+    const safeIntensity = clamp(Math.round(intensity), 1, 10);
+    motionBlurIntensityRef.current = safeIntensity;
+    setMotionBlurIntensity(safeIntensity);
+  };
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(MOTION_BLUR_PREFERENCES_KEY, JSON.stringify({
+        motionBlurEnabled,
+        motionBlurIntensity,
+      }));
+    } catch (error) {
+      console.warn("No se pudieron guardar las preferencias de Motion Blur", error);
+    }
+  }, [motionBlurEnabled, motionBlurIntensity]);
   const [radioTrackIndex, setRadioTrackIndex] = useState<number | null>(null);
   const [radioPlaying, setRadioPlaying] = useState(false);
   const [nitroHintDismissed, setNitroHintDismissed] = useState(false);
