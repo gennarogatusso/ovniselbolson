@@ -2409,8 +2409,11 @@ function startCampingBirdFlight(
       targetX=clamp(bird.x+centerX*26+sideX*lane,-222,222);
       targetZ=clamp(bird.z+centerZ*26+sideZ*lane,-270,12);
     }
+    // Solo aterriza si encuentra un claro real; de lo contrario continúa volando alto.
+    const landingSpot=findCampingBirdGroundSpotNear({x:targetX,z:targetZ},obstacles,avoid,2.5,12);
+    if(landingSpot){targetX=landingSpot.x;targetZ=landingSpot.z;}
     const targetGround=campingGroundHeight(targetX,targetZ);
-    const targetY=targetGround+0.19;
+    const targetY=landingSpot?landingSpot.y:targetGround+18+(bird.id%3)*1.8;
     const dx=targetX-bird.x,dz=targetZ-bird.z,lengthSquared=Math.max(0.001,dx*dx+dz*dz);
     let highestCanopy=campingGroundHeight(bird.x,bird.z);
     for(const tree of trees){
@@ -2423,7 +2426,7 @@ function startCampingBirdFlight(
     }
     bird.fromX=bird.x;bird.fromZ=bird.z;bird.fromY=bird.y;
     bird.targetX=targetX;bird.targetZ=targetZ;bird.targetY=targetY;
-    bird.targetMode="ground";bird.startAt=now;
+    bird.targetMode=landingSpot?"ground":"fly";bird.startAt=now;
     bird.duration=3.55+(bird.id%4)*0.32;
     bird.flightArc=Math.max(8.8,highestCanopy+4.2-(bird.fromY+targetY)*0.5);
     bird.mode="fly";
