@@ -8790,12 +8790,43 @@ export function Route40LowPolyOpening() {
       playFlashlightSwitchClick(audio?.context, audio?.master);
     };
     flashlightToggleActionRef.current = toggleFlashlight;
+    const playCampingBinocularZoomSound=(direction:number)=>{
+      const audio=engineAudioRef.current;
+      const context=audio?.context,destination=audio?.master;
+      if(!context||!destination||context.state==="closed")return;
+      if(context.state!=="running")void context.resume().catch(()=>{});
+      const now=context.currentTime;
+      if(campingBinocularZoomOscillator){
+        try{campingBinocularZoomOscillator.stop(now+.004);}catch{}
+        campingBinocularZoomOscillator=null;
+      }
+      try{
+        const oscillator=context.createOscillator(),filter=context.createBiquadFilter(),gain=context.createGain();
+        oscillator.type="triangle";
+        oscillator.frequency.setValueAtTime(direction>0?920:690,now);
+        oscillator.frequency.exponentialRampToValueAtTime(direction>0?540:420,now+.072);
+        filter.type="bandpass";filter.frequency.setValueAtTime(direction>0?1350:980,now);filter.Q.value=1.15;
+        gain.gain.setValueAtTime(.0001,now);
+        gain.gain.linearRampToValueAtTime(.022,now+.009);
+        gain.gain.exponentialRampToValueAtTime(.0001,now+.085);
+        oscillator.connect(filter);filter.connect(gain);gain.connect(destination);
+        campingBinocularZoomOscillator=oscillator;
+        oscillator.onended=()=>{
+          try{oscillator.disconnect();filter.disconnect();gain.disconnect();}catch{}
+          if(campingBinocularZoomOscillator===oscillator)campingBinocularZoomOscillator=null;
+        };
+        oscillator.start(now);oscillator.stop(now+.09);
+      }catch(error){console.warn("No se pudo reproducir el ajuste mecánico de los binoculares",error);}
+    };
     takeBinocularsActionRef.current = () => {
       if(stageRef.current!=="campingAfterMeteor"||!campingForestAwakeningSceneReady||
         campingForestAwakeningControlsLocked||campingAwakeningDiscoveryObservedAt<=0||
         campingAwakeningBinocularsTaken||activeCampingPrompt!=="takeBinoculars")return;
       campingAwakeningBinocularsTaken=true;
       campingAwakeningBinocularsTakenAt=performance.now();
+      campingAwakeningBinocularsEquipped=false;campingAwakeningBinocularsEquipBlend=0;
+      campingAwakeningBinocularsZoom=2;campingAwakeningBinocularsZoomTarget=2;
+      campingAwakeningSkyObservationMs=0;
       activeCampingPrompt="none";setCampingPrompt("none");
     };
     // La cinemática entrega el vehículo ya rodando; no necesita que el jugador lo arranque desde cero.
@@ -8904,6 +8935,13 @@ export function Route40LowPolyOpening() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!gameStartedRef.current) return;
       const key = event.key.toLowerCase();
+      if(campingAwakeningUfoStartedAt>0&&!campingAwakeningUfoFinished){event.preventDefault();return;}
+      if(stageRef.current==="campingAfterMeteor"&&campingAwakeningBinocularsTaken&&key==="t"&&!event.repeat){
+        event.preventDefault();
+        campingAwakeningBinocularsEquipped=!campingAwakeningBinocularsEquipped;
+        campingAwakeningSkyObservationMs=0;
+        return;
+      }
       if (key === "escape" && !event.repeat) {
         event.preventDefault();
         if(stageRef.current==="campingCinematic" || (campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished))return;
@@ -9058,6 +9096,7 @@ export function Route40LowPolyOpening() {
       }
     };
     const onPointerMove = (event: PointerEvent) => {
+      if(campingAwakeningUfoStartedAt>0&&!campingAwakeningUfoFinished)return;
       if(campingForestAwakeningControlsLocked)return;
       if(stageRef.current==="campingAfterMeteor"&&campingPortalTransitionStartedAt>0)return;
       if(surgeryJumpscareActive)return;
@@ -9083,6 +9122,17 @@ export function Route40LowPolyOpening() {
       }
     };
     const onPointerUp = () => { dragging = false; };
+    const onWheel = (event:WheelEvent) => {
+      if(stageRef.current!=="campingAfterMeteor"||!campingAwakeningBinocularsTaken||
+        !campingAwakeningBinocularsEquipped||
+        (campingAwakeningUfoStartedAt>0&&!campingAwakeningUfoFinished))return;
+      event.preventDefault();
+      const direction=event.deltaY<0?1:-1;
+      const nextZoom=clamp(campingAwakeningBinocularsZoomTarget+direction,2,10);
+      if(nextZoom===campingAwakeningBinocularsZoomTarget)return;
+      campingAwakeningBinocularsZoomTarget=nextZoom;
+      playCampingBinocularZoomSound(direction);
+    };
     const onWebGLContextLost = (event:Event) => {
       event.preventDefault();
       active = false;
@@ -9099,6 +9149,7 @@ export function Route40LowPolyOpening() {
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerup", onPointerUp);
     canvas.addEventListener("pointercancel", onPointerUp);
+    canvas.addEventListener("wheel",onWheel,{passive:false});
     let worldMesh: Mesh | null = null;
     let destinationSignMesh: Mesh | null = null;
     let skyMesh: Mesh | null = null;
@@ -9405,6 +9456,13 @@ export function Route40LowPolyOpening() {
       const frameDurationMs = previousFrame > 0 ? Math.max(0,now-previousFrame) : 16.67;
       const dt = clamp(frameDurationMs / 1000, 0, 0.05);
       previousFrame = now;
+      campingAwakeningBinocularsZoom=mix(
+        campingAwakeningBinocularsZoom,campingAwakeningBinocularsZoomTarget,1-Math.exp(-dt*8.5),
+      );
+      const binocularEquipTarget=campingAwakeningBinocularsEquipped?1:0;
+      campingAwakeningBinocularsEquipBlend=mix(
+        campingAwakeningBinocularsEquipBlend,binocularEquipTarget,1-Math.exp(-dt*10.5),
+      );
       campingBirdClock = campingBirdClock > 0 ? campingBirdClock + dt * 1000 : now;
       if (mobileRenderTarget && gameStartedRef.current) {
         mobileFrameSampleTotal += Math.min(frameDurationMs,100);
@@ -9993,6 +10051,9 @@ export function Route40LowPolyOpening() {
               campingForestAwakeningStartedAt=0;campingForestAwakeningSceneReady=false;campingForestAwakeningControlsLocked=false;campingAwakeningDiscoveryObservedAt=0;campingAwakeningTree=null;
               campingBirdFlockFledAt=0;
               campingAwakeningBinocularsTaken=false;campingAwakeningBinocularsTakenAt=0;
+        campingAwakeningBinocularsEquipped=false;campingAwakeningBinocularsEquipBlend=0;
+        campingAwakeningBinocularsZoom=2;campingAwakeningBinocularsZoomTarget=2;campingAwakeningSkyObservationMs=0;
+        campingAwakeningUfoStartedAt=0;campingAwakeningUfoDiscovered=false;campingAwakeningUfoFinished=false;
               setAwakeningSequenceActive(false);
               try{surgeryJumpscareAudioSourceRef.current?.stop();}catch{}surgeryJumpscareAudioSourceRef.current=null;
              campingForestGreyCinematicStartedAt=0;campingForestGreyCinematicFinished=false;campingForestGreyStingerPlayed=false;
@@ -10355,6 +10416,9 @@ export function Route40LowPolyOpening() {
         campingForestAwakeningStartedAt=now;
         campingForestAwakeningControlsLocked=true;campingAwakeningDiscoveryObservedAt=0;
         campingAwakeningBinocularsTaken=false;campingAwakeningBinocularsTakenAt=0;
+        campingAwakeningBinocularsEquipped=false;campingAwakeningBinocularsEquipBlend=0;
+        campingAwakeningBinocularsZoom=2;campingAwakeningBinocularsZoomTarget=2;campingAwakeningSkyObservationMs=0;
+        campingAwakeningUfoStartedAt=0;campingAwakeningUfoDiscovered=false;campingAwakeningUfoFinished=false;
         keys.clear();resetMobileTouchControls();onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
         activeCampingPrompt="none";setCampingPrompt("none");setAwakeningSequenceActive(true);
         if(gameHudRef.current)gameHudRef.current.style.display="none";
@@ -10419,6 +10483,36 @@ export function Route40LowPolyOpening() {
           campingAwakeningDiscoveryObservedAt=now;
           if(campingObjectiveRef.current==="exploreImpact")completeCampingObjective("none");
         }
+      }
+      if(campingForestAwakeningSceneReady&&!campingForestAwakeningControlsLocked&&
+        campingAwakeningBinocularsTaken&&campingAwakeningBinocularsEquipped&&!campingAwakeningUfoDiscovered){
+        if(onFootPitch>=.28){
+          campingAwakeningSkyObservationMs+=dt*1000;
+          if(campingAwakeningSkyObservationMs>=4000){
+            campingAwakeningUfoDiscovered=true;
+            campingAwakeningUfoStartedAt=now;
+            const yaw=onFootYaw,pitch=onFootPitch;
+            const forwardX=Math.sin(yaw)*Math.cos(pitch),forwardY=Math.sin(pitch),forwardZ=-Math.cos(yaw)*Math.cos(pitch);
+            const rightX=Math.cos(yaw),rightZ=Math.sin(yaw);
+            const eyeX=campingOriginX+campingPlayerX;
+            const eyeY=campingGroundY+campingWalkingHeight(campingPlayerX,campingPlayerZ)+1.58;
+            const eyeZ=campingOriginZ+campingPlayerZ;
+            campingAwakeningUfoStart=[
+              eyeX+forwardX*112-rightX*42,
+              eyeY+forwardY*112+13,
+              eyeZ+forwardZ*112-rightZ*42,
+            ];
+            campingAwakeningUfoTravel=[
+              rightX*245+forwardX*30,
+              5,
+              rightZ*245+forwardZ*30,
+            ];
+          }
+        }else{
+          campingAwakeningSkyObservationMs=0;
+        }
+      }else if(!campingAwakeningUfoDiscovered){
+        campingAwakeningSkyObservationMs=0;
       }
       if(campingPortalDimensionActive&&!surgeryJumpscareActive&&now>=campingMedicalBeepNextAt){
         playAlienMedicalBeep(engineAudioRef.current?.context,engineAudioRef.current?.master);
@@ -10782,6 +10876,29 @@ export function Route40LowPolyOpening() {
           cameraRightZ*Math.sin(roll),
         ];
         fov=mix(68,66,lyingToSeated*.25+reverseSitProgress*.75)*Math.PI/180;
+      }
+      if(stageRef.current==="campingAfterMeteor"&&campingAwakeningUfoStartedAt>0&&!campingAwakeningUfoFinished){
+        const ufoAge=now-campingAwakeningUfoStartedAt;
+        const ufoPosition=campingAwakeningUfoPositionAt(now);
+        const dx=ufoPosition[0]-eye[0],dy=ufoPosition[1]-eye[1],dz=ufoPosition[2]-eye[2];
+        const desiredYaw=Math.atan2(dx,-dz);
+        const desiredPitch=Math.atan2(dy,Math.max(.001,Math.hypot(dx,dz)));
+        const trackingBlend=1-Math.exp(-dt*9.2);
+        const yawDifference=Math.atan2(Math.sin(desiredYaw-onFootYaw),Math.cos(desiredYaw-onFootYaw));
+        onFootYaw+=yawDifference*trackingBlend;
+        onFootPitch=mix(onFootPitch,clamp(desiredPitch,-.38,.44),trackingBlend);
+        const horizontalLook=Math.cos(onFootPitch);
+        target=[
+          eye[0]+Math.sin(onFootYaw)*horizontalLook*28,
+          eye[1]+Math.sin(onFootPitch)*28,
+          eye[2]-Math.cos(onFootYaw)*horizontalLook*28,
+        ];
+        if(ufoAge>=1580)campingAwakeningUfoFinished=true;
+      }
+      const unzoomedFov=fov;
+      if(stageRef.current==="campingAfterMeteor"&&campingAwakeningBinocularsTaken&&campingAwakeningBinocularsEquipBlend>.001){
+        const zoomFov=2*Math.atan(Math.tan(unzoomedFov/2)/Math.max(2,campingAwakeningBinocularsZoom));
+        fov=mix(unzoomedFov,zoomFov,campingAwakeningBinocularsEquipBlend);
       }
       const projection = perspective(fov, width / height, 0.1, 520);
       const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
@@ -12581,6 +12698,7 @@ export function Route40LowPolyOpening() {
         objectiveTransitionTimeoutRef.current = null;
       }
       keys.clear();
+      if(campingBinocularZoomOscillator){try{campingBinocularZoomOscillator.stop();}catch{}campingBinocularZoomOscillator=null;}
       try{surgeryJumpscareAudioSourceRef.current?.stop();}catch{}surgeryJumpscareAudioSourceRef.current=null;
       try{surgeryJumpscareInterferenceAudioRef.current?.stop();}catch{}surgeryJumpscareInterferenceAudioRef.current=null;
       surgeryJumpscareAudioBufferRef.current=null;surgeryJumpscareAudioSliceRef.current=null;surgeryJumpscareAudioLoadingRef.current=false;
@@ -12634,6 +12752,7 @@ export function Route40LowPolyOpening() {
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);
       canvas.removeEventListener("pointercancel", onPointerUp);
+      canvas.removeEventListener("wheel",onWheel);
       document.removeEventListener("pointerlockchange", onPointerLockChange);
       document.removeEventListener("pointerlockerror", onPointerLockError);
       if (document.pointerLockElement === canvas) document.exitPointerLock();
