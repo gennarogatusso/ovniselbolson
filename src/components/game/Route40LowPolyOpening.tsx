@@ -2378,7 +2378,7 @@ function findCampingBirdPerchNear(
     .filter(tree=>tree.height>=5.8&&tree.z>=-286&&tree.z<=25&&
       campingMountainElevation(tree.x,tree.z)<=.08&&campingTerrainSlope(tree.x,tree.z)<.68)
     .filter(tree=>!usedTrees.some(used=>Math.hypot(tree.x-used.x,tree.z-used.z)<3.7))
-    .map(tree=>({tree,distance:Math.hypot(tree.x-center.x,tree.z-center.z}))
+    .map(tree=>({tree,distance:Math.hypot(tree.x-center.x,tree.z-center.z)}))
     .filter(item=>item.distance>=minDistance&&item.distance<=maxDistance)
     .sort((a,b)=>a.distance-b.distance);
   for(const item of candidates){
