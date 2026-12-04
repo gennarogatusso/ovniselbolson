@@ -2320,7 +2320,7 @@ function findCampingBirdPerch(
     const tree=trees[Math.floor(Math.random()*trees.length)]!;
     if(tree.height<6.2||tree.z>-20||tree.z<-270) continue;
     const side=Math.random()<0.5?-1:1;
-    const x=tree.x+side*(tree.height*.24+0.48);
+    const x=tree.x+side*(tree.height*.42+0.72);
     const z=tree.z+(Math.random()-0.5)*0.7;
     if(avoid.some(p=>Math.hypot(p.x-x,p.z-z)<9.5)) continue;
     let blocked=false;
@@ -2469,7 +2469,7 @@ function createCampingAwakeningBirds(
     const toPlayerX=center.x-tree.x,toPlayerZ=center.z-tree.z;
     const length=Math.max(.001,Math.hypot(toPlayerX,toPlayerZ));
     const dirX=toPlayerX/length,dirZ=toPlayerZ/length;
-    const branchLength=tree.height*.24+.48;
+    const branchLength=tree.height*.42+.72;
     const x=tree.x+dirX*branchLength,z=tree.z+dirZ*branchLength;
     if(Math.hypot(x-center.x,z-center.z)<5.8||Math.hypot(x-center.x,z-center.z)>24)continue;
     if(birds.some(b=>Math.hypot(x-b.anchorX,z-b.anchorZ)<4.5))continue;
@@ -8927,7 +8927,7 @@ export function Route40LowPolyOpening() {
               let bodyTree=campingAwakeningTree;
               const nearbyCorpseTrees=campingTreeShadowData
                 .filter(tree=>Math.hypot(tree.x-campingAwakeningPlayerX,tree.z-campingAwakeningPlayerZ)>=2.2&&
-                  Math.hypot(tree.x-campingAwakeningPlayerX,tree.z-campingAwakeningPlayerZ)<=4.6&&
+                  Math.hypot(tree.x-campingAwakeningPlayerX,tree.z-campingAwakeningPlayerZ)<=6.2&&
                   tree.height>=6.2&&tree.z>=-252&&tree.z<=-172&&campingMountainElevation(tree.x,tree.z)<=.08&&
                   campingTerrainSlope(tree.x,tree.z)<.48)
                 .map(tree=>{
@@ -8962,8 +8962,10 @@ export function Route40LowPolyOpening() {
                   const binocularWalking=campingWalkingHeight(binocularX,binocularZ);
                   const binocularStable=campingHasStableFooting(binocularX,binocularZ,.24,.24,.18,.20)&&
                     Number.isFinite(binocularGround)&&Number.isFinite(binocularWalking)&&Math.abs(binocularGround-binocularWalking)<.12;
-                  const binocularBlocked=campingObstacles.some(obstacle=>
-                    Math.hypot(obstacle.x-binocularX,obstacle.z-binocularZ)<obstacle.radius+.12);
+                  const binocularBlocked=campingObstacles.some(obstacle=>{
+                    if(Math.hypot(obstacle.x-tree.x,obstacle.z-tree.z)<.08)return false;
+                    return Math.hypot(obstacle.x-binocularX,obstacle.z-binocularZ)<obstacle.radius+.12;
+                  });
                   return {tree,distance,blocked,bodyStable,bodyOverlapped,binocularStable,binocularBlocked};
                 })
                 .filter(item=>!item.blocked&&item.bodyStable&&!item.bodyOverlapped&&item.binocularStable&&!item.binocularBlocked)
