@@ -8237,7 +8237,7 @@ export function Route40LowPolyOpening() {
       setStage("campingCinematic");
     };
     const toggleFlashlight = () => {
-      if (stageRef.current !== "campingAfterMeteor") return;
+      if (stageRef.current !== "campingAfterMeteor" || campingForestAwakeningControlsLocked) return;
       const next = !flashlightEnabledRef.current;
       flashlightEnabledRef.current = next;
       flashlightActivationStartedAt=next?performance.now():0;
@@ -10160,9 +10160,9 @@ export function Route40LowPolyOpening() {
         // Se conserva exactamente su interpolación lineal con smooth de 2.200 ms, pero
         // desde la altura sentada hasta la altura normal de primera persona.
         const standingEye:V3=[
-          playerWorldX+bodyRightX*.015,
+          playerWorldX,
           floorY+1.58,
-          playerWorldZ+bodyRightZ*.015,
+          playerWorldZ,
         ];
         const reverseSitProgress=smooth(0,2200,age-8200);
         eye=[
@@ -12978,7 +12978,7 @@ export function Route40LowPolyOpening() {
             </div>
           </div>
           <div className="game-foot-buttons pointer-events-auto absolute right-3 grid grid-cols-2 gap-2" style={{ bottom:"max(12px, env(safe-area-inset-bottom))" }}>
-            {interactionStage==="campingAfterMeteor" && (
+            {interactionStage==="campingAfterMeteor" && !awakeningSequenceActive && (
               <button type="button" onClick={() => flashlightToggleActionRef.current?.()} onContextMenu={(event) => event.preventDefault()}
                 className={flashlightEnabled ? "grid h-[60px] w-[60px] touch-none select-none place-items-center rounded-full border border-amber-100 bg-amber-100/30 font-mono text-[9px] font-black text-amber-50 shadow-[0_5px_22px_rgba(0,0,0,.55)] transition active:scale-95" : "grid h-[60px] w-[60px] touch-none select-none place-items-center rounded-full border border-amber-100/65 bg-[#101820]/90 font-mono text-[9px] font-black text-white shadow-[0_5px_22px_rgba(0,0,0,.55)] transition active:scale-95"}
                 style={{ touchAction: "none" }} aria-label={flashlightEnabled ? "Apagar linterna" : "Encender linterna"} aria-pressed={flashlightEnabled}>
