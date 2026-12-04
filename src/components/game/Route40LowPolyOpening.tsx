@@ -9888,7 +9888,7 @@ export function Route40LowPolyOpening() {
       const meteorImpactWorld:V3=[campingOriginX+campingMeteorImpactLocalX,campingGroundY+campingGroundHeight(campingMeteorImpactLocalX,campingMeteorImpactLocalZ),campingOriginZ+campingMeteorImpactLocalZ];
       let meteorLightWorldPosition:V3=[meteorImpactWorld[0],meteorImpactWorld[1]+2.5,meteorImpactWorld[2]];
       let meteorLightStrength=0;
-      if(stageRef.current==="campingCinematic"&&meteorSequenceAge>=2200&&meteorSequenceAge<7600){
+      if(stageRef.current==="campingCinematic"&&meteorSequenceAge>=2200&&meteorSequenceAge<CAMPING_METEOR_IMPACT_OFFSET_MS){
         const lightStart:V3=[meteorImpactWorld[0]-145,meteorImpactWorld[1]+164,meteorImpactWorld[2]+124];
         const lightControl:V3=[meteorImpactWorld[0]-70,meteorImpactWorld[1]+112,meteorImpactWorld[2]+56];
         meteorLightWorldPosition=bezierPoint3(lightStart,lightControl,[meteorImpactWorld[0],meteorImpactWorld[1]+2.4,meteorImpactWorld[2]],smooth(0,5400,meteorSequenceAge-2200));
@@ -10110,8 +10110,8 @@ export function Route40LowPolyOpening() {
         const initialTarget:V3=[standEye[0]+forward[0]*27,standEye[1]+8.5+lookUp*7.5,standEye[2]+forward[2]*27];
         const trackingBlend=smooth(2150,2920,cinematicAge);
         let cinematicTarget:V3=[mix(initialTarget[0],meteorFocus[0],trackingBlend),mix(initialTarget[1],meteorFocus[1],trackingBlend),mix(initialTarget[2],meteorFocus[2],trackingBlend)];
-        if(cinematicAge>=7600){
-          const afterImpact=smooth(7600,9300,cinematicAge);
+        if(cinematicAge>=CAMPING_METEOR_IMPACT_OFFSET_MS){
+          const afterImpact=smooth(CAMPING_METEOR_IMPACT_OFFSET_MS,CAMPING_METEOR_IMPACT_OFFSET_MS+1700,cinematicAge);
           const smokeFocus:V3=[impactWorld[0]+2,impactWorld[1]+25,impactWorld[2]];
           cinematicTarget=[mix(meteorFocus[0],smokeFocus[0],afterImpact),mix(meteorFocus[1],smokeFocus[1],afterImpact),mix(meteorFocus[2],smokeFocus[2],afterImpact)];
         }
@@ -10629,7 +10629,7 @@ export function Route40LowPolyOpening() {
         const meteorStart:V3=[impactWorld[0]-145,impactWorld[1]+164,impactWorld[2]+124];
         const meteorControl:V3=[impactWorld[0]-70,impactWorld[1]+112,impactWorld[2]+56];
         const meteorEnd:V3=[impactWorld[0],impactWorld[1]+2.4,impactWorld[2]];
-        if(cinematicAge>=2200&&cinematicAge<7600&&campingMeteoriteMesh&&campingMeteorTrailMesh){
+        if(cinematicAge>=2200&&cinematicAge<CAMPING_METEOR_IMPACT_OFFSET_MS&&campingMeteoriteMesh&&campingMeteorTrailMesh){
           const flightProgress=smooth(0,5400,cinematicAge-2200);
           const meteorPosition=bezierPoint3(meteorStart,meteorControl,meteorEnd,flightProgress);
           const previousPosition=bezierPoint3(meteorStart,meteorControl,meteorEnd,Math.max(0,flightProgress-0.055));
@@ -10743,7 +10743,7 @@ export function Route40LowPolyOpening() {
           // La columna conserva la misma forma y evolución del impacto y permanece visible durante la exploración.
           gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
           // Continuar el crecimiento del humo desde el instante real del choque, sin reiniciarlo al cambiar de etapa.
-          const afterImpactAge=Math.max(0,now-(campingMeteorSequenceStartedAt+7600));
+          const afterImpactAge=Math.max(0,now-(campingMeteorSequenceStartedAt+CAMPING_METEOR_IMPACT_OFFSET_MS));
           const columnGrowth=smooth(0,6800,afterImpactAge), columnHeight=12+columnGrowth*30;
           for(let i=0;i<6;i++){
             const layer=i/5, drift=afterImpactAge*0.00034+i*1.18;
