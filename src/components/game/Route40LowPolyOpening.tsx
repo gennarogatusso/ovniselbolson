@@ -9128,6 +9128,11 @@ export function Route40LowPolyOpening() {
     let signalRedMesh: Mesh | null = null;
     let bloodMesh: Mesh | null = null;
     let program: WebGLProgram | null = null;
+    let motionBlurPipeline: MotionBlurPipeline | null = null;
+    let motionBlurLagEye: V3 | null = null;
+    let motionBlurLagTarget: V3 | null = null;
+    let motionBlurLagUp: V3 | null = null;
+    let motionBlurLagFov = 0;
 
     try {
       const vertex = makeShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
@@ -9142,6 +9147,8 @@ export function Route40LowPolyOpening() {
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
         throw new Error(gl.getProgramInfoLog(program) || "No se pudo enlazar el renderizador 3D");
       }
+      motionBlurPipeline = mobileRenderTarget ? null : createMotionBlurPipeline(gl);
+      setMotionBlurAvailable(!mobileRenderTarget && motionBlurPipeline !== null);
 
       worldMesh = createMesh(gl, buildWorld());
       destinationSignMesh = createMesh(gl, buildDestinationSign());
@@ -10179,6 +10186,18 @@ export function Route40LowPolyOpening() {
         canvas.width = pixelWidth;
         canvas.height = pixelHeight;
       }
+      const motionBlurSceneTargetActive = !mobileRenderTarget && motionBlurEnabledRef.current &&
+        !!motionBlurPipeline && motionBlurPipeline.ready &&
+        resizeMotionBlurPipeline(gl, motionBlurPipeline, pixelWidth, pixelHeight);
+      if (motionBlurSceneTargetActive && motionBlurPipeline) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, motionBlurPipeline.framebuffer);
+      } else {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        if (motionBlurPipeline && motionBlurEnabledRef.current && !motionBlurPipeline.ready) {
+          setMotionBlurAvailable(false);
+        }
+      }
+      gl.depthMask(true);
       gl.viewport(0, 0, pixelWidth, pixelHeight);
       gl.clearColor(campingPortalDimensionActive?1:0,campingPortalDimensionActive?1:0,campingPortalDimensionActive?1:0,campingPortalDimensionActive?1:0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -10687,6 +10706,46 @@ export function Route40LowPolyOpening() {
       ];
       const view = lookAt(eye, target, cameraUp);
       const viewProjection = multiply(projection, view);
+      let motionBlurInverseForFrame: Float32Array | null = null;
+      let motionBlurLagViewProjection: Float32Array | null = null;
+      let motionBlurFallbackVelocity: [number, number] = [0, 0];
+      let postMotionBlurFlashlightHandModel: Float32Array | null = null;
+      let postMotionBlurFlashlightBeamModel: Float32Array | null = null;
+      let postMotionBlurFlashlightBeamOpacity = 0;
+      if (motionBlurSceneTargetActive && motionBlurPipeline) {
+        let resetLagCamera = !motionBlurLagEye || !motionBlurLagTarget || !motionBlurLagUp;
+        if (!resetLagCamera && motionBlurLagEye && motionBlurLagTarget) {
+          const eyeGap = Math.hypot(eye[0]-motionBlurLagEye[0],eye[1]-motionBlurLagEye[1],eye[2]-motionBlurLagEye[2]);
+          const currentForward = norm(sub(target, eye));
+          const lagForward = norm(sub(motionBlurLagTarget, motionBlurLagEye));
+          const angleGap = Math.acos(clamp(dot(currentForward, lagForward), -1, 1));
+          if (eyeGap > 18 || angleGap > 1.15) resetLagCamera = true;
+        }
+        if (resetLagCamera) {
+          motionBlurLagEye = [...eye];
+          motionBlurLagTarget = [...target];
+          motionBlurLagUp = [...cameraUp];
+          motionBlurLagFov = fov;
+        }
+        const lagProjection = perspective(motionBlurLagFov, width / height, 0.1, 520);
+        const lagView = lookAt(motionBlurLagEye!, motionBlurLagTarget!, motionBlurLagUp!);
+        motionBlurLagViewProjection = multiply(lagProjection, lagView);
+        motionBlurInverseForFrame = invertMatrix4(viewProjection);
+        const referencePoint = add(eye, scale(norm(sub(target, eye)), 22));
+        const currentReferenceUv = projectPointToUv(referencePoint, viewProjection);
+        const lagReferenceUv = projectPointToUv(referencePoint, motionBlurLagViewProjection);
+        if (currentReferenceUv && lagReferenceUv) {
+          motionBlurFallbackVelocity = [
+            currentReferenceUv[0] - lagReferenceUv[0],
+            currentReferenceUv[1] - lagReferenceUv[1],
+          ];
+        }
+      } else {
+        motionBlurLagEye = null;
+        motionBlurLagTarget = null;
+        motionBlurLagUp = null;
+        motionBlurLagFov = 0;
+      }
       const flashlightForward = norm(sub(target, eye));
       const flashlightRight = norm(cross(flashlightForward, [0,1,0]));
       const flashlightUp = norm(cross(flashlightRight, flashlightForward));
@@ -11946,18 +12005,12 @@ export function Route40LowPolyOpening() {
         }
       }
       if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&(!campingForestAwakeningSceneReady||!campingForestAwakeningControlsLocked)&&flashlightHandMesh&&!(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)){
-        const handModel=multiply(translation(flashlightHandOrigin[0],flashlightHandOrigin[1],flashlightHandOrigin[2]),multiply(flashlightBasis,rotationZ(flashlightHandSway*0.42)));
-        // El brazo, la mano y el cuerpo de la linterna son una única malla original:
-        // se dibujan siempre; F únicamente modifica la intensidad de la luz y su cono.
+        postMotionBlurFlashlightHandModel=multiply(translation(flashlightHandOrigin[0],flashlightHandOrigin[1],flashlightHandOrigin[2]),multiply(flashlightBasis,rotationZ(flashlightHandSway*0.42)));
+        // La mano y la linterna se dibujan después del postprocesamiento para conservar su nitidez.
         if(flashlightActive&&flashlightBeamMesh){
-          const beamModel=multiply(translation(flashlightLensPosition[0],flashlightLensPosition[1],flashlightLensPosition[2]),multiply(flashlightBasis,rotationX(-Math.PI/2)));
-          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
-          bindMesh(gl,program,flashlightBeamMesh,viewProjection,view,beamModel,0.045*flashlightActivationBlend);
-          gl.depthMask(true);gl.disable(gl.BLEND);
+          postMotionBlurFlashlightBeamModel=multiply(translation(flashlightLensPosition[0],flashlightLensPosition[1],flashlightLensPosition[2]),multiply(flashlightBasis,rotationX(-Math.PI/2)));
+          postMotionBlurFlashlightBeamOpacity=0.045*flashlightActivationBlend;
         }
-        gl.disable(gl.DEPTH_TEST);
-        bindMesh(gl,program,flashlightHandMesh,viewProjection,view,handModel,1);
-        gl.enable(gl.DEPTH_TEST);
       }
       const lightVisibility = smooth(4.8, 5.65, elapsed);
       if (stageRef.current !== "crashed" && lightVisibility > 0.01) {
@@ -11983,6 +12036,52 @@ export function Route40LowPolyOpening() {
         gl.depthMask(true);
         gl.disable(gl.BLEND);
         }
+      }
+
+      if (motionBlurSceneTargetActive && motionBlurPipeline && motionBlurInverseForFrame && motionBlurLagViewProjection) {
+        drawMotionBlurComposite(
+          gl,
+          motionBlurPipeline,
+          motionBlurInverseForFrame,
+          motionBlurLagViewProjection,
+          motionBlurFallbackVelocity,
+          motionBlurIntensityRef.current,
+          pixelWidth,
+          pixelHeight,
+        );
+        gl.useProgram(program);
+      }
+      if (postMotionBlurFlashlightBeamModel && flashlightBeamMesh) {
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+        gl.depthMask(false);
+        bindMesh(gl,program,flashlightBeamMesh,viewProjection,view,postMotionBlurFlashlightBeamModel,postMotionBlurFlashlightBeamOpacity);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+      }
+      if (postMotionBlurFlashlightHandModel && flashlightHandMesh) {
+        gl.disable(gl.DEPTH_TEST);
+        bindMesh(gl,program,flashlightHandMesh,viewProjection,view,postMotionBlurFlashlightHandModel,1);
+        gl.enable(gl.DEPTH_TEST);
+      }
+      if (motionBlurSceneTargetActive && motionBlurLagEye && motionBlurLagTarget && motionBlurLagUp) {
+        const lagBlend = 1 - Math.exp(-dt * 11);
+        motionBlurLagEye = [
+          mix(motionBlurLagEye[0],eye[0],lagBlend),
+          mix(motionBlurLagEye[1],eye[1],lagBlend),
+          mix(motionBlurLagEye[2],eye[2],lagBlend),
+        ];
+        motionBlurLagTarget = [
+          mix(motionBlurLagTarget[0],target[0],lagBlend),
+          mix(motionBlurLagTarget[1],target[1],lagBlend),
+          mix(motionBlurLagTarget[2],target[2],lagBlend),
+        ];
+        motionBlurLagUp = norm([
+          mix(motionBlurLagUp[0],cameraUp[0],lagBlend),
+          mix(motionBlurLagUp[1],cameraUp[1],lagBlend),
+          mix(motionBlurLagUp[2],cameraUp[2],lagBlend),
+        ]);
+        motionBlurLagFov = mix(motionBlurLagFov,fov,lagBlend);
       }
 
       if (engineAudioRef.current) {
@@ -12546,6 +12645,8 @@ export function Route40LowPolyOpening() {
       if(footballBallMesh) gl.deleteBuffer(footballBallMesh.buffer);
       for(const actor of pathActors) gl.deleteBuffer(actor.mesh.buffer);
       for(const car of trafficActors) gl.deleteBuffer(car.mesh.buffer);
+      destroyMotionBlurPipeline(gl,motionBlurPipeline);
+      motionBlurPipeline=null;
       if (program) gl.deleteProgram(program);
     };
   }, []);
@@ -12677,6 +12778,39 @@ export function Route40LowPolyOpening() {
                   <button type="button" onClick={() => setMenuPanel("main")} className="mt-7 w-full border border-amber-100/40 bg-[#101820]/75 px-5 py-3 font-mono text-xs tracking-[.26em] text-amber-50 transition hover:bg-[#1b2832]">
                     VOLVER
                   </button>
+                  {!supportsTouchControls && motionBlurAvailable && (
+                    <div className="mt-7 border-t border-white/15 pt-5">
+                      <div className="mb-3 flex items-center justify-between gap-3">
+                        <span className="font-mono text-[11px] tracking-[.16em] text-white/85">MOTION BLUR</span>
+                        <button
+                          type="button"
+                          onClick={() => updateMotionBlurEnabled(!motionBlurEnabled)}
+                          aria-pressed={motionBlurEnabled}
+                          className={`min-w-16 border px-3 py-2 font-mono text-[10px] font-bold tracking-[.2em] transition ${motionBlurEnabled ? "border-amber-100/60 bg-[#9d6945]/55 text-amber-50" : "border-white/20 bg-[#101820]/55 text-white/65"}`}
+                        >
+                          {motionBlurEnabled ? "ON" : "OFF"}
+                        </button>
+                      </div>
+                      <div className={motionBlurEnabled ? "opacity-100" : "pointer-events-none opacity-40"}>
+                        <div className="mb-2 flex items-center justify-between font-mono text-[10px] tracking-[.12em] text-white/75">
+                          <label htmlFor="route40-game-motion-blur-intensity">MOTION BLUR INTENSITY</label>
+                          <span>{motionBlurIntensity}/10</span>
+                        </div>
+                        <input
+                          id="route40-game-motion-blur-intensity"
+                          type="range"
+                          min="1"
+                          max="10"
+                          step="1"
+                          value={motionBlurIntensity}
+                          disabled={!motionBlurEnabled}
+                          onChange={(event) => updateMotionBlurIntensity(Number(event.currentTarget.value))}
+                          className="w-full accent-amber-200 disabled:cursor-not-allowed"
+                          aria-label="Motion Blur Intensity"
+                        />
+                      </div>
+                    </div>
+                  )}
                 </>
               )}
               </div>
@@ -12789,6 +12923,39 @@ export function Route40LowPolyOpening() {
                 >
                   VOLVER
                 </button>
+                {!supportsTouchControls && motionBlurAvailable && (
+                  <div className="mt-7 border-t border-white/15 pt-5">
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <span className="font-mono text-[11px] tracking-[.16em] text-white/85">MOTION BLUR</span>
+                      <button
+                        type="button"
+                        onClick={() => updateMotionBlurEnabled(!motionBlurEnabled)}
+                        aria-pressed={motionBlurEnabled}
+                        className={`min-w-16 border px-3 py-2 font-mono text-[10px] font-bold tracking-[.2em] transition ${motionBlurEnabled ? "border-amber-100/60 bg-[#9d6945]/55 text-amber-50" : "border-white/20 bg-[#101820]/55 text-white/65"}`}
+                      >
+                        {motionBlurEnabled ? "ON" : "OFF"}
+                      </button>
+                    </div>
+                    <div className={motionBlurEnabled ? "opacity-100" : "pointer-events-none opacity-40"}>
+                      <div className="mb-2 flex items-center justify-between font-mono text-[10px] tracking-[.12em] text-white/75">
+                        <label htmlFor="route40-pause-motion-blur-intensity">MOTION BLUR INTENSITY</label>
+                        <span>{motionBlurIntensity}/10</span>
+                      </div>
+                      <input
+                        id="route40-pause-motion-blur-intensity"
+                        type="range"
+                        min="1"
+                        max="10"
+                        step="1"
+                        value={motionBlurIntensity}
+                        disabled={!motionBlurEnabled}
+                        onChange={(event) => updateMotionBlurIntensity(Number(event.currentTarget.value))}
+                        className="w-full accent-amber-200 disabled:cursor-not-allowed"
+                        aria-label="Motion Blur Intensity"
+                      />
+                    </div>
+                  </div>
+                )}
               </>
             )}
           </div>
