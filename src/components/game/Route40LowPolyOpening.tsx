@@ -424,10 +424,11 @@ function addRoadsideMountainRange(
     const fade = z < -492 ? Math.max(0.12, (z + 520) / 28) : 1;
     const sway = Math.sin(z * 0.043 + seed) * 3.8 + Math.sin(z * 0.091 + seed * 0.3) * 1.9;
     const peakX = side * (innerDistance + 7.5 + Math.sin(z * 0.067 + seed) * 2.2);
-    const roadLift = roadHeightAt(z) - 0.18;
-    const footY = terrainY(side * innerDistance, z) + roadLift;
+    // Las bases de la cordillera usan la misma altura que el terreno visible:
+    // así no queda una rendija entre la pradera y las laderas.
+    const footY = terrainSurfaceY(side * innerDistance, z);
     const peakY = footY + (heightBase + sway + random() * 2.4) * fade;
-    const outerY = terrainY(side * outerDistance, z) + roadLift;
+    const outerY = terrainSurfaceY(side * outerDistance, z);
     return {
       inner: [side * innerDistance, footY, z] as V3,
       peak: [peakX, peakY, z] as V3,
@@ -1172,13 +1173,16 @@ function buildWorld() {
   const destinationSignZ = DESTINATION_SIGN_Z;
 
   // Terreno patagónico nocturno: relieve poligonal y valores oscuros para que destaque la luz del auto.
-  const xSteps = 48, zSteps = 220;
+  // El suelo debe llegar hasta la base exterior de todas las cordilleras,
+  // no quedarse corto antes de las montañas del fondo.
+  const xSteps = 92, zSteps = 220;
+  const terrainMinX = -320, terrainWidth = 500;
   for (let zi = 0; zi < zSteps; zi++) {
     const z0 = -760 + (zi / zSteps) * 778;
     const z1 = -760 + ((zi + 1) / zSteps) * 778;
     for (let xi = 0; xi < xSteps; xi++) {
-      const x0 = -176 + (xi / xSteps) * 260;
-      const x1 = -176 + ((xi + 1) / xSteps) * 260;
+      const x0 = terrainMinX + (xi / xSteps) * terrainWidth;
+      const x1 = terrainMinX + ((xi + 1) / xSteps) * terrainWidth;
       // Hunde el terreno solo bajo la bajada para que la malla verde no atraviese el asfalto.
       const a: V3 = [x0, terrainSurfaceY(x0, z0), z0];
       const b: V3 = [x0, terrainSurfaceY(x0, z1), z1];
@@ -1424,19 +1428,22 @@ function buildSkyDressing(includeDistantMountains = true) {
   const clouds=[[-59,31,-278,22,4,4.8],[-43,34,-279,18,4.4,4.8],[-26,32,-280,18,3.4,4.2],[-5,34,-282,23,4.2,5],[20,36,-282,19,4.3,5],[41,33,-280,20,3.4,4.6],[61,29,-278,18,3,4.4]];
   for(let i=0;i<clouds.length;i++){
     const [x,y,z,w,h,d]=clouds[i]!;
-    // Volúmenes superpuestos: sombras violetas abajo y bordes iluminados por el atardecer.
-    sky.ellipsoid(x,y-.28,z,w*.49,h*.38,d*.44,hex("#514957"),12,7);
-    sky.ellipsoid(x-w*.23,y+h*.12,z+1.25,w*.31,h*.62,d*.54,hex("#97615f"),12,7);
-    sky.ellipsoid(x-.02,y+h*.22,z+1.5,w*.34,h*.68,d*.58,hex("#bd7561"),12,7);
-    sky.ellipsoid(x+w*.25,y+h*.10,z+1.25,w*.30,h*.52,d*.52,i%2?hex("#cf8064"):hex("#c17660"),12,7);
-    sky.ellipsoid(x-w*.09,y+h*.46,z+1.42,w*.23,h*.38,d*.35,hex("#e29a70"),10,6);
-    sky.ellipsoid(x+w*.24,y+h*.35,z+1.45,w*.19,h*.34,d*.31,hex("#edaa79"),10,6);
+    // La capa de nubes de la carretera queda por encima de la línea de cumbres,
+    // para que los volúmenes no parezcan manchas apoyadas sobre la montaña.
+    const cloudY = y + 16;
+    sky.ellipsoid(x,cloudY-.28,z,w*.49,h*.38,d*.44,hex("#514957"),12,7);
+    sky.ellipsoid(x-w*.23,cloudY+h*.12,z+1.25,w*.31,h*.62,d*.54,hex("#97615f"),12,7);
+    sky.ellipsoid(x-.02,cloudY+h*.22,z+1.5,w*.34,h*.68,d*.58,hex("#bd7561"),12,7);
+    sky.ellipsoid(x+w*.25,cloudY+h*.10,z+1.25,w*.30,h*.52,d*.52,i%2?hex("#cf8064"):hex("#c17660"),12,7);
+    sky.ellipsoid(x-w*.09,cloudY+h*.46,z+1.42,w*.23,h*.38,d*.35,hex("#e29a70"),10,6);
+    sky.ellipsoid(x+w*.24,cloudY+h*.35,z+1.45,w*.19,h*.34,d*.31,hex("#edaa79"),10,6);
   }
   // Nubes altas y alargadas que aportan una segunda capa de profundidad al cielo.
   const wisps=[[-76,43,-332,18,1.25,2.2],[-28,47,-346,23,1.45,2.5],[29,44,-338,20,1.2,2.1],[76,40,-326,15,1.05,1.8]];
   for(const [x,y,z,w,h,d] of wisps){
-    sky.ellipsoid(x,y,z,w*.5,h,d,hex("#655361"),12,6);
-    sky.ellipsoid(x-w*.12,y+.35,z+.65,w*.31,h*.72,d*.72,hex("#a36b69"),12,6);
+    const wispY = y + 12;
+    sky.ellipsoid(x,wispY,z,w*.5,h,d,hex("#655361"),12,6);
+    sky.ellipsoid(x-w*.12,wispY+.35,z+.65,w*.31,h*.72,d*.72,hex("#a36b69"),12,6);
   }
   if (!includeDistantMountains) {
     // Luna fría y discreta para la escena contemplativa del camping.
