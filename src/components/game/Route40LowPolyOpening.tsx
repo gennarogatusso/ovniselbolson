@@ -10328,7 +10328,7 @@ export function Route40LowPolyOpening() {
             meteorImpactAge>=0&&campingBirdFlockFledAt<=0){
             campingBirdFlockFledAt=campingMeteorSequenceStartedAt+CAMPING_METEOR_IMPACT_OFFSET_MS;
             const fleeingCount=startCampingBirdFlockEscape(
-              campingBirds,campingMeteorImpactLocalX,campingMeteorImpactLocalZ,campingPlayerX,campingPlayerZ,now,
+              campingBirds,campingMeteorImpactLocalX,campingMeteorImpactLocalZ,campingChairX,campingChairZ,now,
             );
             const uniqueFleeingIds=new Set(campingBirds.filter(bird=>bird.fledFromMeteor).map(bird=>bird.id)).size;
             console.info("Bandada del impacto: mismas aves del camping, sin crear entidades nuevas",{
