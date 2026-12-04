@@ -42,7 +42,7 @@ type MeshProgramLocations = {
 const meshProgramLocationsCache = new WeakMap<WebGLProgram,MeshProgramLocations>();
 type CampingObstacle = { x: number; z: number; radius: number };
 type CampingBirdMode = "ground" | "perch" | "fly";
-type CampingBirdSpot = { x:number; z:number; y:number; mode:"ground"|"perch" };
+type CampingBirdSpot = { x:number; z:number; y:number; mode:"ground"|"perch"; treeX?:number; treeZ?:number; treeHeight?:number; perchYaw?:number };
 type CampingBird = {
   x:number; z:number; y:number; yaw:number; mode:CampingBirdMode; targetMode:"ground"|"perch";
   fromX:number; fromZ:number; fromY:number; targetX:number; targetZ:number; targetY:number;
@@ -2329,7 +2329,7 @@ function findCampingBirdPerch(
       if(Math.hypot(item.x-x,item.z-z)<item.radius+2.0){blocked=true;break;}
     }
     if(blocked) continue;
-    return {x,z,y:campingGroundHeight(tree.x,tree.z)+tree.height*0.665,mode:"perch"};
+    return {x,z,y:campingGroundHeight(tree.x,tree.z)+tree.height*0.665,mode:"perch",treeX:tree.x,treeZ:tree.z,treeHeight:tree.height,perchYaw:Math.atan2(x-tree.x,z-tree.z)};
   }
   return null;
 }
@@ -2366,6 +2366,14 @@ function startCampingBirdFlight(
   bird.fromX=bird.x;bird.fromZ=bird.z;bird.fromY=bird.y;
   bird.targetX=target.x;bird.targetZ=target.z;bird.targetY=target.y;
   bird.targetMode=target.mode;bird.startAt=now;
+  if(target.mode==="perch"&&target.treeX!==undefined&&target.treeZ!==undefined&&
+    target.treeHeight!==undefined&&target.perchYaw!==undefined){
+    bird.perchTreeX=target.treeX;bird.perchTreeZ=target.treeZ;
+    bird.perchTreeHeight=target.treeHeight;bird.perchYaw=target.perchYaw;
+  }else{
+    bird.perchTreeX=undefined;bird.perchTreeZ=undefined;
+    bird.perchTreeHeight=undefined;bird.perchYaw=undefined;
+  }
   bird.duration=forceEscape?1.45+Math.random()*0.7:2.8+Math.random()*2.6;
   bird.flightArc=blocked?5.8:1.55+Math.random()*0.8;
   bird.mode="fly";
@@ -2389,6 +2397,8 @@ function createCampingBirds(
       fromX:chosen.x,fromZ:chosen.z,fromY:chosen.y,targetX:chosen.x,targetZ:chosen.z,targetY:chosen.y,
       anchorX:chosen.x,anchorZ:chosen.z,startAt:now,duration:0,nextActionAt:now+6500+Math.random()*15500,
       phase:Math.random()*Math.PI*2,size:0.78+Math.random()*0.28,flightArc:1.8,
+      ...(chosen.treeX!==undefined?{perchTreeX:chosen.treeX,perchTreeZ:chosen.treeZ,
+        perchTreeHeight:chosen.treeHeight,perchYaw:chosen.perchYaw}:{}),
     };
     birds.push(bird);
   }
@@ -2400,15 +2410,17 @@ function createCampingAwakeningBirds(
   obstacles:CampingObstacle[],
   trees:Array<{x:number;z:number;height:number}>,
   now:number,
-  center:{x:number;z:number},
+  center:{x:number;z:number;yaw?:number},
 ):CampingBird[]{
   const birds:CampingBird[]=[];
+  const forwardX=Math.sin(center.yaw??0),forwardZ=-Math.cos(center.yaw??0);
+  const rightX=Math.cos(center.yaw??0),rightZ=Math.sin(center.yaw??0);
   const isClearGround=(x:number,z:number,minimumPlayerGap:number)=>{
     if(x < -232||x > 232||z < -252||z > -172)return false;
     if(Math.hypot(x-center.x,z-center.z)<minimumPlayerGap)return false;
-    if(campingMountainElevation(x,z)>.08||campingTerrainSlope(x,z)>.46)return false;
-    if(Math.abs(z-campingRiverCenter(x))<13.8)return false;
-    if(isCampingAccessTrail(x,z,2.5)||isCampingBridgeAccess(x,z,3.5)||isCampingTentClearing(x,z,3.0))return false;
+    if(campingMountainElevation(x,z)>.08||campingTerrainSlope(x,z)>.54)return false;
+    if(Math.abs(z-campingRiverCenter(x))<11.8)return false;
+    if(isCampingAccessTrail(x,z,1.7)||isCampingBridgeAccess(x,z,2.6)||isCampingTentClearing(x,z,2.0))return false;
     if(!campingHasStableFooting(x,z,.42,.38,.22,.24))return false;
     if(obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.radius+.72))return false;
     if(birds.some(b=>Math.hypot(x-b.anchorX,z-b.anchorZ)<4.2))return false;
@@ -2420,24 +2432,26 @@ function createCampingAwakeningBirds(
     birds.push({
       x,z,y,yaw:Math.atan2(center.x-x,center.z-z),mode:"ground",targetMode:"ground",
       fromX:x,fromZ:z,fromY:y,targetX:x,targetZ:z,targetY:y,anchorX:x,anchorZ:z,
-      startAt:now,duration:0,nextActionAt:now+6500+Math.random()*6500,
-      phase:Math.random()*Math.PI*2,size:.82+Math.random()*.16,flightArc:1.8,
+      startAt:now,duration:0,nextActionAt:now+21000+Math.random()*6500,
+      phase:Math.random()*Math.PI*2,size:1.08+Math.random()*.14,flightArc:1.8,
     });
     return true;
   };
   const offsets:Array<[number,number]>=[
-    [5.4,2.4],[-7.2,3.1],[8.8,-4.8],[-9.1,-4.0],[4.3,8.2],[-5.0,-8.4],
-    [10.2,1.8],[-11.0,2.5],[2.2,-10.5],[-2.5,11.0],
+    [6.3,-2.3],[7.2,2.8],[9.5,-4.4],[10.2,4.2],[5.2,4.8],[5.5,-5.1],
+    [12.5,-1.0],[12.8,2.0],[4.9,0.0],[8.0,-6.2],[8.4,6.1],
   ];
-  for(const [dx,dz] of offsets){
+  for(const [forward,right] of offsets){
     if(birds.filter(b=>b.mode==="ground").length>=2)break;
-    addGround(center.x+dx,center.z+dz);
+    addGround(center.x+forwardX*forward+rightX*right,
+      center.z+forwardZ*forward+rightZ*right);
   }
   if(birds.filter(b=>b.mode==="ground").length<2){
-    for(const radius of [5.6,7.8,10.0]){
-      for(let step=0;step<12&&birds.filter(b=>b.mode==="ground").length<2;step++){
-        const angle=step*Math.PI/6+.19;
-        addGround(center.x+Math.cos(angle)*radius,center.z+Math.sin(angle)*radius);
+    for(const forward of [5.2,7.2,9.4,12.0]){
+      for(let step=-4;step<=4&&birds.filter(b=>b.mode==="ground").length<2;step++){
+        const right=step*1.65;
+        addGround(center.x+forwardX*forward+rightX*right,
+          center.z+forwardZ*forward+rightZ*right);
       }
       if(birds.filter(b=>b.mode==="ground").length>=2)break;
     }
@@ -2464,22 +2478,22 @@ function createCampingAwakeningBirds(
     birds.push({
       x,z,y,yaw:birdYaw,mode:"perch",targetMode:"perch",fromX:x,fromZ:z,fromY:y,
       targetX:x,targetZ:z,targetY:y,anchorX:x,anchorZ:z,startAt:now,duration:0,
-      nextActionAt:now+9500+Math.random()*8500,phase:Math.random()*Math.PI*2,
-      size:.86+Math.random()*.12,flightArc:2.0,
+      nextActionAt:now+21500+Math.random()*6500,phase:Math.random()*Math.PI*2,
+      size:1.04+Math.random()*.12,flightArc:2.0,
       perchTreeX:tree.x,perchTreeZ:tree.z,perchTreeHeight:tree.height,perchYaw:Math.atan2(dirX,dirZ),
     });
   }
 
   const landing=birds.find(b=>b.mode==="ground");
   if(landing){
-    const startX=center.x-8.5,startZ=center.z+7.2;
-    const startY=campingGroundHeight(startX,startZ)+4.7;
+    const startX=center.x+forwardX*12-rightX*5.4,startZ=center.z+forwardZ*12-rightZ*5.4;
+    const startY=campingGroundHeight(startX,startZ)+14.5;
     birds.push({
       x:startX,z:startZ,y:startY,yaw:Math.atan2(landing.x-startX,landing.z-startZ),
       mode:"fly",targetMode:"ground",fromX:startX,fromZ:startZ,fromY:startY,
       targetX:landing.x,targetZ:landing.z,targetY:landing.y,
-      anchorX:startX,anchorZ:startZ,startAt:now,duration:5.4,nextActionAt:now+14000,
-      phase:Math.random()*Math.PI*2,size:.90,flightArc:2.6,
+      anchorX:startX,anchorZ:startZ,startAt:now,duration:7.2,nextActionAt:now+23500,
+      phase:Math.random()*Math.PI*2,size:1.12,flightArc:1.8,
     });
   }
   return birds;
@@ -3592,13 +3606,13 @@ function buildCampingForestDeadExplorer(){
   const blood=hex("#812c2a"),bloodDark=hex("#54191f");
   m.ellipsoid(0,.91,-.045,.34,.48,.245,jacket,14,9);
   m.ellipsoid(-.035,.63,.018,.31,.23,.235,jacketShadow,12,8);
-  m.ellipsoid(.015,1.17,-.015,.345,.20,.245,jacketLight,13,8);
-  m.beam([0,1.18,-.045],[.055,1.40,-.075],.13,skinShadow);
-  m.ellipsoid(.105,1.53,.018,.225,.255,.215,skin,14,9);
-  m.ellipsoid(.135,1.70,-.015,.229,.105,.22,hair,12,7);
-  m.ellipsoid(.302,1.545,.055,.045,.073,.055,skinShadow,8,5);
-  m.ellipsoid(.12,1.555,.205,.115,.052,.018,skinShadow,9,5);
-  m.beam([.205,1.545,.195],[.255,1.535,.224],.025,skinShadow);
+  m.ellipsoid(-.035,1.12,-.055,.345,.20,.245,jacketLight,13,8);
+  m.beam([-.015,1.15,-.065],[-.135,1.37,-.075],.13,skinShadow);
+  m.ellipsoid(-.205,1.47,-.015,.225,.245,.215,skin,14,9);
+  m.ellipsoid(-.255,1.635,-.045,.229,.105,.22,hair,12,7);
+  m.ellipsoid(-.405,1.49,.025,.045,.073,.055,skinShadow,8,5);
+  m.ellipsoid(-.19,1.49,.172,.115,.052,.018,skinShadow,9,5);
+  m.beam([-.30,1.49,.162],[-.355,1.475,.195],.025,skinShadow);
   m.beam([-.285,1.12,.025],[-.465,.81,.11],.145,jacket);
   m.ellipsoid(-.465,.81,.11,.105,.13,.105,jacketLight,9,6);
   m.beam([-.465,.79,.12],[-.39,.44,.28],.105,jacketShadow);
@@ -8912,8 +8926,8 @@ export function Route40LowPolyOpening() {
               campingAwakeningPlayerZ=campingAwakeningTree.z+forwardZ*7.2;
               let bodyTree=campingAwakeningTree;
               const nearbyCorpseTrees=campingTreeShadowData
-                .filter(tree=>Math.hypot(tree.x-campingAwakeningPlayerX,tree.z-campingAwakeningPlayerZ)>=2.65&&
-                  Math.hypot(tree.x-campingAwakeningPlayerX,tree.z-campingAwakeningPlayerZ)<=5.8&&
+                .filter(tree=>Math.hypot(tree.x-campingAwakeningPlayerX,tree.z-campingAwakeningPlayerZ)>=2.2&&
+                  Math.hypot(tree.x-campingAwakeningPlayerX,tree.z-campingAwakeningPlayerZ)<=4.6&&
                   tree.height>=6.2&&tree.z>=-252&&tree.z<=-172&&campingMountainElevation(tree.x,tree.z)<=.08&&
                   campingTerrainSlope(tree.x,tree.z)<.48)
                 .map(tree=>{
@@ -8931,22 +8945,41 @@ export function Route40LowPolyOpening() {
                     const nearestX=campingAwakeningPlayerX+bodyDX*along,nearestZ=campingAwakeningPlayerZ+bodyDZ*along;
                     return Math.hypot(obstacle.x-nearestX,obstacle.z-nearestZ)<obstacle.radius+.16;
                   });
-                  return {tree,distance,blocked};
+                  const bodyGround=campingGroundHeight(bodyX,bodyZ);
+                  const bodyWalking=campingWalkingHeight(bodyX,bodyZ);
+                  const bodyStable=campingHasStableFooting(bodyX,bodyZ,.48,.44,.20,.22)&&
+                    Number.isFinite(bodyGround)&&Number.isFinite(bodyWalking)&&Math.abs(bodyGround-bodyWalking)<.12&&
+                    campingTerrainSlope(bodyX,bodyZ)<.52;
+                  const bodyOverlapped=campingObstacles.some(obstacle=>
+                    Math.hypot(obstacle.x-tree.x,obstacle.z-tree.z)>=.08&&
+                    Math.hypot(obstacle.x-bodyX,obstacle.z-bodyZ)<obstacle.radius+.20);
+                  const sideX=-(tree.z-campingAwakeningPlayerZ)/Math.max(.001,distance);
+                  const sideZ=(tree.x-campingAwakeningPlayerX)/Math.max(.001,distance);
+                  const axisLength=Math.max(.001,Math.hypot(bodyDX,bodyDZ));
+                  const binocularX=bodyX+(bodyDX/axisLength)*.72+sideX*.24;
+                  const binocularZ=bodyZ+(bodyDZ/axisLength)*.72+sideZ*.24;
+                  const binocularGround=campingGroundHeight(binocularX,binocularZ);
+                  const binocularWalking=campingWalkingHeight(binocularX,binocularZ);
+                  const binocularStable=campingHasStableFooting(binocularX,binocularZ,.24,.24,.18,.20)&&
+                    Number.isFinite(binocularGround)&&Number.isFinite(binocularWalking)&&Math.abs(binocularGround-binocularWalking)<.12;
+                  const binocularBlocked=campingObstacles.some(obstacle=>
+                    Math.hypot(obstacle.x-binocularX,obstacle.z-binocularZ)<obstacle.radius+.12);
+                  return {tree,distance,blocked,bodyStable,bodyOverlapped,binocularStable,binocularBlocked};
                 })
-                .filter(item=>!item.blocked)
+                .filter(item=>!item.blocked&&item.bodyStable&&!item.bodyOverlapped&&item.binocularStable&&!item.binocularBlocked)
                 .sort((a,b)=>a.distance-b.distance);
               if(nearbyCorpseTrees.length>0)bodyTree=nearbyCorpseTrees[0]!.tree;
               const bodyDX=campingAwakeningPlayerX-bodyTree.x,bodyDZ=campingAwakeningPlayerZ-bodyTree.z;
               const bodyLength=Math.max(.001,Math.hypot(bodyDX,bodyDZ));
               const towardPlayerX=bodyDX/bodyLength,towardPlayerZ=bodyDZ/bodyLength;
               campingAwakeningTree=bodyTree;
-              campingAwakeningBodyX=bodyTree.x+towardPlayerX*.58;
-              campingAwakeningBodyZ=bodyTree.z+towardPlayerZ*.58;
+              campingAwakeningBodyX=bodyTree.x+towardPlayerX*.52;
+              campingAwakeningBodyZ=bodyTree.z+towardPlayerZ*.52;
               campingAwakeningBodyYaw=Math.atan2(towardPlayerX,towardPlayerZ);
               campingAwakeningLookYaw=-campingAwakeningBodyYaw;
               const sideX=-towardPlayerZ,sideZ=towardPlayerX;
-              campingAwakeningBinocularX=campingAwakeningBodyX+towardPlayerX*.82+sideX*.30;
-              campingAwakeningBinocularZ=campingAwakeningBodyZ+towardPlayerZ*.82+sideZ*.30;
+              campingAwakeningBinocularX=campingAwakeningBodyX+towardPlayerX*.72+sideX*.24;
+              campingAwakeningBinocularZ=campingAwakeningBodyZ+towardPlayerZ*.72+sideZ*.24;
               console.info("Despertar validado: jugador y descubrimiento en el bosque bajo",{
                 player:{x:campingAwakeningPlayerX,z:campingAwakeningPlayerZ},
                 corpse:{x:campingAwakeningBodyX,z:campingAwakeningBodyZ},
@@ -8975,8 +9008,6 @@ export function Route40LowPolyOpening() {
             }
             const reducedWildlife=navigator.maxTouchPoints>0||(navigator.hardwareConcurrency||8)<=4;
             campingBirds=createCampingBirds(campingObstacles,campingTreeShadowData,now,reducedWildlife?2:3);
-            campingBirds.push(...createCampingAwakeningBirds(campingObstacles,campingTreeShadowData,now,{x:campingAwakeningPlayerX,z:campingAwakeningPlayerZ}));
-            campingNightBirdNextAt=now+5200+Math.random()*3600;
             campingFishJump=null;campingFishSplashAt=0;
             campingFishNextAt=now+8500+Math.random()*7500;
             campingForestGreyTree = campingTreeShadowData.find(tree =>
@@ -9614,6 +9645,18 @@ export function Route40LowPolyOpening() {
         surgeryJumpscareActive=false;surgeryJumpscareFinished=false;surgeryJumpscareSoundStarted=false;
         flashlightEnabledRef.current=false;setFlashlightEnabled(false);setFlashlightHintVisible(false);
         flashlightObjectiveRevealedRef.current=false;campingForestAwakeningSceneReady=true;
+        const awakeningBirds=createCampingAwakeningBirds(
+          campingObstacles,campingTreeShadowData,now,
+          {x:campingPlayerX,z:campingPlayerZ,yaw:campingAwakeningLookYaw},
+        );
+        campingBirds.push(...awakeningBirds);
+        campingNightBirdNextAt=now+5200+Math.random()*2600;
+        console.info("Fauna nocturna inicializada junto al despertar",{
+          total:awakeningBirds.length,
+          suelo:awakeningBirds.filter(bird=>bird.mode==="ground").length,
+          ramas:awakeningBirds.filter(bird=>bird.mode==="perch").length,
+          vuelo:awakeningBirds.filter(bird=>bird.mode==="fly").length,
+        });
         const audio=engineAudioRef.current;
         if(audio){audio.setCampingAmbience(true);audio.setAfterMeteorMusic(false);audio.setCampingMusic(false);}
       }
@@ -10068,7 +10111,9 @@ export function Route40LowPolyOpening() {
           ||stageRef.current==="campingAfterMeteor";
         if(wildlifeStage){
           let playerPosition:{x:number;z:number}|null=null;
-          if(stageRef.current==="campingOnFoot"||stageRef.current==="campingAssembly"||stageRef.current==="campingExit"||stageRef.current==="campingAfterMeteor"){
+          if(stageRef.current==="campingAfterMeteor"&&campingForestAwakeningControlsLocked){
+            playerPosition=null;
+          }else if(stageRef.current==="campingOnFoot"||stageRef.current==="campingAssembly"||stageRef.current==="campingExit"||stageRef.current==="campingAfterMeteor"){
             playerPosition={x:campingPlayerX,z:campingPlayerZ};
           }else if(stageRef.current==="campingResting"){
             playerPosition={x:campingChairPlaced?campingChairX:campingPlayerX,z:campingChairPlaced?campingChairZ:campingPlayerZ};
@@ -11202,7 +11247,7 @@ export function Route40LowPolyOpening() {
       if(campingForestAwakeningStartedAt>0&&campingForestAwakeningSceneReady&&
         campingForestAwakeningControlsLocked&&campingAwakeningHandsMesh){
         const awakeningAge=now-campingForestAwakeningStartedAt;
-        const braceOpacity=smooth(5200,6300,awakeningAge)*(1-smooth(8800,9900,awakeningAge));
+        const braceOpacity=smooth(5050,6200,awakeningAge)*(1-smooth(9000,10100,awakeningAge));
         if(braceOpacity>.008){
           const handsView=multiply(translation(eye[0],eye[1],eye[2]),flashlightBasis);
           gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
