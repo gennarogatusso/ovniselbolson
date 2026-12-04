@@ -2697,7 +2697,7 @@ function startCampingBirdFlockEscape(
     participants++;
   }
   console.info("Bandada de impacto desplegada en el campo de visión",{
-    entidades:birds.length,participantes,ids:new Set(birds.map(bird=>bird.id)).size,
+    entidades:birds.length,participantes:participants,ids:new Set(birds.map(bird=>bird.id)).size,
     alturas:birds.map(bird=>Number(bird.targetY.toFixed(1))),
   });
   return participants;
