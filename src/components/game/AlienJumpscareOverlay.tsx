@@ -218,7 +218,7 @@ export function AlienJumpscareOverlay({
         pmrem.dispose();
 
         const loader = new loaderModule.GLTFLoader();
-        const gltf = await loader.loadAsync("/imagens/alien_jumpscare.glb");
+        const gltf = await loader.loadAsync("/imagens/alien_jumpscare%202.glb");
         if (disposed) {
           gltf.scene.traverse((object: any) => {
             object.geometry?.dispose?.();
