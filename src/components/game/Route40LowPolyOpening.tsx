@@ -6385,18 +6385,18 @@ type MotionBlurPipeline = {
   ready: boolean;
 };
 
-const MOTION_BLUR_VERTEX_SHADER = \`
+const MOTION_BLUR_VERTEX_SHADER = `
 attribute vec2 aPosition;
 varying vec2 vUv;
 void main() {
   vUv = aPosition * 0.5 + 0.5;
   gl_Position = vec4(aPosition, 0.0, 1.0);
 }
-\`;
+`;
 
 function createMotionBlurFragmentShader(precision: string) {
-  return \`
-precision \${precision} float;
+  return `
+precision ${precision} float;
 uniform sampler2D uSceneTexture;
 uniform sampler2D uDepthTexture;
 uniform mat4 uInverseViewProjection;
@@ -6453,7 +6453,7 @@ void main() {
   vec3 color = alpha > 0.0001 ? premultiplied / alpha : vec3(0.0);
   gl_FragColor = vec4(color, alpha);
 }
-\`;
+`;
 }
 
 function createMotionBlurPipeline(gl: WebGLRenderingContext): MotionBlurPipeline | null {
