@@ -6618,7 +6618,7 @@ function drawMotionBlurComposite(
   gl.uniformMatrix4fv(pipeline.lagViewProjectionLocation, false, lagViewProjection);
   gl.uniform2f(pipeline.fallbackVelocityLocation, fallbackVelocity[0], fallbackVelocity[1]);
   gl.uniform1f(pipeline.useDepthTextureLocation, pipeline.useDepthTexture ? 1 : 0);
-  gl.uniform1f(pipeline.exposureLocation, 0.16 + clamp(intensity, 1, 10) * 0.10);
+  gl.uniform1f(pipeline.exposureLocation, 0.16 + clamp(intensity, 1, 5) * 0.10);
   gl.drawArrays(gl.TRIANGLES, 0, 6);
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D, null);
@@ -6688,7 +6688,7 @@ function readMotionBlurPreferences() {
     return {
       enabled: typeof parsed.motionBlurEnabled === "boolean" ? parsed.motionBlurEnabled : defaults.enabled,
       intensity: typeof parsed.motionBlurIntensity === "number" && Number.isFinite(parsed.motionBlurIntensity)
-        ? clamp(Math.round(parsed.motionBlurIntensity), 1, 10)
+        ? clamp(Math.round(parsed.motionBlurIntensity), 1, 5)
         : defaults.intensity,
     };
   } catch {
@@ -7973,9 +7973,9 @@ export function Route40LowPolyOpening() {
   };
   const mouseSensitivityRef = useRef(0.00235);
   const [menuVisible, setMenuVisible] = useState(true);
-  const [menuPanel, setMenuPanel] = useState<"main" | "controls" | "volume">("main");
+  const [menuPanel, setMenuPanel] = useState<"main" | "controls" | "options">("main");
   const [pauseVisible, setPauseVisible] = useState(false);
-  const [pausePanel, setPausePanel] = useState<"main" | "controls" | "volume">("main");
+  const [pausePanel, setPausePanel] = useState<"main" | "controls" | "options">("main");
   const pausedRef = useRef(false);
   const pauseResumeActionRef = useRef<(() => void) | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -7993,7 +7993,7 @@ export function Route40LowPolyOpening() {
     setMotionBlurEnabled(enabled);
   };
   const updateMotionBlurIntensity = (intensity: number) => {
-    const safeIntensity = clamp(Math.round(intensity), 1, 10);
+    const safeIntensity = clamp(Math.round(intensity), 1, 5);
     motionBlurIntensityRef.current = safeIntensity;
     setMotionBlurIntensity(safeIntensity);
   };
@@ -12721,8 +12721,8 @@ export function Route40LowPolyOpening() {
                     <button type="button" onClick={() => setMenuPanel("controls")} className="w-full border border-white/20 bg-[#101820]/55 px-5 py-3.5 text-left font-mono text-xs tracking-[.26em] text-white/90 transition hover:border-amber-100/60 hover:bg-[#1b2832]/85">
                       CONTROLES
                     </button>
-                    <button type="button" onClick={() => setMenuPanel("volume")} className="w-full border border-white/20 bg-[#101820]/55 px-5 py-3.5 text-left font-mono text-xs tracking-[.26em] text-white/90 transition hover:border-amber-100/60 hover:bg-[#1b2832]/85">
-                      VOLUMEN
+                    <button type="button" onClick={() => setMenuPanel("options")} className="w-full border border-white/20 bg-[#101820]/55 px-5 py-3.5 text-left font-mono text-xs tracking-[.26em] text-white/90 transition hover:border-amber-100/60 hover:bg-[#1b2832]/85">
+                      OPCIONES
                     </button>
                     <button type="button" onClick={toggleGameFullscreen} className="w-full border border-amber-100/40 bg-[#101820]/65 px-5 py-3.5 text-left font-mono text-xs tracking-[.22em] text-amber-50 transition hover:border-amber-100/75 hover:bg-[#1b2832]/90" aria-pressed={isFullscreen || isStandaloneApp}>
                       {isStandaloneApp ? "MODO APP ACTIVADO" : isFullscreen ? "SALIR DE PANTALLA COMPLETA" : "PANTALLA COMPLETA"}
@@ -12754,7 +12754,7 @@ export function Route40LowPolyOpening() {
                 </>
               ) : (
                 <>
-                  <h2 className="mb-2 font-serif text-xl tracking-[.18em] text-[#f2e5d1]">VOLUMEN</h2>
+                  <h2 className="mb-2 font-serif text-xl tracking-[.18em] text-[#f2e5d1]">OPCIONES</h2>
                   <div className="mb-6 flex items-center justify-between font-mono text-[11px] tracking-[.12em] text-white/80">
                     <label htmlFor="route40-game-volume">SONIDO DEL JUEGO</label>
                     <span>{Math.round(gameVolume * 100)}%</span>
@@ -12794,13 +12794,13 @@ export function Route40LowPolyOpening() {
                       <div className={motionBlurEnabled ? "opacity-100" : "pointer-events-none opacity-40"}>
                         <div className="mb-2 flex items-center justify-between font-mono text-[10px] tracking-[.12em] text-white/75">
                           <label htmlFor="route40-game-motion-blur-intensity">MOTION BLUR INTENSITY</label>
-                          <span>{motionBlurIntensity}/10</span>
+                          <span>{motionBlurIntensity}/5</span>
                         </div>
                         <input
                           id="route40-game-motion-blur-intensity"
                           type="range"
                           min="1"
-                          max="10"
+                          max="5"
                           step="1"
                           value={motionBlurIntensity}
                           disabled={!motionBlurEnabled}
@@ -12851,10 +12851,10 @@ export function Route40LowPolyOpening() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setPausePanel("volume")}
+                    onClick={() => setPausePanel("options")}
                     className="w-full border border-white/20 bg-[#101820]/65 px-5 py-3.5 text-left font-mono text-xs tracking-[.26em] text-white/90 transition hover:border-amber-100/60 hover:bg-[#1b2832]/85"
                   >
-                    VOLUMEN
+                    OPCIONES
                   </button>
                   <button
                     type="button"
@@ -12895,7 +12895,7 @@ export function Route40LowPolyOpening() {
               </>
             ) : (
               <>
-                <h2 className="mb-2 text-center font-serif text-2xl tracking-[.16em] text-[#f2e5d1]">VOLUMEN</h2>
+                <h2 className="mb-2 text-center font-serif text-2xl tracking-[.16em] text-[#f2e5d1]">OPCIONES</h2>
                 <div className="mb-6 flex items-center justify-between font-mono text-[11px] tracking-[.12em] text-white/80">
                   <label htmlFor="route40-pause-volume">SONIDO DEL JUEGO</label>
                   <span>{Math.round(gameVolume * 100)}%</span>
@@ -12939,13 +12939,13 @@ export function Route40LowPolyOpening() {
                     <div className={motionBlurEnabled ? "opacity-100" : "pointer-events-none opacity-40"}>
                       <div className="mb-2 flex items-center justify-between font-mono text-[10px] tracking-[.12em] text-white/75">
                         <label htmlFor="route40-pause-motion-blur-intensity">MOTION BLUR INTENSITY</label>
-                        <span>{motionBlurIntensity}/10</span>
+                        <span>{motionBlurIntensity}/5</span>
                       </div>
                       <input
                         id="route40-pause-motion-blur-intensity"
                         type="range"
                         min="1"
-                        max="10"
+                        max="5"
                         step="1"
                         value={motionBlurIntensity}
                         disabled={!motionBlurEnabled}
