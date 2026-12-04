@@ -6429,9 +6429,9 @@ void main() {
   float movement = length(velocity);
   float movementGate = smoothstep(0.00004, 0.00065, movement);
   // Reduce a la mitad el desenfoque en todos los niveles y modos de estimación de cámara.
-  vec2 blurOffset = velocity * uExposure * movementGate * 0.5;
+  vec2 blurOffset = velocity * uExposure * movementGate * 0.3;
   float blurLength = length(blurOffset);
-  if (blurLength > 0.0225) blurOffset *= 0.0225 / blurLength;
+  if (blurLength > 0.0135) blurOffset *= 0.0135 / blurLength;
 
   vec2 uv0 = clamp(vUv - blurOffset * 0.50, vec2(0.0), vec2(1.0));
   vec2 uv1 = clamp(vUv - blurOffset * 0.25, vec2(0.0), vec2(1.0));
