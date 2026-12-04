@@ -2184,28 +2184,6 @@ function buildCampingBirdWing(side:number) {
   return wing;
 }
 
-function buildCampingAwakeningHands(){
-  const m=new MeshBuilder();
-  const sleeve=hex("#343b39"),sleeveLight=hex("#535b55"),skin=hex("#9e907d"),skinLight=hex("#b7a58d");
-  for(const side of [-1,1]){
-    const shoulder:V3=[side*.82,-.91,.13];
-    const elbow:V3=[side*.63,-.78,.48];
-    const wrist:V3=[side*.34,-.64,.91];
-    m.beam(shoulder,elbow,.205,sleeve);
-    m.beam(elbow,wrist,.145,sleeveLight);
-    m.ellipsoid(wrist[0],wrist[1],wrist[2]+.045,.115,.052,.145,skin,9,6);
-    m.ellipsoid(wrist[0],wrist[1]+.022,wrist[2]+.055,.105,.042,.12,skinLight,8,5);
-    for(let finger=-1;finger<=1;finger++){
-      const start:V3=[wrist[0]+finger*.055,wrist[1]-.006,wrist[2]+.10];
-      const end:V3=[wrist[0]+finger*.066,wrist[1]-.035,wrist[2]+.235-Math.abs(finger)*.035];
-      m.beam(start,end,.027,skin);
-    }
-    m.beam([wrist[0]+side*.075,wrist[1],wrist[2]+.035],
-      [wrist[0]+side*.145,wrist[1]-.022,wrist[2]+.13],.038,skin);
-  }
-  return m;
-}
-
 function buildCampingBirdBranch(){
   const m=new MeshBuilder(),bark=hex("#5b4937"),light=hex("#80664a");
   m.beam([0,0,0],[0,0,.98],.065,bark);
@@ -7958,6 +7936,7 @@ export function Route40LowPolyOpening() {
     let campingCampfireLit=false,campingCampfireX=0,campingCampfireZ=0;
     let campingCampfireIgnitionStartedAt=0,campingCampfireSoundPlayed=false;
     let campingToolboxOpened=false,campingFlashlightTaken=false,campingMetalCaseTaken=false;
+    let flashlightActivationStartedAt=0;
     let campingChairPlaced=false,campingChairX=0,campingChairZ=0,campingChairYaw=0;
     let campingRestStartedAt=0,campingSunsetStartedAt=0,campingRestFinishedAt=0,campingRestStartEye:V3=[0,0,0],campingRestSeatEye:V3=[0,0,0];
     let campingMeteorSequenceStartedAt=0,campingMeteorImpactLocalX=66,campingMeteorImpactLocalZ=-198;
@@ -8261,6 +8240,7 @@ export function Route40LowPolyOpening() {
       if (stageRef.current !== "campingAfterMeteor") return;
       const next = !flashlightEnabledRef.current;
       flashlightEnabledRef.current = next;
+      flashlightActivationStartedAt=next?performance.now():0;
       setFlashlightEnabled(next);
       setFlashlightHintVisible(false);
       if (next && !flashlightObjectiveRevealedRef.current) {
@@ -8597,7 +8577,6 @@ export function Route40LowPolyOpening() {
     let campingRiverWavesMesh: Mesh | null = null;
     let campingBirdBodyMesh: Mesh | null = null;
     let campingBirdBranchMesh: Mesh | null = null;
-    let campingAwakeningHandsMesh: Mesh | null = null;
     let campingBirdLeftWingMesh: Mesh | null = null;
     let campingBirdRightWingMesh: Mesh | null = null;
     let campingBirdLegMesh: Mesh | null = null;
@@ -8766,7 +8745,6 @@ export function Route40LowPolyOpening() {
       try{
         campingBirdBodyMesh=createMesh(gl,buildCampingBirdBody());
         campingBirdBranchMesh=createMesh(gl,buildCampingBirdBranch());
-        campingAwakeningHandsMesh=createMesh(gl,buildCampingAwakeningHands());
         campingBirdLeftWingMesh=createMesh(gl,buildCampingBirdWing(1));
         campingBirdRightWingMesh=createMesh(gl,buildCampingBirdWing(-1));
         campingBirdLegMesh=createMesh(gl,buildCampingBirdLeg());
@@ -8775,7 +8753,7 @@ export function Route40LowPolyOpening() {
         campingFishSplashMesh=createMesh(gl,buildCampingFishSplash());
       }catch(wildlifeMeshError){
         console.warn("No se pudieron preparar las mallas de fauna; se conserva el camping",wildlifeMeshError);
-        campingBirdBodyMesh=null;campingBirdBranchMesh=null;campingAwakeningHandsMesh=null;campingBirdLeftWingMesh=null;campingBirdRightWingMesh=null;campingBirdLegMesh=null;
+        campingBirdBodyMesh=null;campingBirdBranchMesh=null;campingBirdLeftWingMesh=null;campingBirdRightWingMesh=null;campingBirdLegMesh=null;
         campingFishMesh=null;campingFishRippleMesh=null;campingFishSplashMesh=null;
       }
       const people=[
@@ -9839,7 +9817,7 @@ export function Route40LowPolyOpening() {
         campingForestGreyStingerPlayed=true;campingMedicalBeepNextAt=0;campingAlienSoundNextAt=0;
         surgeryJumpscareTurnStartedAt=0;surgeryJumpscareAttackStartedAt=0;surgeryJumpscareRecoveryStartedAt=0;
         surgeryJumpscareActive=false;surgeryJumpscareFinished=false;surgeryJumpscareSoundStarted=false;
-        flashlightEnabledRef.current=false;setFlashlightEnabled(false);setFlashlightHintVisible(false);
+        flashlightEnabledRef.current=false;flashlightActivationStartedAt=0;setFlashlightEnabled(false);setFlashlightHintVisible(false);
         flashlightObjectiveRevealedRef.current=false;campingForestAwakeningSceneReady=true;
         campingNightBirdNextAt=now+5200+Math.random()*2600;
         console.info("Se conserva la fauna que ya estaba presente en el camping para la escena posterior al impacto");
@@ -9855,7 +9833,10 @@ export function Route40LowPolyOpening() {
         keys.clear();resetMobileTouchControls();
         revealCampingObjective("returnToCar");
         flashlightObjectiveRevealedRef.current=true;
-        flashlightEnabledRef.current=true;setFlashlightEnabled(true);setFlashlightHintVisible(false);
+        // La linterna conserva su malla original, pero no se enciende ni aparece sola al recuperar el control.
+        // El jugador la activa con F o con el botón habitual cuando termina la secuencia.
+        flashlightEnabledRef.current=false;flashlightActivationStartedAt=0;
+        setFlashlightEnabled(false);setFlashlightHintVisible(true);
       }
       if(campingForestAwakeningSceneReady&&!campingForestAwakeningControlsLocked&&campingAwakeningDiscoveryObservedAt<=0){
         const bodyDistance=Math.hypot(campingPlayerX-campingAwakeningBodyX,campingPlayerZ-campingAwakeningBodyZ);
@@ -10146,43 +10127,85 @@ export function Route40LowPolyOpening() {
       let awakeningCameraUp:V3|null=null;
       if(campingForestAwakeningStartedAt>0&&campingForestAwakeningSceneReady&&campingAwakeningTree&&campingForestAwakeningControlsLocked){
         const age=now-campingForestAwakeningStartedAt;
-        // Primero permanece de costado durante los dos parpadeos; recién después rota la cabeza.
-        const headLift=smooth(4580,5920,age);
-        const brace=smooth(5350,7050,age)*(1-smooth(9250,10800,age));
-        const sitUp=smooth(6900,9680,age);
-        const standUp=smooth(9450,12850,age);
-        const balance=smooth(12700,15100,age);
-        const lookTurn=smooth(4750,8750,age);
-        const lookYaw=mix(campingAwakeningLookYaw-.94,campingAwakeningLookYaw,lookTurn);
+        // Esta es la cámara WebGL real del jugador. Se mantiene tumbada durante los dos parpadeos.
+        // La transición final reutiliza en sentido inverso la misma interpolación de 2,2 s
+        // que el sistema de sentarse usa entre la cámara de pie y la cámara a la altura de la silla.
         const floorY=campingGroundY+campingWalkingHeight(campingPlayerX,campingPlayerZ);
-        const bodyGround=campingGroundY+campingGroundHeight(campingAwakeningBodyX,campingAwakeningBodyZ);
-        const bracePush=Math.sin(brace*Math.PI)*.30;
-        const breathing=Math.sin(age*.0045)*.012+Math.sin(age*.0091+1.2)*.005;
-        const sway=Math.sin(Math.max(0,age-4900)*.009)*.023*(1-balance);
-        const rightX=Math.cos(lookYaw),rightZ=Math.sin(lookYaw);
-        const forwardShift=bracePush-sitUp*.105+standUp*.035+sway;
-        const sideShift=-.16*(1-sitUp)+bracePush*.20+Math.sin(Math.max(0,age-5200)*.008)*.018;
-        const eyeY=floorY+.19+headLift*.18+sitUp*.62+standUp*.57+breathing;
-        const wobble=(Math.sin(Math.max(0,age-9700)*.0085)*.045+
-          Math.sin(Math.max(0,age-11200)*.016)*.018)*(1-balance*.84);
-        eye=[
-          campingOriginX+campingPlayerX+rightX*sideShift+Math.sin(lookYaw)*forwardShift,
-          eyeY+wobble,
-          campingOriginZ+campingPlayerZ+rightZ*sideShift-Math.cos(lookYaw)*forwardShift,
+        const playerWorldX=campingOriginX+campingPlayerX;
+        const playerWorldZ=campingOriginZ+campingPlayerZ;
+        const bodyYaw=campingAwakeningLookYaw;
+        const bodyRightX=Math.cos(bodyYaw),bodyRightZ=Math.sin(bodyYaw);
+        const bodyForwardX=Math.sin(bodyYaw),bodyForwardZ=-Math.cos(bodyYaw);
+
+        // Fase 1: costado, a centímetros del suelo. No hay movimiento corporal durante los parpadeos.
+        const lyingEye:V3=[
+          playerWorldX-bodyRightX*.30+bodyForwardX*.16,
+          floorY+.15,
+          playerWorldZ-bodyRightZ*.30+bodyForwardZ*.16,
         ];
-        let pitch=mix(-.23,.16,headLift);
-        pitch=mix(pitch,-.035,sitUp);
-        pitch=mix(pitch,-.075,standUp);
-        pitch+=Math.sin(Math.max(0,age-9800)*.010)*.022*(1-balance*.80);
+        // Fase 2: el jugador empuja el torso y alcanza una postura sentada.
+        const seatedEye:V3=[
+          playerWorldX+bodyRightX*.06-bodyForwardX*.09,
+          floorY+1.02,
+          playerWorldZ+bodyRightZ*.06-bodyForwardZ*.09,
+        ];
+        const lyingToSeated=smooth(4620,8200,age);
+        const seatedPose:V3=[
+          mix(lyingEye[0],seatedEye[0],lyingToSeated),
+          mix(lyingEye[1],seatedEye[1],lyingToSeated),
+          mix(lyingEye[2],seatedEye[2],lyingToSeated),
+        ];
+
+        // Fase 3: invertir el recorrido de sentarse ya existente (1,58 m -> 1,02 m).
+        // Se conserva exactamente su interpolación lineal con smooth de 2.200 ms, pero
+        // desde la altura sentada hasta la altura normal de primera persona.
+        const standingEye:V3=[
+          playerWorldX+bodyRightX*.015,
+          floorY+1.58,
+          playerWorldZ+bodyRightZ*.015,
+        ];
+        const reverseSitProgress=smooth(0,2200,age-8200);
+        eye=[
+          mix(seatedPose[0],standingEye[0],reverseSitProgress),
+          mix(seatedPose[1],standingEye[1],reverseSitProgress),
+          mix(seatedPose[2],standingEye[2],reverseSitProgress),
+        ];
+
+        // El impulso desde el suelo también desplaza la cámara hacia delante y la estabiliza;
+        // así la secuencia no se reduce a subir verticalmente.
+        const pushProgress=smooth(5050,6500,age)*(1-smooth(7350,8350,age));
+        const standLean=Math.sin(reverseSitProgress*Math.PI);
+        eye[0]+=bodyForwardX*(pushProgress*.12+standLean*.075);
+        eye[2]+=bodyForwardZ*(pushProgress*.12+standLean*.075);
+        const balance=smooth(10800,15100,age);
+        const breathing=(Math.sin(age*.0045)*.010+Math.sin(age*.0091+1.2)*.004)*(1-balance);
+        const recoveryWobble=(Math.sin(Math.max(0,age-10400)*.0085)*.026+
+          Math.sin(Math.max(0,age-11600)*.016)*.011)*(1-balance);
+        eye[1]+=breathing+recoveryWobble;
+
+        // La cabeza gira después del segundo parpadeo; el horizonte recupera su nivel poco a poco.
+        const headTurn=smooth(4620,8500,age);
+        const lookYaw=mix(bodyYaw-.94,bodyYaw,headTurn);
+        const lyingPitch=-.24,seatedPitch=.035,standingPitch=-.075;
+        const seatedPitchBlend=mix(lyingPitch,seatedPitch,lyingToSeated);
+        let pitch=mix(seatedPitchBlend,standingPitch,reverseSitProgress);
+        pitch+=standLean*.075+Math.sin(Math.max(0,age-10300)*.007)*.012*(1-balance);
         const horizontal=Math.cos(pitch);
-        const naturalTarget:V3=[eye[0]+Math.sin(lookYaw)*horizontal*12,eye[1]+Math.sin(pitch)*12,eye[2]-Math.cos(lookYaw)*horizontal*12];
-        const bodyFocus:V3=[campingOriginX+campingAwakeningBodyX,bodyGround+1.06,campingOriginZ+campingAwakeningBodyZ];
-        const bodyLook=smooth(6250,10100,age);
-        target=[mix(naturalTarget[0],bodyFocus[0],bodyLook),mix(naturalTarget[1],bodyFocus[1],bodyLook),mix(naturalTarget[2],bodyFocus[2],bodyLook)];
-        const roll=1.42*(1-smooth(4580,9480,age))+
-          Math.sin(Math.max(0,age-9650)*.0085)*.038*(1-balance*.84);
-        awakeningCameraUp=[rightX*Math.sin(roll),Math.cos(roll),rightZ*Math.sin(roll)];
-        fov=mix(68,59,sitUp*.28+standUp*.72)*Math.PI/180;
+        target=[
+          eye[0]+Math.sin(lookYaw)*horizontal*28,
+          eye[1]+Math.sin(pitch)*28,
+          eye[2]-Math.cos(lookYaw)*horizontal*28,
+        ];
+        const rollProgress=smooth(4480,7700,age);
+        const roll=1.48*(1-rollProgress)+
+          Math.sin(Math.max(0,age-9800)*.0085)*.018*(1-balance);
+        const cameraRightX=Math.cos(lookYaw),cameraRightZ=Math.sin(lookYaw);
+        awakeningCameraUp=[
+          cameraRightX*Math.sin(roll),
+          Math.cos(roll),
+          cameraRightZ*Math.sin(roll),
+        ];
+        fov=mix(68,66,lyingToSeated*.25+reverseSitProgress*.75)*Math.PI/180;
       }
       const projection = perspective(fov, width / height, 0.1, 520);
       const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
@@ -10224,9 +10247,12 @@ export function Route40LowPolyOpening() {
       const flashlightHandOrigin = add(eye,add(scale(flashlightRight,0.025+flashlightHandSway),add(scale(flashlightUp,-0.055+flashlightHandLift),scale(flashlightForward,0.34))));
       const flashlightLensPosition = add(flashlightHandOrigin,add(scale(flashlightRight,0.30),add(scale(flashlightUp,-0.33),scale(flashlightForward,1.145))));
       const flashlightActive = stageRef.current==="campingAfterMeteor" && flashlightEnabledRef.current;
+      const flashlightActivationBlend=flashlightActive
+        ? (flashlightActivationStartedAt>0?smooth(0,460,now-flashlightActivationStartedAt):1)
+        : 0;
       gl.uniform3f(flashlightPositionLocation,flashlightLensPosition[0],flashlightLensPosition[1],flashlightLensPosition[2]);
       gl.uniform3f(flashlightDirectionLocation,flashlightForward[0],flashlightForward[1],flashlightForward[2]);
-      gl.uniform1f(flashlightStrengthLocation,flashlightActive?1:0);
+      gl.uniform1f(flashlightStrengthLocation,flashlightActivationBlend);
       gl.uniform3f(cameraPositionLocation, eye[0], eye[1], eye[2]);
       const identity = translation(0, 0, 0);
       if(campingStage){
@@ -11444,29 +11470,19 @@ export function Route40LowPolyOpening() {
           campingFootstepsPlaying=false;campingFootstepsStopAt=0;
         }
       }
-      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&(!campingForestAwakeningSceneReady||!campingForestAwakeningControlsLocked)&&flashlightHandMesh&&!(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)){
+      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&(!campingForestAwakeningSceneReady||!campingForestAwakeningControlsLocked)&&flashlightActive&&flashlightHandMesh&&!(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)){
         const handModel=multiply(translation(flashlightHandOrigin[0],flashlightHandOrigin[1],flashlightHandOrigin[2]),multiply(flashlightBasis,rotationZ(flashlightHandSway*0.42)));
-        if(flashlightActive&&flashlightBeamMesh){
+        if(flashlightBeamMesh){
           const beamModel=multiply(translation(flashlightLensPosition[0],flashlightLensPosition[1],flashlightLensPosition[2]),multiply(flashlightBasis,rotationX(-Math.PI/2)));
           gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
-          bindMesh(gl,program,flashlightBeamMesh,viewProjection,view,beamModel,0.045);
+          bindMesh(gl,program,flashlightBeamMesh,viewProjection,view,beamModel,0.045*flashlightActivationBlend);
           gl.depthMask(true);gl.disable(gl.BLEND);
         }
-        gl.disable(gl.DEPTH_TEST);bindMesh(gl,program,flashlightHandMesh,viewProjection,view,handModel);gl.enable(gl.DEPTH_TEST);
-      }
-      if(campingForestAwakeningStartedAt>0&&campingForestAwakeningSceneReady&&
-        campingForestAwakeningControlsLocked&&campingAwakeningHandsMesh){
-        const awakeningAge=now-campingForestAwakeningStartedAt;
-        const braceProgress=smooth(5350,6900,awakeningAge)*(1-smooth(9100,10500,awakeningAge));
-        const braceOpacity=smooth(5100,6250,awakeningAge)*(1-smooth(9100,10500,awakeningAge));
-        if(braceOpacity>.008){
-          const handsMotion=multiply(translation(0,-.10+braceProgress*.13,.14-braceProgress*.24),rotationX(-braceProgress*.14));
-          const handsView=multiply(translation(eye[0],eye[1],eye[2]),multiply(flashlightBasis,handsMotion));
-          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-          gl.disable(gl.DEPTH_TEST);
-          bindMesh(gl,program,campingAwakeningHandsMesh,viewProjection,view,handsView,braceOpacity);
-          gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
-        }
+        // Se reutiliza la única mano/linterna original; aparece con una transición breve al activarla.
+        gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+        gl.disable(gl.DEPTH_TEST);
+        bindMesh(gl,program,flashlightHandMesh,viewProjection,view,handModel,flashlightActivationBlend);
+        gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
       }
       const lightVisibility = smooth(4.8, 5.65, elapsed);
       if (stageRef.current !== "crashed" && lightVisibility > 0.01) {
@@ -11969,7 +11985,6 @@ export function Route40LowPolyOpening() {
       if (campingRiverWavesMesh) gl.deleteBuffer(campingRiverWavesMesh.buffer);
       if (campingBirdBodyMesh) gl.deleteBuffer(campingBirdBodyMesh.buffer);
       if (campingBirdBranchMesh) gl.deleteBuffer(campingBirdBranchMesh.buffer);
-      if (campingAwakeningHandsMesh) gl.deleteBuffer(campingAwakeningHandsMesh.buffer);
       if (campingBirdLeftWingMesh) gl.deleteBuffer(campingBirdLeftWingMesh.buffer);
       if (campingBirdRightWingMesh) gl.deleteBuffer(campingBirdRightWingMesh.buffer);
       if (campingBirdLegMesh) gl.deleteBuffer(campingBirdLegMesh.buffer);
