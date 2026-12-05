@@ -10547,21 +10547,21 @@ export function Route40LowPolyOpening() {
           void appearanceAudio.play().catch(error=>console.warn("No se pudo reproducir el sonido de aparición del alien",error));
         }
       }
-      if(surgeryAge>=1180&&!surgeryJumpscareRevealSoundPlayed){
+      if(surgeryAge>=270&&!surgeryJumpscareRevealSoundPlayed){
         surgeryJumpscareRevealSoundPlayed=true;
         const audio=engineAudioRef.current;
-        if(audio){
-          const forwardX=Math.sin(surgeryJumpscarePlayerStartYaw),forwardZ=-Math.cos(surgeryJumpscarePlayerStartYaw);
-          setSpatialAudioPosition(surgeryAlienVoicePannerRef.current,[
-            campingOriginX+surgeryJumpscarePlayerStartX-forwardX*.92,
-            campingGroundY+campingPortalFloorY+1.24,
-            campingOriginZ+surgeryJumpscarePlayerStartZ-forwardZ*.92,
-          ],audio.context);
-          playSurgeryCameraRevealStinger(audio.context,audio.master);
-        }
+        if(audio)playSurgeryCameraRevealStinger(audio.context,audio.master);
       }
       if(surgeryAge>=1600&&!surgeryAlienVoicePlayed){
         surgeryAlienVoicePlayed=true;
+        const audio=engineAudioRef.current;
+        const distance=mix(4.8,.92,smooth(240,1200,surgeryAge));
+        const forwardX=Math.sin(surgeryJumpscarePlayerStartYaw),forwardZ=-Math.cos(surgeryJumpscarePlayerStartYaw);
+        if(audio)setSpatialAudioPosition(surgeryAlienVoicePannerRef.current,[
+          campingOriginX+surgeryJumpscarePlayerStartX-forwardX*distance,
+          campingGroundY+campingPortalFloorY+1.24,
+          campingOriginZ+surgeryJumpscarePlayerStartZ-forwardZ*distance,
+        ],audio.context);
         startSurgeryAlienVocalization();
       }
       if(surgeryAge>=420&&!surgeryJumpscareSoundStarted){
