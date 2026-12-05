@@ -124,7 +124,7 @@ export function AlienJumpscareOverlay({
         }
 
         const shakeEnvelope =
-          smoothStep(1.55, 1.92, elapsed) * (1 - smoothStep(2.78, 3.02, elapsed));
+          smoothStep(1.55, 1.92, elapsed) * (1 - smoothStep(3.75, 3.97, elapsed));
         camera.position.set(
           Math.sin(now * 0.047) * 0.038 * shakeEnvelope,
           1.62 + Math.sin(now * 0.059) * 0.026 * shakeEnvelope,
@@ -218,7 +218,7 @@ export function AlienJumpscareOverlay({
         pmrem.dispose();
 
         const loader = new loaderModule.GLTFLoader();
-        const gltf = await loader.loadAsync("/imagens/alien_jumpscare%202.glb");
+        const gltf = await loader.loadAsync("/imagens/alien_jumpscare3.glb");
         if (disposed) {
           gltf.scene.traverse((object: any) => {
             object.geometry?.dispose?.();
@@ -256,7 +256,7 @@ export function AlienJumpscareOverlay({
         const grabClipDuration = clipsByName.get("Alien_Grab").duration;
         timeline = [
           { name: "Alien_Attack", start: 0, playDuration: 0.97, clipDuration: attackClipDuration, end: 0.97 },
-          { name: "Alien_Grab", start: 0.97, playDuration: 2.03, clipDuration: grabClipDuration, end: 3.0 },
+          { name: "Alien_Grab", start: 0.97, playDuration: grabClipDuration, clipDuration: grabClipDuration, end: 0.97 + grabClipDuration },
         ];
 
         activeAction = mixer.clipAction(clipsByName.get("Alien_Idle"));
