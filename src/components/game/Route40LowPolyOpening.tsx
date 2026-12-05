@@ -12818,6 +12818,7 @@ export function Route40LowPolyOpening() {
           campingAwakeningDiscoveryDialogueRef.current.style.visibility=discoveryDialogueOpacity>.005?"visible":"hidden";
           campingAwakeningDiscoveryDialogueRef.current.style.opacity=String(discoveryDialogueOpacity);
         }
+        const pickedAge=campingAwakeningBinocularsTakenAt>0?now-campingAwakeningBinocularsTakenAt:-1;
         const finaleAge=alienShotSequenceFinishedAt>0?now-alienShotSequenceFinishedAt:-1;
         const titleOpacity=finaleAge>=0?smooth(220,650,finaleAge):0;
         if(campingAwakeningContinueRef.current){campingAwakeningContinueRef.current.style.visibility=titleOpacity>.005?"visible":"hidden";campingAwakeningContinueRef.current.style.opacity=String(titleOpacity);}
