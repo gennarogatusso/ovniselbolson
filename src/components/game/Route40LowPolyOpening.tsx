@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Route40Opening as CanvasFallback } from "./Route40Opening";
-import { AlienJumpscareOverlay } from "./AlienJumpscareOverlay";
+import { AlienJumpscareOverlay, type AlienShotSequenceState, type AlienShotCameraState } from "./AlienJumpscareOverlay";
 
 type MobileStick = { x: number; y: number };
 type TouchPointerRef = { current: number | null };
@@ -8135,6 +8135,8 @@ export function Route40LowPolyOpening() {
   const surgeryJumpscareAudioLoadingRef=useRef(false);
   const surgeryJumpscareAudioSourceRef=useRef<AudioBufferSourceNode|null>(null);
   const surgeryJumpscareModelReadyRef=useRef(false);
+  const alienShotSequenceRef=useRef<AlienShotSequenceState>({active:false,id:0,phase:"walk",position:[0,0,0],yaw:0,scale:1,shotAt:0,bulletFrom:[0,0,0],bulletTo:[0,0,0]});
+  const alienShotCameraStateRef=useRef<AlienShotCameraState|null>(null);
   const [interactionStage, setInteractionStage] = useState<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed">("driving");
   const [fallback, setFallback] = useState(false);
   const [awakeningSequenceActive, setAwakeningSequenceActive] = useState(false);
@@ -14034,7 +14036,7 @@ export function Route40LowPolyOpening() {
       </div>
       <div ref={surgeryJumpscareLayerRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[180] overflow-hidden"
         style={{visibility:"hidden",opacity:0,background:"transparent",willChange:"opacity"}}>
-        <AlienJumpscareOverlay preload={interactionStage==="campingAfterMeteor"} startAt={alienJumpscareStartAt} modelReadyRef={surgeryJumpscareModelReadyRef} />
+        <AlienJumpscareOverlay preload={interactionStage==="campingAfterMeteor"} startAt={alienJumpscareStartAt} modelReadyRef={surgeryJumpscareModelReadyRef} shotSequenceRef={alienShotSequenceRef} cameraStateRef={alienShotCameraStateRef} />
       <div ref={surgeryJumpscareVignetteRef} className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse at 50% 46%,rgba(20,0,0,0) 12%,rgba(95,0,0,.24) 46%,rgba(205,0,12,.88) 100%)",mixBlendMode:"screen",willChange:"opacity"}} />
         <div ref={surgeryJumpscareFlashRef} className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse at 50% 43%,rgba(255,255,255,.58) 0%,rgba(255,225,225,.28) 30%,rgba(205,0,12,.24) 68%,rgba(0,0,0,.08) 100%)",mixBlendMode:"screen",willChange:"opacity"}} />
         <canvas ref={surgeryJumpscareInterferenceRef} width={256} height={144} aria-hidden="true" className="absolute inset-0 h-full w-full" style={{visibility:"hidden",opacity:0,objectFit:"fill",imageRendering:"pixelated",filter:"contrast(1.4) brightness(1.12)",mixBlendMode:"normal",willChange:"opacity"}} />
