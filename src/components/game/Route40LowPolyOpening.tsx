@@ -7357,6 +7357,66 @@ function playCampingForestGreyStinger(context:AudioContext|undefined,destination
   }catch(error){console.warn("No se pudo sintetizar el segundo efecto del Grey",error);}
 }
 
+function playSurgeryCameraRevealStinger(context:AudioContext|undefined,destination:AudioNode|undefined){
+  if(!context||!destination||context.state==="closed")return;
+  if(context.state!=="running")void context.resume().catch(()=>{});
+  try{
+    const start=context.currentTime+0.025;
+    const duration=0.92;
+    const buffer=context.createBuffer(1,Math.floor(context.sampleRate*duration),context.sampleRate);
+    const data=buffer.getChannelData(0);
+    let lowNoise=0;
+    for(let i=0;i<data.length;i++){
+      const t=i/context.sampleRate;
+      const white=Math.random()*2-1;
+      lowNoise=lowNoise*.79+white*.21;
+      data[i]=(white*.46+lowNoise*.54)*Math.pow(1-t/duration,1.55);
+    }
+    const noise=context.createBufferSource(),filter=context.createBiquadFilter(),noiseGain=context.createGain();
+    noise.buffer=buffer;filter.type="lowpass";
+    filter.frequency.setValueAtTime(1450,start);
+    filter.frequency.exponentialRampToValueAtTime(145,start+0.78);
+    filter.Q.value=.78;
+    noiseGain.gain.setValueAtTime(.0001,start);
+    noiseGain.gain.exponentialRampToValueAtTime(.19,start+.012);
+    noiseGain.gain.exponentialRampToValueAtTime(.0001,start+duration);
+    noise.connect(filter);filter.connect(noiseGain);noiseGain.connect(destination);
+
+    const sub=context.createOscillator(),subGain=context.createGain();
+    sub.type="sine";sub.frequency.setValueAtTime(88,start);
+    sub.frequency.exponentialRampToValueAtTime(29,start+.72);
+    subGain.gain.setValueAtTime(.0001,start);
+    subGain.gain.exponentialRampToValueAtTime(.27,start+.014);
+    subGain.gain.exponentialRampToValueAtTime(.0001,start+.84);
+    sub.connect(subGain);subGain.connect(destination);
+
+    const scrape=context.createOscillator(),scrapeFilter=context.createBiquadFilter(),scrapeGain=context.createGain();
+    scrape.type="triangle";scrape.frequency.setValueAtTime(238,start+.035);
+    scrape.frequency.exponentialRampToValueAtTime(74,start+.69);
+    scrapeFilter.type="bandpass";scrapeFilter.frequency.setValueAtTime(680,start+.035);
+    scrapeFilter.frequency.exponentialRampToValueAtTime(185,start+.76);
+    scrapeFilter.Q.value=1.35;
+    scrapeGain.gain.setValueAtTime(.0001,start);
+    scrapeGain.gain.exponentialRampToValueAtTime(.072,start+.055);
+    scrapeGain.gain.exponentialRampToValueAtTime(.0001,start+.82);
+    scrape.connect(scrapeFilter);scrapeFilter.connect(scrapeGain);scrapeGain.connect(destination);
+
+    const cleanup=()=>{
+      try{
+        noise.disconnect();filter.disconnect();noiseGain.disconnect();
+        sub.disconnect();subGain.disconnect();
+        scrape.disconnect();scrapeFilter.disconnect();scrapeGain.disconnect();
+      }catch{/* Nodos finalizados. */}
+    };
+    noise.onended=cleanup;sub.onended=cleanup;scrape.onended=cleanup;
+    noise.start(start);noise.stop(start+duration);
+    sub.start(start);sub.stop(start+.86);
+    scrape.start(start+.03);scrape.stop(start+.84);
+  }catch(error){
+    console.warn("No se pudo reproducir el impacto del giro de cámara",error);
+  }
+}
+
 function playCampingMeteorSequenceAudio(context: AudioContext, destination: AudioNode) {
   if (context.state === "closed") return;
   if (context.state !== "running") void context.resume();
@@ -7420,7 +7480,7 @@ type EngineAudio = {
   setCampingMusic: (active: boolean) => void; setAfterMeteorMusic: (active: boolean) => void;
   startRadio: (trackIndex: number) => void; nextRadio: () => void; stopRadio: () => void;
   pauseRadio: () => void; resumeRadio: () => void; getRadioBands: () => number[];
-  playTrunkSound: () => void; playGrassStep: () => void; stop: () => void; destroy: () => void;
+  playTrunkSound: () => void; playGrassStep: (runAmount?: number) => void; stop: () => void; destroy: () => void;
 };
 function createEngineAudio(onRadioState: (trackIndex: number | null, playing: boolean) => void = () => {}): EngineAudio {
   const context = new window.AudioContext();
@@ -7767,16 +7827,21 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
     source.onended = () => { source.disconnect(); band.disconnect(); envelope.disconnect(); };
     source.start(now); source.stop(now + duration + 0.025);
   };
-  const playGrassStep = () => {
-    playNoiseBurst(0.14, 1320 + Math.random() * 260, 0.024, 0.72);
+  const playGrassStep = (runAmount = 0) => {
+    const run=clamp(runAmount,0,1);
+    // Pisada cercana: roce de grava/hierba y golpe corto, algo más pesado al correr.
+    playNoiseBurst(0.13, 1120 + Math.random() * 320, 0.030 + run * 0.010, 0.76);
     const now = context.currentTime;
     const thump = context.createOscillator(); const thumpGain = context.createGain();
-    thump.type = "sine"; thump.frequency.setValueAtTime(112, now); thump.frequency.exponentialRampToValueAtTime(66, now + 0.095);
-    thumpGain.gain.setValueAtTime(0.0001, now); thumpGain.gain.exponentialRampToValueAtTime(0.012, now + 0.012);
-    thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+    thump.type = "sine";
+    thump.frequency.setValueAtTime(116 + run * 10, now);
+    thump.frequency.exponentialRampToValueAtTime(62 + run * 8, now + 0.105);
+    thumpGain.gain.setValueAtTime(0.0001, now);
+    thumpGain.gain.exponentialRampToValueAtTime(0.018 + run * 0.009, now + 0.012);
+    thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.125);
     thump.connect(thumpGain); thumpGain.connect(master);
     thump.onended = () => { thump.disconnect(); thumpGain.disconnect(); };
-    thump.start(now); thump.stop(now + 0.12);
+    thump.start(now); thump.stop(now + 0.135);
   };
   const playTrunkSound = () => {
     playNoiseBurst(0.32, 430, 0.048, 0.62); playNoiseBurst(0.18, 1580, 0.024, 0.9);
@@ -8124,6 +8189,9 @@ export function Route40LowPolyOpening() {
   const forestFootstepsPannerRef = useRef<PannerNode | null>(null);
   const forestFootstepsGraphRef = useRef<{source:MediaElementAudioSourceNode|null;gain:GainNode|null}|null>(null);
   const forestGreyAppearanceAudioRef = useRef<HTMLAudioElement | null>(null);
+  const surgeryAlienVoiceAudioRef = useRef<HTMLAudioElement | null>(null);
+  const surgeryAlienVoicePannerRef = useRef<PannerNode | null>(null);
+  const surgeryAlienVoiceGraphRef = useRef<{source:MediaElementAudioSourceNode|null;gain:GainNode|null}|null>(null);
   const surgeryJumpscareLayerRef=useRef<HTMLDivElement|null>(null);
   const surgeryJumpscareVignetteRef=useRef<HTMLDivElement|null>(null);
   const surgeryJumpscareFlashRef=useRef<HTMLDivElement|null>(null);
@@ -8195,6 +8263,12 @@ export function Route40LowPolyOpening() {
       forestGreyAppearanceAudioRef.current=appearanceAudio;
       appearanceAudio.load();
     }
+    if(!surgeryAlienVoiceAudioRef.current){
+      const graph=createSpatialMedia("/imagens/alien%20sonido.mp3",0.40);
+      surgeryAlienVoiceAudioRef.current=graph.element;
+      surgeryAlienVoicePannerRef.current=graph.panner;
+      surgeryAlienVoiceGraphRef.current={source:graph.source,gain:graph.gain};
+    }
     // El MP3 original se analiza durante el inicio del juego. Como dura varios minutos,
     // se localizará su fragmento más intenso de 3 segundos sin editar el archivo fuente.
     if(!surgeryJumpscareAudioBufferRef.current&&!surgeryJumpscareAudioLoadingRef.current){
@@ -8219,6 +8293,19 @@ export function Route40LowPolyOpening() {
       if(engine.context.state!=="running")void engine.context.resume();
       source.start(engine.context.currentTime,slice.start,Math.min(3,slice.duration));
     }catch(error){console.warn("No se pudo reproducir el audio del jumpscare",error);}
+  };
+  const startSurgeryAlienVocalization=()=>{
+    const voice=surgeryAlienVoiceAudioRef.current;
+    const engine=engineAudioRef.current;
+    if(!voice||!engine)return;
+    try{
+      voice.pause();
+      voice.currentTime=0;
+      if(engine.context.state!=="running")void engine.context.resume().catch(()=>{});
+      void voice.play().catch(error=>console.warn("No se pudo reproducir la vocalización del alien",error));
+    }catch(error){
+      console.warn("No se pudo preparar la vocalización del alien",error);
+    }
   };
   const startSurgeryJumpscareInterferenceAudio=()=>{
     const engine=engineAudioRef.current;
@@ -8330,6 +8417,14 @@ export function Route40LowPolyOpening() {
       ensureEngineAudio().setThrottle(0.32);
     } catch (error) {
       console.warn("El sonido del motor no está disponible en este navegador", error);
+    }
+  };
+  const unlockOnFootAudio = () => {
+    try {
+      const audio=ensureEngineAudio();
+      if(audio.context.state!=="running")void audio.context.resume().catch(()=>{});
+    } catch(error) {
+      console.warn("El audio de movimiento no está disponible en este navegador",error);
     }
   };
 
@@ -8492,6 +8587,7 @@ export function Route40LowPolyOpening() {
     let surgeryJumpscareAudioStartedAt=0;
     let surgeryJumpscarePlayerStartX=0,surgeryJumpscarePlayerStartZ=0,surgeryJumpscarePlayerStartYaw=0;
     let surgeryJumpscareSoundStarted=false,surgeryJumpscareActive=false,surgeryJumpscareFinished=false;
+    let surgeryJumpscareAppearancePlayed=false,surgeryJumpscareRevealSoundPlayed=false,surgeryAlienVoicePlayed=false;
     let campingForestAwakeningStartedAt=0,campingForestAwakeningSceneReady=false;
     let campingBirdFlockFledAt=0;
     let campingForestAwakeningControlsLocked=false,campingAwakeningDiscoveryObservedAt=0;
@@ -9026,6 +9122,7 @@ export function Route40LowPolyOpening() {
         if (stageRef.current === "campingOnFoot" && campingCampfireIgnitionStartedAt > 0) return;
         if (stageRef.current === "campingResting") return;
         if (key.startsWith("arrow")) event.preventDefault();
+        if(!event.repeat&&["w","a","s","d"].includes(key)&&(stageRef.current==="campingOnFoot"||stageRef.current==="campingAfterMeteor"))unlockOnFootAudio();
         keys.add(key);
       }
       if (key === "w" && (stageRef.current === "driving" || stageRef.current === "climbing") &&
@@ -10153,12 +10250,6 @@ export function Route40LowPolyOpening() {
         const lateralLeanTarget=clamp((keys.has("a")?-1:0)+(keys.has("d")?1:0)+mobileWalkStickRef.current.x,-1,1);
         onFootCameraLean=mix(onFootCameraLean,-lateralLeanTarget*(0.009+onFootRunBlend*0.016),1-Math.exp(-dt*7.2));
         if(onFootMoving){
-          onFootStepPhase+=dt*(7.8+onFootRunBlend*9.3)*clamp(magnitude,0,1);
-          const grassStepIndex=Math.floor(onFootStepPhase/Math.PI);
-          if(grassStepIndex>lastGrassStepIndex){
-            for(let step=0;step<Math.min(2,grassStepIndex-lastGrassStepIndex);step++)engineAudioRef.current?.playGrassStep();
-            lastGrassStepIndex=grassStepIndex;
-          }
           const fx=Math.sin(onFootYaw),fz=-Math.cos(onFootYaw);
           const rx=Math.cos(onFootYaw),rz=Math.sin(onFootYaw);
           const dirX=(fx*forward+rx*strafe)/magnitude;
@@ -10202,6 +10293,7 @@ export function Route40LowPolyOpening() {
             }
             return true;
           };
+          const previousFootX=campingPlayerX,previousFootZ=campingPlayerZ;
           const nextX=campingPlayerX+dirX*distance;
           const nextZ=campingPlayerZ+dirZ*distance;
           if(canWalkTo(nextX,nextZ)){
@@ -10209,6 +10301,18 @@ export function Route40LowPolyOpening() {
           }else{
             if(canWalkTo(nextX,campingPlayerZ))campingPlayerX=nextX;
             if(canWalkTo(campingPlayerX,nextZ))campingPlayerZ=nextZ;
+          }
+          // El paso depende del desplazamiento real sobre el suelo, no solo de mantener una tecla.
+          const actualFootTravel=Math.hypot(campingPlayerX-previousFootX,campingPlayerZ-previousFootZ);
+          if(actualFootTravel>0.012&&!alienMovementLock){
+            const stepDistance=mix(1.24,1.92,onFootRunBlend);
+            onFootStepPhase+=actualFootTravel*Math.PI/stepDistance;
+            const grassStepIndex=Math.floor(onFootStepPhase/Math.PI);
+            if(grassStepIndex>lastGrassStepIndex){
+              const newSteps=Math.min(2,grassStepIndex-lastGrassStepIndex);
+              for(let step=0;step<newSteps;step++)engineAudioRef.current?.playGrassStep(onFootRunBlend);
+              lastGrassStepIndex=grassStepIndex;
+            }
           }
           // La cámara permanece anclada al protagonista; la orientación se controla con el ratón.
         }
@@ -10428,15 +10532,47 @@ export function Route40LowPolyOpening() {
         setAlienJumpscareStartAt(now);
         surgeryJumpscarePlayerStartX=campingPlayerX;surgeryJumpscarePlayerStartZ=campingPlayerZ;surgeryJumpscarePlayerStartYaw=onFootYaw;
         surgeryJumpscareSoundStarted=false;surgeryJumpscareAudioStartedAt=0;
+        surgeryJumpscareAppearancePlayed=false;surgeryJumpscareRevealSoundPlayed=false;surgeryAlienVoicePlayed=false;
         keys.clear();resetMobileTouchControls();onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
       }
       const surgeryAge=surgeryJumpscareTurnStartedAt>0?now-surgeryJumpscareTurnStartedAt:-1;
+      if(surgeryAge>=40&&!surgeryJumpscareAppearancePlayed){
+        surgeryJumpscareAppearancePlayed=true;
+        const appearanceAudio=forestGreyAppearanceAudioRef.current;
+        if(appearanceAudio){
+          appearanceAudio.loop=false;
+          appearanceAudio.pause();
+          try{appearanceAudio.currentTime=0;}catch{}
+          appearanceAudio.volume=clamp(gameVolumeRef.current*.76,0,.78);
+          void appearanceAudio.play().catch(error=>console.warn("No se pudo reproducir el sonido de aparición del alien",error));
+        }
+      }
+      if(surgeryAge>=1180&&!surgeryJumpscareRevealSoundPlayed){
+        surgeryJumpscareRevealSoundPlayed=true;
+        const audio=engineAudioRef.current;
+        if(audio){
+          const forwardX=Math.sin(surgeryJumpscarePlayerStartYaw),forwardZ=-Math.cos(surgeryJumpscarePlayerStartYaw);
+          setSpatialAudioPosition(surgeryAlienVoicePannerRef.current,[
+            campingOriginX+surgeryJumpscarePlayerStartX-forwardX*.92,
+            campingGroundY+campingPortalFloorY+1.24,
+            campingOriginZ+surgeryJumpscarePlayerStartZ-forwardZ*.92,
+          ],audio.context);
+          playSurgeryCameraRevealStinger(audio.context,audio.master);
+        }
+      }
+      if(surgeryAge>=1600&&!surgeryAlienVoicePlayed){
+        surgeryAlienVoicePlayed=true;
+        startSurgeryAlienVocalization();
+      }
       if(surgeryAge>=420&&!surgeryJumpscareSoundStarted){
         surgeryJumpscareSoundStarted=true;surgeryJumpscareAudioStartedAt=now;startSurgeryJumpscareAudio();
       }
       if(surgeryAge>=SURGERY_JUMPSCARE_DURATION_MS&&!surgeryJumpscareFinished){
         surgeryJumpscareFinished=true;surgeryJumpscareRecoveryStartedAt=now;
         try{surgeryJumpscareAudioSourceRef.current?.stop();}catch{}surgeryJumpscareAudioSourceRef.current=null;
+        for(const media of [forestGreyAppearanceAudioRef.current,surgeryAlienVoiceAudioRef.current]){
+          if(media){media.pause();try{media.currentTime=0;}catch{}}
+        }
         startSurgeryJumpscareInterferenceAudio();
       }
       if(surgeryJumpscareFinished&&surgeryJumpscareActive&&now-surgeryJumpscareRecoveryStartedAt>=SURGERY_TRANSITION_DELAY_MS)surgeryJumpscareActive=false;
@@ -10455,6 +10591,9 @@ export function Route40LowPolyOpening() {
         if(radioPanelRef.current)radioPanelRef.current.style.display="none";
         if(nitroButtonRef.current)nitroButtonRef.current.style.display="none";
         alienDimensionAmbienceStop?.();alienDimensionAmbienceStop=null;
+        for(const media of [forestGreyAppearanceAudioRef.current,surgeryAlienVoiceAudioRef.current]){
+          if(media){media.pause();try{media.currentTime=0;}catch{}}
+        }
         engineAudioRef.current?.setCampingAmbience(false);
         engineAudioRef.current?.setGreySignalInterference(0);
         for(const media of [cowVoiceAudioRef.current,forestFootstepsAudioRef.current]){
@@ -12752,9 +12891,11 @@ export function Route40LowPolyOpening() {
       const pulse=attackAge>=0?Math.exp(-Math.pow((attackAge-peakAge)/115,2)):0;
       if(surgeryJumpscareLayerRef.current){surgeryJumpscareLayerRef.current.style.visibility=visible?"visible":"hidden";surgeryJumpscareLayerRef.current.style.opacity=visible?"1":"0";}
       if(alienShotSequenceStartedAt>0){if(surgeryJumpscareVignetteRef.current)surgeryJumpscareVignetteRef.current.style.opacity="0";if(surgeryJumpscareFlashRef.current)surgeryJumpscareFlashRef.current.style.opacity="0";}
-      if(surgeryJumpscareVignetteRef.current&&attackAge>=0&&!surgeryJumpscareFinished&&alienShotSequenceStartedAt<=0){
-        const dangerPulse=.045*Math.sin(now*.026)+.035*Math.sin(now*.041+1.2);
-        surgeryJumpscareVignetteRef.current.style.opacity=String(clamp(.20+progress*.68+pulse*.10+dangerPulse,.12,.96));
+      if(surgeryJumpscareVignetteRef.current&&attackAge>=0&&alienShotSequenceStartedAt<=0){
+        const dangerPulse=.035*Math.sin(now*.026)+.028*Math.sin(now*.041+1.2)+.018*Math.sin(now*.057+.6);
+        const build=smooth(110,720,attackAge)*(.22+smooth(760,1780,attackAge)*.38+pulse*.10+dangerPulse);
+        const recoveryFade=surgeryJumpscareFinished?1-smooth(120,Math.max(1180,SURGERY_TRANSITION_DELAY_MS+260),recoveryAge):1;
+        surgeryJumpscareVignetteRef.current.style.opacity=String(clamp(build*recoveryFade,0,.74));
       }
       if(surgeryJumpscareFlashRef.current&&attackAge>=0){const grab=(1-smooth(710,900,attackAge))*.62;surgeryJumpscareFlashRef.current.style.opacity=String(Math.min(.76,grab+pulse*.60));}
       if(surgeryJumpscareInterferenceRef.current){
@@ -12852,16 +12993,16 @@ export function Route40LowPolyOpening() {
       try{surgeryJumpscareAudioSourceRef.current?.stop();}catch{}surgeryJumpscareAudioSourceRef.current=null;
       try{surgeryJumpscareInterferenceAudioRef.current?.stop();}catch{}surgeryJumpscareInterferenceAudioRef.current=null;
       surgeryJumpscareAudioBufferRef.current=null;surgeryJumpscareAudioSliceRef.current=null;surgeryJumpscareAudioLoadingRef.current=false;
-      for(const media of [cowVoiceAudioRef.current,forestFootstepsAudioRef.current,forestGreyAppearanceAudioRef.current]){
+      for(const media of [cowVoiceAudioRef.current,forestFootstepsAudioRef.current,forestGreyAppearanceAudioRef.current,surgeryAlienVoiceAudioRef.current]){
         if(media){media.pause();media.removeAttribute("src");media.load();}
       }
-      for(const graph of [cowVoiceGraphRef.current,forestFootstepsGraphRef.current]){
+      for(const graph of [cowVoiceGraphRef.current,forestFootstepsGraphRef.current,surgeryAlienVoiceGraphRef.current]){
         try{graph?.source?.disconnect();graph?.gain?.disconnect();}catch{}
       }
-      try{cowVoicePannerRef.current?.disconnect();forestFootstepsPannerRef.current?.disconnect();}catch{}
-      cowVoiceAudioRef.current=null;forestFootstepsAudioRef.current=null;forestGreyAppearanceAudioRef.current=null;
-      cowVoicePannerRef.current=null;forestFootstepsPannerRef.current=null;
-      cowVoiceGraphRef.current=null;forestFootstepsGraphRef.current=null;
+      try{cowVoicePannerRef.current?.disconnect();forestFootstepsPannerRef.current?.disconnect();surgeryAlienVoicePannerRef.current?.disconnect();}catch{}
+      cowVoiceAudioRef.current=null;forestFootstepsAudioRef.current=null;forestGreyAppearanceAudioRef.current=null;surgeryAlienVoiceAudioRef.current=null;
+      cowVoicePannerRef.current=null;forestFootstepsPannerRef.current=null;surgeryAlienVoicePannerRef.current=null;
+      cowVoiceGraphRef.current=null;forestFootstepsGraphRef.current=null;surgeryAlienVoiceGraphRef.current=null;
       engineAudioRef.current?.setGreySignalInterference(0);
       engineAudioRef.current?.setCampingAmbienceDucked(false);
       alienDimensionAmbienceStop?.();alienDimensionAmbienceStop=null;
@@ -13969,7 +14110,7 @@ export function Route40LowPolyOpening() {
         <div className="game-onfoot-touch-controls pointer-events-none absolute inset-0 z-[80]">
           <div className="pointer-events-auto absolute left-3" style={{ bottom:"max(12px, env(safe-area-inset-bottom))" }}>
             <div role="group" aria-label="Joystick virtual para caminar por el camping" onContextMenu={(event) => event.preventDefault()}
-              onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); if (mobileWalkPointerRef.current !== null) return; mobileWalkPointerRef.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); updateTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual); }}
+              onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); if (mobileWalkPointerRef.current !== null) return; unlockOnFootAudio(); mobileWalkPointerRef.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); updateTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual); }}
               onPointerMove={(event) => updateTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual)}
               onPointerUp={(event) => releaseTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual)}
               onLostPointerCapture={(event) => releaseTouchStick(event, mobileWalkPointerRef, mobileWalkStickRef, setWalkStickVisual)}
@@ -14122,7 +14263,7 @@ export function Route40LowPolyOpening() {
       <div ref={surgeryJumpscareLayerRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[180] overflow-hidden"
         style={{visibility:"hidden",opacity:0,background:"transparent",willChange:"opacity"}}>
         <AlienJumpscareOverlay preload={interactionStage==="campingAfterMeteor"} startAt={alienJumpscareStartAt} modelReadyRef={surgeryJumpscareModelReadyRef} shotSequenceRef={alienShotSequenceRef} cameraStateRef={alienShotCameraStateRef} />
-      <div ref={surgeryJumpscareVignetteRef} className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse at 50% 46%,rgba(20,0,0,0) 12%,rgba(95,0,0,.24) 46%,rgba(205,0,12,.88) 100%)",mixBlendMode:"screen",willChange:"opacity"}} />
+      <div ref={surgeryJumpscareVignetteRef} className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse 76% 70% at 50% 47%,rgba(7,0,0,0) 34%,rgba(28,0,2,.10) 54%,rgba(92,0,8,.42) 78%,rgba(142,0,13,.70) 100%),radial-gradient(ellipse 112% 112% at 50% 50%,rgba(0,0,0,0) 58%,rgba(3,0,0,.34) 100%),radial-gradient(ellipse at 7% 52%,rgba(255,20,35,.11),transparent 44%),radial-gradient(ellipse at 93% 48%,rgba(255,20,35,.10),transparent 44%)",mixBlendMode:"normal",boxShadow:"inset 0 0 70px rgba(0,0,0,.50)",willChange:"opacity"}} />
         <div ref={surgeryJumpscareFlashRef} className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse at 50% 43%,rgba(255,255,255,.58) 0%,rgba(255,225,225,.28) 30%,rgba(205,0,12,.24) 68%,rgba(0,0,0,.08) 100%)",mixBlendMode:"screen",willChange:"opacity"}} />
         <canvas ref={surgeryJumpscareInterferenceRef} width={256} height={144} aria-hidden="true" className="absolute inset-0 h-full w-full" style={{visibility:"hidden",opacity:0,objectFit:"fill",imageRendering:"pixelated",filter:"contrast(1.4) brightness(1.12)",mixBlendMode:"normal",willChange:"opacity"}} />
         <div ref={surgeryJumpscareCutRef} className="absolute inset-0 bg-black" style={{opacity:0,willChange:"opacity"}} />
