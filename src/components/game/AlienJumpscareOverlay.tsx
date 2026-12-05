@@ -99,6 +99,10 @@ export function AlienJumpscareOverlay({
       }
       environmentTarget?.dispose?.();
       environmentTexture?.dispose?.();
+      shotTrail?.geometry?.dispose?.();
+      shotTrailMaterial?.dispose?.();
+      shotProjectile?.geometry?.dispose?.();
+      shotProjectileMaterial?.dispose?.();
       renderer?.dispose?.();
       renderer = null;
     };
