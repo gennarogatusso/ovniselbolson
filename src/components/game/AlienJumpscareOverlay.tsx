@@ -2,10 +2,32 @@ import { useEffect, useRef } from "react";
 
 type ModelReadyRef = { current: boolean };
 
+export type AlienShotSequenceState = {
+  active: boolean;
+  id: number;
+  phase: "walk" | "hit" | "done";
+  position: [number, number, number];
+  yaw: number;
+  scale: number;
+  shotAt: number;
+  bulletFrom: [number, number, number];
+  bulletTo: [number, number, number];
+};
+
+export type AlienShotCameraState = {
+  eye: [number, number, number];
+  target: [number, number, number];
+  up: [number, number, number];
+  fov: number;
+  aspect: number;
+};
+
 type AlienJumpscareOverlayProps = {
   preload: boolean;
   startAt: number;
   modelReadyRef: ModelReadyRef;
+  shotSequenceRef: { current: AlienShotSequenceState };
+  cameraStateRef: { current: AlienShotCameraState | null };
 };
 
 const SEQUENCE_NAMES = ["Alien_Attack", "Alien_Grab", "Alien_Idle"];
@@ -19,6 +41,8 @@ export function AlienJumpscareOverlay({
   preload,
   startAt,
   modelReadyRef,
+  shotSequenceRef,
+  cameraStateRef,
 }: AlienJumpscareOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const startAtRef = useRef(startAt);
@@ -43,6 +67,13 @@ export function AlienJumpscareOverlay({
     let activeAction: any = null;
     let activeActionName = "";
     let lastStartAt = 0;
+    let lastShotSequenceId = -1;
+    let lastShotSequencePhase = "";
+    let shotTrail: any = null;
+    let shotTrailMaterial: any = null;
+    let shotProjectile: any = null;
+    let shotProjectileMaterial: any = null;
+    let shotProjectileLight: any = null;
     let lastFrameAt = performance.now();
     let timeline: Array<{ name: string; start: number; playDuration: number; clipDuration: number; end: number }> = [];
 
@@ -90,6 +121,91 @@ export function AlienJumpscareOverlay({
       const delta = Math.min(0.05, Math.max(0, (now - lastFrameAt) / 1000));
       lastFrameAt = now;
       const currentStartAt = startAtRef.current;
+      const shotState = shotSequenceRef.current;
+
+      if (shotState.active) {
+        if (shotState.id !== lastShotSequenceId) {
+          mixer.stopAllAction();
+          activeAction = null;
+          activeActionName = "";
+          lastShotSequenceId = shotState.id;
+          lastShotSequencePhase = "";
+          if (gltfScene) {
+            gltfScene.position.set(0, 0, 0);
+            gltfScene.rotation.set(0, 0, 0);
+            gltfScene.scale.setScalar(1);
+          }
+        }
+
+        if (lastShotSequencePhase !== shotState.phase && shotState.phase !== "done") {
+          mixer.stopAllAction();
+          const clipName = shotState.phase === "walk" ? "Alien_Walk" : "Alien_HitByBullet";
+          activeAction = mixer.clipAction(gltfScene.animationsByName.get(clipName));
+          activeAction.reset();
+          activeAction.enabled = true;
+          activeAction.clampWhenFinished = true;
+          activeAction.setLoop(shotState.phase === "walk" ? 2201 : 2200, shotState.phase === "walk" ? Infinity : 1);
+          activeAction.play();
+          activeActionName = clipName;
+          lastShotSequencePhase = shotState.phase;
+        }
+
+        if (gltfScene) {
+          gltfScene.visible = true;
+          gltfScene.position.set(shotState.position[0], shotState.position[1], shotState.position[2]);
+          gltfScene.rotation.set(0, shotState.yaw, 0);
+          gltfScene.scale.setScalar(shotState.scale);
+        }
+
+        const cameraState = cameraStateRef.current;
+        if (cameraState) {
+          camera.position.set(cameraState.eye[0], cameraState.eye[1], cameraState.eye[2]);
+          camera.up.set(cameraState.up[0], cameraState.up[1], cameraState.up[2]);
+          camera.fov = cameraState.fov;
+          camera.aspect = cameraState.aspect;
+          camera.near = 0.1;
+          camera.far = 520;
+          camera.updateProjectionMatrix();
+          camera.lookAt(cameraState.target[0], cameraState.target[1], cameraState.target[2]);
+        }
+
+        mixer.update(delta);
+
+        const shotAge = shotState.shotAt > 0 ? now - shotState.shotAt : -1;
+        if (shotAge >= 0 && shotAge < 270 && shotTrail && shotTrailMaterial && shotProjectile && shotProjectileMaterial && shotProjectileLight) {
+          const progress = Math.max(0, Math.min(1, shotAge / 185));
+          const from = shotState.bulletFrom;
+          const to = shotState.bulletTo;
+          const px = from[0] + (to[0] - from[0]) * progress;
+          const py = from[1] + (to[1] - from[1]) * progress;
+          const pz = from[2] + (to[2] - from[2]) * progress;
+          const position = shotTrail.geometry.getAttribute("position");
+          position.setXYZ(0, from[0], from[1], from[2]);
+          position.setXYZ(1, px, py, pz);
+          position.needsUpdate = true;
+          shotTrail.geometry.computeBoundingSphere();
+          shotTrail.visible = true;
+          shotTrailMaterial.opacity = 1 - smoothStep(120, 270, shotAge);
+          shotProjectile.position.set(px, py, pz);
+          shotProjectile.visible = shotAge < 205;
+          shotProjectileMaterial.opacity = 1 - smoothStep(130, 205, shotAge);
+          shotProjectileLight.position.set(px, py, pz);
+          shotProjectileLight.intensity = 7 * (1 - progress);
+        } else {
+          if (shotTrail) shotTrail.visible = false;
+          if (shotProjectile) shotProjectile.visible = false;
+          if (shotProjectileLight) shotProjectileLight.intensity = 0;
+        }
+      } else {
+        if (lastShotSequenceId !== -1) {
+          lastShotSequenceId = -1;
+          lastShotSequencePhase = "";
+          if (gltfScene) {
+            gltfScene.position.set(0, 0, 0);
+            gltfScene.rotation.set(0, 0, 0);
+            gltfScene.scale.setScalar(1);
+          }
+        }
 
       if (currentStartAt > 0) {
         if (currentStartAt !== lastStartAt) {
@@ -135,6 +251,8 @@ export function AlienJumpscareOverlay({
         mixer.update(delta);
         camera.position.set(0, 1.62, 3.77);
         camera.lookAt(0, 1.6, 2.35);
+      }
+
       }
 
       renderer.render(scene, camera);
@@ -235,7 +353,7 @@ export function AlienJumpscareOverlay({
         const clipsByName = new Map<string, any>(
           gltf.animations.map((clip: any) => [clip.name, clip]),
         );
-        const missing = SEQUENCE_NAMES.filter((name) => !clipsByName.has(name));
+        const missing = [...SEQUENCE_NAMES, "Alien_Walk", "Alien_HitByBullet"].filter((name) => !clipsByName.has(name));
         if (missing.length > 0) {
           throw new Error("Faltan animaciones del GLB: " + missing.join(", "));
         }
@@ -251,6 +369,34 @@ export function AlienJumpscareOverlay({
         });
         scene.add(gltfScene);
         mixer = new THREE.AnimationMixer(gltfScene);
+
+        const tracerGeometry = new THREE.BufferGeometry();
+        tracerGeometry.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(6), 3));
+        shotTrailMaterial = new THREE.LineBasicMaterial({
+          color: 0xffedc9,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          toneMapped: false,
+        });
+        shotTrail = new THREE.Line(tracerGeometry, shotTrailMaterial);
+        shotTrail.visible = false;
+        scene.add(shotTrail);
+
+        shotProjectileMaterial = new THREE.MeshBasicMaterial({
+          color: 0xfff0d1,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          toneMapped: false,
+        });
+        shotProjectile = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), shotProjectileMaterial);
+        shotProjectile.visible = false;
+        scene.add(shotProjectile);
+        shotProjectileLight = new THREE.PointLight(0xffe4b3, 0, 5.5, 2);
+        scene.add(shotProjectileLight);
 
         const attackClipDuration = clipsByName.get("Alien_Attack").duration;
         const grabClipDuration = clipsByName.get("Alien_Grab").duration;
