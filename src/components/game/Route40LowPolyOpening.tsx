@@ -10932,6 +10932,61 @@ export function Route40LowPolyOpening() {
         const zoomFov=2*Math.atan(Math.tan(unzoomedFov/2)/Math.max(2,campingAwakeningBinocularsZoom));
         fov=mix(unzoomedFov,zoomFov,campingAwakeningBinocularsEquipBlend);
       }
+      if(alienShotSequenceStartedAt>0){
+        const sequenceAge=now-alienShotSequenceStartedAt;
+        const walkProgress=smooth(0,3970,sequenceAge);
+        const alienX=mix(alienShotAlienStartX,alienShotAlienEndX,walkProgress);
+        const alienZ=mix(alienShotAlienStartZ,alienShotAlienEndZ,walkProgress);
+        const crawlProgress=smooth(2250,3900,sequenceAge)*1.55;
+        campingPlayerX=alienShotPlayerStartX+alienShotForwardX*crawlProgress;
+        campingPlayerZ=alienShotPlayerStartZ+alienShotForwardZ*crawlProgress;
+        const groundY=campingGroundY+campingWalkingHeight(campingPlayerX,campingPlayerZ);
+        const desiredYaw=Math.atan2(alienX-campingPlayerX,-(alienZ-campingPlayerZ));
+        const yawDifference=Math.atan2(Math.sin(desiredYaw-alienShotPlayerStartYaw),Math.cos(desiredYaw-alienShotPlayerStartYaw));
+        const viewYaw=alienShotPlayerStartYaw+yawDifference*smooth(0,1150,sequenceAge);
+        const fall=smooth(1120,2050,sequenceAge);
+        eye=[campingOriginX+campingPlayerX,groundY+mix(1.58,.49,fall),campingOriginZ+campingPlayerZ];
+        const alienGroundY=campingGroundY+campingWalkingHeight(alienX,alienZ);
+        const alienWorldX=campingOriginX+alienX,alienWorldY=alienGroundY,alienWorldZ=campingOriginZ+alienZ;
+        const focus:V3=[alienWorldX,alienWorldY+1.06,alienWorldZ];
+        const focusBlend=smooth(500,1500,sequenceAge);
+        const lookAhead:V3=[eye[0]+Math.sin(viewYaw)*28,eye[1]+Math.sin(onFootPitch*.35)*28,eye[2]-Math.cos(viewYaw)*28];
+        target=[mix(lookAhead[0],focus[0],focusBlend),mix(lookAhead[1],focus[1],focusBlend),mix(lookAhead[2],focus[2],focusBlend)];
+        const roll=smooth(1100,1880,sequenceAge)*.58*(1-smooth(2500,3200,sequenceAge));
+        awakeningCameraUp=[Math.cos(viewYaw)*Math.sin(roll),Math.cos(roll),Math.sin(viewYaw)*Math.sin(roll)];
+        fov=72*Math.PI/180;
+        let phase:"walk"|"hit"|"done"="walk";
+        if(sequenceAge>=3970&&alienShotSequenceShotAt<=0){
+          alienShotSequenceShotAt=now;
+          const crossX=campingOriginX+CAMPING_CROSS_LOOKOUT_ANCHOR.x;
+          const crossY=campingGroundY+campingGroundHeight(CAMPING_CROSS_LOOKOUT_ANCHOR.x,CAMPING_CROSS_LOOKOUT_ANCHOR.z)+6.12;
+          const crossZ=campingOriginZ+CAMPING_CROSS_LOOKOUT_ANCHOR.z;
+          const audio=engineAudioRef.current;
+          if(audio&&audio.context.state==="running"){
+            const context=audio.context,at=context.currentTime;
+            try{
+              const panner=context.createPanner();panner.panningModel="HRTF";panner.distanceModel="inverse";panner.refDistance=1;panner.maxDistance=650;panner.rolloffFactor=.52;panner.setPosition(crossX,crossY,crossZ);
+              const delay=context.createDelay(.8),wet=context.createGain(),dry=context.createGain();delay.delayTime.value=.24;wet.gain.value=.34;dry.gain.value=.86;
+              panner.connect(dry);dry.connect(audio.master);panner.connect(delay);delay.connect(wet);wet.connect(audio.master);
+              const buffer=context.createBuffer(1,Math.floor(context.sampleRate*.23),context.sampleRate),data=buffer.getChannelData(0);
+              for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*Math.pow(1-i/data.length,2.6);
+              const noise=context.createBufferSource(),filter=context.createBiquadFilter(),noiseGain=context.createGain();noise.buffer=buffer;filter.type="bandpass";filter.frequency.value=1450;filter.Q.value=.72;
+              noiseGain.gain.setValueAtTime(.0001,at);noiseGain.gain.exponentialRampToValueAtTime(.95,at+.008);noiseGain.gain.exponentialRampToValueAtTime(.0001,at+.20);
+              noise.connect(filter);filter.connect(noiseGain);noiseGain.connect(panner);noise.start(at);noise.stop(at+.23);
+              const thump=context.createOscillator(),thumpGain=context.createGain();thump.type="sine";thump.frequency.setValueAtTime(94,at);thump.frequency.exponentialRampToValueAtTime(38,at+.17);
+              thumpGain.gain.setValueAtTime(.0001,at);thumpGain.gain.exponentialRampToValueAtTime(.42,at+.012);thumpGain.gain.exponentialRampToValueAtTime(.0001,at+.19);
+              thump.connect(thumpGain);thumpGain.connect(panner);thump.start(at);thump.stop(at+.20);
+              noise.onended=()=>{try{noise.disconnect();filter.disconnect();noiseGain.disconnect();thump.disconnect();thumpGain.disconnect();panner.disconnect();dry.disconnect();delay.disconnect();wet.disconnect();}catch{}};
+            }catch(error){console.warn("No se pudo reproducir el disparo distante desde la cruz",error);}
+          }
+        }
+        if(alienShotSequenceShotAt>0&&now-alienShotSequenceShotAt>=3433&&alienShotSequenceFinishedAt<=0)alienShotSequenceFinishedAt=now;
+        if(alienShotSequenceShotAt>0)phase=now-alienShotSequenceShotAt>=3433?"done":"hit";
+        const crossX=campingOriginX+CAMPING_CROSS_LOOKOUT_ANCHOR.x;
+        const crossY=campingGroundY+campingGroundHeight(CAMPING_CROSS_LOOKOUT_ANCHOR.x,CAMPING_CROSS_LOOKOUT_ANCHOR.z)+6.12;
+        const crossZ=campingOriginZ+CAMPING_CROSS_LOOKOUT_ANCHOR.z;
+        alienShotSequenceRef.current={active:true,id:alienShotSequenceId,phase,position:[alienWorldX,alienWorldY,alienWorldZ],yaw:Math.atan2(campingPlayerX-alienX,campingPlayerZ-alienZ),scale:.96,shotAt:alienShotSequenceShotAt,bulletFrom:[crossX,crossY,crossZ],bulletTo:[alienWorldX,alienWorldY+1.38,alienWorldZ]};
+      }
       const projection = perspective(fov, width / height, 0.1, 520);
       const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
       const cameraLean=onFootMoving?onFootCameraLean:0;
@@ -10941,6 +10996,12 @@ export function Route40LowPolyOpening() {
         1,
         Math.sin(now * 0.017) * shake * 0.12 - runRoll + Math.sin(scareViewYaw)*surgeryCameraRoll,
       ];
+      if(alienShotSequenceStartedAt>0){
+        alienShotCameraStateRef.current={eye:[eye[0],eye[1],eye[2]],target:[target[0],target[1],target[2]],up:[cameraUp[0],cameraUp[1],cameraUp[2]],fov:fov*180/Math.PI,aspect:width/height};
+      }else{
+        alienShotCameraStateRef.current=null;
+        alienShotSequenceRef.current.active=false;
+      }
       const view = lookAt(eye, target, cameraUp);
       const viewProjection = multiply(projection, view);
       let motionBlurInverseForFrame: Float32Array | null = null;
@@ -12686,11 +12747,12 @@ export function Route40LowPolyOpening() {
       engineAudioRef.current?.setGreySignalInterference(greySignalStrength);
 
       const attackAge=surgeryJumpscareTurnStartedAt>0?now-surgeryJumpscareTurnStartedAt:-1,recoveryAge=surgeryJumpscareFinished?now-surgeryJumpscareRecoveryStartedAt:0;
-      const visible=attackAge>=0&&(!surgeryJumpscareFinished||recoveryAge<SURGERY_TRANSITION_DELAY_MS+1180),progress=attackAge>=0?clamp(attackAge/SURGERY_JUMPSCARE_DURATION_MS,0,1):0;
+      const visible=alienShotSequenceStartedAt>0||(attackAge>=0&&(!surgeryJumpscareFinished||recoveryAge<SURGERY_TRANSITION_DELAY_MS+1180)),progress=attackAge>=0?clamp(attackAge/SURGERY_JUMPSCARE_DURATION_MS,0,1):0;
       const peak=(surgeryJumpscareAudioSliceRef.current?.peakOffset??.9)*1000,peakAge=surgeryJumpscareSoundStarted?(surgeryJumpscareAudioStartedAt-surgeryJumpscareTurnStartedAt)+peak:1100;
       const pulse=attackAge>=0?Math.exp(-Math.pow((attackAge-peakAge)/115,2)):0;
       if(surgeryJumpscareLayerRef.current){surgeryJumpscareLayerRef.current.style.visibility=visible?"visible":"hidden";surgeryJumpscareLayerRef.current.style.opacity=visible?"1":"0";}
-      if(surgeryJumpscareVignetteRef.current&&attackAge>=0&&!surgeryJumpscareFinished){
+      if(alienShotSequenceStartedAt>0){if(surgeryJumpscareVignetteRef.current)surgeryJumpscareVignetteRef.current.style.opacity="0";if(surgeryJumpscareFlashRef.current)surgeryJumpscareFlashRef.current.style.opacity="0";}
+      if(surgeryJumpscareVignetteRef.current&&attackAge>=0&&!surgeryJumpscareFinished&&alienShotSequenceStartedAt<=0){
         const dangerPulse=.045*Math.sin(now*.026)+.035*Math.sin(now*.041+1.2);
         surgeryJumpscareVignetteRef.current.style.opacity=String(clamp(.20+progress*.68+pulse*.10+dangerPulse,.12,.96));
       }
