@@ -13972,39 +13972,62 @@ export function Route40LowPolyOpening() {
         style={{opacity:0,visibility:"hidden",transition:"opacity 160ms ease",willChange:"opacity"}}>
         <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
           <defs>
+            <filter id="route40-binocular-soft-edge" x="-12%" y="-12%" width="124%" height="124%">
+              <feGaussianBlur stdDeviation=".20" />
+            </filter>
             <mask id="route40-binocular-optic-mask">
               <rect width="100" height="100" fill="white" />
-              <ellipse cx="35" cy="51" rx="24" ry="37.5" fill="black" />
-              <ellipse cx="65" cy="51" rx="24" ry="37.5" fill="black" />
-              <path d="M28 80 Q28 76 32 76 H68 Q72 76 72 80 V100 H28Z" fill="black" />
+              <ellipse cx="28" cy="50" rx="26" ry="46.2" fill="black" filter="url(#route40-binocular-soft-edge)" />
+              <ellipse cx="72" cy="50" rx="26" ry="46.2" fill="black" filter="url(#route40-binocular-soft-edge)" />
+              <path d="M38 100 V82 Q38 76 44 76 H56 Q62 76 62 82 V100Z" fill="black" />
             </mask>
             <radialGradient id="route40-binocular-glass-vignette">
-              <stop offset="72%" stopColor="#081016" stopOpacity="0" />
-              <stop offset="96%" stopColor="#05090d" stopOpacity=".24" />
-              <stop offset="100%" stopColor="#020508" stopOpacity=".56" />
+              <stop offset="70%" stopColor="#071016" stopOpacity="0" />
+              <stop offset="88%" stopColor="#071016" stopOpacity=".025" />
+              <stop offset="96%" stopColor="#03090e" stopOpacity=".15" />
+              <stop offset="100%" stopColor="#020508" stopOpacity=".32" />
             </radialGradient>
           </defs>
-          <rect width="100" height="100" fill="#02060a" mask="url(#route40-binocular-optic-mask)" />
-          <ellipse cx="35" cy="51" rx="24" ry="37.5" fill="url(#route40-binocular-glass-vignette)" />
-          <ellipse cx="65" cy="51" rx="24" ry="37.5" fill="url(#route40-binocular-glass-vignette)" />
-          <ellipse cx="35" cy="51" rx="23.6" ry="37.1" fill="none" stroke="rgba(176,204,202,.54)" strokeWidth=".38" />
-          <ellipse cx="65" cy="51" rx="23.6" ry="37.1" fill="none" stroke="rgba(176,204,202,.54)" strokeWidth=".38" />
-          <path d="M28 80 Q28 76 32 76 H68 Q72 76 72 80 V100 H28Z" fill="none" stroke="rgba(176,204,202,.24)" strokeWidth=".34" />
-          <path d="M49 51h2 M50 50v2" stroke="rgba(213,238,231,.68)" strokeWidth=".16" />
-          <path d="M49.1 51h1.8 M50 50.1v1.8" stroke="rgba(213,238,231,.68)" strokeWidth=".12" />
+
+          <!-- El negro exterior deja dos aperturas ópticas amplias, redondas y conectadas. -->
+          <rect width="100" height="100" fill="#010305" mask="url(#route40-binocular-optic-mask)" />
+
+          <!-- Caída de luz muy suave hacia los bordes de cada lente. -->
+          <ellipse cx="28" cy="50" rx="26" ry="46.2" fill="url(#route40-binocular-glass-vignette)" />
+          <ellipse cx="72" cy="50" rx="26" ry="46.2" fill="url(#route40-binocular-glass-vignette)" />
+
+          <!-- Un borde óptico tenue, sin marcos dobles ni elementos de visor futurista. -->
+          <ellipse cx="28" cy="50" rx="25.82" ry="46.02" fill="none" stroke="rgba(192,207,204,.20)" strokeWidth=".12" />
+          <ellipse cx="72" cy="50" rx="25.82" ry="46.02" fill="none" stroke="rgba(192,207,204,.20)" strokeWidth=".12" />
+
+          <!-- Reflejos irregulares casi imperceptibles sobre el cristal. -->
+          <path d="M5 35 C8 19 17 8 31 5 M69 5 C83 8 92 19 95 35"
+            fill="none" stroke="rgba(206,222,224,.075)" strokeWidth=".30" strokeLinecap="round" />
+          <path d="M7 67 C9 78 15 87 23 91 M77 91 C85 87 91 78 93 67"
+            fill="none" stroke="rgba(201,215,214,.045)" strokeWidth=".22" strokeLinecap="round" />
+
+          <!-- Retícula de telémetro sencilla: línea, graduaciones y marca central. -->
+          <g fill="none" stroke="rgba(226,233,228,.62)" strokeWidth=".10" strokeLinecap="square">
+            <path d="M12 50.8 H88" stroke="rgba(226,233,228,.56)" strokeWidth=".13" />
+            <path d="
+              M17 50.1 V51.5 M19.5 50.35 V51.25 M22 50.35 V51.25 M24.5 50.35 V51.25
+              M27 50.1 V51.5 M29.5 50.35 V51.25 M32 50.35 V51.25 M34.5 50.35 V51.25
+              M37 49.9 V51.7 M39.5 50.35 V51.25 M42 50.35 V51.25 M44.5 50.1 V51.5
+              M55.5 50.1 V51.5 M58 50.35 V51.25 M60.5 50.35 V51.25 M63 49.9 V51.7
+              M65.5 50.35 V51.25 M68 50.35 V51.25 M70.5 50.35 V51.25 M73 50.1 V51.5
+              M75.5 50.35 V51.25 M78 50.35 V51.25 M80.5 50.35 V51.25 M83 50.1 V51.5" />
+            <path d="M12 50.35 V51.25 M88 50.35 V51.25 M27 49.45 V52.15 M38 49.25 V52.35
+              M62 49.25 V52.35 M73 49.45 V52.15" stroke="rgba(226,233,228,.72)" />
+            <path d="M50 44.4 V48.55 M48.75 48.8 L50 50.25 L51.25 48.8
+              M50 51.45 V56.4 M48.8 54.1 H51.2 M49.15 56.4 H50.85"
+              stroke="rgba(238,241,234,.78)" strokeWidth=".13" />
+          </g>
         </svg>
-        <div className="absolute left-[13%] top-[10%] font-mono text-[7px] font-bold tracking-[.22em] text-[#d9e7e2]/60 sm:text-[9px]">
-          PATAGONIA UNKNOWN <span className="text-[#a7c6c4]/65">· FIELD OPTICS</span>
-        </div>
-        <div className="absolute right-[13%] top-[10%] text-right font-mono text-[8px] font-bold tracking-[.16em] text-[#e3eeea]/75 sm:text-[10px]">
-          <span ref={campingBinocularsZoomLabelRef}>ZOOM 2x</span>
-          <div className="mt-1 text-[6px] tracking-[.2em] text-[#a9c0bd]/60 sm:text-[8px]">FOCUS · AUTO</div>
-          <div className="ml-auto mt-1 h-[2px] w-16 overflow-hidden bg-white/15">
-            <div className="h-full w-[64%] bg-[#b7d7d2]/80 shadow-[0_0_6px_rgba(183,215,210,.45)]" />
-          </div>
-        </div>
-        <div className="absolute bottom-[9%] inset-x-0 flex justify-center">
-          <span className="border border-white/15 bg-[#04090e]/65 px-3 py-1.5 font-mono text-[7px] font-bold tracking-[.18em] text-[#d5e5df]/70 sm:text-[9px]">T · GUARDAR BINOCULARES</span>
+
+        <div className="absolute bottom-[8.5%] inset-x-0 flex justify-center">
+          <span className="font-mono text-[8px] font-medium tracking-[.12em] text-white/70 drop-shadow-[0_1px_4px_rgba(0,0,0,.9)] sm:text-[10px]">
+            [SCROLL] TO ZOOM · <span ref={campingBinocularsZoomLabelRef}>2x</span>
+          </span>
         </div>
       </div>
       <div ref={surgeryJumpscareLayerRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[180] overflow-hidden"
