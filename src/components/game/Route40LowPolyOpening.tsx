@@ -13989,24 +13989,19 @@ export function Route40LowPolyOpening() {
             </radialGradient>
           </defs>
 
-          <!-- El negro exterior deja dos aperturas ópticas amplias, redondas y conectadas. -->
           <rect width="100" height="100" fill="#010305" mask="url(#route40-binocular-optic-mask)" />
 
-          <!-- Caída de luz muy suave hacia los bordes de cada lente. -->
           <ellipse cx="28" cy="50" rx="26" ry="46.2" fill="url(#route40-binocular-glass-vignette)" />
           <ellipse cx="72" cy="50" rx="26" ry="46.2" fill="url(#route40-binocular-glass-vignette)" />
 
-          <!-- Un borde óptico tenue, sin marcos dobles ni elementos de visor futurista. -->
           <ellipse cx="28" cy="50" rx="25.82" ry="46.02" fill="none" stroke="rgba(192,207,204,.20)" strokeWidth=".12" />
           <ellipse cx="72" cy="50" rx="25.82" ry="46.02" fill="none" stroke="rgba(192,207,204,.20)" strokeWidth=".12" />
 
-          <!-- Reflejos irregulares casi imperceptibles sobre el cristal. -->
           <path d="M5 35 C8 19 17 8 31 5 M69 5 C83 8 92 19 95 35"
             fill="none" stroke="rgba(206,222,224,.075)" strokeWidth=".30" strokeLinecap="round" />
           <path d="M7 67 C9 78 15 87 23 91 M77 91 C85 87 91 78 93 67"
             fill="none" stroke="rgba(201,215,214,.045)" strokeWidth=".22" strokeLinecap="round" />
 
-          <!-- Retícula de telémetro sencilla: línea, graduaciones y marca central. -->
           <g fill="none" stroke="rgba(226,233,228,.62)" strokeWidth=".10" strokeLinecap="square">
             <path d="M12 50.8 H88" stroke="rgba(226,233,228,.56)" strokeWidth=".13" />
             <path d="
