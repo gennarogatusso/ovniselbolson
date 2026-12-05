@@ -4391,6 +4391,7 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
   // Bosque frondoso en agrupaciones irregulares. Se reservan el estacionamiento,
   // el camino, el puente, la ribera y una pequeña explanada firme para la carpa.
   const plantedTrees: CampingObstacle[] = [];
+  const pendingMountainPines: Array<{x:number;z:number;height:number;seed:number}> = [];
   let nearForestCount = 0;
   const tryNearForestTree = (x: number, z: number, height: number, seed: number) => {
     if (x < -238 || x > 238 || z > 25 || z < -286) return;
@@ -4444,7 +4445,6 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
     const z = -292 - landscapeRandom() * 226;
     const hill = campingMountainHeight(x, z);
     if (hill < 7.5 || campingTerrainSlope(x, z) > 0.68) continue;
-    const baseY = campingGroundHeight(x, z);
     let crowded = false;
     for (const tree of plantedTrees) {
       const dx = x - tree.x, dz = z - tree.z;
@@ -4453,10 +4453,11 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
     if (crowded) continue;
     if (isCampingCrossLookoutTreeReserved(x,z,14.0)) continue;
     const height = 4.4 + landscapeRandom() * 9.6;
+    const seed = Math.floor(landscapeRandom() * 1000);
     plantedTrees.push({ x, z, radius: 1.3 });
     obstacles.push({ x, z, radius: 1.3 });
     shadowData.push({x,z,height});
-    addCampingPine(mesh, canopyMesh, x, z, baseY - 0.035, height, Math.floor(landscapeRandom() * 1000));
+    pendingMountainPines.push({x,z,height,seed});
     mountainTrees++;
   }
 
@@ -4477,13 +4478,12 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
       if (dx * dx + dz * dz < 11.2) { crowded = true; break; }
     }
     if (crowded) continue;
-    const baseY = campingGroundHeight(x, z);
     const height = 5.1 + upperMountainRandom() * 8.4;
     const seed = Math.floor(upperMountainRandom() * 100000);
     plantedTrees.push({ x, z, radius: 1.3 });
     obstacles.push({ x, z, radius: 1.3 });
     shadowData.push({ x, z, height });
-    addCampingPine(mesh, canopyMesh, x, z, baseY - 0.035, height, seed);
+    pendingMountainPines.push({x,z,height,seed});
     upperMountainTreeCount++;
   }
 
@@ -4927,6 +4927,13 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
     }
     return campingGroundHeight(x,z);
   };
+
+  // Cada pino de las laderas usa la altura interpolada de la misma malla visible que sostiene la cruz.
+  // Fuera de sus triángulos, el cálculo conserva la altura analítica original del terreno.
+  for (const tree of pendingMountainPines) {
+    const surfaceY = campingPiltriSurfaceHeight(tree.x, tree.z);
+    addCampingPine(mesh, canopyMesh, tree.x, tree.z, surfaceY - 0.035, tree.height, tree.seed);
+  }
 
   // La cruz y el mirador se apoyan en la superficie visible real, sin añadir draw calls.
   addCampingCrossLookout(mesh, campingPiltriSurfaceHeight);
