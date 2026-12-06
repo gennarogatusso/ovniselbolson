@@ -8203,7 +8203,7 @@ export function Route40LowPolyOpening() {
   const surgeryJumpscareAudioLoadingRef=useRef(false);
   const surgeryJumpscareAudioSourceRef=useRef<AudioBufferSourceNode|null>(null);
   const surgeryJumpscareModelReadyRef=useRef(false);
-  const alienShotSequenceRef=useRef<AlienShotSequenceState>({active:false,id:0,phase:"walk",position:[0,0,0],yaw:0,scale:1,shotAt:0,bulletFrom:[0,0,0],bulletTo:[0,0,0],riflemanVisible:false,riflemanPosition:[0,0,0],riflemanYaw:0,riflemanRunBlend:0,riflemanRunPhase:0,riflemanOpacity:0});
+  const alienShotSequenceRef=useRef<AlienShotSequenceState>({active:false,id:0,phase:"walk",position:[0,0,0],yaw:0,scale:1,shotAt:0,bulletFrom:[0,0,0],bulletTo:[0,0,0],riflemanVisible:false,riflemanPosition:[0,0,0],riflemanYaw:0,riflemanRunBlend:0,riflemanAimBlend:0,riflemanRunPhase:0,riflemanOpacity:0});
   const alienShotCameraStateRef=useRef<AlienShotCameraState|null>(null);
   const [interactionStage, setInteractionStage] = useState<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed">("driving");
   const [fallback, setFallback] = useState(false);
@@ -11129,6 +11129,7 @@ export function Route40LowPolyOpening() {
           campingAwakeningSkyObservationMs=0;
           playCampingBinocularZoomSound(1);
         }
+        const riflemanAimBlend=smooth(2050,3600,sequenceAge);
         const riflemanRunAge=binocularAge>=0?binocularAge-2950:-1;
         const riflemanRunBlend=riflemanRunAge>=0?smooth(0,460,riflemanRunAge):0;
         const riflemanTravel=riflemanRunAge>=0?clamp(riflemanRunAge/5900,0,1):0;
@@ -11188,7 +11189,7 @@ export function Route40LowPolyOpening() {
           riflemanVisible:alienShotSequenceFinaleAt<=0,
           riflemanPosition:[campingOriginX+riflemanX,riflemanY,campingOriginZ+riflemanZ],
           riflemanYaw:riflemanRunBlend>0.01?Math.atan2(riflemanAwayX,riflemanAwayZ):shooterYaw,
-          riflemanRunBlend,riflemanRunPhase:Math.max(0,riflemanRunAge)*.011,
+          riflemanRunBlend,riflemanAimBlend,riflemanRunPhase:Math.max(0,riflemanRunAge)*.011,
           riflemanOpacity,
         };
       }

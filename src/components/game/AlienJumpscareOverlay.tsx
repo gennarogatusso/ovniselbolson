@@ -16,6 +16,7 @@ export type AlienShotSequenceState = {
   riflemanPosition: [number, number, number];
   riflemanYaw: number;
   riflemanRunBlend: number;
+  riflemanAimBlend: number;
   riflemanRunPhase: number;
   riflemanOpacity: number;
 };
@@ -85,6 +86,7 @@ export function AlienJumpscareOverlay({
     let shotProjectileOuterMaterial: any = null;
     let shotProjectileLight: any = null;
     let riflemanGroup: any = null;
+    let riflemanWeaponGroup: any = null;
     let riflemanTorso: any = null;
     let riflemanLegPivots: any[] = [];
     let riflemanMaterials: any[] = [];
@@ -198,7 +200,9 @@ export function AlienJumpscareOverlay({
             riflemanGroup.position.set(shotState.riflemanPosition[0], shotState.riflemanPosition[1], shotState.riflemanPosition[2]);
             riflemanGroup.rotation.y = shotState.riflemanYaw;
             const run = Math.max(0, Math.min(1, shotState.riflemanRunBlend));
+            const aim = Math.max(0, Math.min(1, shotState.riflemanAimBlend));
             const phase = shotState.riflemanRunPhase;
+            if (riflemanWeaponGroup) riflemanWeaponGroup.rotation.x = 0.46 * (1 - aim) + 0.12 * run;
             if (riflemanTorso) riflemanTorso.position.y = 1.00 + Math.abs(Math.sin(phase * 2)) * 0.035 * run;
             riflemanLegPivots.forEach((leg, index) => { leg.rotation.x = Math.sin(phase + index * Math.PI) * 0.48 * run; });
             for (const material of riflemanMaterials) material.opacity = shotState.riflemanOpacity * (material.userData.baseOpacity ?? 1);
@@ -483,6 +487,9 @@ export function AlienJumpscareOverlay({
         const rifleMetalMaterial = makeRiflemanMaterial(0x394348, 0.94);
         riflemanGroup = new THREE.Group();
         riflemanGroup.visible = false;
+        riflemanWeaponGroup = new THREE.Group();
+        riflemanWeaponGroup.position.set(0, 1.30, 0);
+        riflemanGroup.add(riflemanWeaponGroup);
         const addRiflemanMesh = (geometry: any, material: any, position: [number, number, number], parent = riflemanGroup) => {
           const mesh = new THREE.Mesh(geometry, material);
           mesh.position.set(position[0], position[1], position[2]);
@@ -490,6 +497,8 @@ export function AlienJumpscareOverlay({
           parent.add(mesh);
           return mesh;
         };
+        const addRiflemanWeaponMesh = (geometry: any, material: any, position: [number, number, number]) =>
+          addRiflemanMesh(geometry, material, [position[0], position[1] - 1.30, position[2]], riflemanWeaponGroup);
         riflemanTorso = new THREE.Group();
         riflemanTorso.position.set(0, 1, 0);
         riflemanGroup.add(riflemanTorso);
@@ -507,40 +516,40 @@ export function AlienJumpscareOverlay({
           riflemanLegPivots.push(leg);
         }
         const addArmSegment = (a: [number, number, number], b: [number, number, number], radius: number, material: any) => {
-          const start = new THREE.Vector3(...a), end = new THREE.Vector3(...b);
+          const start = new THREE.Vector3(a[0], a[1] - 1.30, a[2]), end = new THREE.Vector3(b[0], b[1] - 1.30, b[2]);
           const direction = new THREE.Vector3().subVectors(end, start);
           const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.82, radius, direction.length(), 7), material);
           mesh.position.copy(start).add(end).multiplyScalar(0.5);
           mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
           mesh.frustumCulled = false;
-          riflemanGroup.add(mesh);
+          riflemanWeaponGroup.add(mesh);
         };
         for (const side of [-1, 1]) {
           addArmSegment([side * 0.24, 1.31, 0.01], [side * 0.15, 1.27, 0.43], 0.091, coatMaterial);
           addArmSegment([side * 0.15, 1.27, 0.43], [side * 0.09, 1.30, 0.78], 0.073, coatEdgeMaterial);
-          addRiflemanMesh(new THREE.SphereGeometry(0.082, 7, 5), skinMaterial, [side * 0.09, 1.30, 0.79]);
+          addRiflemanWeaponMesh(new THREE.SphereGeometry(0.082, 7, 5), skinMaterial, [side * 0.09, 1.30, 0.79]);
         }
-        addRiflemanMesh(new THREE.BoxGeometry(0.13, 0.10, 0.88), rifleMaterial, [0, 1.32, 0.59]);
-        addRiflemanMesh(new THREE.BoxGeometry(0.075, 0.075, 0.25), rifleMetalMaterial, [0, 1.39, 0.50]);
-        addRiflemanMesh(new THREE.CylinderGeometry(0.026, 0.035, 0.20, 7), rifleMetalMaterial, [0, 1.32, 1.10]).rotation.x = Math.PI / 2;
-        addRiflemanMesh(new THREE.CylinderGeometry(0.055, 0.055, 0.25, 8), rifleMetalMaterial, [0, 1.22, 0.81]).rotation.x = Math.PI / 2;
+        addRiflemanWeaponMesh(new THREE.BoxGeometry(0.13, 0.10, 0.88), rifleMaterial, [0, 1.32, 0.59]);
+        addRiflemanWeaponMesh(new THREE.BoxGeometry(0.075, 0.075, 0.25), rifleMetalMaterial, [0, 1.39, 0.50]);
+        addRiflemanWeaponMesh(new THREE.CylinderGeometry(0.026, 0.035, 0.20, 7), rifleMetalMaterial, [0, 1.32, 1.10]).rotation.x = Math.PI / 2;
+        addRiflemanWeaponMesh(new THREE.CylinderGeometry(0.055, 0.055, 0.25, 8), rifleMetalMaterial, [0, 1.22, 0.81]).rotation.x = Math.PI / 2;
         const flashlightLensMaterial = new THREE.MeshBasicMaterial({ color: 0xe7f3ff, transparent: true, opacity: 0.96, toneMapped: false });
         flashlightLensMaterial.userData.baseOpacity = 0.96;
         riflemanMaterials.push(flashlightLensMaterial);
-        addRiflemanMesh(new THREE.SphereGeometry(0.052, 8, 6), flashlightLensMaterial, [0, 1.22, 0.94]);
+        addRiflemanWeaponMesh(new THREE.SphereGeometry(0.052, 8, 6), flashlightLensMaterial, [0, 1.22, 0.94]);
         riflemanBeamMaterial = new THREE.MeshBasicMaterial({ color: 0xb9d9ee, transparent: true, opacity: 0.105, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
         riflemanBeamMaterial.userData.baseOpacity = 0.105;
         riflemanMaterials.push(riflemanBeamMaterial);
         const flashlightBeam = new THREE.Mesh(new THREE.ConeGeometry(2.15, 14, 12, 1, true), riflemanBeamMaterial);
-        flashlightBeam.position.set(0, 1.22, 7.94);
+        flashlightBeam.position.set(0, 1.22 - 1.30, 7.94);
         flashlightBeam.rotation.x = -Math.PI / 2;
         flashlightBeam.frustumCulled = false;
-        riflemanGroup.add(flashlightBeam);
+        riflemanWeaponGroup.add(flashlightBeam);
         riflemanFlashlightLight = new THREE.PointLight(0xc8e6ff, 1.35, 18, 1.8);
-        riflemanFlashlightLight.position.set(0, 1.22, 0.96);
-        riflemanGroup.add(riflemanFlashlightLight);
+        riflemanFlashlightLight.position.set(0, 1.22 - 1.30, 0.96);
+        riflemanWeaponGroup.add(riflemanFlashlightLight);
         riflemanMuzzleFlash = new THREE.Group();
-        riflemanMuzzleFlash.position.set(0, 1.32, 1.12);
+        riflemanMuzzleFlash.position.set(0, 1.32 - 1.30, 1.12);
         riflemanMuzzleFlash.visible = false;
         riflemanMuzzleFlashMaterial = new THREE.MeshBasicMaterial({ color: 0xffa12b, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, toneMapped: false });
         riflemanMuzzleFlash.add(new THREE.Mesh(new THREE.SphereGeometry(0.105, 9, 6), riflemanMuzzleFlashMaterial));
@@ -550,7 +559,7 @@ export function AlienJumpscareOverlay({
         riflemanMuzzleFlash.add(muzzleSpike);
         riflemanMuzzleLight = new THREE.PointLight(0xff942e, 0, 5, 2);
         riflemanMuzzleFlash.add(riflemanMuzzleLight);
-        riflemanGroup.add(riflemanMuzzleFlash);
+        riflemanWeaponGroup.add(riflemanMuzzleFlash);
         scene.add(riflemanGroup);
 
         const tracerGeometry = new THREE.BufferGeometry();
@@ -558,6 +567,7 @@ export function AlienJumpscareOverlay({
         shotTrailMaterial = new THREE.LineBasicMaterial({
           color: 0xffa72a,
           transparent: true,
+          depthTest: false,
           opacity: 0,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
@@ -568,25 +578,25 @@ export function AlienJumpscareOverlay({
         scene.add(shotTrail);
         const outerTracerGeometry = new THREE.BufferGeometry();
         outerTracerGeometry.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(6), 3));
-        shotTrailOuterMaterial = new THREE.LineBasicMaterial({ color: 0xf02620, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+        shotTrailOuterMaterial = new THREE.LineBasicMaterial({ color: 0xf02620, transparent: true, depthTest: false, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
         shotTrailOuter = new THREE.Line(outerTracerGeometry, shotTrailOuterMaterial);
         shotTrailOuter.visible = false;
         scene.add(shotTrailOuter);
-        shotProjectileMaterial = new THREE.MeshBasicMaterial({ color: 0xffbd58, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+        shotProjectileMaterial = new THREE.MeshBasicMaterial({ color: 0xffbd58, transparent: true, depthTest: false, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
         shotProjectile = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), shotProjectileMaterial);
         shotProjectile.visible = false;
         scene.add(shotProjectile);
-        shotProjectileOuterMaterial = new THREE.MeshBasicMaterial({ color: 0xf12a22, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+        shotProjectileOuterMaterial = new THREE.MeshBasicMaterial({ color: 0xf12a22, transparent: true, depthTest: false, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
         shotProjectileOuter = new THREE.Mesh(new THREE.SphereGeometry(0.072, 8, 6), shotProjectileOuterMaterial);
         shotProjectileOuter.visible = false;
         scene.add(shotProjectileOuter);
         shotProjectileLight = new THREE.PointLight(0xff7c28, 0, 5.5, 2);
         scene.add(shotProjectileLight);
-        impactCoreMaterial = new THREE.MeshBasicMaterial({ color: 0xffe0a1, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+        impactCoreMaterial = new THREE.MeshBasicMaterial({ color: 0xffe0a1, transparent: true, depthTest: false, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
         impactCore = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 7), impactCoreMaterial);
         impactCore.visible = false;
         scene.add(impactCore);
-        impactGlowMaterial = new THREE.MeshBasicMaterial({ color: 0xff5b20, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+        impactGlowMaterial = new THREE.MeshBasicMaterial({ color: 0xff5b20, transparent: true, depthTest: false, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
         impactGlow = new THREE.Mesh(new THREE.SphereGeometry(0.23, 10, 7), impactGlowMaterial);
         impactGlow.visible = false;
         scene.add(impactGlow);
@@ -594,7 +604,7 @@ export function AlienJumpscareOverlay({
         scene.add(impactLight);
         const sparkGeometry = new THREE.BufferGeometry();
         sparkGeometry.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(20 * 3), 3));
-        impactSparksMaterial = new THREE.LineBasicMaterial({ color: 0xffa13a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+        impactSparksMaterial = new THREE.LineBasicMaterial({ color: 0xffa13a, transparent: true, depthTest: false, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
         impactSparks = new THREE.LineSegments(sparkGeometry, impactSparksMaterial);
         impactSparks.visible = false;
         scene.add(impactSparks);
