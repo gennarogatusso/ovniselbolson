@@ -11117,6 +11117,10 @@ export function Route40LowPolyOpening() {
         const roll=binocularAge>=0?0:smooth(1100,1880,sequenceAge)*.58*(1-smooth(2500,3200,sequenceAge));
         awakeningCameraUp=[Math.cos(viewYaw)*Math.sin(roll),Math.cos(roll),Math.sin(viewYaw)*Math.sin(roll)];
         fov=72*Math.PI/180;
+        if(binocularAge>=0&&campingAwakeningBinocularsEquipBlend>.001){
+          const aimedFov=2*Math.atan(Math.tan(fov/2)/Math.max(2,campingAwakeningBinocularsZoom));
+          fov=mix(fov,aimedFov,campingAwakeningBinocularsEquipBlend);
+        }
         if(alienShotSequenceFinishedAt>0&&alienShotBinocularsStartedAt<=0&&now-alienShotSequenceFinishedAt>=620){
           alienShotBinocularsStartedAt=now;
           campingAwakeningBinocularsEquipped=true;

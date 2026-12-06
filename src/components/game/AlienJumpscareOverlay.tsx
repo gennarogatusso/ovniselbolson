@@ -499,7 +499,7 @@ export function AlienJumpscareOverlay({
         addRiflemanMesh(new THREE.SphereGeometry(0.18, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMaterial, [0, 0.56, 0.005], riflemanTorso);
         for (const side of [-1, 1]) {
           const leg = new THREE.Group();
-          leg.position.set(side * 0.145, 0.63, 0);
+          leg.position.set(side * 0.145, 0.85, 0);
           riflemanGroup.add(leg);
           addRiflemanMesh(new THREE.CylinderGeometry(0.105, 0.12, 0.48, 7), trouserMaterial, [0, -0.23, 0], leg);
           addRiflemanMesh(new THREE.CylinderGeometry(0.075, 0.095, 0.34, 7), trouserMaterial, [0, -0.58, 0.035], leg);
