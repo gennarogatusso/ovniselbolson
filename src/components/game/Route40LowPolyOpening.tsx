@@ -10255,7 +10255,9 @@ export function Route40LowPolyOpening() {
               if(progressRef.current)progressRef.current.style.opacity="0";
               if(radioPanelRef.current)radioPanelRef.current.style.display="none";
               if(nitroButtonRef.current)nitroButtonRef.current.style.display="none";
-              setStage("campingAfterMeteor");
+              resetMobileTouchControls();
+              stageRef.current="campingAfterMeteor";
+              setInteractionStage("campingAfterMeteor");
               const testAudio=engineAudioRef.current;
               if(testAudio){
                 testAudio.setCampingAmbience(true);
