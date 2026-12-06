@@ -8202,6 +8202,8 @@ export function Route40LowPolyOpening() {
   const surgeryJumpscareAudioSliceRef=useRef<{start:number;duration:number;peakOffset:number}|null>(null);
   const surgeryJumpscareAudioLoadingRef=useRef(false);
   const surgeryJumpscareAudioSourceRef=useRef<AudioBufferSourceNode|null>(null);
+  const crossRifleShotAudioBufferRef=useRef<AudioBuffer|null>(null);
+  const crossRifleShotAudioLoadingRef=useRef(false);
   const surgeryJumpscareModelReadyRef=useRef(false);
   const alienShotSequenceRef=useRef<AlienShotSequenceState>({active:false,id:0,phase:"walk",position:[0,0,0],yaw:0,scale:1,shotAt:0,bulletFrom:[0,0,0],bulletTo:[0,0,0],riflemanVisible:false,riflemanPosition:[0,0,0],riflemanYaw:0,riflemanRunBlend:0,riflemanAimBlend:0,riflemanRunPhase:0,riflemanOpacity:0});
   const alienShotCameraStateRef=useRef<AlienShotCameraState|null>(null);
@@ -8278,6 +8280,15 @@ export function Route40LowPolyOpening() {
         .then(data=>audioEngine.context.decodeAudioData(data))
         .then(buffer=>{surgeryJumpscareAudioBufferRef.current=buffer;surgeryJumpscareAudioSliceRef.current=findStrongestAudioSlice(buffer,3);surgeryJumpscareAudioLoadingRef.current=false;})
         .catch(error=>{surgeryJumpscareAudioLoadingRef.current=false;console.warn("No se pudo preparar el audio del jumpscare",error);});
+    }
+    // Únicamente se precarga el disparo de la secuencia de la cruz; nunca se reproduce en otros momentos.
+    if(!crossRifleShotAudioBufferRef.current&&!crossRifleShotAudioLoadingRef.current){
+      crossRifleShotAudioLoadingRef.current=true;
+      void fetch("https://sfxmint.com/dl/impact-gunshot-30.mp3",{mode:"cors",cache:"force-cache"})
+        .then(response=>{if(!response.ok)throw new Error("No se pudo cargar el sonido del rifle de la cruz");return response.arrayBuffer();})
+        .then(data=>audioEngine.context.decodeAudioData(data))
+        .then(buffer=>{crossRifleShotAudioBufferRef.current=buffer;crossRifleShotAudioLoadingRef.current=false;})
+        .catch(error=>{crossRifleShotAudioLoadingRef.current=false;console.warn("No se pudo preparar el sonido del rifle; se usará el disparo de respaldo",error);});
     }
   };
   const startSurgeryJumpscareAudio=()=>{
@@ -11153,32 +11164,90 @@ export function Route40LowPolyOpening() {
           const muzzleY=shooterY+1.32;
           const muzzleZ=shooterWorldZ+Math.cos(shooterYaw)*1.12;
           const audio=engineAudioRef.current;
-          if(audio&&audio.context.state==="running"){
+          if(audio){
             const context=audio.context,at=context.currentTime;
+            if(context.state!=="running")void context.resume().catch(()=>{});
             try{
-              const panner=context.createPanner();panner.panningModel="HRTF";panner.distanceModel="inverse";panner.refDistance=1;panner.maxDistance=650;panner.rolloffFactor=.52;panner.setPosition(muzzleX,muzzleY,muzzleZ);
-              const dry=context.createGain();dry.gain.value=.78;panner.connect(dry);dry.connect(audio.master);
-              const echoA=context.createDelay(.8),echoB=context.createDelay(.8),echoC=context.createDelay(.8);
-              const echoGainA=context.createGain(),echoGainB=context.createGain(),echoGainC=context.createGain();
-              echoA.delayTime.value=.22;echoB.delayTime.value=.47;echoC.delayTime.value=.73;
-              echoGainA.gain.value=.25;echoGainB.gain.value=.135;echoGainC.gain.value=.065;
-              panner.connect(echoA);echoA.connect(echoGainA);echoGainA.connect(audio.master);
-              panner.connect(echoB);echoB.connect(echoGainB);echoGainB.connect(audio.master);
-              panner.connect(echoC);echoC.connect(echoGainC);echoGainC.connect(audio.master);
-              const buffer=context.createBuffer(1,Math.floor(context.sampleRate*.22),context.sampleRate),data=buffer.getChannelData(0);
-              for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*Math.pow(1-i/data.length,2.15);
-              const noise=context.createBufferSource(),filter=context.createBiquadFilter(),noiseGain=context.createGain();noise.buffer=buffer;filter.type="bandpass";filter.frequency.value=1780;filter.Q.value=.68;
-              noiseGain.gain.setValueAtTime(.0001,at);noiseGain.gain.exponentialRampToValueAtTime(.80,at+.006);noiseGain.gain.exponentialRampToValueAtTime(.0001,at+.19);
-              noise.connect(filter);filter.connect(noiseGain);noiseGain.connect(panner);noise.start(at);noise.stop(at+.22);
-              const thump=context.createOscillator(),thumpGain=context.createGain();thump.type="sine";thump.frequency.setValueAtTime(104,at);thump.frequency.exponentialRampToValueAtTime(38,at+.18);
-              thumpGain.gain.setValueAtTime(.0001,at);thumpGain.gain.exponentialRampToValueAtTime(.38,at+.01);thumpGain.gain.exponentialRampToValueAtTime(.0001,at+.20);
-              thump.connect(thumpGain);thumpGain.connect(panner);thump.start(at);thump.stop(at+.21);
-              noise.onended=()=>{window.setTimeout(()=>{try{noise.disconnect();filter.disconnect();noiseGain.disconnect();thump.disconnect();thumpGain.disconnect();panner.disconnect();dry.disconnect();echoA.disconnect();echoB.disconnect();echoC.disconnect();echoGainA.disconnect();echoGainB.disconnect();echoGainC.disconnect();}catch{}},1050);};
-            }catch(error){console.warn("No se pudo reproducir el disparo distante desde la cruz",error);}
+              const panner=context.createPanner();
+              panner.panningModel="HRTF";panner.distanceModel="inverse";
+              panner.refDistance=1.8;panner.maxDistance=650;panner.rolloffFactor=.38;
+              panner.positionX.setValueAtTime(muzzleX,at);
+              panner.positionY.setValueAtTime(muzzleY,at);
+              panner.positionZ.setValueAtTime(muzzleZ,at);
+
+              const bus=context.createGain();bus.gain.value=1;
+              const compressor=context.createDynamicsCompressor();
+              compressor.threshold.value=-17;compressor.knee.value=8;compressor.ratio.value=5;
+              compressor.attack.value=.003;compressor.release.value=.28;
+              bus.connect(compressor);compressor.connect(audio.master);
+
+              const dry=context.createGain();
+              dry.gain.value=crossRifleShotAudioBufferRef.current?3.15:1.22;
+              panner.connect(dry);dry.connect(bus);
+
+              const echoTimes=[.25,.55,.88];
+              const echoLevels=[.48,.29,.16];
+              const echoFilters:any[]=[];
+              const echoDelays:any[]=[];
+              const echoGains:any[]=[];
+              echoTimes.forEach((delayTime,index)=>{
+                const delay=context.createDelay(1.2);
+                const filter=context.createBiquadFilter();
+                const gain=context.createGain();
+                delay.delayTime.value=delayTime;
+                filter.type="lowpass";filter.frequency.value=[2700,1750,1120][index];filter.Q.value=.55;
+                gain.gain.value=echoLevels[index];
+                panner.connect(delay);delay.connect(filter);filter.connect(gain);gain.connect(bus);
+                echoDelays.push(delay);echoFilters.push(filter);echoGains.push(gain);
+              });
+
+              const cleanup=()=>{
+                window.setTimeout(()=>{
+                  try{
+                    panner.disconnect();dry.disconnect();bus.disconnect();compressor.disconnect();
+                    echoDelays.forEach(node=>node.disconnect());
+                    echoFilters.forEach(node=>node.disconnect());
+                    echoGains.forEach(node=>node.disconnect());
+                  }catch{}
+                },1250);
+              };
+
+              const shotBuffer=crossRifleShotAudioBufferRef.current;
+              if(shotBuffer){
+                const source=context.createBufferSource();
+                source.buffer=shotBuffer;
+                source.connect(panner);
+                source.onended=()=>{try{source.disconnect();}catch{}cleanup();};
+                source.start(at);
+              }else{
+                // Respaldo procedural del mismo disparo, por si no hay conexión al cargar la muestra.
+                const duration=.24;
+                const buffer=context.createBuffer(1,Math.floor(context.sampleRate*duration),context.sampleRate);
+                const data=buffer.getChannelData(0);
+                for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*Math.pow(1-i/data.length,2.05);
+                const noise=context.createBufferSource(),filter=context.createBiquadFilter(),noiseGain=context.createGain();
+                noise.buffer=buffer;filter.type="bandpass";filter.frequency.value=1820;filter.Q.value=.72;
+                noiseGain.gain.setValueAtTime(.0001,at);
+                noiseGain.gain.exponentialRampToValueAtTime(1.32,at+.006);
+                noiseGain.gain.exponentialRampToValueAtTime(.0001,at+.22);
+                noise.connect(filter);filter.connect(noiseGain);noiseGain.connect(panner);
+                const thump=context.createOscillator(),thumpGain=context.createGain();
+                thump.type="sine";thump.frequency.setValueAtTime(112,at);
+                thump.frequency.exponentialRampToValueAtTime(34,at+.25);
+                thumpGain.gain.setValueAtTime(.0001,at);
+                thumpGain.gain.exponentialRampToValueAtTime(.62,at+.012);
+                thumpGain.gain.exponentialRampToValueAtTime(.0001,at+.27);
+                thump.connect(thumpGain);thumpGain.connect(panner);
+                noise.onended=()=>{try{noise.disconnect();filter.disconnect();noiseGain.disconnect();}catch{}cleanup();};
+                noise.start(at);noise.stop(at+duration);
+                thump.onended=()=>{try{thump.disconnect();thumpGain.disconnect();}catch{}};
+                thump.start(at);thump.stop(at+.28);
+              }
+            }catch(error){console.warn("No se pudo reproducir el disparo del rifle desde la cruz",error);}
           }
         }
         if(alienShotSequenceShotAt>0&&now-alienShotSequenceShotAt>=3618&&alienShotSequenceFinishedAt<=0)alienShotSequenceFinishedAt=now;
-        if(alienShotSequenceShotAt>0){const impactAge=now-alienShotSequenceShotAt;phase=impactAge>=185?(impactAge>=3618?"done":"hit"):"walk";}
+        if(alienShotSequenceShotAt>0){const impactAge=now-alienShotSequenceShotAt;phase=impactAge>=230?(impactAge>=3618?"done":"hit"):"walk";}
         const shooterYaw=Math.atan2(campingPlayerX-riflemanStartX,campingPlayerZ-riflemanStartZ);
         const muzzleFrom:V3=[riflemanWorldX+Math.sin(shooterYaw)*1.12,campingGroundY+campingGroundHeight(riflemanStartX,riflemanStartZ)+1.945,riflemanWorldZ+Math.cos(shooterYaw)*1.12];
         alienShotSequenceRef.current={
