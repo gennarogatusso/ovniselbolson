@@ -8194,6 +8194,7 @@ export function Route40LowPolyOpening() {
   const surgeryAlienVoiceGraphRef = useRef<{source:MediaElementAudioSourceNode|null;gain:GainNode|null}|null>(null);
   const surgeryJumpscareLayerRef=useRef<HTMLDivElement|null>(null);
   const surgeryJumpscareVignetteRef=useRef<HTMLDivElement|null>(null);
+  const alienShotDangerVignetteRef=useRef<HTMLDivElement|null>(null);
   const surgeryJumpscareFlashRef=useRef<HTMLDivElement|null>(null);
   const surgeryJumpscareCutRef=useRef<HTMLDivElement|null>(null);
   const surgeryJumpscareInterferenceRef=useRef<HTMLCanvasElement|null>(null);
@@ -11170,7 +11171,7 @@ export function Route40LowPolyOpening() {
             try{
               const panner=context.createPanner();
               panner.panningModel="HRTF";panner.distanceModel="inverse";
-              panner.refDistance=1.8;panner.maxDistance=650;panner.rolloffFactor=.38;
+              panner.refDistance=8;panner.maxDistance=650;panner.rolloffFactor=.16;
               panner.positionX.setValueAtTime(muzzleX,at);
               panner.positionY.setValueAtTime(muzzleY,at);
               panner.positionZ.setValueAtTime(muzzleZ,at);
@@ -11182,13 +11183,14 @@ export function Route40LowPolyOpening() {
               bus.connect(compressor);compressor.connect(audio.master);
 
               const dry=context.createGain();
-              dry.gain.value=crossRifleShotAudioBufferRef.current?3.15:1.22;
+              dry.gain.value=crossRifleShotAudioBufferRef.current?5.6:2.0;
               panner.connect(dry);dry.connect(bus);
 
               const echoBands=[
-                {delayTime:.25,level:.48,lowpassHz:2700},
-                {delayTime:.55,level:.29,lowpassHz:1750},
-                {delayTime:.88,level:.16,lowpassHz:1120}
+                {delayTime:.24,level:.72,lowpassHz:3200},
+                {delayTime:.54,level:.54,lowpassHz:2300},
+                {delayTime:.92,level:.38,lowpassHz:1580},
+                {delayTime:1.28,level:.24,lowpassHz:980}
               ] as const;
               const echoFilters:any[]=[];
               const echoDelays:any[]=[];
@@ -11212,7 +11214,7 @@ export function Route40LowPolyOpening() {
                     echoFilters.forEach(node=>node.disconnect());
                     echoGains.forEach(node=>node.disconnect());
                   }catch{}
-                },1250);
+                },1900);
               };
 
               const shotBuffer=crossRifleShotAudioBufferRef.current;
@@ -13030,6 +13032,13 @@ export function Route40LowPolyOpening() {
       const pulse=attackAge>=0?Math.exp(-Math.pow((attackAge-peakAge)/115,2)):0;
       if(surgeryJumpscareLayerRef.current){surgeryJumpscareLayerRef.current.style.visibility=visible?"visible":"hidden";surgeryJumpscareLayerRef.current.style.opacity=visible?"1":"0";}
       if(alienShotSequenceStartedAt>0){if(surgeryJumpscareVignetteRef.current)surgeryJumpscareVignetteRef.current.style.opacity="0";if(surgeryJumpscareFlashRef.current)surgeryJumpscareFlashRef.current.style.opacity="0";}
+      if(alienShotDangerVignetteRef.current){
+        const dangerAge=alienShotSequenceStartedAt>0?now-alienShotSequenceStartedAt:-1;
+        const dangerBuild=dangerAge>=0?smooth(120,820,dangerAge):0;
+        const dangerFade=dangerAge>=0?1-smooth(3860,4320,dangerAge):0;
+        const dangerPulse=.045*Math.sin(now*.024)+.035*Math.sin(now*.039+1.1);
+        alienShotDangerVignetteRef.current.style.opacity=String(clamp(dangerBuild*dangerFade*(.62+dangerPulse),0,.76));
+      }
       if(surgeryJumpscareVignetteRef.current&&attackAge>=0&&alienShotSequenceStartedAt<=0){
         const dangerPulse=.035*Math.sin(now*.026)+.028*Math.sin(now*.041+1.2)+.018*Math.sin(now*.057+.6);
         const build=smooth(110,720,attackAge)*(.22+smooth(760,1780,attackAge)*.38+pulse*.10+dangerPulse);
@@ -14403,6 +14412,7 @@ export function Route40LowPolyOpening() {
         style={{visibility:"hidden",opacity:0,background:"transparent",willChange:"opacity"}}>
         <AlienJumpscareOverlay preload={interactionStage==="campingAfterMeteor"} startAt={alienJumpscareStartAt} modelReadyRef={surgeryJumpscareModelReadyRef} shotSequenceRef={alienShotSequenceRef} cameraStateRef={alienShotCameraStateRef} />
       <div ref={surgeryJumpscareVignetteRef} className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse 76% 70% at 50% 47%,rgba(7,0,0,0) 34%,rgba(28,0,2,.10) 54%,rgba(92,0,8,.42) 78%,rgba(142,0,13,.70) 100%),radial-gradient(ellipse 112% 112% at 50% 50%,rgba(0,0,0,0) 58%,rgba(3,0,0,.34) 100%),radial-gradient(ellipse at 7% 52%,rgba(255,20,35,.11),transparent 44%),radial-gradient(ellipse at 93% 48%,rgba(255,20,35,.10),transparent 44%)",mixBlendMode:"normal",boxShadow:"inset 0 0 70px rgba(0,0,0,.50)",willChange:"opacity"}} />
+      <div ref={alienShotDangerVignetteRef} aria-hidden="true" className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse 82% 76% at 50% 50%,rgba(8,0,0,0) 32%,rgba(74,0,4,.12) 52%,rgba(168,0,13,.48) 77%,rgba(255,0,24,.78) 100%),radial-gradient(ellipse 115% 115% at 50% 50%,rgba(0,0,0,0) 56%,rgba(8,0,0,.40) 100%)",boxShadow:"inset 0 0 115px rgba(255,0,18,.48)",mixBlendMode:"screen",willChange:"opacity"}} />
         <div ref={surgeryJumpscareFlashRef} className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse at 50% 43%,rgba(255,255,255,.58) 0%,rgba(255,225,225,.28) 30%,rgba(205,0,12,.24) 68%,rgba(0,0,0,.08) 100%)",mixBlendMode:"screen",willChange:"opacity"}} />
         <canvas ref={surgeryJumpscareInterferenceRef} width={256} height={144} aria-hidden="true" className="absolute inset-0 h-full w-full" style={{visibility:"hidden",opacity:0,objectFit:"fill",imageRendering:"pixelated",filter:"contrast(1.4) brightness(1.12)",mixBlendMode:"normal",willChange:"opacity"}} />
         <div ref={surgeryJumpscareCutRef} className="absolute inset-0 bg-black" style={{opacity:0,willChange:"opacity"}} />
