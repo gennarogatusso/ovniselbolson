@@ -8192,6 +8192,7 @@ export function Route40LowPolyOpening() {
   const surgeryAlienVoiceAudioRef = useRef<HTMLAudioElement | null>(null);
   const surgeryAlienVoicePannerRef = useRef<PannerNode | null>(null);
   const surgeryAlienVoiceGraphRef = useRef<{source:MediaElementAudioSourceNode|null;gain:GainNode|null}|null>(null);
+  const alienShotHorrorAmbienceRef=useRef<{sources:AudioScheduledSourceNode[];nodes:AudioNode[];gain:GainNode;maxGain:number}|null>(null);
   const surgeryJumpscareLayerRef=useRef<HTMLDivElement|null>(null);
   const surgeryJumpscareVignetteRef=useRef<HTMLDivElement|null>(null);
   const alienShotDangerVignetteRef=useRef<HTMLDivElement|null>(null);
@@ -8318,6 +8319,70 @@ export function Route40LowPolyOpening() {
     }catch(error){
       console.warn("No se pudo preparar la vocalización del alien",error);
     }
+  };
+  const startAlienShotHorrorAmbience=()=>{
+    const engine=engineAudioRef.current;
+    if(!engine||alienShotHorrorAmbienceRef.current||engine.context.state==="closed")return;
+    const context=engine.context,now=context.currentTime;
+    const gain=context.createGain();
+    const maxGain=clamp(gameVolumeRef.current*.22,0,.22);
+    const sources:AudioScheduledSourceNode[]=[];
+    const nodes:AudioNode[]=[gain];
+    try{
+      gain.gain.setValueAtTime(.0001,now);
+      gain.gain.linearRampToValueAtTime(Math.max(.0001,maxGain),now+1.25);
+      gain.connect(engine.master);
+      const addDrone=(frequency:number,wave:OscillatorType,level:number,cutoff:number,detune=0)=>{
+        const oscillator=context.createOscillator(),filter=context.createBiquadFilter(),layerGain=context.createGain();
+        oscillator.type=wave;
+        oscillator.frequency.setValueAtTime(frequency,now);
+        oscillator.detune.setValueAtTime(detune,now);
+        filter.type="lowpass";filter.frequency.setValueAtTime(cutoff,now);filter.Q.value=.72;
+        layerGain.gain.setValueAtTime(level,now);
+        oscillator.connect(filter);filter.connect(layerGain);layerGain.connect(gain);
+        sources.push(oscillator);nodes.push(oscillator,filter,layerGain);
+        oscillator.start(now);
+      };
+      addDrone(31.5,"sine",.52,92);
+      addDrone(39.5,"triangle",.19,145,8);
+      addDrone(146,"sine",.045,390,-5);
+      const noiseBuffer=context.createBuffer(1,Math.max(1,Math.floor(context.sampleRate*2.5)),context.sampleRate);
+      const noiseData=noiseBuffer.getChannelData(0);
+      let brownNoise=0;
+      for(let index=0;index<noiseData.length;index++){
+        brownNoise=brownNoise*.985+(Math.random()*2-1)*.015;
+        noiseData[index]=clamp(brownNoise*7,-1,1);
+      }
+      const noiseSource=context.createBufferSource(),noiseFilter=context.createBiquadFilter(),noiseGain=context.createGain();
+      noiseSource.buffer=noiseBuffer;noiseSource.loop=true;
+      noiseFilter.type="lowpass";noiseFilter.frequency.setValueAtTime(510,now);noiseFilter.Q.value=.66;
+      noiseGain.gain.setValueAtTime(.13,now);
+      noiseSource.connect(noiseFilter);noiseFilter.connect(noiseGain);noiseGain.connect(gain);
+      sources.push(noiseSource);nodes.push(noiseSource,noiseFilter,noiseGain);
+      noiseSource.start(now);
+      alienShotHorrorAmbienceRef.current={sources,nodes,gain,maxGain};
+      if(context.state!=="running")void context.resume().catch(()=>{});
+    }catch(error){
+      for(const source of sources){try{source.stop();}catch{}}
+      for(const node of nodes){try{node.disconnect();}catch{}}
+      console.warn("No se pudo iniciar el ambiente de terror de la secuencia del alien",error);
+    }
+  };
+  const stopAlienShotHorrorAmbience=(fadeSeconds=1.4)=>{
+    const active=alienShotHorrorAmbienceRef.current;
+    if(!active)return;
+    alienShotHorrorAmbienceRef.current=null;
+    const context=engineAudioRef.current?.context;
+    const release=()=>{
+      for(const source of active.sources){try{source.stop();}catch{}}
+      for(const node of active.nodes){try{node.disconnect();}catch{}}
+    };
+    if(!context||context.state==="closed"||fadeSeconds<=0){release();return;}
+    const now=context.currentTime;
+    active.gain.gain.cancelScheduledValues(now);
+    active.gain.gain.setValueAtTime(active.maxGain,now);
+    active.gain.gain.linearRampToValueAtTime(.0001,now+fadeSeconds);
+    window.setTimeout(release,Math.ceil(fadeSeconds*1000)+100);
   };
   const startSurgeryJumpscareInterferenceAudio=()=>{
     const engine=engineAudioRef.current;
@@ -8616,6 +8681,8 @@ export function Route40LowPolyOpening() {
     let campingAfterUfoDialogueStartedAt=0,campingAfterUfoPlayerX=0,campingAfterUfoPlayerZ=0;
     let alienShotSequenceStartedAt=0,alienShotSequenceShotAt=0,alienShotSequenceFinishedAt=0,alienShotSequenceFinaleAt=0,alienShotSequenceId=0;
     let alienShotBinocularsStartedAt=0,alienShotRiflemanGoneAt=0;
+    let alienShotRiflemanSideX=0,alienShotRiflemanSideZ=0;
+    let alienShotApproachVoiceStarted=false,alienShotApproachAudioStopped=false,alienShotHorrorAmbienceStopStarted=false;
     let alienShotPlayerStartX=0,alienShotPlayerStartZ=0,alienShotPlayerStartYaw=0;
     let alienShotForwardX=0,alienShotForwardZ=0,alienShotAlienStartX=0,alienShotAlienStartZ=0,alienShotAlienEndX=0,alienShotAlienEndZ=0;
     let campingBinocularZoomOscillator:OscillatorNode|null=null;
@@ -10337,6 +10404,16 @@ export function Route40LowPolyOpening() {
           const walkedAfterObservation=Math.hypot(campingPlayerX-campingAfterUfoPlayerX,campingPlayerZ-campingAfterUfoPlayerZ);
           if(now-campingAfterUfoDialogueStartedAt>=1200&&walkedAfterObservation>=4.2){
             alienShotSequenceStartedAt=now;alienShotSequenceId++;
+            alienShotRiflemanSideX=0;alienShotRiflemanSideZ=0;
+            alienShotApproachVoiceStarted=false;alienShotApproachAudioStopped=false;alienShotHorrorAmbienceStopStarted=false;
+            startAlienShotHorrorAmbience();
+            const appearanceAudio=forestGreyAppearanceAudioRef.current;
+            if(appearanceAudio){
+              appearanceAudio.loop=false;appearanceAudio.pause();
+              try{appearanceAudio.currentTime=0;}catch{}
+              appearanceAudio.volume=clamp(gameVolumeRef.current*.68,0,.72);
+              void appearanceAudio.play().catch(error=>console.warn("No se pudo reproducir el sonido de aparición del alien durante la secuencia de la cruz",error));
+            }
             alienShotPlayerStartX=campingPlayerX;alienShotPlayerStartZ=campingPlayerZ;alienShotPlayerStartYaw=onFootYaw;
             const dx=campingPlayerX-campingAfterUfoPlayerX,dz=campingPlayerZ-campingAfterUfoPlayerZ,length=Math.max(.001,Math.hypot(dx,dz));
             alienShotForwardX=dx/length;alienShotForwardZ=dz/length;
@@ -11103,6 +11180,20 @@ export function Route40LowPolyOpening() {
         const alienGroundY=campingGroundY+campingWalkingHeight(alienX,alienZ);
         const alienWorldX=campingOriginX+alienX,alienWorldY=alienGroundY,alienWorldZ=campingOriginZ+alienZ;
         const focus:V3=[alienWorldX,alienWorldY+1.06,alienWorldZ];
+        const approachAudioEngine=engineAudioRef.current;
+        if(approachAudioEngine)setSpatialAudioPosition(surgeryAlienVoicePannerRef.current,[alienWorldX,alienWorldY+1.12,alienWorldZ],approachAudioEngine.context);
+        if(sequenceAge>=620&&!alienShotApproachVoiceStarted){
+          alienShotApproachVoiceStarted=true;
+          if(surgeryAlienVoiceAudioRef.current)surgeryAlienVoiceAudioRef.current.loop=true;
+          startSurgeryAlienVocalization();
+        }
+        if(sequenceAge>=3970&&!alienShotApproachAudioStopped){
+          alienShotApproachAudioStopped=true;
+          for(const media of [forestGreyAppearanceAudioRef.current,surgeryAlienVoiceAudioRef.current]){
+            if(media){media.pause();try{media.currentTime=0;}catch{}}
+          }
+          if(surgeryAlienVoiceAudioRef.current)surgeryAlienVoiceAudioRef.current.loop=false;
+        }
         const focusBlend=smooth(500,1500,sequenceAge);
         const lookAhead:V3=[eye[0]+Math.sin(viewYaw)*28,eye[1]+Math.sin(onFootPitch*.35)*28,eye[2]-Math.cos(viewYaw)*28];
         target=[mix(lookAhead[0],focus[0],focusBlend),mix(lookAhead[1],focus[1],focusBlend),mix(lookAhead[2],focus[2],focusBlend)];
@@ -11110,11 +11201,6 @@ export function Route40LowPolyOpening() {
         const riflemanStartZ=CAMPING_CROSS_LOOKOUT_ANCHOR.z+0.12;
         const riflemanWorldX=campingOriginX+riflemanStartX;
         const riflemanWorldZ=campingOriginZ+riflemanStartZ;
-        const riflemanTowardPlayerX=campingPlayerX-riflemanStartX;
-        const riflemanTowardPlayerZ=campingPlayerZ-riflemanStartZ;
-        const riflemanDistance=Math.max(.001,Math.hypot(riflemanTowardPlayerX,riflemanTowardPlayerZ));
-        const riflemanAwayX=-riflemanTowardPlayerX/riflemanDistance;
-        const riflemanAwayZ=-riflemanTowardPlayerZ/riflemanDistance;
         const binocularAge=alienShotBinocularsStartedAt>0?now-alienShotBinocularsStartedAt:-1;
         if(binocularAge>=0){
           const desiredYaw=Math.atan2(riflemanWorldX-eye[0],-(riflemanWorldZ-eye[2]));
@@ -11135,6 +11221,11 @@ export function Route40LowPolyOpening() {
         }
         if(alienShotSequenceFinishedAt>0&&alienShotBinocularsStartedAt<=0&&now-alienShotSequenceFinishedAt>=620){
           alienShotBinocularsStartedAt=now;
+          const focusDx=CAMPING_CROSS_LOOKOUT_ANCHOR.x+1.92-campingPlayerX;
+          const focusDz=CAMPING_CROSS_LOOKOUT_ANCHOR.z+.12-campingPlayerZ;
+          const focusDistance=Math.max(.001,Math.hypot(focusDx,focusDz));
+          alienShotRiflemanSideX=-focusDz/focusDistance;
+          alienShotRiflemanSideZ=focusDx/focusDistance;
           campingAwakeningBinocularsEquipped=true;
           campingAwakeningBinocularsZoom=2;
           campingAwakeningBinocularsZoomTarget=8;
@@ -11142,15 +11233,20 @@ export function Route40LowPolyOpening() {
           playCampingBinocularZoomSound(1);
         }
         const riflemanAimBlend=smooth(2050,3600,sequenceAge);
+        const riflemanRunDuration=2450;
         const riflemanRunAge=binocularAge>=0?binocularAge-2950:-1;
         const riflemanRunBlend=riflemanRunAge>=0?smooth(0,460,riflemanRunAge):0;
-        const riflemanTravel=riflemanRunAge>=0?clamp(riflemanRunAge/5900,0,1):0;
-        const riflemanX=riflemanStartX+riflemanAwayX*15.5*riflemanTravel;
-        const riflemanZ=riflemanStartZ+riflemanAwayZ*15.5*riflemanTravel;
+        const riflemanTravel=riflemanRunAge>=0?clamp(riflemanRunAge/riflemanRunDuration,0,1):0;
+        const riflemanX=riflemanStartX+alienShotRiflemanSideX*8.0*riflemanTravel;
+        const riflemanZ=riflemanStartZ+alienShotRiflemanSideZ*8.0*riflemanTravel;
         const riflemanY=campingGroundY+campingGroundHeight(riflemanX,riflemanZ)+0.625;
-        const riflemanOpacity=smooth(420,1220,sequenceAge)*(1-smooth(.72,.99,riflemanTravel));
-        if(riflemanRunAge>=5900&&alienShotRiflemanGoneAt<=0)alienShotRiflemanGoneAt=now;
+        const riflemanOpacity=smooth(420,1220,sequenceAge)*(1-smooth(.70,.98,riflemanTravel));
+        if(riflemanRunAge>=riflemanRunDuration&&alienShotRiflemanGoneAt<=0)alienShotRiflemanGoneAt=now;
         if(alienShotRiflemanGoneAt>0&&alienShotSequenceFinaleAt<=0&&now-alienShotRiflemanGoneAt>=1900)alienShotSequenceFinaleAt=now;
+        if(alienShotSequenceFinaleAt>0&&!alienShotHorrorAmbienceStopStarted){
+          alienShotHorrorAmbienceStopStarted=true;
+          stopAlienShotHorrorAmbience(1.8);
+        }
         let phase:"walk"|"hit"|"done"="walk";
         if(sequenceAge>=3970&&alienShotSequenceShotAt<=0){
           alienShotSequenceShotAt=now;
@@ -11262,7 +11358,7 @@ export function Route40LowPolyOpening() {
           shotAt:alienShotSequenceShotAt,bulletFrom:muzzleFrom,bulletTo:[alienWorldX,alienWorldY+1.38,alienWorldZ],
           riflemanVisible:alienShotSequenceFinaleAt<=0,
           riflemanPosition:[campingOriginX+riflemanX,riflemanY,campingOriginZ+riflemanZ],
-          riflemanYaw:riflemanRunBlend>0.01?Math.atan2(riflemanAwayX,riflemanAwayZ):shooterYaw,
+          riflemanYaw:riflemanRunBlend>0.01?Math.atan2(alienShotRiflemanSideX,alienShotRiflemanSideZ):shooterYaw,
           riflemanRunBlend,riflemanAimBlend,riflemanRunPhase:Math.max(0,riflemanRunAge)*.011,
           riflemanOpacity,
         };
@@ -13139,6 +13235,7 @@ export function Route40LowPolyOpening() {
       keys.clear();
       if(campingBinocularZoomOscillator){try{campingBinocularZoomOscillator.stop();}catch{}campingBinocularZoomOscillator=null;}
       try{surgeryJumpscareAudioSourceRef.current?.stop();}catch{}surgeryJumpscareAudioSourceRef.current=null;
+      stopAlienShotHorrorAmbience(0);
       try{surgeryJumpscareInterferenceAudioRef.current?.stop();}catch{}surgeryJumpscareInterferenceAudioRef.current=null;
       surgeryJumpscareAudioBufferRef.current=null;surgeryJumpscareAudioSliceRef.current=null;surgeryJumpscareAudioLoadingRef.current=false;
       for(const media of [cowVoiceAudioRef.current,forestFootstepsAudioRef.current,forestGreyAppearanceAudioRef.current,surgeryAlienVoiceAudioRef.current]){
