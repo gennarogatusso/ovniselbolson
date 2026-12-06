@@ -8061,7 +8061,6 @@ export function Route40LowPolyOpening() {
   const smokeActionRef = useRef<(() => void) | null>(null);
   const standUpActionRef = useRef<(() => void) | null>(null);
   const skipPrologueActionRef = useRef<(() => void) | null>(null);
-  const skipToFlashlightTestRef = useRef(false);
   const flashlightToggleActionRef = useRef<(() => void) | null>(null);
   const flashlightEnabledRef = useRef(false);
   const flashlightObjectiveRevealedRef = useRef(false);
@@ -9577,9 +9576,6 @@ export function Route40LowPolyOpening() {
         previousFrame = now;
         started = true;
       }
-      if(skipToFlashlightTestRef.current&&stageRef.current==="driving"){
-        skipPrologueActionRef.current?.();
-      }
       const elapsed = Math.max(0, (now - startedAt) / 1000);
       const frameDurationMs = previousFrame > 0 ? Math.max(0,now-previousFrame) : 16.67;
       const dt = clamp(frameDurationMs / 1000, 0, 0.05);
@@ -10198,76 +10194,7 @@ export function Route40LowPolyOpening() {
             campingNightProgress=0;
             campingSceneStartedAt=now;
             driveSpeed=0;
-            if(skipToFlashlightTestRef.current){
-              // Acceso de prueba: reutiliza el bosque que acaba de preparar campingFade y replica
-              // el estado exacto de control recuperado donde aparece la indicación de la linterna.
-              skipToFlashlightTestRef.current=false;
-              campingProgress=48;
-              campingPlayerX=campingAwakeningPlayerX;
-              campingPlayerZ=campingAwakeningPlayerZ;
-              campingPlayerStartX=campingPlayerX;
-              campingPlayerStartZ=campingPlayerZ;
-              campingPortalFloorY=campingWalkingHeight(campingPlayerX,campingPlayerZ);
-              campingMaxExploreDistance=0;
-              onFootYaw=campingAwakeningLookYaw;
-              onFootPitch=-0.075;
-              onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;onFootStepPhase=0;
-              lastGrassStepIndex=0;
-              campingAfterMeteorStartedAt=now-5200;
-              campingAfterMeteorCameraStartEye=[
-                campingOriginX+campingPlayerX,
-                campingGroundY+campingPortalFloorY+1.58,
-                campingOriginZ+campingPlayerZ,
-              ];
-              campingAfterMeteorCameraStartTarget=[
-                campingAfterMeteorCameraStartEye[0]+Math.sin(onFootYaw)*Math.cos(onFootPitch)*28,
-                campingAfterMeteorCameraStartEye[1]+Math.sin(onFootPitch)*28,
-                campingAfterMeteorCameraStartEye[2]-Math.cos(onFootYaw)*Math.cos(onFootPitch)*28,
-              ];
-              campingForestAwakeningStartedAt=Math.max(1,now-16000);
-              campingForestAwakeningSceneReady=true;
-              campingForestAwakeningControlsLocked=false;
-              campingAwakeningDiscoveryObservedAt=now;
-              campingAwakeningBinocularsTaken=false;campingAwakeningBinocularsTakenAt=0;
-              campingAwakeningBinocularsEquipped=false;campingAwakeningBinocularsEquipBlend=0;
-              campingAwakeningBinocularsZoom=2;campingAwakeningBinocularsZoomTarget=2;
-              campingAwakeningSkyObservationMs=0;
-              campingAwakeningUfoStartedAt=0;campingAwakeningUfoDiscovered=false;campingAwakeningUfoFinished=false;
-              campingAfterUfoDialogueStartedAt=0;campingAfterUfoPlayerX=0;campingAfterUfoPlayerZ=0;
-              campingRestFinished=true;campingSunsetStartedAt=now-180000;campingSmokingCount=4;
-              campingNightProgress=1;
-              campingPortalPositionReady=false;campingPortalTransitionStartedAt=0;campingPortalDimensionActive=false;
-              campingMedicalBeepNextAt=0;campingAlienSoundNextAt=0;
-              campingForestGreyCinematicStartedAt=0;campingForestGreyCinematicFinished=true;campingForestGreyStingerPlayed=true;
-              surgeryDimensionEnteredAt=0;surgeryJumpscareTurnStartedAt=0;surgeryJumpscareAttackStartedAt=0;surgeryJumpscareRecoveryStartedAt=0;
-              surgeryJumpscareActive=false;surgeryJumpscareFinished=false;surgeryJumpscareSoundStarted=false;
-              alienShotSequenceStartedAt=0;alienShotSequenceShotAt=0;alienShotSequenceFinishedAt=0;alienShotSequenceFinaleAt=0;
-              alienShotBinocularsStartedAt=0;alienShotRiflemanGoneAt=0;
-              alienShotSequenceRef.current.active=false;alienShotCameraStateRef.current=null;
-              campingForestAwakeningControlsLocked=false;
-              flashlightEnabledRef.current=false;flashlightActivationStartedAt=0;
-              flashlightObjectiveRevealedRef.current=true;
-              setFlashlightEnabled(false);setFlashlightHintVisible(true);
-              setAwakeningSequenceActive(false);
-              activeCampingPrompt="none";setCampingPrompt("none");
-              revealCampingObjective("none");
-              if(gameHudRef.current)gameHudRef.current.style.display="none";
-              if(progressRef.current)progressRef.current.style.opacity="0";
-              if(radioPanelRef.current)radioPanelRef.current.style.display="none";
-              if(nitroButtonRef.current)nitroButtonRef.current.style.display="none";
-              resetMobileTouchControls();
-              stageRef.current="campingAfterMeteor";
-              setInteractionStage("campingAfterMeteor");
-              const testAudio=engineAudioRef.current;
-              if(testAudio){
-                testAudio.setCampingAmbience(true);
-                testAudio.setCampingMusic(false);
-                testAudio.setAfterMeteorMusic(false);
-                testAudio.setGreySignalInterference(0);
-              }
-            }else{
-              setStage("campingArrival");
-            }
+            setStage("campingArrival");
           }catch(error){
             console.error("No se pudo preparar la llegada al camping",error);
             setStage("finished");
@@ -13441,16 +13368,6 @@ export function Route40LowPolyOpening() {
                       setMenuVisible(false);
                     }} className="w-full border border-amber-100/55 bg-[#9d6945]/75 px-5 py-4 text-left font-mono text-xs font-bold tracking-[.3em] text-[#fff3df] shadow-[0_6px_24px_rgba(0,0,0,.25)] transition hover:border-amber-100 hover:bg-[#b17b51]/90">
                       JUGAR
-                    </button>
-                    <button type="button" onClick={() => {
-                      skipToFlashlightTestRef.current=true;
-                      gameStartedRef.current=true;
-                      setNitroHintDismissed(true);
-                      setRadioHintDismissed(true);
-                      skipPrologueActionRef.current?.();
-                      setMenuVisible(false);
-                    }} className="w-full border border-amber-100/35 bg-[#101820]/72 px-5 py-3.5 text-left font-mono text-xs font-bold tracking-[.22em] text-amber-50/90 transition hover:border-amber-100/65 hover:bg-[#1b2832]/90">
-                      Saltar Prologo2
                     </button>
                     <button type="button" onClick={() => setMenuPanel("controls")} className="w-full border border-white/20 bg-[#101820]/55 px-5 py-3.5 text-left font-mono text-xs tracking-[.26em] text-white/90 transition hover:border-amber-100/60 hover:bg-[#1b2832]/85">
                       CONTROLES
