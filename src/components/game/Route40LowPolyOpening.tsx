@@ -10244,7 +10244,7 @@ export function Route40LowPolyOpening() {
               alienShotSequenceStartedAt=0;alienShotSequenceShotAt=0;alienShotSequenceFinishedAt=0;alienShotSequenceFinaleAt=0;
               alienShotBinocularsStartedAt=0;alienShotRiflemanGoneAt=0;
               alienShotSequenceRef.current.active=false;alienShotCameraStateRef.current=null;
-              campingAwakeningControlsLocked=false;
+              campingForestAwakeningControlsLocked=false;
               flashlightEnabledRef.current=false;flashlightActivationStartedAt=0;
               flashlightObjectiveRevealedRef.current=true;
               setFlashlightEnabled(false);setFlashlightHintVisible(true);
