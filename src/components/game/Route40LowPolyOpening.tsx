@@ -8203,7 +8203,7 @@ export function Route40LowPolyOpening() {
   const surgeryJumpscareAudioLoadingRef=useRef(false);
   const surgeryJumpscareAudioSourceRef=useRef<AudioBufferSourceNode|null>(null);
   const surgeryJumpscareModelReadyRef=useRef(false);
-  const alienShotSequenceRef=useRef<AlienShotSequenceState>({active:false,id:0,phase:"walk",position:[0,0,0],yaw:0,scale:1,shotAt:0,bulletFrom:[0,0,0],bulletTo:[0,0,0]});
+  const alienShotSequenceRef=useRef<AlienShotSequenceState>({active:false,id:0,phase:"walk",position:[0,0,0],yaw:0,scale:1,shotAt:0,bulletFrom:[0,0,0],bulletTo:[0,0,0],riflemanVisible:false,riflemanPosition:[0,0,0],riflemanYaw:0,riflemanRunBlend:0,riflemanRunPhase:0,riflemanOpacity:0});
   const alienShotCameraStateRef=useRef<AlienShotCameraState|null>(null);
   const [interactionStage, setInteractionStage] = useState<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed">("driving");
   const [fallback, setFallback] = useState(false);
@@ -8602,7 +8602,8 @@ export function Route40LowPolyOpening() {
     let campingAwakeningUfoStartedAt=0,campingAwakeningUfoDiscovered=false,campingAwakeningUfoFinished=false;
     let campingAwakeningUfoStart:V3=[0,0,0],campingAwakeningUfoTravel:V3=[0,0,0];
     let campingAfterUfoDialogueStartedAt=0,campingAfterUfoPlayerX=0,campingAfterUfoPlayerZ=0;
-    let alienShotSequenceStartedAt=0,alienShotSequenceShotAt=0,alienShotSequenceFinishedAt=0,alienShotSequenceId=0;
+    let alienShotSequenceStartedAt=0,alienShotSequenceShotAt=0,alienShotSequenceFinishedAt=0,alienShotSequenceFinaleAt=0,alienShotSequenceId=0;
+    let alienShotBinocularsStartedAt=0,alienShotRiflemanGoneAt=0;
     let alienShotPlayerStartX=0,alienShotPlayerStartZ=0,alienShotPlayerStartYaw=0;
     let alienShotForwardX=0,alienShotForwardZ=0,alienShotAlienStartX=0,alienShotAlienStartZ=0,alienShotAlienEndX=0,alienShotAlienEndZ=0;
     let campingBinocularZoomOscillator:OscillatorNode|null=null;
@@ -9046,7 +9047,7 @@ export function Route40LowPolyOpening() {
       if (!gameStartedRef.current) return;
       const key = event.key.toLowerCase();
       if(campingAwakeningUfoStartedAt>0&&!campingAwakeningUfoFinished){event.preventDefault();return;}
-      if(!pausedRef.current&&stageRef.current==="campingAfterMeteor"&&campingAwakeningBinocularsTaken&&key==="t"&&!event.repeat){
+      if(!pausedRef.current&&stageRef.current==="campingAfterMeteor"&&campingAwakeningBinocularsTaken&&alienShotSequenceStartedAt<=0&&key==="t"&&!event.repeat){
         event.preventDefault();
         campingAwakeningBinocularsEquipped=!campingAwakeningBinocularsEquipped;
         campingAwakeningSkyObservationMs=0;
@@ -9234,7 +9235,7 @@ export function Route40LowPolyOpening() {
     };
     const onPointerUp = () => { dragging = false; };
     const onWheel = (event:WheelEvent) => {
-      if(pausedRef.current||stageRef.current!=="campingAfterMeteor"||!campingAwakeningBinocularsTaken||
+      if(pausedRef.current||stageRef.current!=="campingAfterMeteor"||alienShotSequenceStartedAt>0||!campingAwakeningBinocularsTaken||
         !campingAwakeningBinocularsEquipped||
         (campingAwakeningUfoStartedAt>0&&!campingAwakeningUfoFinished))return;
       event.preventDefault();
@@ -10329,7 +10330,8 @@ export function Route40LowPolyOpening() {
             alienShotForwardX=dx/length;alienShotForwardZ=dz/length;
             alienShotAlienStartX=campingPlayerX-alienShotForwardX*9.0;alienShotAlienStartZ=campingPlayerZ-alienShotForwardZ*9.0;
             alienShotAlienEndX=campingPlayerX-alienShotForwardX*2.1;alienShotAlienEndZ=campingPlayerZ-alienShotForwardZ*2.1;
-            alienShotSequenceShotAt=0;alienShotSequenceFinishedAt=0;
+            alienShotSequenceShotAt=0;alienShotSequenceFinishedAt=0;alienShotSequenceFinaleAt=0;
+            alienShotBinocularsStartedAt=0;alienShotRiflemanGoneAt=0;
             campingAwakeningBinocularsEquipped=false;campingAwakeningBinocularsZoomTarget=2;
             keys.clear();resetMobileTouchControls();onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
             activeCampingPrompt="none";setCampingPrompt("none");revealCampingObjective("none");
@@ -11082,7 +11084,8 @@ export function Route40LowPolyOpening() {
         const groundY=campingGroundY+campingWalkingHeight(campingPlayerX,campingPlayerZ);
         const desiredYaw=Math.atan2(alienX-campingPlayerX,-(alienZ-campingPlayerZ));
         const yawDifference=Math.atan2(Math.sin(desiredYaw-alienShotPlayerStartYaw),Math.cos(desiredYaw-alienShotPlayerStartYaw));
-        const viewYaw=alienShotPlayerStartYaw+yawDifference*smooth(0,1150,sequenceAge);
+        let viewYaw=alienShotPlayerStartYaw+yawDifference*smooth(0,1150,sequenceAge);
+        let viewPitch=onFootPitch;
         const fall=smooth(1120,2050,sequenceAge);
         eye=[campingOriginX+campingPlayerX,groundY+mix(1.58,.49,fall),campingOriginZ+campingPlayerZ];
         const alienGroundY=campingGroundY+campingWalkingHeight(alienX,alienZ);
@@ -11091,40 +11094,99 @@ export function Route40LowPolyOpening() {
         const focusBlend=smooth(500,1500,sequenceAge);
         const lookAhead:V3=[eye[0]+Math.sin(viewYaw)*28,eye[1]+Math.sin(onFootPitch*.35)*28,eye[2]-Math.cos(viewYaw)*28];
         target=[mix(lookAhead[0],focus[0],focusBlend),mix(lookAhead[1],focus[1],focusBlend),mix(lookAhead[2],focus[2],focusBlend)];
-        const roll=smooth(1100,1880,sequenceAge)*.58*(1-smooth(2500,3200,sequenceAge));
+        const riflemanStartX=CAMPING_CROSS_LOOKOUT_ANCHOR.x+1.92;
+        const riflemanStartZ=CAMPING_CROSS_LOOKOUT_ANCHOR.z+0.12;
+        const riflemanWorldX=campingOriginX+riflemanStartX;
+        const riflemanWorldZ=campingOriginZ+riflemanStartZ;
+        const riflemanTowardPlayerX=campingPlayerX-riflemanStartX;
+        const riflemanTowardPlayerZ=campingPlayerZ-riflemanStartZ;
+        const riflemanDistance=Math.max(.001,Math.hypot(riflemanTowardPlayerX,riflemanTowardPlayerZ));
+        const riflemanAwayX=-riflemanTowardPlayerX/riflemanDistance;
+        const riflemanAwayZ=-riflemanTowardPlayerZ/riflemanDistance;
+        const binocularAge=alienShotBinocularsStartedAt>0?now-alienShotBinocularsStartedAt:-1;
+        if(binocularAge>=0){
+          const desiredYaw=Math.atan2(riflemanWorldX-eye[0],-(riflemanWorldZ-eye[2]));
+          const yawDelta=Math.atan2(Math.sin(desiredYaw-viewYaw),Math.cos(desiredYaw-viewYaw));
+          const desiredPitch=Math.atan2((campingGroundY+campingGroundHeight(riflemanStartX,riflemanStartZ)+2.105)-eye[1],Math.max(.001,Math.hypot(riflemanWorldX-eye[0],riflemanWorldZ-eye[2])));
+          const aim=smooth(0,2250,binocularAge);
+          viewYaw+=yawDelta*aim;
+          viewPitch=mix(viewPitch,desiredPitch,aim);
+          const pitchCos=Math.cos(viewPitch);
+          target=[eye[0]+Math.sin(viewYaw)*pitchCos*34,eye[1]+Math.sin(viewPitch)*34,eye[2]-Math.cos(viewYaw)*pitchCos*34];
+        }
+        const roll=binocularAge>=0?0:smooth(1100,1880,sequenceAge)*.58*(1-smooth(2500,3200,sequenceAge));
         awakeningCameraUp=[Math.cos(viewYaw)*Math.sin(roll),Math.cos(roll),Math.sin(viewYaw)*Math.sin(roll)];
         fov=72*Math.PI/180;
+        if(alienShotSequenceFinishedAt>0&&alienShotBinocularsStartedAt<=0&&now-alienShotSequenceFinishedAt>=620){
+          alienShotBinocularsStartedAt=now;
+          campingAwakeningBinocularsEquipped=true;
+          campingAwakeningBinocularsZoom=2;
+          campingAwakeningBinocularsZoomTarget=8;
+          campingAwakeningSkyObservationMs=0;
+          playCampingBinocularZoomSound(1);
+        }
+        const riflemanRunAge=binocularAge>=0?binocularAge-2950:-1;
+        const riflemanRunBlend=riflemanRunAge>=0?smooth(0,460,riflemanRunAge):0;
+        const riflemanTravel=riflemanRunAge>=0?clamp(riflemanRunAge/5900,0,1):0;
+        const riflemanX=riflemanStartX+riflemanAwayX*15.5*riflemanTravel;
+        const riflemanZ=riflemanStartZ+riflemanAwayZ*15.5*riflemanTravel;
+        const riflemanY=campingGroundY+campingGroundHeight(riflemanX,riflemanZ)+0.625;
+        const riflemanOpacity=smooth(420,1220,sequenceAge)*(1-smooth(.72,.99,riflemanTravel));
+        if(riflemanRunAge>=5900&&alienShotRiflemanGoneAt<=0)alienShotRiflemanGoneAt=now;
+        if(alienShotRiflemanGoneAt>0&&alienShotSequenceFinaleAt<=0&&now-alienShotRiflemanGoneAt>=1900)alienShotSequenceFinaleAt=now;
         let phase:"walk"|"hit"|"done"="walk";
         if(sequenceAge>=3970&&alienShotSequenceShotAt<=0){
           alienShotSequenceShotAt=now;
-          const crossX=campingOriginX+CAMPING_CROSS_LOOKOUT_ANCHOR.x;
-          const crossY=campingGroundY+campingGroundHeight(CAMPING_CROSS_LOOKOUT_ANCHOR.x,CAMPING_CROSS_LOOKOUT_ANCHOR.z)+6.12;
-          const crossZ=campingOriginZ+CAMPING_CROSS_LOOKOUT_ANCHOR.z;
+          const shooterX=CAMPING_CROSS_LOOKOUT_ANCHOR.x+1.92;
+          const shooterZ=CAMPING_CROSS_LOOKOUT_ANCHOR.z+0.12;
+          const shooterY=campingGroundY+campingGroundHeight(shooterX,shooterZ)+0.625;
+          const shooterWorldX=campingOriginX+shooterX;
+          const shooterWorldZ=campingOriginZ+shooterZ;
+          const towardPlayerX=campingPlayerX-shooterX,towardPlayerZ=campingPlayerZ-shooterZ;
+          const shooterYaw=Math.atan2(towardPlayerX,towardPlayerZ);
+          const muzzleX=shooterWorldX+Math.sin(shooterYaw)*1.12;
+          const muzzleY=shooterY+1.32;
+          const muzzleZ=shooterWorldZ+Math.cos(shooterYaw)*1.12;
           const audio=engineAudioRef.current;
           if(audio&&audio.context.state==="running"){
             const context=audio.context,at=context.currentTime;
             try{
-              const panner=context.createPanner();panner.panningModel="HRTF";panner.distanceModel="inverse";panner.refDistance=1;panner.maxDistance=650;panner.rolloffFactor=.52;panner.setPosition(crossX,crossY,crossZ);
-              const delay=context.createDelay(.8),wet=context.createGain(),dry=context.createGain();delay.delayTime.value=.24;wet.gain.value=.34;dry.gain.value=.86;
-              panner.connect(dry);dry.connect(audio.master);panner.connect(delay);delay.connect(wet);wet.connect(audio.master);
-              const buffer=context.createBuffer(1,Math.floor(context.sampleRate*.23),context.sampleRate),data=buffer.getChannelData(0);
-              for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*Math.pow(1-i/data.length,2.6);
-              const noise=context.createBufferSource(),filter=context.createBiquadFilter(),noiseGain=context.createGain();noise.buffer=buffer;filter.type="bandpass";filter.frequency.value=1450;filter.Q.value=.72;
-              noiseGain.gain.setValueAtTime(.0001,at);noiseGain.gain.exponentialRampToValueAtTime(.95,at+.008);noiseGain.gain.exponentialRampToValueAtTime(.0001,at+.20);
-              noise.connect(filter);filter.connect(noiseGain);noiseGain.connect(panner);noise.start(at);noise.stop(at+.23);
-              const thump=context.createOscillator(),thumpGain=context.createGain();thump.type="sine";thump.frequency.setValueAtTime(94,at);thump.frequency.exponentialRampToValueAtTime(38,at+.17);
-              thumpGain.gain.setValueAtTime(.0001,at);thumpGain.gain.exponentialRampToValueAtTime(.42,at+.012);thumpGain.gain.exponentialRampToValueAtTime(.0001,at+.19);
-              thump.connect(thumpGain);thumpGain.connect(panner);thump.start(at);thump.stop(at+.20);
-              noise.onended=()=>{try{noise.disconnect();filter.disconnect();noiseGain.disconnect();thump.disconnect();thumpGain.disconnect();panner.disconnect();dry.disconnect();delay.disconnect();wet.disconnect();}catch{}};
+              const panner=context.createPanner();panner.panningModel="HRTF";panner.distanceModel="inverse";panner.refDistance=1;panner.maxDistance=650;panner.rolloffFactor=.52;panner.setPosition(muzzleX,muzzleY,muzzleZ);
+              const dry=context.createGain();dry.gain.value=.78;panner.connect(dry);dry.connect(audio.master);
+              const echoA=context.createDelay(.8),echoB=context.createDelay(.8),echoC=context.createDelay(.8);
+              const echoGainA=context.createGain(),echoGainB=context.createGain(),echoGainC=context.createGain();
+              echoA.delayTime.value=.22;echoB.delayTime.value=.47;echoC.delayTime.value=.73;
+              echoGainA.gain.value=.25;echoGainB.gain.value=.135;echoGainC.gain.value=.065;
+              panner.connect(echoA);echoA.connect(echoGainA);echoGainA.connect(audio.master);
+              panner.connect(echoB);echoB.connect(echoGainB);echoGainB.connect(audio.master);
+              panner.connect(echoC);echoC.connect(echoGainC);echoGainC.connect(audio.master);
+              const buffer=context.createBuffer(1,Math.floor(context.sampleRate*.22),context.sampleRate),data=buffer.getChannelData(0);
+              for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*Math.pow(1-i/data.length,2.15);
+              const noise=context.createBufferSource(),filter=context.createBiquadFilter(),noiseGain=context.createGain();noise.buffer=buffer;filter.type="bandpass";filter.frequency.value=1780;filter.Q.value=.68;
+              noiseGain.gain.setValueAtTime(.0001,at);noiseGain.gain.exponentialRampToValueAtTime(.80,at+.006);noiseGain.gain.exponentialRampToValueAtTime(.0001,at+.19);
+              noise.connect(filter);filter.connect(noiseGain);noiseGain.connect(panner);noise.start(at);noise.stop(at+.22);
+              const thump=context.createOscillator(),thumpGain=context.createGain();thump.type="sine";thump.frequency.setValueAtTime(104,at);thump.frequency.exponentialRampToValueAtTime(38,at+.18);
+              thumpGain.gain.setValueAtTime(.0001,at);thumpGain.gain.exponentialRampToValueAtTime(.38,at+.01);thumpGain.gain.exponentialRampToValueAtTime(.0001,at+.20);
+              thump.connect(thumpGain);thumpGain.connect(panner);thump.start(at);thump.stop(at+.21);
+              noise.onended=()=>{window.setTimeout(()=>{try{noise.disconnect();filter.disconnect();noiseGain.disconnect();thump.disconnect();thumpGain.disconnect();panner.disconnect();dry.disconnect();echoA.disconnect();echoB.disconnect();echoC.disconnect();echoGainA.disconnect();echoGainB.disconnect();echoGainC.disconnect();}catch{}},1050);};
             }catch(error){console.warn("No se pudo reproducir el disparo distante desde la cruz",error);}
           }
         }
-        if(alienShotSequenceShotAt>0&&now-alienShotSequenceShotAt>=3433&&alienShotSequenceFinishedAt<=0)alienShotSequenceFinishedAt=now;
-        if(alienShotSequenceShotAt>0)phase=now-alienShotSequenceShotAt>=3433?"done":"hit";
-        const crossX=campingOriginX+CAMPING_CROSS_LOOKOUT_ANCHOR.x;
-        const crossY=campingGroundY+campingGroundHeight(CAMPING_CROSS_LOOKOUT_ANCHOR.x,CAMPING_CROSS_LOOKOUT_ANCHOR.z)+6.12;
-        const crossZ=campingOriginZ+CAMPING_CROSS_LOOKOUT_ANCHOR.z;
-        alienShotSequenceRef.current={active:true,id:alienShotSequenceId,phase,position:[alienWorldX,alienWorldY,alienWorldZ],yaw:Math.atan2(campingPlayerX-alienX,campingPlayerZ-alienZ),scale:.96,shotAt:alienShotSequenceShotAt,bulletFrom:[crossX,crossY,crossZ],bulletTo:[alienWorldX,alienWorldY+1.38,alienWorldZ]};
+        if(alienShotSequenceShotAt>0&&now-alienShotSequenceShotAt>=3618&&alienShotSequenceFinishedAt<=0)alienShotSequenceFinishedAt=now;
+        if(alienShotSequenceShotAt>0){const impactAge=now-alienShotSequenceShotAt;phase=impactAge>=185?(impactAge>=3618?"done":"hit"):"walk";}
+        const shooterYaw=Math.atan2(campingPlayerX-riflemanStartX,campingPlayerZ-riflemanStartZ);
+        const muzzleFrom:V3=[riflemanWorldX+Math.sin(shooterYaw)*1.12,campingGroundY+campingGroundHeight(riflemanStartX,riflemanStartZ)+1.945,riflemanWorldZ+Math.cos(shooterYaw)*1.12];
+        alienShotSequenceRef.current={
+          active:true,id:alienShotSequenceId,phase,
+          position:[alienWorldX,alienWorldY,alienWorldZ],
+          yaw:Math.atan2(campingPlayerX-alienX,campingPlayerZ-alienZ),scale:.96,
+          shotAt:alienShotSequenceShotAt,bulletFrom:muzzleFrom,bulletTo:[alienWorldX,alienWorldY+1.38,alienWorldZ],
+          riflemanVisible:alienShotSequenceFinaleAt<=0,
+          riflemanPosition:[campingOriginX+riflemanX,riflemanY,campingOriginZ+riflemanZ],
+          riflemanYaw:riflemanRunBlend>0.01?Math.atan2(riflemanAwayX,riflemanAwayZ):shooterYaw,
+          riflemanRunBlend,riflemanRunPhase:Math.max(0,riflemanRunAge)*.011,
+          riflemanOpacity,
+        };
       }
       const projection = perspective(fov, width / height, 0.1, 520);
       const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
@@ -12960,7 +13022,7 @@ export function Route40LowPolyOpening() {
           campingAwakeningDiscoveryDialogueRef.current.style.opacity=String(discoveryDialogueOpacity);
         }
         const pickedAge=campingAwakeningBinocularsTakenAt>0?now-campingAwakeningBinocularsTakenAt:-1;
-        const finaleAge=alienShotSequenceFinishedAt>0?now-alienShotSequenceFinishedAt:-1;
+        const finaleAge=alienShotSequenceFinaleAt>0?now-alienShotSequenceFinaleAt:-1;
         const titleOpacity=finaleAge>=0?smooth(220,650,finaleAge):0;
         if(campingAwakeningContinueRef.current){campingAwakeningContinueRef.current.style.visibility=titleOpacity>.005?"visible":"hidden";campingAwakeningContinueRef.current.style.opacity=String(titleOpacity);}
         const pickupHintOpacity=pickedAge>=0?smooth(120,360,pickedAge)*(1-smooth(3900,4550,pickedAge))*(campingAwakeningBinocularsEquipped?0:1):0;
