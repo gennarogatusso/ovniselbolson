@@ -11185,18 +11185,21 @@ export function Route40LowPolyOpening() {
               dry.gain.value=crossRifleShotAudioBufferRef.current?3.15:1.22;
               panner.connect(dry);dry.connect(bus);
 
-              const echoTimes=[.25,.55,.88];
-              const echoLevels=[.48,.29,.16];
+              const echoBands=[
+                {delayTime:.25,level:.48,lowpassHz:2700},
+                {delayTime:.55,level:.29,lowpassHz:1750},
+                {delayTime:.88,level:.16,lowpassHz:1120}
+              ] as const;
               const echoFilters:any[]=[];
               const echoDelays:any[]=[];
               const echoGains:any[]=[];
-              echoTimes.forEach((delayTime,index)=>{
+              echoBands.forEach(({delayTime,level,lowpassHz})=>{
                 const delay=context.createDelay(1.2);
                 const filter=context.createBiquadFilter();
                 const gain=context.createGain();
                 delay.delayTime.value=delayTime;
-                filter.type="lowpass";filter.frequency.value=[2700,1750,1120][index];filter.Q.value=.55;
-                gain.gain.value=echoLevels[index];
+                filter.type="lowpass";filter.frequency.value=lowpassHz;filter.Q.value=.55;
+                gain.gain.value=level;
                 panner.connect(delay);delay.connect(filter);filter.connect(gain);gain.connect(bus);
                 echoDelays.push(delay);echoFilters.push(filter);echoGains.push(gain);
               });
