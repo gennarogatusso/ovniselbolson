@@ -11336,7 +11336,7 @@ export function Route40LowPolyOpening() {
         const riflemanWorldX=campingOriginX+riflemanStartX;
         const riflemanWorldZ=campingOriginZ+riflemanStartZ;
         const binocularAge=alienShotBinocularsStartedAt>0?now-alienShotBinocularsStartedAt:-1;
-        if(binocularAge>=0){
+        if(binocularAge>=0&&sniperRadioConversationFinishedAt<=0){
           const desiredYaw=Math.atan2(riflemanWorldX-eye[0],-(riflemanWorldZ-eye[2]));
           const yawDelta=Math.atan2(Math.sin(desiredYaw-viewYaw),Math.cos(desiredYaw-viewYaw));
           const desiredPitch=Math.atan2((campingGroundY+campingGroundHeight(riflemanStartX,riflemanStartZ)+2.105)-eye[1],Math.max(.001,Math.hypot(riflemanWorldX-eye[0],riflemanWorldZ-eye[2])));
@@ -11367,7 +11367,6 @@ export function Route40LowPolyOpening() {
           playCampingBinocularZoomSound(1);
         }
         const riflemanAimBlend=smooth(2050,3600,sequenceAge);
-        const riflemanRunAge=-1;
         const riflemanRunBlend=0;
         const riflemanX=riflemanStartX;
         const riflemanZ=riflemanStartZ;
@@ -13372,9 +13371,9 @@ export function Route40LowPolyOpening() {
           sniperRadioDialogueLineIndex=nextLineIndex;
           if(nextLineIndex>=0){
             const line=sniperRadioDialogueLines[nextLineIndex];
-            if(sniperRadioDialogueSpeakerRef.current){
-              sniperRadioDialogueSpeakerRef.current.textContent=line.speaker;
-              sniperRadioDialogueSpeakerRef.current.style.color=line.kind==="sniper"?"#f5f7f8":"#8bdcff";
+            if(sniperRadioSpeakerRef.current){
+              sniperRadioSpeakerRef.current.textContent=line.speaker;
+              sniperRadioSpeakerRef.current.style.color=line.kind==="sniper"?"#f5f7f8":"#8bdcff";
             }
             if(sniperRadioDialogueTextRef.current){
               sniperRadioDialogueTextRef.current.textContent=line.text;
@@ -13391,6 +13390,7 @@ export function Route40LowPolyOpening() {
         }
         if(conversationAge>=19000){
           sniperRadioConversationFinishedAt=now;sniperRadioDialogueLineIndex=-1;
+          campingAwakeningBinocularsEquipped=false;campingAwakeningBinocularsZoomTarget=2;campingAwakeningSkyObservationMs=0;
           if(sniperRadioDialogueRef.current){sniperRadioDialogueRef.current.style.visibility="hidden";sniperRadioDialogueRef.current.style.opacity="0";}
           if(typeof window!=="undefined"&&"speechSynthesis" in window)window.speechSynthesis.cancel();
           playWalkieDisconnect();keys.clear();
