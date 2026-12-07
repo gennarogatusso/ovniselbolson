@@ -8704,7 +8704,7 @@ export function Route40LowPolyOpening() {
     let campingAwakeningUfoStart:V3=[0,0,0],campingAwakeningUfoTravel:V3=[0,0,0];
     let campingAfterUfoDialogueStartedAt=0,campingAfterUfoPlayerX=0,campingAfterUfoPlayerZ=0;
     let alienShotSequenceStartedAt=0,alienShotSequenceShotAt=0,alienShotSequenceFinishedAt=0,alienShotSequenceFinaleAt=0,alienShotSequenceId=0;
-    let alienShotBinocularsStartedAt=0;
+    let alienShotBinocularsStartedAt=0,alienShotRiflemanGoneAt=0;
     let sniperRadioIncomingPromptStartedAt=0,sniperRadioConversationStartedAt=0,sniperRadioConversationFinishedAt=0,sniperRadioDialogueLineIndex=-1;
     let alienShotRiflemanSideX=0,alienShotRiflemanSideZ=0;
     let alienShotApproachVoiceStarted=false,alienShotApproachAudioStopped=false,alienShotHorrorAmbienceStopStarted=false;
@@ -13370,7 +13370,7 @@ export function Route40LowPolyOpening() {
         if(nextLineIndex!==sniperRadioDialogueLineIndex){
           sniperRadioDialogueLineIndex=nextLineIndex;
           if(nextLineIndex>=0){
-            const line=sniperRadioDialogueLines[nextLineIndex];
+            const line=sniperRadioDialogueLines[nextLineIndex]!;
             if(sniperRadioSpeakerRef.current){
               sniperRadioSpeakerRef.current.textContent=line.speaker;
               sniperRadioSpeakerRef.current.style.color=line.kind==="sniper"?"#f5f7f8":"#8bdcff";
