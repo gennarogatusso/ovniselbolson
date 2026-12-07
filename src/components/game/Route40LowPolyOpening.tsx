@@ -4959,7 +4959,7 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
 
 // Nueva ubicación secundaria: refugio escondido en el bosque bajo, al oeste de la cruz.
 // El terreno y los pinos se conservan; estas mallas se añaden por separado al camping.
-const CAMPING_CABIN_ANCHOR = { x: -65, z: -237 };
+const CAMPING_CABIN_ANCHOR = { x: -92, z: -226 };
 const CAMPING_CABIN_HALF_WIDTH = 3.6;
 const CAMPING_CABIN_HALF_DEPTH = 3.6;
 const CAMPING_CABIN_DOOR_WIDTH = 1.36;
@@ -4974,17 +4974,19 @@ function buildCampingCabinTrail() {
   const leaves = [hex("#6b6348"),hex("#85704a"),hex("#524d3b"),hex("#8b7652")];
   // Waypoints verificados contra la distribución determinista del bosque y su relieve real.
   const points: Array<{x:number;z:number;width:number}> = [
-    {x:-52.0,z:-260.0,width:1.34},
-    {x:-52.0,z:-257.0,width:1.42},
-    {x:-52.2,z:-254.0,width:1.46},
-    {x:-53.0,z:-251.0,width:1.43},
-    {x:-56.0,z:-248.0,width:1.50},
-    {x:-59.0,z:-245.0,width:1.52},
-    {x:-60.0,z:-242.0,width:1.46},
-    {x:-60.3,z:-239.0,width:1.50},
-    {x:-60.7,z:-236.0,width:1.46},
-    {x:-62.2,z:-233.0,width:1.45},
-    {x:-65.0,z:-230.0,width:1.38},
+    {x:-52.0,z:-260.0,width:0.90},
+    {x:-52.0,z:-255.0,width:0.92},
+    {x:-54.0,z:-250.0,width:0.94},
+    {x:-54.0,z:-245.0,width:0.90},
+    {x:-54.0,z:-240.0,width:0.92},
+    {x:-59.0,z:-235.0,width:0.94},
+    {x:-64.0,z:-230.0,width:0.91},
+    {x:-69.0,z:-225.0,width:0.93},
+    {x:-74.0,z:-220.0,width:0.90},
+    {x:-79.0,z:-219.0,width:0.92},
+    {x:-84.0,z:-219.0,width:0.91},
+    {x:-89.0,z:-219.0,width:0.90},
+    {x:-92.0,z:-219.0,width:0.86},
   ];
   const samples: Array<{x:number;z:number;width:number}> = [];
   for(let segment=0;segment<points.length-1;segment++){
@@ -5100,7 +5102,7 @@ function buildCampingCabin() {
   for(const ox of [-3.25,0,3.25]){
     for(const oz of [-3.18,0,3.18]){
       const x=cx+ox,z=cz+oz,y=campingGroundHeight(x,z);
-      mesh.box([x,y+0.015,z],[0.58,0.22,0.62],stone,stoneLight);
+      mesh.box([x,y-0.055,z],[0.58,0.20,0.62],stone,stoneLight);
     }
   }
   for(let board=0;board<17;board++){
@@ -11444,7 +11446,7 @@ export function Route40LowPolyOpening() {
       gl.uniform1f(campfireStrengthLocation,campfireFlicker);
       gl.uniform3f(cabinLightPositionLocation,
         campingOriginX+CAMPING_CABIN_ANCHOR.x-0.02,
-        campingGroundY+campingGroundHeight(CAMPING_CABIN_ANCHOR.x,CAMPING_CABIN_ANCHOR.z)+2.02,
+        campingGroundY+campingGroundHeight(CAMPING_CABIN_ANCHOR.x,CAMPING_CABIN_ANCHOR.z)+1.50,
         campingOriginZ+CAMPING_CABIN_ANCHOR.z-1.15);
       gl.uniform1f(cabinLightStrengthLocation,
         campingStage&&stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0?1.0:0.0);
