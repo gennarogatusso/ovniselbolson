@@ -6110,6 +6110,46 @@ function buildCampingTent() {
   return tent;
 }
 
+function playCampingTentPickupSound(existingContext?: AudioContext, destination?: AudioNode) {
+  const context=existingContext;
+  if(!context||!destination||context.state==="closed")return;
+  try{
+    if(context.state!=="running")void context.resume();
+    const now=context.currentTime;
+    const duration=0.66;
+    const buffer=context.createBuffer(1,Math.floor(context.sampleRate*duration),context.sampleRate);
+    const samples=buffer.getChannelData(0);
+    for(let i=0;i<samples.length;i++){
+      const fade=Math.pow(1-i/samples.length,0.7);
+      samples[i]=(Math.random()*2-1)*fade;
+    }
+    const fabricSweep=(start:number,length:number,frequency:number,volume:number)=>{
+      const source=context.createBufferSource();
+      source.buffer=buffer;
+      const filter=context.createBiquadFilter();
+      filter.type="bandpass";
+      filter.frequency.setValueAtTime(frequency,now+start);
+      filter.Q.value=0.72;
+      const gain=context.createGain();
+      gain.gain.setValueAtTime(0.0001,now+start);
+      gain.gain.exponentialRampToValueAtTime(volume,now+start+0.035);
+      gain.gain.exponentialRampToValueAtTime(0.0001,now+start+length);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(destination);
+      source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};
+      source.start(now+start);
+      source.stop(now+start+length);
+    };
+    // Roce corto de lona plegada y tiras de tela al levantar la carpa del baúl.
+    fabricSweep(0.00,0.28,680,0.040);
+    fabricSweep(0.12,0.34,1380,0.032);
+    fabricSweep(0.36,0.22,920,0.026);
+  }catch(error){
+    console.warn("No se pudo reproducir el sonido al agarrar la carpa",error);
+  }
+}
+
 function playCampingAssemblySound() {
   try {
     const AudioConstructor = window.AudioContext;
@@ -9279,6 +9319,7 @@ export function Route40LowPolyOpening() {
         performance.now() - campingTrunkOpenedAt < 680 || campingTentTaken || !isPlayerNearTrunk()) return;
       campingTentTaken = true;
       campingTentCarried = true;
+      playCampingTentPickupSound(engineAudioRef.current?.context,engineAudioRef.current?.master);
       revealCampingObjective("assembleTent");
       activeCampingPrompt = "none";
       setCampingPrompt("none");
