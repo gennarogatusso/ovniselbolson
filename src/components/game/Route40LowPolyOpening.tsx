@@ -11346,7 +11346,7 @@ export function Route40LowPolyOpening() {
                 const reflections=[.18,.39,.69,1.08,1.53,2.02,2.38];
                 reflections.forEach((seconds,index)=>{
                   const atIndex=Math.min(impulseData.length-1,Math.floor(seconds*context.sampleRate));
-                  impulseData[atIndex]+=(channel===index%2?1:-1)*(.16-index*.014);
+                  impulseData[atIndex]=(impulseData[atIndex]??0)+(channel===index%2?1:-1)*(.16-index*.014);
                 });
               }
               reverb.buffer=impulse;
