@@ -1,4 +1,8 @@
 import { useEffect, useRef } from "react";
+// @ts-ignore -- Three.js is resolved by Vite from the declared runtime dependency.
+import * as THREE from "three";
+// @ts-ignore -- GLTFLoader is included in the Three.js addons package.
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 type ModelReadyRef = { current: boolean };
 
@@ -427,13 +431,6 @@ export function AlienJumpscareOverlay({
 
     const initialize = async () => {
       try {
-        const threeSpecifier: string = "three";
-        const loaderSpecifier: string = "three/addons/loaders/GLTFLoader.js";
-        const [THREE, loaderModule] = await Promise.all([
-          import(/* @vite-ignore */ threeSpecifier),
-          import(/* @vite-ignore */ loaderSpecifier),
-        ]);
-
         if (disposed) return;
         threeNamespace = THREE;
 
@@ -502,7 +499,7 @@ export function AlienJumpscareOverlay({
         scene.environmentIntensity = 0.42;
         pmrem.dispose();
 
-        const loader = new loaderModule.GLTFLoader();
+        const loader = new GLTFLoader();
         const gltf = await loader.loadAsync("/imagens/alien_jumpscare3.glb");
         if (disposed) {
           gltf.scene.traverse((object: any) => {
