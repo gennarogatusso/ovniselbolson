@@ -12769,7 +12769,7 @@ export function Route40LowPolyOpening() {
           campingFootstepsPlaying=false;campingFootstepsStopAt=0;
         }
       }
-      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&(!campingForestAwakeningSceneReady||!campingForestAwakeningControlsLocked)&&flashlightHandMesh&&!(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)){
+      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&(!campingForestAwakeningSceneReady||!campingForestAwakeningControlsLocked)&&!campingAwakeningBinocularsEquipped&&flashlightHandMesh&&!(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)){
         postMotionBlurFlashlightHandModel=multiply(translation(flashlightHandOrigin[0],flashlightHandOrigin[1],flashlightHandOrigin[2]),multiply(flashlightBasis,rotationZ(flashlightHandSway*0.42)));
         // La mano y la linterna se dibujan después del postprocesamiento para conservar su nitidez.
         if(flashlightActive&&flashlightBeamMesh){
