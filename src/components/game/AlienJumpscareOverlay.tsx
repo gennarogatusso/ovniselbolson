@@ -109,6 +109,10 @@ export function AlienJumpscareOverlay({
     let impactLight: any = null;
     let impactSparks: any = null;
     let impactSparksMaterial: any = null;
+    let muzzleSmoke: any = null;
+    let muzzleSmokeMaterial: any = null;
+    let impactBlood: any = null;
+    let impactBloodMaterial: any = null;
     let lastFrameAt = performance.now();
     let timeline: Array<{ name: string; start: number; playDuration: number; clipDuration: number; end: number }> = [];
 
@@ -134,7 +138,7 @@ export function AlienJumpscareOverlay({
       }
       environmentTarget?.dispose?.();
       environmentTexture?.dispose?.();
-      const dynamicObjects = [riflemanGroup, shotTrail, shotTrailOuter, shotTrailTubeOuter, shotTrailTubeCore, shotProjectile, shotProjectileOuter, impactCore, impactGlow, impactSparks];
+      const dynamicObjects = [riflemanGroup, shotTrail, shotTrailOuter, shotTrailTubeOuter, shotTrailTubeCore, shotProjectile, shotProjectileOuter, impactCore, impactGlow, impactSparks, muzzleSmoke, impactBlood];
       for (const root of dynamicObjects) {
         root?.traverse?.((object: any) => {
           object.geometry?.dispose?.();
@@ -218,14 +222,33 @@ export function AlienJumpscareOverlay({
             if (riflemanMuzzleFlash && riflemanMuzzleFlashMaterial && riflemanMuzzleLight) {
               const flash = shotAge >= 0 && shotAge < 210 ? 1 - smoothStep(58, 210, shotAge) : 0;
               riflemanMuzzleFlash.visible = flash > 0.01;
-              riflemanMuzzleFlash.scale.setScalar(0.9 + flash * 1.72);
+              riflemanMuzzleFlash.scale.setScalar(0.95 + flash * 2.02);
               riflemanMuzzleFlashMaterial.opacity = flash * shotState.riflemanOpacity;
               if (riflemanMuzzleFlashOuterMaterial) riflemanMuzzleFlashOuterMaterial.opacity = flash * 1.2 * shotState.riflemanOpacity;
               if (riflemanMuzzleFlashCoreMaterial) riflemanMuzzleFlashCoreMaterial.opacity = flash * 1.18 * shotState.riflemanOpacity;
-              riflemanMuzzleLight.intensity = flash * 112;
+              riflemanMuzzleLight.intensity = flash * 148;
             }
           }
         }
+        if(muzzleSmoke&&muzzleSmokeMaterial&&shotAge>=35&&shotAge<850){
+          const smokeAge=shotAge-35,smokeProgress=Math.min(1,smokeAge/815);
+          const from=shotState.bulletFrom,to=shotState.bulletTo;
+          const pathX=to[0]-from[0],pathZ=to[2]-from[2],pathLength=Math.max(.001,Math.hypot(pathX,pathZ));
+          const sideX=-pathZ/pathLength,sideZ=pathX/pathLength;
+          const positions=muzzleSmoke.geometry.getAttribute("position");
+          for(let index=0;index<28;index++){
+            const angle=index*2.399963229728653;
+            const spread=.045+smokeProgress*(.12+(index%5)*.047);
+            const drift=(index%7)*.018+smokeProgress*.10;
+            positions.setXYZ(index,
+              from[0]+sideX*Math.cos(angle)*spread+pathX/pathLength*drift,
+              from[1]+.025+smokeProgress*(.12+(index%4)*.085)+Math.sin(angle)*spread*.36,
+              from[2]+sideZ*Math.cos(angle)*spread+pathZ/pathLength*drift,
+            );
+          }
+          positions.needsUpdate=true;muzzleSmoke.geometry.computeBoundingSphere();
+          muzzleSmoke.visible=true;muzzleSmokeMaterial.opacity=.34*(1-smoothStep(130,850,shotAge));
+        }else if(muzzleSmoke){muzzleSmoke.visible=false;if(muzzleSmokeMaterial)muzzleSmokeMaterial.opacity=0;}
 
         const cameraState = cameraStateRef.current;
         if (cameraState) {
@@ -304,7 +327,7 @@ export function AlienJumpscareOverlay({
           impactCoreMaterial.opacity = impactStrength;
           impactGlowMaterial.opacity = impactStrength * 0.52;
           impactLight.position.copy(impactCore.position);
-          impactLight.intensity = impactStrength * 8.2;
+          impactLight.intensity = impactStrength * 14.5;
           const positions = impactSparks.geometry.getAttribute("position");
           for (let index = 0; index < 10; index++) {
             const angle = index * 2.399963229728653;
@@ -320,6 +343,24 @@ export function AlienJumpscareOverlay({
           positions.needsUpdate = true;
           impactSparks.geometry.computeBoundingSphere();
           impactSparksMaterial.opacity = impactStrength;
+        }
+        if(impactBlood&&impactBloodMaterial){
+          const bloodActive=impactAge>=0&&impactAge<370;
+          const bloodStrength=bloodActive?1-smoothStep(65,370,impactAge):0;
+          impactBlood.visible=bloodActive;
+          const hit=shotState.bulletTo,positions=impactBlood.geometry.getAttribute("position");
+          const travel=Math.min(1,Math.max(0,impactAge/105));
+          for(let index=0;index<22;index++){
+            const angle=index*2.399963229728653;
+            const elevation=.18+((index*7)%9)/11;
+            const distance=(.10+(index%6)*.055)*travel;
+            const x=Math.cos(angle)*distance*Math.sqrt(1-elevation*elevation);
+            const z=Math.sin(angle)*distance*Math.sqrt(1-elevation*elevation);
+            const y=elevation*distance-.10*travel*travel;
+            positions.setXYZ(index,hit[0]+x,hit[1]+y,hit[2]+z);
+          }
+          positions.needsUpdate=true;impactBlood.geometry.computeBoundingSphere();
+          impactBloodMaterial.opacity=bloodStrength*.92;
         }
       } else {
         if (lastShotSequenceId !== -1) {
@@ -594,10 +635,15 @@ export function AlienJumpscareOverlay({
         muzzleCoreSpike.rotation.x = Math.PI / 2;
         muzzleCoreSpike.position.z = 0.18;
         riflemanMuzzleFlash.add(muzzleCoreSpike);
-        riflemanMuzzleLight = new THREE.PointLight(0xffa02e, 0, 26, 1.65);
+        riflemanMuzzleLight = new THREE.PointLight(0xffa02e, 0, 36, 1.55);
         riflemanMuzzleFlash.add(riflemanMuzzleLight);
         riflemanWeaponGroup.add(riflemanMuzzleFlash);
         scene.add(riflemanGroup);
+        const smokeGeometry=new THREE.BufferGeometry();
+        smokeGeometry.setAttribute("position",new THREE.Float32BufferAttribute(new Float32Array(28*3),3));
+        muzzleSmokeMaterial=new THREE.PointsMaterial({color:0x8c908a,size:.15,transparent:true,opacity:0,depthTest:true,depthWrite:false,sizeAttenuation:true,toneMapped:false});
+        muzzleSmoke=new THREE.Points(smokeGeometry,muzzleSmokeMaterial);muzzleSmoke.visible=false;muzzleSmoke.frustumCulled=false;
+        scene.add(muzzleSmoke);
 
         const tracerGeometry = new THREE.BufferGeometry();
         tracerGeometry.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(6), 3));
@@ -620,29 +666,29 @@ export function AlienJumpscareOverlay({
         shotTrailOuter.visible = false;
         scene.add(shotTrailOuter);
         shotTrailTubeOuterMaterial = new THREE.MeshBasicMaterial({ color: 0xff5b12, transparent: true, depthTest: false, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-        shotTrailTubeOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 1, 12, 1, false), shotTrailTubeOuterMaterial);
+        shotTrailTubeOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 1, 12, 1, false), shotTrailTubeOuterMaterial);
         shotTrailTubeOuter.visible = false;
         shotTrailTubeOuter.frustumCulled = false;
         shotTrailTubeOuter.renderOrder = 1000;
         scene.add(shotTrailTubeOuter);
         shotTrailTubeCoreMaterial = new THREE.MeshBasicMaterial({ color: 0xffffbd, transparent: true, depthTest: false, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-        shotTrailTubeCore = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1, 10, 1, false), shotTrailTubeCoreMaterial);
+        shotTrailTubeCore = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 1, 10, 1, false), shotTrailTubeCoreMaterial);
         shotTrailTubeCore.visible = false;
         shotTrailTubeCore.frustumCulled = false;
         shotTrailTubeCore.renderOrder = 1001;
         scene.add(shotTrailTubeCore);
         shotProjectileMaterial = new THREE.MeshBasicMaterial({ color: 0xffffd0, transparent: true, depthTest: false, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-        shotProjectile = new THREE.Mesh(new THREE.SphereGeometry(0.105, 11, 8), shotProjectileMaterial);
+        shotProjectile = new THREE.Mesh(new THREE.SphereGeometry(0.12, 11, 8), shotProjectileMaterial);
         shotProjectile.visible = false;
         shotProjectile.renderOrder = 1002;
         scene.add(shotProjectile);
         shotProjectileOuterMaterial = new THREE.MeshBasicMaterial({ color: 0xff6418, transparent: true, depthTest: false, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-        shotProjectileOuter = new THREE.Mesh(new THREE.SphereGeometry(0.21, 11, 8), shotProjectileOuterMaterial);
+        shotProjectileOuter = new THREE.Mesh(new THREE.SphereGeometry(0.25, 11, 8), shotProjectileOuterMaterial);
         shotProjectileOuter.visible = false;
         shotProjectileOuter.renderOrder = 1003;
         shotProjectileOuter.frustumCulled = false;
         scene.add(shotProjectileOuter);
-        shotProjectileLight = new THREE.PointLight(0xff7c28, 0, 6.5, 2);
+        shotProjectileLight = new THREE.PointLight(0xff7c28, 0, 8.5, 1.8);
         scene.add(shotProjectileLight);
         impactCoreMaterial = new THREE.MeshBasicMaterial({ color: 0xffffd0, transparent: true, depthTest: false, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
         impactCore = new THREE.Mesh(new THREE.SphereGeometry(0.15, 11, 8), impactCoreMaterial);
@@ -652,7 +698,7 @@ export function AlienJumpscareOverlay({
         impactGlow = new THREE.Mesh(new THREE.SphereGeometry(0.31, 11, 8), impactGlowMaterial);
         impactGlow.visible = false;
         scene.add(impactGlow);
-        impactLight = new THREE.PointLight(0xff842c, 0, 3.5, 2);
+        impactLight = new THREE.PointLight(0xff842c, 0, 5.2, 1.7);
         scene.add(impactLight);
         const sparkGeometry = new THREE.BufferGeometry();
         sparkGeometry.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(20 * 3), 3));
@@ -660,6 +706,11 @@ export function AlienJumpscareOverlay({
         impactSparks = new THREE.LineSegments(sparkGeometry, impactSparksMaterial);
         impactSparks.visible = false;
         scene.add(impactSparks);
+        const bloodGeometry=new THREE.BufferGeometry();
+        bloodGeometry.setAttribute("position",new THREE.Float32BufferAttribute(new Float32Array(22*3),3));
+        impactBloodMaterial=new THREE.PointsMaterial({color:0x8f1720,size:.072,transparent:true,opacity:0,depthTest:false,depthWrite:false,sizeAttenuation:true,toneMapped:false});
+        impactBlood=new THREE.Points(bloodGeometry,impactBloodMaterial);impactBlood.visible=false;impactBlood.frustumCulled=false;
+        scene.add(impactBlood);
 
         const attackClipDuration = clipsByName.get("Alien_Attack").duration;
         const grabClipDuration = clipsByName.get("Alien_Grab").duration;
