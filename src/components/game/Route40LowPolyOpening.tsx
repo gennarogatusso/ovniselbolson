@@ -4957,6 +4957,417 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
 }
 
 
+// Nueva ubicación secundaria: refugio escondido en el bosque bajo, al oeste de la cruz.
+// El terreno y los pinos se conservan; estas mallas se añaden por separado al camping.
+const CAMPING_CABIN_ANCHOR = { x: -65, z: -237 };
+const CAMPING_CABIN_HALF_WIDTH = 3.6;
+const CAMPING_CABIN_HALF_DEPTH = 3.6;
+const CAMPING_CABIN_DOOR_WIDTH = 1.36;
+const CAMPING_CABIN_DOOR_HEIGHT = 2.16;
+const CAMPING_CABIN_FRONT_Z = CAMPING_CABIN_ANCHOR.z + CAMPING_CABIN_HALF_DEPTH;
+
+function buildCampingCabinTrail() {
+  const mesh = new MeshBuilder();
+  const earth = [hex("#443c32"),hex("#51483a"),hex("#5b5040"),hex("#635744")];
+  const edgeEarth = [hex("#35382f"),hex("#3c3b31"),hex("#484236")];
+  const stones = [hex("#77786e"),hex("#666b63"),hex("#858174"),hex("#555c56")];
+  const leaves = [hex("#6b6348"),hex("#85704a"),hex("#524d3b"),hex("#8b7652")];
+  // Waypoints verificados contra la distribución determinista del bosque y su relieve real.
+  const points: Array<{x:number;z:number;width:number}> = [
+    {x:-52.0,z:-260.0,width:1.34},
+    {x:-52.0,z:-257.0,width:1.42},
+    {x:-52.2,z:-254.0,width:1.46},
+    {x:-53.0,z:-251.0,width:1.43},
+    {x:-56.0,z:-248.0,width:1.50},
+    {x:-59.0,z:-245.0,width:1.52},
+    {x:-60.0,z:-242.0,width:1.46},
+    {x:-60.3,z:-239.0,width:1.50},
+    {x:-60.7,z:-236.0,width:1.46},
+    {x:-62.2,z:-233.0,width:1.45},
+    {x:-65.0,z:-230.0,width:1.38},
+  ];
+  const samples: Array<{x:number;z:number;width:number}> = [];
+  for(let segment=0;segment<points.length-1;segment++){
+    const a=points[segment]!,b=points[segment+1]!;
+    const steps=Math.max(2,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/0.8));
+    for(let step=0;step<steps;step++){
+      const t=step/steps;
+      samples.push({
+        x:mix(a.x,b.x,t)+Math.sin((segment+t)*1.31)*0.045,
+        z:mix(a.z,b.z,t),
+        width:mix(a.width,b.width,t),
+      });
+    }
+  }
+  samples.push(points[points.length-1]!);
+  for(let i=0;i<samples.length-1;i++){
+    const a=samples[i]!,b=samples[i+1]!;
+    const dx=b.x-a.x,dz=b.z-a.z,length=Math.max(0.001,Math.hypot(dx,dz));
+    const sideX=-dz/length,sideZ=dx/length;
+    const widthA=a.width*(0.96+Math.sin(i*1.71)*0.035);
+    const widthB=b.width*(0.96+Math.sin((i+1)*1.71)*0.035);
+    const aLx=a.x+sideX*widthA,aLz=a.z+sideZ*widthA;
+    const aRx=a.x-sideX*widthA,aRz=a.z-sideZ*widthA;
+    const bLx=b.x+sideX*widthB,bLz=b.z+sideZ*widthB;
+    const bRx=b.x-sideX*widthB,bRz=b.z-sideZ*widthB;
+    const color=earth[Math.floor(i/3)%earth.length]!;
+    const lift=0.032;
+    mesh.quad(
+      [aLx,campingGroundHeight(aLx,aLz)+lift,aLz],
+      [bLx,campingGroundHeight(bLx,bLz)+lift,bLz],
+      [bRx,campingGroundHeight(bRx,bRz)+lift,bRz],
+      [aRx,campingGroundHeight(aRx,aRz)+lift,aRz],
+      color,
+    );
+    // Bordes pisados irregulares, casi fundidos con el suelo del bosque.
+    for(const side of [-1,1]){
+      const outerA=widthA+0.18,outerB=widthB+0.18;
+      const innerA=widthA-0.015,innerB=widthB-0.015;
+      const sign=side;
+      const iAx=a.x+sideX*innerA*sign,iAz=a.z+sideZ*innerA*sign;
+      const oAx=a.x+sideX*outerA*sign,oAz=a.z+sideZ*outerA*sign;
+      const iBx=b.x+sideX*innerB*sign,iBz=b.z+sideZ*innerB*sign;
+      const oBx=b.x+sideX*outerB*sign,oBz=b.z+sideZ*outerB*sign;
+      mesh.quad(
+        [iAx,campingGroundHeight(iAx,iAz)+0.018,iAz],
+        [iBx,campingGroundHeight(iBx,iBz)+0.018,iBz],
+        [oBx,campingGroundHeight(oBx,oBz)+0.018,oBz],
+        [oAx,campingGroundHeight(oAx,oAz)+0.018,oAz],
+        edgeEarth[(i+side+1)%edgeEarth.length]!,
+      );
+    }
+  }
+
+  // Guijarros pequeños y hojas secas, siempre fuera de la franja central de paso.
+  const random=randomSource(47821);
+  for(let i=0;i<58;i++){
+    const t=0.045+random()*0.91;
+    const scaled=t*(samples.length-1),index=Math.min(samples.length-2,Math.floor(scaled));
+    const fraction=scaled-index,a=samples[index]!,b=samples[index+1]!;
+    const dx=b.x-a.x,dz=b.z-a.z,length=Math.max(0.001,Math.hypot(dx,dz));
+    const sideX=-dz/length,sideZ=dx/length;
+    const side=random()<0.5?-1:1;
+    const offset=a.width+0.28+random()*0.82;
+    const x=mix(a.x,b.x,fraction)+sideX*side*offset;
+    const z=mix(a.z,b.z,fraction)+sideZ*side*offset;
+    const y=campingGroundHeight(x,z);
+    const radius=0.075+random()*0.12;
+    mesh.ellipsoid(x,y+0.025,z,radius*1.3,0.035+random()*0.025,radius,
+      stones[i%stones.length]!,7,4);
+    if(i%3===0){
+      const leafLength=0.10+random()*0.10;
+      const angle=random()*Math.PI*2;
+      const tip:V3=[x+Math.cos(angle)*leafLength,y+0.042,z+Math.sin(angle)*leafLength];
+      const sideTip:V3=[x-Math.sin(angle)*leafLength*0.34,y+0.042,z+Math.cos(angle)*leafLength*0.34];
+      mesh.triangle([x,y+0.035,z],tip,sideTip,leaves[i%leaves.length]!);
+    }
+  }
+
+  // Raíces y matas bajas a los márgenes; dejan libre la pisada del sendero.
+  for(let i=0;i<18;i++){
+    const index=2+i*2;
+    const p=samples[Math.min(samples.length-1,index)]!;
+    const next=samples[Math.min(samples.length-1,index+2)]!;
+    const dx=next.x-p.x,dz=next.z-p.z,length=Math.max(0.001,Math.hypot(dx,dz));
+    const sideX=-dz/length,sideZ=dx/length;
+    const side=i%2===0?1:-1;
+    const offset=p.width+0.34+(i%3)*0.14;
+    const x=p.x+sideX*side*offset,z=p.z+sideZ*side*offset;
+    const y=campingGroundHeight(x,z)+0.045;
+    if(i%3===0){
+      mesh.beam([x-sideX*.28,y,z-sideZ*.28],[x+sideX*.36,y+0.015,z+sideZ*.36],0.075,hex("#544332"));
+    }else{
+      mesh.cone(x,y-0.07,z,0.11+(i%2)*0.035,0.16,5,
+        i%2===0?hex("#34483b"):hex("#45553b"),hex("#66704a"));
+    }
+  }
+  return mesh;
+}
+
+function buildCampingCabin() {
+  const mesh=new MeshBuilder();
+  const cx=CAMPING_CABIN_ANCHOR.x,cz=CAMPING_CABIN_ANCHOR.z;
+  const base=campingGroundHeight(cx,cz);
+  const backZ=cz-CAMPING_CABIN_HALF_DEPTH,frontZ=CAMPING_CABIN_FRONT_Z;
+  const wallThickness=0.24,wallBottom=base+0.10,wallTop=base+2.72;
+  const woodDark=hex("#382c23"),wood=hex("#604633"),woodMid=hex("#78583e");
+  const woodLight=hex("#95704e"),woodPale=hex("#a27b53"),woodShadow=hex("#493629");
+  const stone=hex("#555b55"),stoneLight=hex("#73756a"),metal=hex("#353b3b");
+  const warmGlass=hex("#ffd18a"),lampGold=hex("#f8c36e");
+  const roofColors=[hex("#424d51"),hex("#4d585a"),hex("#39454a"),hex("#58615f")];
+
+  // Basamento bajo de piedra, con apoyos separados para seguir la pequeña variación del terreno.
+  for(const ox of [-3.25,0,3.25]){
+    for(const oz of [-3.18,0,3.18]){
+      const x=cx+ox,z=cz+oz,y=campingGroundHeight(x,z);
+      mesh.box([x,y+0.015,z],[0.58,0.22,0.62],stone,stoneLight);
+    }
+  }
+  for(let board=0;board<17;board++){
+    const z=backZ+0.20+board*0.40;
+    const y=campingGroundHeight(cx,z)+0.045;
+    mesh.box([cx,y,z],[6.86,0.09,0.385],
+      board%4===0?woodMid:board%3===0?woodLight:wood,woodShadow);
+    mesh.beam([cx-3.25,y+0.052,z-0.10],[cx+3.25,y+0.052,z-0.10],0.016,woodPale);
+  }
+  // Vigas de piso visibles desde el porche y desde el interior.
+  for(const x of [cx-3.22,cx,cx+3.22]){
+    mesh.beam([x,base-0.08,backZ+0.12],[x,base-0.08,frontZ-0.12],0.20,woodShadow);
+  }
+
+  const windowZ=cz-0.82,windowHalf=0.75,windowLow=base+1.08,windowHigh=base+2.04;
+  const addSideWall=(side:number)=>{
+    const x=cx+side*3.48;
+    const thickness=wallThickness;
+    const fullDepth=7.06;
+    const winFront=windowZ+windowHalf,winBack=windowZ-windowHalf;
+    mesh.box([x,base+0.59,cz],[thickness,0.98,fullDepth],wood,woodDark);
+    mesh.box([x,base+2.38,cz],[thickness,0.68,fullDepth],woodMid,woodDark);
+    mesh.box([x,base+1.56,(winFront+frontZ-0.10)*0.5],
+      [thickness,windowHigh-windowLow,Math.max(0.1,frontZ-0.10-winFront)],wood,woodDark);
+    mesh.box([x,base+1.56,(backZ+0.10+winBack)*0.5],
+      [thickness,windowHigh-windowLow,Math.max(0.1,winBack-backZ-0.10)],wood,woodDark);
+
+    // Marco y cristal cálido; la abertura permite percibir la luz del refugio desde fuera.
+    mesh.box([x,base+1.56,windowZ],[0.07,0.91,1.37],warmGlass,hex("#d89a55"));
+    for(const z of [windowZ-windowHalf,windowZ+windowHalf]){
+      mesh.box([x,base+1.56,z],[0.18,1.15,0.13],woodLight,woodDark);
+    }
+    for(const y of [windowLow-0.035,windowHigh+0.035]){
+      mesh.box([x,y,windowZ],[0.19,0.13,1.72],woodPale,woodDark);
+    }
+    mesh.box([x+side*0.075,base+1.56,windowZ],[0.055,0.91,0.055],woodShadow);
+    mesh.box([x+side*0.08,base+1.56,windowZ],[0.06,0.055,1.36],woodShadow);
+
+    // Entablonado horizontal exterior con cortes limpios alrededor de la ventana.
+    for(const level of [0.30,0.67,1.00,2.13,2.47]){
+      const y=base+level;
+      const color=level%0.7<0.1?woodLight:woodMid;
+      mesh.beam([x+side*0.14,y,backZ+0.12],[x+side*0.14,y,frontZ-0.12],0.13,color);
+    }
+    // Detalles interiores más oscuros para que la habitación se sienta revestida en madera.
+    for(const level of [0.40,0.86,2.30]){
+      mesh.beam([x-side*0.14,base+level,backZ+0.16],[x-side*0.14,base+level,frontZ-0.16],0.075,woodShadow);
+    }
+  };
+  addSideWall(-1);
+  addSideWall(1);
+
+  // Pared trasera y frente dividido para dejar un vano real donde abre la puerta.
+  mesh.box([cx,base+1.40,backZ],[7.06,2.60,wallThickness],wood,woodDark);
+  const doorHalf=CAMPING_CABIN_DOOR_WIDTH*0.5;
+  const frontWidth=CAMPING_CABIN_HALF_WIDTH*2;
+  const segmentWidth=(frontWidth-CAMPING_CABIN_DOOR_WIDTH)*0.5;
+  mesh.box([cx-doorHalf-segmentWidth*0.5,base+1.40,frontZ],
+    [segmentWidth,2.60,wallThickness],wood,woodDark);
+  mesh.box([cx+doorHalf+segmentWidth*0.5,base+1.40,frontZ],
+    [segmentWidth,2.60,wallThickness],wood,woodDark);
+  mesh.box([cx,base+2.48,frontZ],
+    [CAMPING_CABIN_DOOR_WIDTH+0.25,0.44,wallThickness],woodMid,woodDark);
+
+  // Marcos de la puerta, travesaños, clavos y tapajuntas.
+  for(const side of [-1,1]){
+    const x=cx+side*(doorHalf+0.095);
+    mesh.box([x,base+1.12,frontZ+0.015],[0.19,2.22,0.30],woodLight,woodDark);
+    for(const y of [base+0.22,base+2.09]){
+      mesh.box([x,y,frontZ+0.18],[0.23,0.055,0.045],metal);
+    }
+  }
+  mesh.beam([cx-doorHalf-0.14,base+2.22,frontZ+0.04],
+    [cx+doorHalf+0.14,base+2.22,frontZ+0.04],0.16,woodPale);
+
+  // Hiladas de madera, vetas, uniones y remates envejecidos en las fachadas.
+  for(const yOffset of [0.28,0.62,0.96,2.14,2.48]){
+    const y=base+yOffset;
+    const left= cx-CAMPING_CABIN_HALF_WIDTH+0.10;
+    const right=cx+CAMPING_CABIN_HALF_WIDTH-0.10;
+    mesh.beam([left,y,backZ-0.10],[right,y,backZ-0.10],0.12,woodMid);
+    mesh.beam([left,y,frontZ+0.10],[cx-doorHalf-0.08,y,frontZ+0.10],0.12,woodLight);
+    mesh.beam([cx+doorHalf+0.08,y,frontZ+0.10],[right,y,frontZ+0.10],0.12,woodMid);
+  }
+  for(let i=0;i<16;i++){
+    const x=cx-3.18+i*0.425;
+    const y=base+0.48+(i%3)*0.035;
+    mesh.box([x,y,frontZ+0.13],[0.045,0.48,0.045],i%2===0?woodLight:woodShadow);
+    mesh.box([x,y,backZ-0.13],[0.045,0.48,0.045],i%2===0?woodMid:woodShadow);
+  }
+
+  // Gable fronts: remate triangular de la estructura bajo el techo.
+  const peakY=base+4.16,eaveY=base+2.72,eaveX=4.03;
+  for(const z of [frontZ+0.02,backZ-0.02]){
+    const left:V3=[cx-eaveX,eaveY,z],peak:V3=[cx,peakY,z],right:V3=[cx+eaveX,eaveY,z];
+    mesh.triangle(left,peak,right,woodMid);
+    mesh.triangle(right,peak,left,woodShadow);
+    for(const offset of [0.35,0.72,1.08]){
+      const half=eaveX*(1-offset/1.52);
+      const y=eaveY+offset;
+      mesh.beam([cx-half,y,z+ (z>cz?0.035:-0.035)],[cx+half,y,z+(z>cz?0.035:-0.035)],0.095,woodLight);
+    }
+  }
+
+  // Techo a dos aguas de chapa envejecida, con paneles, solapes y estructura visible desde dentro.
+  const roofBack=cz-4.12,roofFront=cz+4.12;
+  for(const side of [-1,1]){
+    const outerX=cx+side*eaveX;
+    for(let sheet=0;sheet<9;sheet++){
+      const z0=roofBack+sheet*(roofFront-roofBack)/9+0.012;
+      const z1=roofBack+(sheet+1)*(roofFront-roofBack)/9-0.012;
+      const outer:[V3,V3,V3,V3]=[
+        [cx,peakY+0.035,z0],[outerX,eaveY+0.035,z0],
+        [outerX,eaveY+0.035,z1],[cx,peakY+0.035,z1],
+      ];
+      mesh.quad(outer[0],outer[1],outer[2],outer[3],roofColors[sheet%roofColors.length]!);
+      const inner:[V3,V3,V3,V3]=[
+        [cx,peakY-0.075,z0],[outerX,eaveY-0.075,z0],
+        [outerX,eaveY-0.075,z1],[cx,peakY-0.075,z1],
+      ];
+      mesh.quad(inner[3],inner[2],inner[1],inner[0],hex("#5b4835"));
+    }
+    // Nervaduras longitudinales de chapa y vigas inferiores.
+    for(const fraction of [0.28,0.55,0.82]){
+      const x=cx+side*eaveX*fraction;
+      const y=mix(peakY,eaveY,fraction)+0.07;
+      mesh.beam([x,y,roofBack-0.025],[x,y,roofFront+0.025],0.055,hex("#7b817c"));
+    }
+    for(let rafter=0;rafter<=8;rafter++){
+      const z=roofBack+rafter*(roofFront-roofBack)/8;
+      mesh.beam([cx,peakY-0.11,z],[outerX,eaveY-0.11,z],0.145,woodDark);
+    }
+    mesh.beam([outerX,eaveY-0.015,roofBack],[outerX,eaveY-0.015,roofFront],0.20,woodShadow);
+  }
+  mesh.beam([cx,peakY+0.08,roofBack-0.08],[cx,peakY+0.08,roofFront+0.08],0.20,metal);
+
+  // Porche corto, escalón bajo y postes sencillos; el sendero termina frente a esta entrada.
+  const porchZ=frontZ+1.12;
+  for(let i=0;i<7;i++){
+    const z=frontZ+0.20+i*0.30;
+    const y=campingGroundHeight(cx,z)+0.065;
+    mesh.box([cx,y,z],[3.05,0.10,0.27],i%3===0?woodLight:woodMid,woodShadow);
+  }
+  for(const side of [-1,1]){
+    const x=cx+side*1.52;
+    mesh.box([x,base+0.88,porchZ+0.35],[0.15,1.72,0.15],woodMid,woodDark);
+    mesh.box([x,base+1.65,porchZ+0.35],[0.19,0.13,0.19],woodLight);
+    mesh.beam([x,base+0.93,porchZ-0.02],[x,base+0.93,porchZ+1.05],0.10,wood);
+  }
+  mesh.beam([cx-1.52,base+1.63,porchZ+0.35],[cx+1.52,base+1.63,porchZ+0.35],0.14,woodPale);
+  mesh.box([cx,base+0.045,frontZ+2.15],[2.28,0.14,0.64],woodShadow,wood);
+  for(const x of [cx-1.02,cx+1.02]){
+    mesh.box([x,base-0.02,frontZ+2.18],[0.13,0.22,0.42],stone,stoneLight);
+  }
+
+  // Interior: alfombra, cama completa, mesas, asiento, armario y lámpara cálida.
+  const floorY=base+0.115;
+  mesh.box([cx,floorY,cz+0.65],[3.42,0.045,2.75],hex("#5a4036"),hex("#80604c"));
+  for(let fringe=0;fringe<15;fringe++){
+    const x=cx-1.62+fringe*0.23;
+    mesh.box([x,floorY+0.028,cz+2.04],[0.045,0.025,0.22],hex("#9a795b"));
+    mesh.box([x,floorY+0.028,cz-0.74],[0.045,0.025,0.22],hex("#9a795b"));
+  }
+
+  const bedX=cx+1.28,bedZ=cz-0.62;
+  const bedFrame=hex("#493327"),bedWood=hex("#77543a");
+  mesh.box([bedX,base+0.34,bedZ],[1.83,0.35,2.78],bedFrame,bedWood);
+  for(const x of [bedX-0.78,bedX+0.78]){
+    for(const z of [bedZ-1.15,bedZ+1.15]){
+      mesh.box([x,base+0.18,z],[0.17,0.36,0.18],bedWood,bedFrame);
+    }
+  }
+  mesh.box([bedX,base+0.90,bedZ-1.43],[1.94,1.38,0.17],bedWood,bedFrame);
+  mesh.box([bedX,base+0.76,bedZ],[1.65,0.31,2.55],hex("#c8bba4"),hex("#928575"));
+  // Sábana clara, colchón con borde de tela y manta gruesa.
+  mesh.box([bedX,base+0.925,bedZ+0.08],[1.62,0.10,2.36],hex("#d9d2c1"),hex("#b8ae9e"));
+  mesh.box([bedX,base+1.005,bedZ+0.55],[1.66,0.20,1.38],hex("#485b51"),hex("#2f4039"));
+  mesh.box([bedX,base+1.11,bedZ+0.98],[1.69,0.16,0.48],hex("#6b4937"),hex("#4d372d"));
+  for(let fold=0;fold<5;fold++){
+    const x=bedX-0.62+fold*0.31;
+    mesh.beam([x,base+1.12,bedZ+0.10],[x+0.06,base+1.15,bedZ+1.04],0.042,
+      fold%2===0?hex("#6e7e6b"):hex("#36483e"));
+  }
+  mesh.box([bedX,base+1.075,bedZ-0.82],[1.34,0.22,0.48],hex("#e5dfd0"),hex("#c5bcae"));
+  mesh.box([bedX-0.12,base+1.19,bedZ-0.86],[0.62,0.055,0.30],hex("#efe8d8"));
+  mesh.box([bedX+0.22,base+1.19,bedZ-0.86],[0.62,0.055,0.30],hex("#d7d0c2"));
+
+  // Mesa de noche y lámpara: el punto de luz queda confinado a la zona de la cabaña.
+  const nightX=cx-0.02,nightZ=cz-1.15;
+  mesh.box([nightX,base+0.49,nightZ],[0.82,0.76,0.75],bedWood,bedFrame);
+  mesh.box([nightX,base+0.78,nightZ+0.02],[0.91,0.10,0.82],woodLight,bedFrame);
+  mesh.box([nightX,base+0.48,nightZ+0.39],[0.67,0.21,0.04],woodMid,bedFrame);
+  mesh.sphere(nightX+0.25,base+0.48,nightZ+0.425,0.055,metal,8,5);
+  mesh.box([nightX,base+0.88,nightZ],[0.14,0.10,0.14],metal);
+  mesh.ellipsoid(nightX,base+1.12,nightZ,0.24,0.29,0.24,hex("#d7a65e"),10,6);
+  mesh.cone(nightX,base+1.22,nightZ,0.36,0.37,8,hex("#d7a65e"),hex("#f3cb86"));
+  mesh.ellipsoid(nightX,base+1.44,nightZ,0.09,0.055,0.09,hex("#fff0bd"),9,5);
+  mesh.beam([nightX,base+1.47,nightZ],[nightX,base+1.60,nightZ],0.035,lampGold);
+
+  // Armario rústico sin objetos narrativos.
+  const wardrobeX=cx-2.55,wardrobeZ=cz-2.25;
+  mesh.box([wardrobeX,base+1.18,wardrobeZ],[0.92,2.20,1.22],wood,woodDark);
+  mesh.box([wardrobeX,base+1.20,wardrobeZ+0.63],[0.86,2.10,0.08],woodMid,woodShadow);
+  for(const side of [-1,1]){
+    mesh.beam([wardrobeX+side*0.19,base+0.23,wardrobeZ+0.69],
+      [wardrobeX+side*0.19,base+2.17,wardrobeZ+0.69],0.055,woodLight);
+    mesh.sphere(wardrobeX+side*0.09,base+1.20,wardrobeZ+0.75,0.055,metal,8,5);
+  }
+  mesh.box([wardrobeX,base+2.33,wardrobeZ],[1.08,0.14,1.36],woodLight,woodDark);
+
+  // Pequeña butaca y mesa auxiliar: mobiliario cotidiano, sin pistas ni documentos.
+  const chairX=cx+2.25,chairZ=cz+1.40;
+  mesh.box([chairX,base+0.53,chairZ],[1.08,0.22,1.08],hex("#73523c"),woodDark);
+  mesh.box([chairX,base+1.02,chairZ-0.43],[1.08,1.08,0.18],woodMid,woodDark);
+  mesh.box([chairX,base+0.68,chairZ],[0.94,0.22,0.94],hex("#7c6048"));
+  for(const x of [chairX-0.43,chairX+0.43]){
+    for(const z of [chairZ-0.43,chairZ+0.43]){
+      mesh.box([x,base+0.25,z],[0.12,0.48,0.12],woodDark);
+    }
+  }
+  const sideTableX=cx+2.35,sideTableZ=cz-1.10;
+  mesh.box([sideTableX,base+0.43,sideTableZ],[0.92,0.76,0.86],wood,woodDark);
+  mesh.box([sideTableX,base+0.84,sideTableZ],[1.02,0.10,0.96],woodLight,woodDark);
+  mesh.box([sideTableX+0.18,base+0.86,sideTableZ+0.20],[0.20,0.075,0.20],hex("#82745d"));
+  mesh.ellipsoid(sideTableX-0.18,base+0.96,sideTableZ-0.15,0.12,0.09,0.12,hex("#b5a080"),8,5);
+
+  // Repisas y detalles de carpintería discretos para que el refugio se sienta habitado.
+  mesh.box([cx+1.9,base+1.76,backZ+0.20],[1.9,0.13,0.50],woodMid,woodDark);
+  mesh.beam([cx+1.02,base+1.48,backZ+0.22],[cx+2.78,base+1.48,backZ+0.22],0.10,woodLight);
+  mesh.box([cx-2.3,base+0.24,cz+2.55],[1.15,0.42,0.58],woodDark,woodMid);
+  mesh.box([cx-2.3,base+0.49,cz+2.55],[1.22,0.09,0.62],woodLight,woodDark);
+
+  // Remates de tejado, canaleta corta y marcas de desgaste de la madera.
+  for(const z of [frontZ+0.20,backZ-0.20]){
+    mesh.beam([cx-eaveX,base+2.72,z],[cx+eaveX,base+2.72,z],0.20,woodDark);
+  }
+  for(let i=0;i<11;i++){
+    const x=cx-3.1+i*0.62;
+    mesh.beam([x,base+0.37,frontZ+0.24],[x+0.13,base+0.40,frontZ+0.24],0.025,woodPale);
+  }
+  return mesh;
+}
+
+function buildCampingCabinDoor() {
+  const mesh=new MeshBuilder();
+  const width=CAMPING_CABIN_DOOR_WIDTH,height=CAMPING_CABIN_DOOR_HEIGHT;
+  const dark=hex("#3b2b21"),wood=hex("#694832"),light=hex("#8b6444");
+  const plank=hex("#79573c"),iron=hex("#323838");
+  mesh.box([width*0.5,height*0.5,0],[width,height,0.16],wood,dark);
+  for(let i=0;i<5;i++){
+    const x=0.13+i*(width-0.26)/4;
+    mesh.box([x,height*0.51,0.092],[0.20,height-0.18,0.035],i%2===0?plank:wood,wood);
+    mesh.beam([x-0.08,0.18,0.115],[x+0.08,0.18,0.115],0.024,light);
+  }
+  mesh.box([width*0.5,0.17,0.105],[width-0.08,0.20,0.05],dark,light);
+  mesh.box([width*0.5,height-0.16,0.105],[width-0.08,0.18,0.05],dark,light);
+  mesh.beam([0.13,0.27,0.12],[width-0.13,height-0.27,0.12],0.11,light);
+  mesh.beam([width-0.13,0.27,0.12],[0.13,height-0.27,0.12],0.11,woodDark);
+  for(const y of [0.38,height-0.38]){
+    mesh.box([0.11,y,0.145],[0.22,0.10,0.055],iron);
+  }
+  mesh.box([width-0.25,1.02,0.16],[0.10,0.19,0.08],iron);
+  mesh.sphere(width-0.25,1.02,0.225,0.075,hex("#b18b53"),9,6);
+  return mesh;
+}
+
+
 // Vegetación decorativa estática, combinada en una sola malla de bajo costo.
 function buildCampingWildflowers(
   obstacles: CampingObstacle[] = [],
@@ -6841,6 +7252,8 @@ uniform vec3 uFlashlightDirection;
 uniform float uFlashlightStrength;
 uniform vec3 uCampfirePosition;
 uniform float uCampfireStrength;
+uniform vec3 uCabinLightPosition;
+uniform float uCabinLightStrength;
 uniform vec3 uMeteorLightPosition;
 uniform float uMeteorLightStrength;
 uniform float uVehicleFinish;
@@ -7020,6 +7433,14 @@ void main() {
   float campfireLight = campfireFalloff * (0.20 + campfireDiffuse * 0.80) * uCampfireStrength;
   color += surfaceColor * vec3(1.0, 0.46, 0.19) * campfireLight * 0.92;
   color += vec3(1.0, 0.30, 0.075) * campfireFalloff * uCampfireStrength * 0.035;
+  vec3 fromCabinLight = uCabinLightPosition - vWorldPosition;
+  float cabinLightDistance = length(fromCabinLight);
+  vec3 cabinLightDirection = fromCabinLight / max(cabinLightDistance, 0.001);
+  float cabinLightFalloff = (1.0 - smoothstep(1.1, 10.5, cabinLightDistance)) * uCabinLightStrength;
+  float cabinLightDiffuse = max(dot(n, cabinLightDirection), 0.0);
+  float cabinLight = cabinLightFalloff * (0.24 + cabinLightDiffuse * 0.76);
+  color += surfaceColor * vec3(1.0, 0.58, 0.31) * cabinLight * 0.94;
+  color += vec3(1.0, 0.49, 0.24) * cabinLightFalloff * 0.055;
   vec3 fromMeteorLight = uMeteorLightPosition - vWorldPosition;
   float meteorDistance = length(fromMeteorLight);
   float meteorFalloff = (1.0 - smoothstep(3.5, 68.0, meteorDistance)) * uMeteorLightStrength;
@@ -8038,6 +8459,8 @@ export function Route40LowPolyOpening() {
   const sniperRadioDialogueTextRef = useRef<HTMLParagraphElement | null>(null);
   const crossRifleFlashRef = useRef<HTMLDivElement | null>(null);
   const campingBinocularsPickupHintRef = useRef<HTMLDivElement | null>(null);
+  const campingCabinDoorHintRef = useRef<HTMLDivElement | null>(null);
+  const campingCabinDoorHintTextRef = useRef<HTMLSpanElement | null>(null);
   const campingMeteorFlashRef = useRef<HTMLDivElement | null>(null);
   const campingMeteorFadeRef = useRef<HTMLDivElement | null>(null);
   const campingMeteorEndingRef = useRef(false);
@@ -8654,6 +9077,7 @@ export function Route40LowPolyOpening() {
     let campingFadeStartedAt=0,campingSceneStartedAt=0,campingOriginX=0,campingOriginZ=0,campingGroundY=0,campingProgress=0;
     let campingExitStartedAt=0,campingExitFromX=0,campingExitToX=0;
     let campingPlayerX=0,campingPlayerZ=0,onFootYaw=0,onFootPitch=0;
+    let campingCabinDoorOpen=false,campingCabinDoorBlend=0;
     let onFootRunBlend=0,onFootStepPhase=0,onFootMoving=false,onFootCrouchBlend=0,onFootCameraLean=0;
     let lastGrassStepIndex=0;
     let campingPlayerStartX=0,campingPlayerStartZ=0,campingMaxExploreDistance=0,campingNightProgress=0;
@@ -9266,6 +9690,17 @@ export function Route40LowPolyOpening() {
       }
       if(keys.has("control")&&["w","a","s","d","r","e"].includes(key))event.preventDefault();
       if (key === "e" && !event.repeat) {
+        if(stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&!campingPortalDimensionActive){
+          const insideCabin=Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<3.28&&
+            Math.abs(campingPlayerZ-CAMPING_CABIN_ANCHOR.z)<3.28;
+          const doorTargetZ=CAMPING_CABIN_FRONT_Z+(insideCabin?-0.72:0.82);
+          const doorDistance=Math.hypot(campingPlayerX-CAMPING_CABIN_ANCHOR.x,campingPlayerZ-doorTargetZ);
+          if(doorDistance<=2.35&&Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<=1.65){
+            event.preventDefault();event.stopPropagation();
+            campingCabinDoorOpen=!campingCabinDoorOpen;
+            return;
+          }
+        }
         if (stageRef.current === "campingParked") {
           event.preventDefault();
           requestVehicleExit();
@@ -9463,6 +9898,9 @@ export function Route40LowPolyOpening() {
     let windshieldCracksMesh: Mesh | null = null;
     let windLeafMeshes: Mesh[] = [];
     let campingApproachMesh: Mesh | null = null;
+    let campingCabinTrailMesh: Mesh | null = null;
+    let campingCabinMesh: Mesh | null = null;
+    let campingCabinDoorMesh: Mesh | null = null;
     let campingTreeCanopyMesh: Mesh | null = null;
     let campingWildflowersMesh: Mesh | null = null;
     let campingTreeShadowMesh: Mesh | null = null;
@@ -9725,6 +10163,8 @@ export function Route40LowPolyOpening() {
     const cameraPositionLocation = gl.getUniformLocation(program, "uCameraPosition");
     const campfirePositionLocation = gl.getUniformLocation(program, "uCampfirePosition");
     const campfireStrengthLocation = gl.getUniformLocation(program, "uCampfireStrength");
+    const cabinLightPositionLocation = gl.getUniformLocation(program, "uCabinLightPosition");
+    const cabinLightStrengthLocation = gl.getUniformLocation(program, "uCabinLightStrength");
     const meteorLightPositionLocation = gl.getUniformLocation(program, "uMeteorLightPosition");
     const meteorLightStrengthLocation = gl.getUniformLocation(program, "uMeteorLightStrength");
     const flashlightPositionLocation = gl.getUniformLocation(program, "uFlashlightPosition");
@@ -9926,6 +10366,14 @@ export function Route40LowPolyOpening() {
             campingObstacles.length=0;campingTreeShadowData.length=0;
             const treeCanopyBuilder = new MeshBuilder();
             campingApproachMesh=createMesh(gl,buildCampingApproach(campingObstacles,campingTreeShadowData,treeCanopyBuilder));
+            try{
+              campingCabinTrailMesh=createMesh(gl,buildCampingCabinTrail());
+              campingCabinMesh=createMesh(gl,buildCampingCabin());
+              campingCabinDoorMesh=createMesh(gl,buildCampingCabinDoor());
+            }catch(cabinMeshError){
+              console.warn("No se pudo preparar la cabaña del bosque; el resto del camping se conserva",cabinMeshError);
+              campingCabinTrailMesh=null;campingCabinMesh=null;campingCabinDoorMesh=null;
+            }
             // El despertar y el cadáver quedan en el bosque bajo, no en la ladera del mirador.
             // En este mapa la zona montañosa se apaga por completo a partir de z=-264.
             const forestAwakeningAnchor={x:-43,z:-218};
@@ -10449,6 +10897,7 @@ export function Route40LowPolyOpening() {
         }
       }
       if((stageRef.current==="campingOnFoot"||stageRef.current==="campingAfterMeteor")&&campingCampfireIgnitionStartedAt<=0){
+        campingCabinDoorBlend=mix(campingCabinDoorBlend,campingCabinDoorOpen?1:0,1-Math.exp(-Math.min(dt,0.05)*7.5));
         const portalTransitionLock=campingPortalTransitionStartedAt>0;
         const forestGreyMovementLock=campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished;
         const radioSequenceLock=alienShotSequenceStartedAt>0&&campingAwakeningRadioTaken&&sniperRadioConversationFinishedAt<=0;
@@ -10499,6 +10948,18 @@ export function Route40LowPolyOpening() {
                 if(dx*dx+dz*dz < (obstacle.radius+.48)*(obstacle.radius+.48))return false;
               }
             }
+            // Colisiones exclusivas de la cabaña: paredes y puerta; el interior sigue siendo transitable.
+            const cabinDx=nextX-CAMPING_CABIN_ANCHOR.x;
+            const cabinDz=nextZ-CAMPING_CABIN_ANCHOR.z;
+            const cabinInsideNext=Math.abs(cabinDx)<3.28&&Math.abs(cabinDz)<3.28;
+            const cabinInsideCurrent=Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<3.28&&
+              Math.abs(campingPlayerZ-CAMPING_CABIN_ANCHOR.z)<3.28;
+            const cabinInFootprint=Math.abs(cabinDx)<3.78&&Math.abs(cabinDz)<3.78;
+            const cabinDoorwayOpen=campingCabinDoorOpen&&Math.abs(cabinDx)<0.57&&
+              nextZ>CAMPING_CABIN_FRONT_Z-1.05&&nextZ<CAMPING_CABIN_FRONT_Z+1.05;
+            if(cabinInFootprint&&!cabinInsideNext&&!cabinDoorwayOpen)return false;
+            if(cabinInsideCurrent&&!cabinInsideNext&&!cabinDoorwayOpen)return false;
+            if(!cabinInsideCurrent&&cabinInsideNext&&!cabinDoorwayOpen)return false;
             if(stageRef.current==="campingAfterMeteor"){
               for(const obstacle of campingAlienObstacles){
                 const dx=nextX-obstacle.x,dz=nextZ-obstacle.z;
@@ -10979,6 +11440,12 @@ export function Route40LowPolyOpening() {
       const campfireFlicker=campfireEnabled?1.28+Math.sin(now*0.014)*0.17+Math.sin(now*0.027+0.8)*0.085:0;
       gl.uniform3f(campfirePositionLocation,campingOriginX+campingCampfireX,campingGroundY+campfireGroundForLight+0.68,campingOriginZ+campingCampfireZ);
       gl.uniform1f(campfireStrengthLocation,campfireFlicker);
+      gl.uniform3f(cabinLightPositionLocation,
+        campingOriginX+CAMPING_CABIN_ANCHOR.x-0.02,
+        campingGroundY+campingGroundHeight(CAMPING_CABIN_ANCHOR.x,CAMPING_CABIN_ANCHOR.z)+2.02,
+        campingOriginZ+CAMPING_CABIN_ANCHOR.z-1.15);
+      gl.uniform1f(cabinLightStrengthLocation,
+        campingStage&&stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0?1.0:0.0);
 
       // Choque por volumen de ambos autos: invadir el carril contrario puede terminar en accidente.
       if (crashStartedAt === 0 && elapsed >= DURATION &&
@@ -11635,6 +12102,23 @@ export function Route40LowPolyOpening() {
             gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
             bindMesh(gl,program,campingTreeShadowMesh,viewProjection,view,shadowModel,shadowOpacity);
             gl.depthMask(true); gl.disable(gl.BLEND);
+          }
+        }
+        const cabinSceneVisible=stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&!campingPortalDimensionActive;
+        if(cabinSceneVisible){
+          const cabinModel=translation(campingOriginX,campingGroundY,campingOriginZ);
+          if(campingCabinTrailMesh)bindMesh(gl,program,campingCabinTrailMesh,viewProjection,view,cabinModel);
+          if(campingCabinMesh)bindMesh(gl,program,campingCabinMesh,viewProjection,view,cabinModel);
+          if(campingCabinDoorMesh){
+            const cabinBase=campingGroundHeight(CAMPING_CABIN_ANCHOR.x,CAMPING_CABIN_ANCHOR.z);
+            const doorHinge=translation(
+              campingOriginX+CAMPING_CABIN_ANCHOR.x-CAMPING_CABIN_DOOR_WIDTH*0.5,
+              campingGroundY+campingGroundHeight(CAMPING_CABIN_ANCHOR.x,CAMPING_CABIN_ANCHOR.z)+0.10,
+              campingOriginZ+CAMPING_CABIN_FRONT_Z+0.04,
+            );
+            const doorModel=multiply(doorHinge,rotationY(campingCabinDoorBlend*1.20));
+            bindMesh(gl,program,campingCabinDoorMesh,viewProjection,view,doorModel);
+            void cabinBase;
           }
         }
         if(campingWildflowersMesh){
@@ -13359,6 +13843,20 @@ export function Route40LowPolyOpening() {
         }
       }
 
+      const cabinInsideForHint=Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<3.28&&
+        Math.abs(campingPlayerZ-CAMPING_CABIN_ANCHOR.z)<3.28;
+      const cabinDoorTargetZ=CAMPING_CABIN_FRONT_Z+(cabinInsideForHint?-0.72:0.82);
+      const cabinDoorDistance=Math.hypot(campingPlayerX-CAMPING_CABIN_ANCHOR.x,campingPlayerZ-cabinDoorTargetZ);
+      const cabinDoorPromptVisible=stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&
+        !campingPortalDimensionActive&&cabinDoorDistance<=2.45&&
+        Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<=1.75;
+      if(campingCabinDoorHintRef.current){
+        campingCabinDoorHintRef.current.style.visibility=cabinDoorPromptVisible?"visible":"hidden";
+        campingCabinDoorHintRef.current.style.opacity=cabinDoorPromptVisible?"1":"0";
+      }
+      if(campingCabinDoorHintTextRef.current){
+        campingCabinDoorHintTextRef.current.textContent=cabinInsideForHint?"Presiona E para salir.":"Presiona E para entrar.";
+      }
       const radioPromptVisible=sniperRadioIncomingPromptStartedAt>0&&sniperRadioConversationStartedAt<=0&&sniperRadioConversationFinishedAt<=0;
       if(sniperRadioIncomingPromptRef.current){
         sniperRadioIncomingPromptRef.current.style.visibility=radioPromptVisible?"visible":"hidden";
@@ -13475,6 +13973,9 @@ export function Route40LowPolyOpening() {
       if(campingBinocularsPickupHintRef.current){campingBinocularsPickupHintRef.current.style.opacity="0";campingBinocularsPickupHintRef.current.style.visibility="hidden";}
       if (worldMesh) gl.deleteBuffer(worldMesh.buffer);
       if (campingApproachMesh) gl.deleteBuffer(campingApproachMesh.buffer);
+      if (campingCabinTrailMesh) gl.deleteBuffer(campingCabinTrailMesh.buffer);
+      if (campingCabinMesh) gl.deleteBuffer(campingCabinMesh.buffer);
+      if (campingCabinDoorMesh) gl.deleteBuffer(campingCabinDoorMesh.buffer);
       if (campingTreeCanopyMesh) gl.deleteBuffer(campingTreeCanopyMesh.buffer);
       if (campingWildflowersMesh) gl.deleteBuffer(campingWildflowersMesh.buffer);
       if (campingTreeShadowMesh) gl.deleteBuffer(campingTreeShadowMesh.buffer);
@@ -14630,6 +15131,13 @@ export function Route40LowPolyOpening() {
         style={{opacity:0,visibility:"hidden",transition:"opacity 300ms ease"}}>
         <p className="border border-white/15 bg-[#071018]/75 px-5 py-3 font-mono text-[10px] font-bold tracking-[.13em] text-[#e8f0e8] shadow-[0_8px_28px_rgba(0,0,0,.48)] backdrop-blur-md sm:text-xs">
           Presiona T para usar los binoculares.
+        </p>
+      </div>
+      <div ref={campingCabinDoorHintRef} className="pointer-events-none absolute inset-x-4 bottom-[16%] z-[216] flex justify-center px-4 text-center"
+        style={{opacity:0,visibility:"hidden",transition:"opacity 180ms ease"}}>
+        <p className="flex items-center gap-2 border border-amber-100/25 bg-[#100e0b]/85 px-5 py-3 font-mono text-[10px] font-bold tracking-[.12em] text-[#f4e8d2] shadow-[0_8px_28px_rgba(0,0,0,.58)] backdrop-blur-md sm:text-xs">
+          <kbd className="rounded border border-amber-100/40 bg-amber-100/10 px-2 py-1 text-white">E</kbd>
+          <span ref={campingCabinDoorHintTextRef}>Presiona E para entrar.</span>
         </p>
       </div>
       <div ref={campingBinocularsOverlayRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[215] overflow-hidden"
