@@ -14556,7 +14556,7 @@ export function Route40LowPolyOpening() {
       </div>
       <div ref={crossRifleFlashRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[175]"
          style={{visibility:"hidden",opacity:0,background:"radial-gradient(ellipse at 56% 48%,rgba(255,220,160,.30) 0%,rgba(255,176,91,.13) 36%,rgba(255,141,68,.045) 70%,transparent 100%)",mixBlendMode:"screen",willChange:"opacity"}} />
-      <div ref={surgeryJumpscareLayerRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[180] overflow-hidden
+      <div ref={surgeryJumpscareLayerRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[180] overflow-hidden"
         style={{visibility:"hidden",opacity:0,background:"transparent",willChange:"opacity"}}>
         <AlienJumpscareOverlay preload={interactionStage==="campingAfterMeteor"} startAt={alienJumpscareStartAt} modelReadyRef={surgeryJumpscareModelReadyRef} shotSequenceRef={alienShotSequenceRef} cameraStateRef={alienShotCameraStateRef} />
       <div ref={surgeryJumpscareVignetteRef} className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse 76% 70% at 50% 47%,rgba(7,0,0,0) 34%,rgba(28,0,2,.10) 54%,rgba(92,0,8,.42) 78%,rgba(142,0,13,.70) 100%),radial-gradient(ellipse 112% 112% at 50% 50%,rgba(0,0,0,0) 58%,rgba(3,0,0,.34) 100%),radial-gradient(ellipse at 7% 52%,rgba(255,20,35,.11),transparent 44%),radial-gradient(ellipse at 93% 48%,rgba(255,20,35,.10),transparent 44%)",mixBlendMode:"normal",boxShadow:"inset 0 0 70px rgba(0,0,0,.50)",willChange:"opacity"}} />
