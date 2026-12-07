@@ -11262,7 +11262,7 @@ export function Route40LowPolyOpening() {
         campingPortalTransitionRef.current.style.opacity=String(clamp(opacity,0,1));
       }
       // Tres segundos de exploración libre después de atravesar el portal; luego el ataque se ejecuta una sola vez.
-      if(campingPortalDimensionActive&&surgeryDimensionEnteredAt>0&&!surgeryJumpscareTurnStartedAt&&!surgeryJumpscareFinished&&now-surgeryDimensionEnteredAt>=3000){
+      if(campingPortalDimensionActive&&surgeryDimensionEnteredAt>0&&!surgeryJumpscareTurnStartedAt&&!surgeryJumpscareFinished&&now-surgeryDimensionEnteredAt>=3000&&surgeryJumpscareModelReadyRef.current){
         surgeryJumpscareTurnStartedAt=now;surgeryJumpscareAttackStartedAt=now;surgeryJumpscareActive=true;
         setAlienJumpscareStartAt(now);
         surgeryJumpscarePlayerStartX=campingPlayerX;surgeryJumpscarePlayerStartZ=campingPlayerZ;surgeryJumpscarePlayerStartYaw=onFootYaw;
@@ -13170,38 +13170,7 @@ export function Route40LowPolyOpening() {
           gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
           const fieldModel=multiply(translation(campingOriginX,campingGroundY+campingPortalFloorY+1.48,campingOriginZ-19.84),scaling(1.18,0.72,1));
           bindMesh(gl,program,alienSurgeryFieldMesh,viewProjection,view,fieldModel,0.46+0.16*Math.sin(now*0.0031));
-          gl.depthMask(true);gl.disable(gl.BLEND);
-        }
-      }
-      if(campingPortalDimensionActive&&!surgeryJumpscareModelReadyRef.current&&surgeryJumpscareRig&&surgeryJumpscareTurnStartedAt>0&&(surgeryJumpscareActive||(surgeryJumpscareFinished&&now-surgeryJumpscareRecoveryStartedAt<320))){
-        const age=Math.max(0,now-surgeryJumpscareTurnStartedAt),yaw=surgeryJumpscarePlayerStartYaw;
-        const fx=Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=Math.sin(yaw),gy=campingGroundY+campingPortalFloorY;
-        const lift=smooth(1450,2630,age)*.94,approach=smooth(240,1200,age),distance=mix(4.8,.92,approach);
-        const player:V3=[campingOriginX+surgeryJumpscarePlayerStartX,gy+lift,campingOriginZ+surgeryJumpscarePlayerStartZ];
-        const alien:V3=[player[0]-fx*distance,gy,player[2]-fz*distance],alienYaw=-yaw;
-        const contact=smooth(610,1390,age),struggle=smooth(760,1540,age)*(1-smooth(3890,4270,age));
-        const torsoLean=smooth(260,1020,age)*-.16+smooth(2750,4080,age)*-.08;
-        const alienModel=multiply(translation(alien[0],alien[1],alien[2]),multiply(rotationY(alienYaw),rotationX(torsoLean)));
-        const point=(root:V3,angle:number,local:V3)=>surgeryActorPoint(root,angle,local);
-        const segment=(mesh:Mesh,a:V3,b:V3,width:number)=>bindMesh(gl,program,mesh,viewProjection,view,surgerySegmentModel(a,b,width),1,0,0,0,0,1);
-        bindMesh(gl,program,surgeryJumpscareRig.alienBody,viewProjection,view,alienModel,1,0,0,0,0,1);
-        const headLean=smooth(2580,4160,age)*.26,headBase=multiply(translation(alien[0],alien[1],alien[2]),multiply(rotationY(alienYaw),translation(0,2.58,-headLean)));
-        const headTilt=.10+smooth(2600,3950,age)*.32+Math.sin(age*.004)*.018;
-        bindMesh(gl,program,surgeryJumpscareRig.alienHead,viewProjection,view,multiply(headBase,rotationX(-headTilt)),1,0,0,0,0,1);
-        for(const side of [-1,1]){
-          const stride=Math.sin(age*.018+side*.8)*.20*(1-approach*.72);
-          const hip=point(alien,alienYaw,[side*.17,.88,0]),knee=point(alien,alienYaw,[side*.19,.47,.035+stride]),ankle=point(alien,alienYaw,[side*.20,.065,.07-stride*.30]);
-          segment(surgeryJumpscareRig.alienLimb,hip,knee,.88);segment(surgeryJumpscareRig.alienLimb,knee,ankle,.68);
-          const foot=multiply(translation(ankle[0],ankle[1],ankle[2]),multiply(rotationY(alienYaw),rotationX(-.08+stride*.15)));
-          bindMesh(gl,program,surgeryJumpscareRig.alienFoot,viewProjection,view,foot,1,0,0,0,0,1);
-        }
-        for(const side of [-1,1]){
-          const shoulder=point(alien,alienYaw,[side*.31,1.91,.015]),openElbow=point(alien,alienYaw,[side*.50,1.48,-.48]),openWrist=point(alien,alienYaw,[side*.66,1.17,-1.48]);
-          const targetWrist:V3=[player[0]+rx*side*.265-fx*.22,player[1]+1.25,player[2]+rz*side*.265-fz*.22],wrist=surgeryMixPoint(openWrist,targetWrist,contact);
-          const targetElbow:V3=[mix(shoulder[0],wrist[0],.52)+rx*side*.14,mix(shoulder[1],wrist[1],.52)+.10,mix(shoulder[2],wrist[2],.52)+rz*side*.14],elbow=surgeryMixPoint(openElbow,targetElbow,contact);
-          segment(surgeryJumpscareRig.alienLimb,shoulder,elbow,.88);segment(surgeryJumpscareRig.alienLimb,elbow,wrist,.70);
-          const hand=multiply(translation(wrist[0],wrist[1],wrist[2]),multiply(rotationY(alienYaw),multiply(rotationX(.22+contact*.18+struggle*.08),scaling(1.02,1.04,1.02))));
-          bindMesh(gl,program,surgeryJumpscareRig.alienHand,viewProjection,view,hand,1,0,0,0,0,1,clamp(contact*.94+struggle*.06,0,1));
+          gl.depthMask(true);g+struggle*.06,0,1));
         }
       }
       if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&!campingForestAwakeningSceneReady&&campingAlienShipMesh){
@@ -15302,7 +15271,7 @@ export function Route40LowPolyOpening() {
          style={{visibility:"hidden",opacity:0,background:"radial-gradient(ellipse at 56% 48%,rgba(255,220,160,.30) 0%,rgba(255,176,91,.13) 36%,rgba(255,141,68,.045) 70%,transparent 100%)",mixBlendMode:"screen",willChange:"opacity"}} />
       <div ref={surgeryJumpscareLayerRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[180] overflow-hidden"
         style={{visibility:"hidden",opacity:0,background:"transparent",willChange:"opacity"}}>
-        <AlienJumpscareOverlay preload={interactionStage==="campingAfterMeteor"} startAt={alienJumpscareStartAt} modelReadyRef={surgeryJumpscareModelReadyRef} shotSequenceRef={alienShotSequenceRef} cameraStateRef={alienShotCameraStateRef} />
+        <AlienJumpscareOverlay preload={interactionStage.startsWith("camping")} startAt={alienJumpscareStartAt} modelReadyRef={surgeryJumpscareModelReadyRef} shotSequenceRef={alienShotSequenceRef} cameraStateRef={alienShotCameraStateRef} />
       <div ref={surgeryJumpscareVignetteRef} className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse 76% 70% at 50% 47%,rgba(7,0,0,0) 34%,rgba(28,0,2,.10) 54%,rgba(92,0,8,.42) 78%,rgba(142,0,13,.70) 100%),radial-gradient(ellipse 112% 112% at 50% 50%,rgba(0,0,0,0) 58%,rgba(3,0,0,.34) 100%),radial-gradient(ellipse at 7% 52%,rgba(255,20,35,.11),transparent 44%),radial-gradient(ellipse at 93% 48%,rgba(255,20,35,.10),transparent 44%)",mixBlendMode:"normal",boxShadow:"inset 0 0 70px rgba(0,0,0,.50)",willChange:"opacity"}} />
       <div ref={alienShotDangerVignetteRef} aria-hidden="true" className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse 82% 76% at 50% 50%,rgba(8,0,0,0) 32%,rgba(74,0,4,.12) 52%,rgba(168,0,13,.48) 77%,rgba(255,0,24,.78) 100%),radial-gradient(ellipse 115% 115% at 50% 50%,rgba(0,0,0,0) 56%,rgba(8,0,0,.40) 100%)",boxShadow:"inset 0 0 115px rgba(255,0,18,.48)",mixBlendMode:"screen",willChange:"opacity"}} />
         <div ref={surgeryJumpscareFlashRef} className="absolute inset-0" style={{opacity:0,background:"radial-gradient(ellipse at 50% 43%,rgba(255,255,255,.58) 0%,rgba(255,225,225,.28) 30%,rgba(205,0,12,.24) 68%,rgba(0,0,0,.08) 100%)",mixBlendMode:"screen",willChange:"opacity"}} />
