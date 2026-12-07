@@ -9173,6 +9173,7 @@ export function Route40LowPolyOpening() {
     let campingAfterUfoDialogueStartedAt=0,campingAfterUfoPlayerX=0,campingAfterUfoPlayerZ=0;
     let alienShotSequenceStartedAt=0,alienShotSequenceShotAt=0,alienShotSequenceFinishedAt=0,alienShotSequenceFinaleAt=0,alienShotSequenceId=0;
     let alienShotBinocularsStartedAt=0,alienShotRiflemanGoneAt=0,alienShotStandUpStartedAt=0;
+    let alienShotSequenceCompleted=false;
     let alienShotStandUpFromYaw=0,alienShotStandUpFromPitch=0;
     let sniperRadioIncomingPromptStartedAt=0,sniperRadioConversationStartedAt=0,sniperRadioConversationFinishedAt=0,sniperRadioDialogueLineIndex=-1;
     let alienShotRiflemanSideX=0,alienShotRiflemanSideZ=0;
@@ -11042,10 +11043,10 @@ export function Route40LowPolyOpening() {
           campingPlayerX - campingPlayerStartX,
           campingPlayerZ - campingPlayerStartZ,
         );
-        if(stageRef.current==="campingAfterMeteor"&&campingAwakeningUfoFinished&&campingAfterUfoDialogueStartedAt>0&&alienShotSequenceStartedAt<=0&&onFootMoving){
+        if(stageRef.current==="campingAfterMeteor"&&campingAwakeningUfoFinished&&campingAfterUfoDialogueStartedAt>0&&!alienShotSequenceCompleted&&onFootMoving){
           const walkedAfterObservation=Math.hypot(campingPlayerX-campingAfterUfoPlayerX,campingPlayerZ-campingAfterUfoPlayerZ);
           if(now-campingAfterUfoDialogueStartedAt>=1200&&walkedAfterObservation>=4.2){
-            alienShotSequenceStartedAt=now;alienShotSequenceId++;
+            alienShotSequenceStartedAt=now;alienShotSequenceId++;alienShotSequenceCompleted=false;
             alienShotRiflemanSideX=0;alienShotRiflemanSideZ=0;
             alienShotApproachVoiceStarted=false;alienShotApproachAudioStopped=false;alienShotHorrorAmbienceStopStarted=false;
             startAlienShotHorrorAmbience();
@@ -11356,6 +11357,7 @@ export function Route40LowPolyOpening() {
         campingForestGreyStingerPlayed=true;campingMedicalBeepNextAt=0;campingAlienSoundNextAt=0;
         surgeryJumpscareTurnStartedAt=0;surgeryJumpscareAttackStartedAt=0;surgeryJumpscareRecoveryStartedAt=0;
         surgeryJumpscareActive=false;surgeryJumpscareFinished=false;surgeryJumpscareSoundStarted=false;
+        setAlienJumpscareStartAt(0);
         flashlightEnabledRef.current=false;flashlightActivationStartedAt=0;setFlashlightEnabled(false);setFlashlightHintVisible(false);
         flashlightObjectiveRevealedRef.current=false;campingForestAwakeningSceneReady=true;
         campingNightBirdNextAt=now+5200+Math.random()*2600;
@@ -12061,6 +12063,7 @@ export function Route40LowPolyOpening() {
           onFootPitch=-0.025;
           onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
           alienShotSequenceStartedAt=0;
+          alienShotSequenceCompleted=true;
           alienShotBinocularsStartedAt=0;
           alienShotStandUpStartedAt=0;
           alienShotSequenceRef.current.active=false;
@@ -13824,7 +13827,7 @@ export function Route40LowPolyOpening() {
       engineAudioRef.current?.setGreySignalInterference(greySignalStrength);
 
       const attackAge=surgeryJumpscareTurnStartedAt>0?now-surgeryJumpscareTurnStartedAt:-1,recoveryAge=surgeryJumpscareFinished?now-surgeryJumpscareRecoveryStartedAt:0;
-      const visible=alienShotSequenceStartedAt>0||(attackAge>=0&&(!surgeryJumpscareFinished||recoveryAge<SURGERY_TRANSITION_DELAY_MS+1180)),progress=attackAge>=0?clamp(attackAge/SURGERY_JUMPSCARE_DURATION_MS,0,1):0;
+      const visible=alienShotSequenceRef.current.active||(attackAge>=0&&(!surgeryJumpscareFinished||recoveryAge<SURGERY_TRANSITION_DELAY_MS+1180)),progress=attackAge>=0?clamp(attackAge/SURGERY_JUMPSCARE_DURATION_MS,0,1):0;
       const peak=(surgeryJumpscareAudioSliceRef.current?.peakOffset??.9)*1000,peakAge=surgeryJumpscareSoundStarted?(surgeryJumpscareAudioStartedAt-surgeryJumpscareTurnStartedAt)+peak:1100;
       const pulse=attackAge>=0?Math.exp(-Math.pow((attackAge-peakAge)/115,2)):0;
       if(surgeryJumpscareLayerRef.current){surgeryJumpscareLayerRef.current.style.visibility=visible?"visible":"hidden";surgeryJumpscareLayerRef.current.style.opacity=visible?"1":"0";}
