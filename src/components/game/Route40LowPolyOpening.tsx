@@ -5089,7 +5089,7 @@ function buildCampingCabin() {
   const cx=CAMPING_CABIN_ANCHOR.x,cz=CAMPING_CABIN_ANCHOR.z;
   const base=campingGroundHeight(cx,cz);
   const backZ=cz-CAMPING_CABIN_HALF_DEPTH,frontZ=CAMPING_CABIN_FRONT_Z;
-  const wallThickness=0.24,wallBottom=base+0.10,wallTop=base+2.72;
+  const wallThickness=0.24;
   const woodDark=hex("#382c23"),wood=hex("#604633"),woodMid=hex("#78583e");
   const woodLight=hex("#95704e"),woodPale=hex("#a27b53"),woodShadow=hex("#493629");
   const stone=hex("#555b55"),stoneLight=hex("#73756a"),metal=hex("#353b3b");
@@ -5246,11 +5246,13 @@ function buildCampingCabin() {
   }
   for(const side of [-1,1]){
     const x=cx+side*1.52;
-    mesh.box([x,base+0.88,porchZ+0.35],[0.15,1.72,0.15],woodMid,woodDark);
-    mesh.box([x,base+1.65,porchZ+0.35],[0.19,0.13,0.19],woodLight);
+    mesh.box([x,base+1.24,porchZ+0.35],[0.15,2.38,0.15],woodMid,woodDark);
+    mesh.box([x,base+2.43,porchZ+0.35],[0.19,0.13,0.19],woodLight);
     mesh.beam([x,base+0.93,porchZ-0.02],[x,base+0.93,porchZ+1.05],0.10,wood);
   }
-  mesh.beam([cx-1.52,base+1.63,porchZ+0.35],[cx+1.52,base+1.63,porchZ+0.35],0.14,woodPale);
+  mesh.beam([cx-1.52,base+2.38,porchZ+0.35],[cx+1.52,base+2.38,porchZ+0.35],0.14,woodPale);
+  mesh.beam([cx-1.50,base+2.30,frontZ+0.02],[cx-1.50,base+2.30,porchZ+0.35],0.09,woodDark);
+  mesh.beam([cx+1.50,base+2.30,frontZ+0.02],[cx+1.50,base+2.30,porchZ+0.35],0.09,woodDark);
   mesh.box([cx,base+0.045,frontZ+2.15],[2.28,0.14,0.64],woodShadow,wood);
   for(const x of [cx-1.02,cx+1.02]){
     mesh.box([x,base-0.02,frontZ+2.18],[0.13,0.22,0.42],stone,stoneLight);
@@ -12104,23 +12106,6 @@ export function Route40LowPolyOpening() {
             gl.depthMask(true); gl.disable(gl.BLEND);
           }
         }
-        const cabinSceneVisible=stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&!campingPortalDimensionActive;
-        if(cabinSceneVisible){
-          const cabinModel=translation(campingOriginX,campingGroundY,campingOriginZ);
-          if(campingCabinTrailMesh)bindMesh(gl,program,campingCabinTrailMesh,viewProjection,view,cabinModel);
-          if(campingCabinMesh)bindMesh(gl,program,campingCabinMesh,viewProjection,view,cabinModel);
-          if(campingCabinDoorMesh){
-            const cabinBase=campingGroundHeight(CAMPING_CABIN_ANCHOR.x,CAMPING_CABIN_ANCHOR.z);
-            const doorHinge=translation(
-              campingOriginX+CAMPING_CABIN_ANCHOR.x-CAMPING_CABIN_DOOR_WIDTH*0.5,
-              campingGroundY+campingGroundHeight(CAMPING_CABIN_ANCHOR.x,CAMPING_CABIN_ANCHOR.z)+0.10,
-              campingOriginZ+CAMPING_CABIN_FRONT_Z+0.04,
-            );
-            const doorModel=multiply(doorHinge,rotationY(campingCabinDoorBlend*1.20));
-            bindMesh(gl,program,campingCabinDoorMesh,viewProjection,view,doorModel);
-            void cabinBase;
-          }
-        }
         if(campingWildflowersMesh){
           const vegetationModel=translation(campingOriginX,campingGroundY,campingOriginZ);
           gl.uniform1f(campingWindTimeLocation,elapsed);
@@ -12128,6 +12113,21 @@ export function Route40LowPolyOpening() {
           gl.uniform1f(campingWindLocation,campingWindStrength*0.42);
           bindMesh(gl,program,campingWildflowersMesh,viewProjection,view,vegetationModel);
           gl.uniform1f(campingWindLocation,0);
+        }
+        const cabinSceneVisible=stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&!campingPortalDimensionActive;
+        if(cabinSceneVisible){
+          const cabinModel=translation(campingOriginX,campingGroundY,campingOriginZ);
+          if(campingCabinTrailMesh)bindMesh(gl,program,campingCabinTrailMesh,viewProjection,view,cabinModel);
+          if(campingCabinMesh)bindMesh(gl,program,campingCabinMesh,viewProjection,view,cabinModel);
+          if(campingCabinDoorMesh){
+            const doorHinge=translation(
+              campingOriginX+CAMPING_CABIN_ANCHOR.x-CAMPING_CABIN_DOOR_WIDTH*0.5,
+              campingGroundY+campingGroundHeight(CAMPING_CABIN_ANCHOR.x,CAMPING_CABIN_ANCHOR.z)+0.10,
+              campingOriginZ+CAMPING_CABIN_FRONT_Z+0.04,
+            );
+            const doorModel=multiply(doorHinge,rotationY(campingCabinDoorBlend*1.20));
+            bindMesh(gl,program,campingCabinDoorMesh,viewProjection,view,doorModel);
+          }
         }
         if(campingForestAwakeningSceneReady&&campingAwakeningBloodTrailMesh){
           const bloodTrailModel=translation(campingOriginX,campingGroundY,campingOriginZ);
