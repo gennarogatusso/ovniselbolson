@@ -11883,7 +11883,6 @@ export function Route40LowPolyOpening() {
             eye[1]+Math.sin(viewPitch)*28,
             eye[2]-Math.cos(viewYaw)*pitchCos*28,
           ];
-          fov=mix(72,66,standUpProgress)*Math.PI/180;
         }
         const roll=binocularAge>=0?0:smooth(1100,1880,sequenceAge)*.58*(1-smooth(2500,3200,sequenceAge));
         awakeningCameraUp=[Math.cos(viewYaw)*Math.sin(roll),Math.cos(roll),Math.sin(viewYaw)*Math.sin(roll)];
@@ -11892,6 +11891,7 @@ export function Route40LowPolyOpening() {
           const aimedFov=2*Math.atan(Math.tan(fov/2)/Math.max(2,campingAwakeningBinocularsZoom));
           fov=mix(fov,aimedFov,campingAwakeningBinocularsEquipBlend);
         }
+        if(standUpAge>=0)fov=mix(fov,66*Math.PI/180,standUpProgress);
         if(alienShotSequenceFinishedAt>0&&alienShotBinocularsStartedAt<=0&&now-alienShotSequenceFinishedAt>=620){
           alienShotBinocularsStartedAt=now;
           const focusDx=CAMPING_CROSS_LOOKOUT_ANCHOR.x+1.92-campingPlayerX;
