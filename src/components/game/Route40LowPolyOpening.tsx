@@ -11329,16 +11329,36 @@ export function Route40LowPolyOpening() {
               panner.connect(dry);dry.connect(bus);
 
               const echoBands=[
-                {delayTime:.24,level:.72,lowpassHz:3200},
-                {delayTime:.54,level:.54,lowpassHz:2300},
-                {delayTime:.92,level:.38,lowpassHz:1580},
-                {delayTime:1.28,level:.24,lowpassHz:980}
+                {delayTime:.24,level:.58,lowpassHz:3200},
+                {delayTime:.54,level:.42,lowpassHz:2300},
+                {delayTime:.92,level:.29,lowpassHz:1580},
+                {delayTime:1.28,level:.18,lowpassHz:980}
               ] as const;
+              const reverb=context.createConvolver();
+              const impulseDuration=2.65,impulseFrames=Math.max(1,Math.floor(context.sampleRate*impulseDuration));
+              const impulse=context.createBuffer(2,impulseFrames,context.sampleRate);
+              for(let channel=0;channel<2;channel++){
+                const impulseData=impulse.getChannelData(channel);
+                for(let index=0;index<impulseData.length;index++){
+                  const decay=Math.pow(1-index/impulseData.length,2.45);
+                  impulseData[index]=(Math.random()*2-1)*decay*.16;
+                }
+                const reflections=[.18,.39,.69,1.08,1.53,2.02,2.38];
+                reflections.forEach((seconds,index)=>{
+                  const atIndex=Math.min(impulseData.length-1,Math.floor(seconds*context.sampleRate));
+                  impulseData[atIndex]+=(channel===index%2?1:-1)*(.16-index*.014);
+                });
+              }
+              reverb.buffer=impulse;
+              const reverbFilter=context.createBiquadFilter();
+              reverbFilter.type="lowpass";reverbFilter.frequency.value=2850;reverbFilter.Q.value=.42;
+              const reverbGain=context.createGain();reverbGain.gain.value=.23;
+              panner.connect(reverb);reverb.connect(reverbFilter);reverbFilter.connect(reverbGain);reverbGain.connect(bus);
               const echoFilters:any[]=[];
               const echoDelays:any[]=[];
               const echoGains:any[]=[];
               echoBands.forEach(({delayTime,level,lowpassHz})=>{
-                const delay=context.createDelay(1.2);
+                const delay=context.createDelay(1.6);
                 const filter=context.createBiquadFilter();
                 const gain=context.createGain();
                 delay.delayTime.value=delayTime;
@@ -11355,8 +11375,9 @@ export function Route40LowPolyOpening() {
                     echoDelays.forEach(node=>node.disconnect());
                     echoFilters.forEach(node=>node.disconnect());
                     echoGains.forEach(node=>node.disconnect());
+                    reverb.disconnect();reverbFilter.disconnect();reverbGain.disconnect();
                   }catch{}
-                },1900);
+                },3500);
               };
 
               const shotBuffer=crossRifleShotAudioBufferRef.current;
