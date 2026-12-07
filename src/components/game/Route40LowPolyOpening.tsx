@@ -56,7 +56,7 @@ type CampingBird = {
 type CampingFishJump = { x:number; z:number; direction:number; startedAt:number; duration:number };
 
 type CampingPrompt = "none" | "openTrunk" | "takeTent" | "assembleTent" | "takeToolbox" | "placeToolbox" | "collectWood" | "lightCampfire" | "openToolbox" | "takeFlashlight" | "takeMetalCase" | "sitRest" | "openRestCase" | "smoke" | "standUp" | "takeBinoculars" | "takeRadio";
-type CampingObjective = "none" | "assembleTent" | "findToolbox" | "placeToolbox" | "collectWood" | "openToolbox" | "sitRest" | "exploreImpact" | "returnToCar";
+type CampingObjective = "none" | "assembleTent" | "findToolbox" | "placeToolbox" | "collectWood" | "openToolbox" | "sitRest" | "exploreImpact" | "returnToCar" | "findCabin";
 
 const DURATION = 14.4;
 const CAMPING_METEOR_IMPACT_OFFSET_MS = 7600;
@@ -8032,6 +8032,10 @@ export function Route40LowPolyOpening() {
   const campingAwakeningDiscoveryDialogueRef = useRef<HTMLDivElement | null>(null);
   const campingAwakeningContinueRef = useRef<HTMLDivElement | null>(null);
   const campingBinocularsOverlayRef = useRef<HTMLDivElement | null>(null);
+  const sniperRadioIncomingPromptRef = useRef<HTMLDivElement | null>(null);
+  const sniperRadioDialogueRef = useRef<HTMLDivElement | null>(null);
+  const sniperRadioSpeakerRef = useRef<HTMLSpanElement | null>(null);
+  const sniperRadioDialogueTextRef = useRef<HTMLParagraphElement | null>(null);
   const crossRifleFlashRef = useRef<HTMLDivElement | null>(null);
   const campingBinocularsPickupHintRef = useRef<HTMLDivElement | null>(null);
   const campingMeteorFlashRef = useRef<HTMLDivElement | null>(null);
@@ -8700,7 +8704,8 @@ export function Route40LowPolyOpening() {
     let campingAwakeningUfoStart:V3=[0,0,0],campingAwakeningUfoTravel:V3=[0,0,0];
     let campingAfterUfoDialogueStartedAt=0,campingAfterUfoPlayerX=0,campingAfterUfoPlayerZ=0;
     let alienShotSequenceStartedAt=0,alienShotSequenceShotAt=0,alienShotSequenceFinishedAt=0,alienShotSequenceFinaleAt=0,alienShotSequenceId=0;
-    let alienShotBinocularsStartedAt=0,alienShotRiflemanGoneAt=0;
+    let alienShotBinocularsStartedAt=0;
+    let sniperRadioIncomingPromptStartedAt=0,sniperRadioConversationStartedAt=0,sniperRadioConversationFinishedAt=0,sniperRadioDialogueLineIndex=-1;
     let alienShotRiflemanSideX=0,alienShotRiflemanSideZ=0;
     let alienShotApproachVoiceStarted=false,alienShotApproachAudioStopped=false,alienShotHorrorAmbienceStopStarted=false;
     let alienShotPlayerStartX=0,alienShotPlayerStartZ=0,alienShotPlayerStartYaw=0;
@@ -9028,6 +9033,78 @@ export function Route40LowPolyOpening() {
         oscillator.start(now);oscillator.stop(now+.09);
       }catch(error){console.warn("No se pudo reproducir el ajuste mecánico de los binoculares",error);}
     };
+    const sniperRadioDialogueLines=[
+      {start:520,end:2650,speaker:"FRANCOTIRADOR",text:"¿Estás bien?",kind:"sniper" as const},
+      {start:3150,end:5650,speaker:"PROTAGONISTA",text:"Sí, gracias... ¿Quién eres?",kind:"player" as const},
+      {start:6150,end:8500,speaker:"FRANCOTIRADOR",text:"Eso no importa, escuchame...",kind:"sniper" as const},
+      {start:9000,end:13650,speaker:"FRANCOTIRADOR",text:"Al fondo del bosque, del lado izquierdo, está mi cabaña...",kind:"sniper" as const},
+      {start:14150,end:18500,speaker:"FRANCOTIRADOR",text:"Escondete y refugiate ahí. No es seguro acá afuera.",kind:"sniper" as const},
+    ];
+    const playWalkieStatic=(duration=.16,level=.075,delay=0)=>{
+      const audio=engineAudioRef.current,context=audio?.context,master=audio?.master;
+      if(!context||!master)return;
+      try{
+        if(context.state!=="running")void context.resume().catch(()=>{});
+        const at=context.currentTime+delay,frames=Math.max(1,Math.floor(context.sampleRate*duration));
+        const buffer=context.createBuffer(1,frames,context.sampleRate),data=buffer.getChannelData(0);
+        for(let index=0;index<frames;index++){
+          const edge=Math.min(1,index/Math.max(1,frames*.12),(frames-index)/Math.max(1,frames*.16));
+          data[index]=(Math.random()*2-1)*Math.max(0,edge)*(.72+Math.random()*.28);
+        }
+        const source=context.createBufferSource(),band=context.createBiquadFilter(),low=context.createBiquadFilter(),gain=context.createGain();
+        source.buffer=buffer;band.type="bandpass";band.frequency.value=1850;band.Q.value=.72;
+        low.type="lowpass";low.frequency.value=4100;low.Q.value=.45;
+        gain.gain.setValueAtTime(.0001,at);gain.gain.linearRampToValueAtTime(level,at+Math.min(.025,duration*.2));
+        gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
+        source.connect(band);band.connect(low);low.connect(gain);gain.connect(master);
+        source.onended=()=>{try{source.disconnect();band.disconnect();low.disconnect();gain.disconnect();}catch{}};
+        source.start(at);source.stop(at+duration);
+      }catch(error){console.warn("No se pudo reproducir la estática de la radio",error);}
+    };
+    const playWalkieTone=(frequency:number,duration:number,level:number,delay=0,endFrequency=frequency)=>{
+      const audio=engineAudioRef.current,context=audio?.context,master=audio?.master;
+      if(!context||!master)return;
+      try{
+        if(context.state!=="running")void context.resume().catch(()=>{});
+        const at=context.currentTime+delay,oscillator=context.createOscillator(),band=context.createBiquadFilter(),gain=context.createGain();
+        oscillator.type="square";oscillator.frequency.setValueAtTime(frequency,at);
+        oscillator.frequency.exponentialRampToValueAtTime(Math.max(35,endFrequency),at+duration);
+        band.type="bandpass";band.frequency.value=frequency*1.18;band.Q.value=1.35;
+        gain.gain.setValueAtTime(.0001,at);gain.gain.linearRampToValueAtTime(level,at+.009);
+        gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
+        oscillator.connect(band);band.connect(gain);gain.connect(master);
+        oscillator.onended=()=>{try{oscillator.disconnect();band.disconnect();gain.disconnect();}catch{}};
+        oscillator.start(at);oscillator.stop(at+duration);
+      }catch(error){console.warn("No se pudo reproducir el tono de la radio",error);}
+    };
+    const playWalkieIncomingCall=()=>{
+      playWalkieTone(880,.105,.052,0);
+      playWalkieTone(660,.13,.052,.16);
+      playWalkieStatic(.15,.045,.29);
+    };
+    const playWalkieActivation=()=>{
+      playWalkieTone(520,.075,.04,0,430);
+      playWalkieStatic(.37,.095,.08);
+    };
+    const playWalkieDisconnect=()=>{
+      playWalkieTone(610,.19,.045,0,270);
+      playWalkieStatic(.17,.06,.08);
+    };
+    const speakSniperRadioLine=(lineIndex:number)=>{
+      if(typeof window==="undefined"||typeof SpeechSynthesisUtterance==="undefined"||!("speechSynthesis" in window))return;
+      const line=sniperRadioDialogueLines[lineIndex];if(!line)return;
+      try{
+        const synth=window.speechSynthesis;
+        synth.cancel();
+        const utterance=new SpeechSynthesisUtterance(line.text);
+        utterance.lang="es-AR";utterance.rate=line.kind==="sniper"?1.08:1.02;
+        utterance.pitch=line.kind==="sniper"?.82:1.08;utterance.volume=.82;
+        const voices=synth.getVoices();
+        const spanishVoice=voices.find(voice=>voice.lang.toLowerCase().startsWith("es-ar"))??voices.find(voice=>voice.lang.toLowerCase().startsWith("es"));
+        if(spanishVoice)utterance.voice=spanishVoice;
+        synth.speak(utterance);
+      }catch(error){console.warn("La voz del navegador no está disponible; se conservan los subtítulos de radio",error);}
+    };
     takeBinocularsActionRef.current = () => {
       if(stageRef.current!=="campingAfterMeteor"||!campingForestAwakeningSceneReady||
         campingForestAwakeningControlsLocked||campingAwakeningDiscoveryObservedAt<=0||
@@ -9165,6 +9242,15 @@ export function Route40LowPolyOpening() {
         return;
       }
       if (pausedRef.current) return;
+      if(stageRef.current==="campingAfterMeteor"&&key==="q"&&!event.repeat&&
+        sniperRadioIncomingPromptStartedAt>0&&sniperRadioConversationStartedAt<=0&&sniperRadioConversationFinishedAt<=0&&
+        campingAwakeningRadioTakenRef.current){
+        event.preventDefault();event.stopPropagation();
+        sniperRadioConversationStartedAt=performance.now();sniperRadioDialogueLineIndex=-1;
+        keys.clear();playWalkieActivation();
+        return;
+      }
+      if(sniperRadioConversationStartedAt>0&&sniperRadioConversationFinishedAt<=0){event.preventDefault();return;}
       if(campingForestAwakeningControlsLocked){event.preventDefault();return;}
       if(stageRef.current==="campingCinematic" || (campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)){event.preventDefault();return;}
       if(surgeryJumpscareActive){event.preventDefault();return;}
@@ -10365,7 +10451,9 @@ export function Route40LowPolyOpening() {
       if((stageRef.current==="campingOnFoot"||stageRef.current==="campingAfterMeteor")&&campingCampfireIgnitionStartedAt<=0){
         const portalTransitionLock=campingPortalTransitionStartedAt>0;
         const forestGreyMovementLock=campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished;
-        const alienMovementLock=portalTransitionLock||forestGreyMovementLock||surgeryJumpscareActive||campingForestAwakeningControlsLocked||alienShotSequenceStartedAt>0;
+        const radioSequenceLock=alienShotSequenceStartedAt>0&&campingAwakeningRadioTaken&&sniperRadioConversationFinishedAt<=0;
+        const alienMovementLock=portalTransitionLock||forestGreyMovementLock||surgeryJumpscareActive||campingForestAwakeningControlsLocked||
+          (alienShotSequenceStartedAt>0&&(alienShotSequenceFinaleAt<=0||radioSequenceLock));
         const forward=alienMovementLock?0:clamp((keys.has("w")?1:0)-(keys.has("s")?1:0)-mobileWalkStickRef.current.y,-1,1);
         const strafe=alienMovementLock?0:clamp((keys.has("d")?1:0)-(keys.has("a")?1:0)+mobileWalkStickRef.current.x,-1,1);
         const magnitude=Math.hypot(forward,strafe);
@@ -11279,19 +11367,20 @@ export function Route40LowPolyOpening() {
           playCampingBinocularZoomSound(1);
         }
         const riflemanAimBlend=smooth(2050,3600,sequenceAge);
-        const riflemanRunDuration=2450;
-        const riflemanRunAge=binocularAge>=0?binocularAge-2950:-1;
-        const riflemanRunBlend=riflemanRunAge>=0?smooth(0,460,riflemanRunAge):0;
-        const riflemanTravel=riflemanRunAge>=0?clamp(riflemanRunAge/riflemanRunDuration,0,1):0;
-        const riflemanX=riflemanStartX+alienShotRiflemanSideX*8.0*riflemanTravel;
-        const riflemanZ=riflemanStartZ+alienShotRiflemanSideZ*8.0*riflemanTravel;
-        const riflemanY=campingGroundY+campingGroundHeight(riflemanX,riflemanZ)+0.625;
-        const riflemanOpacity=smooth(420,1220,sequenceAge)*(1-smooth(.70,.98,riflemanTravel));
-        if(riflemanRunAge>=riflemanRunDuration&&alienShotRiflemanGoneAt<=0)alienShotRiflemanGoneAt=now;
-        if(alienShotRiflemanGoneAt>0&&alienShotSequenceFinaleAt<=0&&now-alienShotRiflemanGoneAt>=1900)alienShotSequenceFinaleAt=now;
+        const riflemanRunAge=-1;
+        const riflemanRunBlend=0;
+        const riflemanX=riflemanStartX;
+        const riflemanZ=riflemanStartZ;
+        const riflemanY=campingGroundY+campingGroundHeight(riflemanStartX,riflemanStartZ)+0.625;
+        const riflemanOpacity=smooth(420,1220,sequenceAge);
+        if(alienShotSequenceFinishedAt>0&&alienShotSequenceFinaleAt<=0&&now-alienShotSequenceFinishedAt>=3150)alienShotSequenceFinaleAt=now;
         if(alienShotSequenceFinaleAt>0&&!alienShotHorrorAmbienceStopStarted){
           alienShotHorrorAmbienceStopStarted=true;
           stopAlienShotHorrorAmbience(1.8);
+        }
+        if(alienShotSequenceFinaleAt>0&&campingAwakeningRadioTaken&&sniperRadioIncomingPromptStartedAt<=0){
+          sniperRadioIncomingPromptStartedAt=now;
+          playWalkieIncomingCall();
         }
         let phase:"walk"|"hit"|"done"="walk";
         if(sequenceAge>=3970&&alienShotSequenceShotAt<=0){
@@ -11423,10 +11512,10 @@ export function Route40LowPolyOpening() {
           position:[alienWorldX,alienWorldY,alienWorldZ],
           yaw:Math.atan2(campingPlayerX-alienX,campingPlayerZ-alienZ),scale:.96,
           shotAt:alienShotSequenceShotAt,bulletFrom:muzzleFrom,bulletTo:[alienWorldX,alienWorldY+1.38,alienWorldZ],
-          riflemanVisible:alienShotSequenceFinaleAt<=0,
+          riflemanVisible:true,
           riflemanPosition:[campingOriginX+riflemanX,riflemanY,campingOriginZ+riflemanZ],
-          riflemanYaw:riflemanRunBlend>0.01?Math.atan2(alienShotRiflemanSideX,alienShotRiflemanSideZ):shooterYaw,
-          riflemanRunBlend,riflemanAimBlend,riflemanRunPhase:Math.max(0,riflemanRunAge)*.011,
+          riflemanYaw:shooterYaw,
+          riflemanRunBlend,riflemanAimBlend,riflemanRunPhase:0,
           riflemanOpacity,
         };
       }
@@ -13257,7 +13346,7 @@ export function Route40LowPolyOpening() {
         }
         const pickedAge=campingAwakeningBinocularsTakenAt>0?now-campingAwakeningBinocularsTakenAt:-1;
         const finaleAge=alienShotSequenceFinaleAt>0?now-alienShotSequenceFinaleAt:-1;
-        const titleOpacity=finaleAge>=0?smooth(220,650,finaleAge):0;
+        const titleOpacity=campingAwakeningRadioTaken?0:(finaleAge>=0?smooth(220,650,finaleAge):0);
         if(campingAwakeningContinueRef.current){campingAwakeningContinueRef.current.style.visibility=titleOpacity>.005?"visible":"hidden";campingAwakeningContinueRef.current.style.opacity=String(titleOpacity);}
         const pickupHintOpacity=pickedAge>=0?smooth(120,360,pickedAge)*(1-smooth(3900,4550,pickedAge))*(campingAwakeningBinocularsEquipped?0:1):0;
         if(campingBinocularsPickupHintRef.current){
@@ -13271,12 +13360,51 @@ export function Route40LowPolyOpening() {
         }
       }
 
+      const radioPromptVisible=sniperRadioIncomingPromptStartedAt>0&&sniperRadioConversationStartedAt<=0&&sniperRadioConversationFinishedAt<=0;
+      if(sniperRadioIncomingPromptRef.current){
+        sniperRadioIncomingPromptRef.current.style.visibility=radioPromptVisible?"visible":"hidden";
+        sniperRadioIncomingPromptRef.current.style.opacity=radioPromptVisible?String(.88+.12*Math.sin(now*.006)):"0";
+      }
+      if(sniperRadioConversationStartedAt>0&&sniperRadioConversationFinishedAt<=0){
+        const conversationAge=now-sniperRadioConversationStartedAt;
+        const nextLineIndex=sniperRadioDialogueLines.findIndex(line=>conversationAge>=line.start&&conversationAge<line.end);
+        if(nextLineIndex!==sniperRadioDialogueLineIndex){
+          sniperRadioDialogueLineIndex=nextLineIndex;
+          if(nextLineIndex>=0){
+            const line=sniperRadioDialogueLines[nextLineIndex];
+            if(sniperRadioDialogueSpeakerRef.current){
+              sniperRadioDialogueSpeakerRef.current.textContent=line.speaker;
+              sniperRadioDialogueSpeakerRef.current.style.color=line.kind==="sniper"?"#f5f7f8":"#8bdcff";
+            }
+            if(sniperRadioDialogueTextRef.current){
+              sniperRadioDialogueTextRef.current.textContent=line.text;
+              sniperRadioDialogueTextRef.current.style.color=line.kind==="sniper"?"#ffffff":"#a5e6ff";
+            }
+            if(nextLineIndex>0)playWalkieStatic(.14,.055);
+            speakSniperRadioLine(nextLineIndex);
+          }
+          if(sniperRadioDialogueRef.current){
+            const lineVisible=nextLineIndex>=0;
+            sniperRadioDialogueRef.current.style.visibility=lineVisible?"visible":"hidden";
+            sniperRadioDialogueRef.current.style.opacity=lineVisible?"1":"0";
+          }
+        }
+        if(conversationAge>=19000){
+          sniperRadioConversationFinishedAt=now;sniperRadioDialogueLineIndex=-1;
+          if(sniperRadioDialogueRef.current){sniperRadioDialogueRef.current.style.visibility="hidden";sniperRadioDialogueRef.current.style.opacity="0";}
+          if(typeof window!=="undefined"&&"speechSynthesis" in window)window.speechSynthesis.cancel();
+          playWalkieDisconnect();keys.clear();
+          revealCampingObjective("findCabin");
+        }
+      }
+
       frame = window.requestAnimationFrame(animate);
     };
 
     frame = window.requestAnimationFrame(animate);
     return () => {
       active = false;
+      if(typeof window!=="undefined"&&"speechSynthesis" in window)window.speechSynthesis.cancel();
       if (objectiveTransitionTimeoutRef.current !== null) {
         window.clearTimeout(objectiveTransitionTimeoutRef.current);
         objectiveTransitionTimeoutRef.current = null;
@@ -14358,7 +14486,7 @@ export function Route40LowPolyOpening() {
         aria-live="polite"
       >
         <div className="inline-flex max-w-[min(540px,calc(100vw-32px))] items-center justify-center gap-3 text-center">
-          {campingObjective==="exploreImpact" && (<span className="shrink-0 font-mono text-[10.35px] font-bold tracking-[.25em] text-amber-100/65">Objetivo:</span>)}
+          {(campingObjective==="exploreImpact"||campingObjective==="findCabin") && (<span className="shrink-0 font-mono text-[10.35px] font-bold tracking-[.25em] text-amber-100/65">{campingObjective==="findCabin"?"NUEVO OBJETIVO":"Objetivo:"}</span>)}
           <span
             className={`game-objective-label min-w-0 max-w-full font-serif text-[20.7px] font-medium leading-snug tracking-[.105em] drop-shadow-[0_2px_12px_rgba(0,0,0,.82)] transition-colors duration-500 sm:text-[23px] ${campingObjectiveCompleted ? "text-[#d7efb8]" : "text-[#f4e4c9]"}`}
             style={{
@@ -14371,6 +14499,8 @@ export function Route40LowPolyOpening() {
               ? "OBJETIVO: VUELVE AL AUTO"
               : campingObjective === "exploreImpact"
                 ? "Explora la Zona."
+                : campingObjective === "findCabin"
+                  ? "Encuentra la cabaña."
               : campingObjective === "assembleTent"
               ? "Objetivo: Armar la carpa"
               : campingObjective === "findToolbox"
@@ -14553,6 +14683,24 @@ export function Route40LowPolyOpening() {
           </g>
         </svg>
 
+      </div>
+      <div ref={sniperRadioIncomingPromptRef} aria-live="polite" className="pointer-events-none absolute inset-x-4 bottom-[17%] z-[230] flex justify-center px-4 text-center"
+        style={{visibility:"hidden",opacity:0,transition:"opacity 240ms ease"}}>
+        <div className="border border-cyan-100/35 bg-[#06121b]/88 px-6 py-3 shadow-[0_0_28px_rgba(71,190,220,.18)] backdrop-blur-md">
+          <p className="font-mono text-[8px] font-bold tracking-[.25em] text-cyan-100/60">RADIO · LLAMADA ENTRANTE</p>
+          <p className="mt-1 font-mono text-[11px] font-black tracking-[.16em] text-white sm:text-sm">Presiona Q para usar radio</p>
+        </div>
+      </div>
+      <div ref={sniperRadioDialogueRef} aria-live="polite" className="pointer-events-none absolute inset-x-4 bottom-[7%] z-[231] flex justify-center px-3 text-center"
+        style={{visibility:"hidden",opacity:0,transition:"opacity 180ms ease"}}>
+        <div className="w-full max-w-3xl border border-white/20 bg-[#050b11]/90 px-5 py-4 shadow-[0_10px_38px_rgba(0,0,0,.72)] backdrop-blur-md sm:px-8 sm:py-5">
+          <div className="mb-2 flex items-center justify-center gap-2 font-mono text-[8px] font-bold tracking-[.28em] text-cyan-100/55">
+            <span className="h-1.5 w-1.5 rounded-full bg-cyan-200 shadow-[0_0_8px_rgba(125,220,255,.8)]" />
+            <span>COMUNICACIÓN · CH 03</span>
+          </div>
+          <span ref={sniperRadioSpeakerRef} className="font-mono text-[9px] font-bold tracking-[.24em] text-white/70">FRANCOTIRADOR</span>
+          <p ref={sniperRadioDialogueTextRef} className="mt-2 font-serif text-xl italic leading-snug text-white drop-shadow-[0_2px_12px_rgba(0,0,0,.95)] sm:text-3xl">¿Estás bien?</p>
+        </div>
       </div>
       <div ref={crossRifleFlashRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[175]"
          style={{visibility:"hidden",opacity:0,background:"radial-gradient(ellipse at 56% 48%,rgba(255,220,160,.30) 0%,rgba(255,176,91,.13) 36%,rgba(255,141,68,.045) 70%,transparent 100%)",mixBlendMode:"screen",willChange:"opacity"}} />
