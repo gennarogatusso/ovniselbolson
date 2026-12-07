@@ -9701,7 +9701,7 @@ export function Route40LowPolyOpening() {
           const doorDistance=Math.hypot(campingPlayerX-CAMPING_CABIN_ANCHOR.x,campingPlayerZ-doorTargetZ);
           if(doorDistance<=2.35&&Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<=1.65){
             event.preventDefault();event.stopPropagation();
-            campingCabinDoorOpen=!campingCabinDoorOpen;
+            campingCabinDoorOpen=true;
             return;
           }
         }
