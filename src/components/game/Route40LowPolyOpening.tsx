@@ -5360,7 +5360,7 @@ function buildCampingCabinDoor() {
   mesh.box([width*0.5,0.17,0.105],[width-0.08,0.20,0.05],dark,light);
   mesh.box([width*0.5,height-0.16,0.105],[width-0.08,0.18,0.05],dark,light);
   mesh.beam([0.13,0.27,0.12],[width-0.13,height-0.27,0.12],0.11,light);
-  mesh.beam([width-0.13,0.27,0.12],[0.13,height-0.27,0.12],0.11,woodDark);
+  mesh.beam([width-0.13,0.27,0.12],[0.13,height-0.27,0.12],0.11,dark);
   for(const y of [0.38,height-0.38]){
     mesh.box([0.11,y,0.145],[0.22,0.10,0.055],iron);
   }
