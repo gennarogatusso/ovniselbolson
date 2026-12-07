@@ -13170,7 +13170,7 @@ export function Route40LowPolyOpening() {
           gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
           const fieldModel=multiply(translation(campingOriginX,campingGroundY+campingPortalFloorY+1.48,campingOriginZ-19.84),scaling(1.18,0.72,1));
           bindMesh(gl,program,alienSurgeryFieldMesh,viewProjection,view,fieldModel,0.46+0.16*Math.sin(now*0.0031));
-          gl.depthMask(true);g+struggle*.06,0,1));
+          gl.depthMask(true);gl.disable(gl.BLEND);
         }
       }
       if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&!campingForestAwakeningSceneReady&&campingAlienShipMesh){
