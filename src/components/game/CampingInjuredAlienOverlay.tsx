@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 export type InjuredAlienObstacle = { x: number; z: number; radius: number };
+export type InjuredAlienTree = { x: number; z: number; height: number };
 
 export type InjuredAlienSceneFrame = {
   visible: boolean;
@@ -16,6 +17,8 @@ export type InjuredAlienSceneFrame = {
   frameId: number;
   origin: [number, number];
   shipPosition: [number, number];
+  shipYaw?: number;
+  treeOccluders?: readonly InjuredAlienTree[];
   obstacles: readonly InjuredAlienObstacle[];
   alienObstacles: readonly InjuredAlienObstacle[];
   groundHeightAt: ((localX: number, localZ: number) => number) | null;
@@ -34,7 +37,7 @@ type CrawlRoute = {
 
 type CrawlState = "injuredIdle" | "weakCrawl" | "dying" | "dead";
 
-const ALIEN_APPROACH_TRIGGER_DISTANCE = 20;
+const ALIEN_APPROACH_TRIGGER_DISTANCE = 4.5;
 const ALIEN_DEATH_SEQUENCE_SECONDS = 10;
 const CRAWL_BODY_RADIUS = 0.58;
 const CRAWL_STEP = 0.12;
@@ -182,6 +185,155 @@ function chooseCrawlRoute(
   return best;
 }
 
+
+type OcclusionPoint = [number, number, number];
+
+function createShipOcclusionGeometry() {
+  const positions: number[] = [];
+  const addTriangle = (a: OcclusionPoint, b: OcclusionPoint, c: OcclusionPoint) => {
+    positions.push(...a, ...b, ...c);
+  };
+  const addQuad = (a: OcclusionPoint, b: OcclusionPoint, c: OcclusionPoint, d: OcclusionPoint) => {
+    addTriangle(a, b, c);
+    addTriangle(a, c, d);
+  };
+  const TAU = Math.PI * 2;
+  const segments = 72;
+  const doorCenter = Math.PI / 2;
+  const doorHalfAngle = 0.275;
+  const angleDistance = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+  const damageAt = (angle: number) => Math.exp(-Math.pow(angleDistance(angle, 0.64) / 0.235, 2));
+  const upperProfile = [
+    { r: 0.62, y: 3.82 }, { r: 1.48, y: 3.93 }, { r: 2.72, y: 3.42 },
+    { r: 4.25, y: 2.76 }, { r: 5.72, y: 1.99 }, { r: 7.02, y: 1.34 },
+  ];
+  const topPoint = (radius: number, angle: number): OcclusionPoint => {
+    let profileY = upperProfile[upperProfile.length - 1]!.y;
+    for (let index = 0; index < upperProfile.length - 1; index++) {
+      const from = upperProfile[index]!;
+      const to = upperProfile[index + 1]!;
+      if (radius <= to.r) {
+        const t = Math.max(0, Math.min(1, (radius - from.r) / (to.r - from.r)));
+        profileY = from.y + (to.y - from.y) * t;
+        break;
+      }
+    }
+    const damage = damageAt(angle) * Math.max(0, Math.min(1, (radius - 3.8) / 2.6));
+    const warpedRadius = radius + damage * (0.24 + 0.14 * Math.sin(angle * 23));
+    const y = profileY + 0.035 * Math.sin(angle * 7 + radius * 0.8)
+      - damage * (0.40 + 0.28 * Math.sin(angle * 31));
+    return [Math.cos(angle) * warpedRadius, y, Math.sin(angle) * warpedRadius];
+  };
+
+  for (let ring = 0; ring < upperProfile.length - 1; ring++) {
+    const inner = upperProfile[ring]!;
+    const outer = upperProfile[ring + 1]!;
+    for (let step = 0; step < segments; step++) {
+      const a0 = step / segments * TAU + 0.006;
+      const a1 = (step + 1) / segments * TAU - 0.006;
+      const mid = (a0 + a1) * 0.5;
+      if (ring >= 4 && Math.abs(angleDistance(mid, doorCenter)) < doorHalfAngle) continue;
+      addQuad(topPoint(inner.r, a0), topPoint(inner.r, a1), topPoint(outer.r, a1), topPoint(outer.r, a0));
+    }
+  }
+  for (let step = 0; step < segments; step++) {
+    const a0 = step / segments * TAU;
+    const a1 = (step + 1) / segments * TAU;
+    addTriangle([0, 3.78, 0], topPoint(0.62, a1), topPoint(0.62, a0));
+  }
+
+  const skirt = [
+    { r: 7.02, y: 1.34 }, { r: 7.38, y: 1.04 }, { r: 7.58, y: 0.61 },
+    { r: 7.47, y: 0.20 }, { r: 6.91, y: -0.12 },
+  ];
+  const skirtPoint = (level: number, angle: number): OcclusionPoint => {
+    const profile = skirt[level]!;
+    const damage = damageAt(angle);
+    const radialDamage = damage * (level === 1 ? 0.38 : level === 2 ? 0.62 : level === 3 ? 0.30 : 0.12);
+    const jagged = damage * (level === 1 ? 0.16 * Math.sin(angle * 47)
+      : level === 2 ? 0.24 * Math.sin(angle * 53) : 0.10 * Math.sin(angle * 37));
+    return [
+      Math.cos(angle) * (profile.r + radialDamage + jagged),
+      profile.y - damage * (level === 1 ? 0.23 : level === 2 ? 0.44 : level === 3 ? 0.14 : 0),
+      Math.sin(angle) * (profile.r + radialDamage + jagged),
+    ];
+  };
+  for (let level = 0; level < skirt.length - 1; level++) {
+    for (let step = 0; step < segments; step++) {
+      const a0 = step / segments * TAU;
+      const a1 = (step + 1) / segments * TAU;
+      const mid = (a0 + a1) * 0.5;
+      if (Math.abs(angleDistance(mid, doorCenter)) < doorHalfAngle) continue;
+      addQuad(skirtPoint(level, a0), skirtPoint(level, a1),
+        skirtPoint(level + 1, a1), skirtPoint(level + 1, a0));
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
+function createTreeOcclusionGeometry(
+  trees: readonly InjuredAlienTree[],
+  frame: InjuredAlienSceneFrame,
+) {
+  const positions: number[] = [];
+  const addTriangle = (a: OcclusionPoint, b: OcclusionPoint, c: OcclusionPoint) => {
+    positions.push(...a, ...b, ...c);
+  };
+  const addQuad = (a: OcclusionPoint, b: OcclusionPoint, c: OcclusionPoint, d: OcclusionPoint) => {
+    addTriangle(a, b, c);
+    addTriangle(a, c, d);
+  };
+
+  for (const tree of trees) {
+    const height = Math.max(1, tree.height);
+    const x = frame.origin[0] + tree.x;
+    const z = frame.origin[1] + tree.z;
+    const terrainY = frame.groundHeightAt?.(tree.x, tree.z) ?? frame.position[1];
+    const baseY = terrainY - 0.182;
+    const trunkRadius = height * 0.0375;
+    const trunkHeight = height * 0.27;
+
+    // El tronco replica la caja de corteza del bosque, con una sección prismática.
+    for (let side = 0; side < 6; side++) {
+      const a0 = side / 6 * Math.PI * 2;
+      const a1 = (side + 1) / 6 * Math.PI * 2;
+      const bottomA: OcclusionPoint = [x + Math.cos(a0) * trunkRadius, baseY, z + Math.sin(a0) * trunkRadius];
+      const bottomB: OcclusionPoint = [x + Math.cos(a1) * trunkRadius, baseY, z + Math.sin(a1) * trunkRadius];
+      const topA: OcclusionPoint = [bottomA[0], baseY + trunkHeight, bottomA[2]];
+      const topB: OcclusionPoint = [bottomB[0], baseY + trunkHeight, bottomB[2]];
+      addQuad(bottomA, bottomB, topB, topA);
+    }
+
+    // Las tres copas triangulares coinciden con las capas del pino que dibuja el escenario.
+    for (let layer = 0; layer < 3; layer++) {
+      const fraction = layer / 3;
+      const coneBaseY = baseY + height * (0.22 + fraction * 0.58);
+      const coneHeight = height * (0.48 - fraction * 0.12);
+      const radius = height * (0.31 - fraction * 0.07);
+      const sides = 5 + (layer % 2);
+      const apex: OcclusionPoint = [x, coneBaseY + coneHeight, z];
+      for (let side = 0; side < sides; side++) {
+        const a0 = side / sides * Math.PI * 2;
+        const a1 = (side + 1) / sides * Math.PI * 2;
+        const p0: OcclusionPoint = [x + Math.cos(a0) * radius, coneBaseY, z + Math.sin(a0) * radius];
+        const p1: OcclusionPoint = [x + Math.cos(a1) * radius, coneBaseY, z + Math.sin(a1) * radius];
+        addTriangle(apex, p0, p1);
+      }
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
 function disposeObject3D(root: any) {
   root?.traverse?.((object: any) => {
     object.geometry?.dispose?.();
@@ -227,6 +379,7 @@ export function CampingInjuredAlienOverlay({ frameRef }: Props) {
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.NoToneMapping;
       renderer.shadowMap.enabled = false;
+      renderer.autoClear = false;
     } catch (error) {
       console.warn("No se pudo iniciar el render localizado del alienígena herido", error);
       return;
@@ -260,6 +413,19 @@ export function CampingInjuredAlienOverlay({ frameRef }: Props) {
     const actions = new Map<string, any>();
 
     const scene = new THREE.Scene();
+    const occlusionScene = new THREE.Scene();
+    const occlusionMaterial = new THREE.MeshBasicMaterial({
+      color: 0x000000,
+      colorWrite: false,
+      depthWrite: true,
+      depthTest: true,
+      side: THREE.DoubleSide,
+    });
+    const shipOccluder = new THREE.Mesh(createShipOcclusionGeometry(), occlusionMaterial);
+    shipOccluder.matrixAutoUpdate = false;
+    occlusionScene.add(shipOccluder);
+    let treeOccluder: any = null;
+    let treeOccluderCount = -1;
     const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 520);
     camera.matrixAutoUpdate = false;
     camera.matrixWorldAutoUpdate = false;
@@ -491,6 +657,29 @@ export function CampingInjuredAlienOverlay({ frameRef }: Props) {
         camera.matrixWorld.decompose(camera.position, camera.quaternion, camera.scale);
         camera.matrixWorldNeedsUpdate = false;
 
+        // Los bloqueadores invisibles comparten cámara y profundidad con el alien.
+        // Así la nave y los pinos pueden tapar físicamente el modelo del overlay.
+        const trees = frame.treeOccluders ?? [];
+        if (trees.length > 0 && trees.length !== treeOccluderCount) {
+          if (treeOccluder) {
+            occlusionScene.remove(treeOccluder);
+            treeOccluder.geometry?.dispose?.();
+          }
+          treeOccluder = new THREE.Mesh(createTreeOcclusionGeometry(trees, frame), occlusionMaterial);
+          treeOccluderCount = trees.length;
+          occlusionScene.add(treeOccluder);
+        }
+        const shipX = frame.shipPosition[0];
+        const shipZ = frame.shipPosition[1];
+        const shipY = (frame.groundHeightAt?.(shipX, shipZ) ?? frame.position[1]) - 0.002;
+        const shipTransform = new THREE.Matrix4()
+          .makeTranslation(frame.origin[0] + shipX, shipY, frame.origin[1] + shipZ)
+          .multiply(new THREE.Matrix4().makeRotationY(frame.shipYaw ?? 0))
+          .multiply(new THREE.Matrix4().makeRotationZ(0.075));
+        shipOccluder.matrix.copy(shipTransform);
+        shipOccluder.matrixWorldNeedsUpdate = true;
+        shipOccluder.updateMatrixWorld(true);
+
         // La secuencia comienza cuando el jugador se acerca al alien, no al entrar en la escena.
         const approachDistance = Math.hypot(
           camera.position.x - frame.position[0],
@@ -579,6 +768,8 @@ export function CampingInjuredAlienOverlay({ frameRef }: Props) {
         }
         alienRoot.rotation.y = finalYaw;
         alienRoot.updateMatrixWorld(true);
+        renderer.clear(true, true, true);
+        renderer.render(occlusionScene, camera);
         renderer.render(scene, camera);
         renderedVisibleFrame = true;
         lastRenderedFrameId = frame.frameId;
@@ -601,6 +792,13 @@ export function CampingInjuredAlienOverlay({ frameRef }: Props) {
         scene.remove(alienRoot);
         disposeObject3D(alienRoot);
       }
+      occlusionScene.remove(shipOccluder);
+      shipOccluder.geometry?.dispose?.();
+      if (treeOccluder) {
+        occlusionScene.remove(treeOccluder);
+        treeOccluder.geometry?.dispose?.();
+      }
+      occlusionMaterial.dispose();
       renderer?.dispose?.();
     };
   }, [frameRef]);
