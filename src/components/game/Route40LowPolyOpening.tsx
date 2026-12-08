@@ -2925,160 +2925,265 @@ function addCampingScorchedPine(mesh: MeshBuilder, x: number, z: number, baseY: 
 /** Hojas chamuscadas y ceniza depositada sobre el suelo junto al cráter. */
 function buildCampingAlienCraft() {
   const mesh=new MeshBuilder();
-  const graphite=hex("#252d34"),darkTitanium=hex("#151d24"),steel=hex("#4a555e");
-  const polished=hex("#697780"),shadowSteel=hex("#303b44"),silverEdge=hex("#87949b");
-  const ceramic=hex("#3d4851"),burnt=hex("#24262a"),copper=hex("#594a3a");
-  const ice=hex("#b8d1d6"),paleBlue=hex("#6d8993"),amber=hex("#9d7950");
+  const graphite=hex("#202a31"),darkTitanium=hex("#10171d"),steel=hex("#46545e");
+  const polished=hex("#71808a"),shadowSteel=hex("#29343d"),silverEdge=hex("#9aa7ad");
+  const ceramic=hex("#35424b"),burnt=hex("#171b1e"),copper=hex("#725239");
+  const innerDark=hex("#080e12"),innerSteel=hex("#27343b"),ice=hex("#a7cbd3");
+  const paleBlue=hex("#62818c"),amber=hex("#b27a43"),muted=hex("#53616a");
+  const TAU=Math.PI*2,segments=72,doorCenter=Math.PI/2,doorHalfAngle=0.275;
+  const angleDistance=(a:number,b:number)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+  const damageAt=(angle:number)=>Math.exp(-Math.pow(angleDistance(angle,0.64)/0.235,2));
+  const upperProfile=[
+    {r:0.62,y:3.82},{r:1.48,y:3.93},{r:2.72,y:3.42},
+    {r:4.25,y:2.76},{r:5.72,y:1.99},{r:7.02,y:1.34},
+  ];
+  const topPoint=(radius:number,angle:number):V3=>{
+    const damage=damageAt(angle)*Math.max(0,Math.min(1,(radius-3.8)/2.6));
+    const warpedRadius=radius+damage*(0.24+0.14*Math.sin(angle*23));
+    const y=upperProfile[0]!.y
+      +0.035*Math.sin(angle*7+radius*.8)
+      -damage*(0.40+0.28*Math.sin(angle*31));
+    return [Math.cos(angle)*warpedRadius,y,Math.sin(angle)*warpedRadius];
+  };
+  const panelColors=[graphite,steel,shadowSteel,ceramic,muted,hex("#3b474f")];
 
-  // Aplanado circular: la sección central forma un domo integrado en el propio disco.
-  mesh.ellipsoid(0,0.48,0,5.72,0.37,5.72,graphite,40,18);
-  mesh.ellipsoid(0,0.29,0,5.24,0.25,5.24,darkTitanium,36,15);
-  mesh.ellipsoid(0,0.13,0,4.78,0.28,4.78,steel,36,15);
-  mesh.ellipsoid(0,0.68,0,4.92,0.23,4.92,shadowSteel,36,14);
-  mesh.ellipsoid(0,0.85,0,2.20,0.72,2.20,steel,32,18);
-  mesh.ellipsoid(0,1.34,0,1.18,0.29,1.18,graphite,24,13);
-  mesh.ellipsoid(0,1.50,0,0.58,0.16,0.58,polished,20,10);
-
-  // Bordes redondeados y anillos concéntricos visibles tanto desde arriba como desde abajo.
-  mesh.torusXZ(0,0.48,0,5.43,0.19,silverEdge);
-  mesh.torusXZ(0,0.30,0,5.12,0.10,darkTitanium);
-  mesh.torusXZ(0,0.16,0,4.68,0.085,polished);
-  mesh.torusXZ(0,0.76,0,3.94,0.065,silverEdge);
-  mesh.torusXZ(0,0.91,0,2.22,0.105,darkTitanium);
-  mesh.torusXZ(0,1.03,0,1.80,0.045,ice);
-  mesh.torusXZ(0,0.04,0,4.35,0.13,polished);
-  mesh.torusXZ(0,-0.12,0,3.58,0.105,darkTitanium);
-  mesh.torusXZ(0,-0.20,0,2.74,0.075,silverEdge);
-  mesh.torusXZ(0,-0.27,0,1.62,0.11,steel);
-  mesh.torusXZ(0,-0.36,0,0.98,0.065,paleBlue);
-  mesh.ellipsoid(0,-0.34,0,0.86,0.13,0.86,darkTitanium,22,10);
-  mesh.ellipsoid(0,-0.47,0,0.46,0.12,0.46,steel,18,9);
-
-  // Segmentación radial del casco: paneles curvos, juntas y pequeños cierres metálicos.
-  const topY=(radius:number)=>Math.max(
-    0.48+0.37*Math.sqrt(Math.max(0.02,1-(radius/5.72)*(radius/5.72))),
-    radius<4.92?0.68+0.23*Math.sqrt(Math.max(0.02,1-(radius/4.92)*(radius/4.92))):-1,
-  )+0.018;
-  const panelPalette=[graphite,steel,shadowSteel,polished,ceramic,hex("#39444c")];
-  for(let i=0;i<28;i++){
-    const a0=i/28*Math.PI*2+0.016,a1=(i+1)/28*Math.PI*2-0.016;
-    const r0=3.06,r1=5.18;
-    const p0:V3=[Math.cos(a0)*r0,topY(r0),Math.sin(a0)*r0];
-    const p1:V3=[Math.cos(a1)*r0,topY(r0),Math.sin(a1)*r0];
-    const p2:V3=[Math.cos(a1)*r1,topY(r1),Math.sin(a1)*r1];
-    const p3:V3=[Math.cos(a0)*r1,topY(r1),Math.sin(a0)*r1];
-    const panel=panelPalette[i%panelPalette.length]!;
-    mesh.quad(p0,p1,p2,p3,panel);
-    const seamR=4.95;
-    const sx=Math.cos(a0)*seamR,sz=Math.sin(a0)*seamR;
-    mesh.ellipsoid(sx,topY(seamR)+0.018,sz,0.034,0.022,0.034,silverEdge,7,4);
-    if(i%2===0){
-      const boltR=4.48,bx=Math.cos((a0+a1)*0.5)*boltR,bz=Math.sin((a0+a1)*0.5)*boltR;
-      mesh.ellipsoid(bx,topY(boltR)+0.025,bz,0.055,0.022,0.055,darkTitanium,8,5);
+  // Cúpula superior: una superficie continua de perfiles modelados, no una esfera añadida.
+  for(let ring=0;ring<upperProfile.length-1;ring++){
+    const inner=upperProfile[ring]!,outer=upperProfile[ring+1]!;
+    for(let step=0;step<segments;step++){
+      const a0=step/segments*TAU+0.006,a1=(step+1)/segments*TAU-0.006;
+      const mid=(a0+a1)*0.5;
+      if(ring>=4&&Math.abs(angleDistance(mid,doorCenter))<doorHalfAngle)continue;
+      const p0=topPoint(inner.r,a0),p1=topPoint(inner.r,a1);
+      const p2=topPoint(outer.r,a1),p3=topPoint(outer.r,a0);
+      const color=panelColors[(step+ring*3)%panelColors.length]!;
+      mesh.quad(p0,p1,p2,p3,color);
+      if(ring>=2&&step%3===0){
+        const seamA=topPoint(outer.r-0.13,a0+0.025);
+        const seamB=topPoint(outer.r-0.13,a1-0.025);
+        const seamC:V3=[seamB[0],seamB[1]+0.018,seamB[2]];
+        const seamD:V3=[seamA[0],seamA[1]+0.018,seamA[2]];
+        mesh.quad(seamA,seamB,seamC,seamD,darkTitanium);
+      }
     }
   }
-  // Filamentos grabados que convergen hacia el domo central.
-  for(let i=0;i<28;i++){
-    const angle=i/28*Math.PI*2;
-    const inner=2.43,outer=3.03;
-    const a:V3=[Math.cos(angle)*inner,topY(inner)+0.026,Math.sin(angle)*inner];
-    const b:V3=[Math.cos(angle)*outer,topY(outer)+0.026,Math.sin(angle)*outer];
-    mesh.beam(a,b,0.027,i%4===0?silverEdge:darkTitanium);
-  }
-  // Anillos de unión alrededor de la cúpula, con pequeñas placas trapezoidales.
-  for(let i=0;i<20;i++){
-    const angle=i/20*Math.PI*2;
-    const x=Math.cos(angle)*2.48,z=Math.sin(angle)*2.48;
-    mesh.box([x,0.95,z],[0.32,0.075,0.19],i%2?steel:polished);
-    mesh.ellipsoid(Math.cos(angle)*2.67,0.94,Math.sin(angle)*2.67,0.045,0.035,0.045,ice,7,4);
+  for(let step=0;step<segments;step++){
+    const a0=step/segments*TAU,a1=(step+1)/segments*TAU;
+    mesh.triangle([0,3.78,0],topPoint(0.62,a1),topPoint(0.62,a0),step%4===0?polished:graphite);
   }
 
-  // Gradas inferiores: nervaduras, conductos y módulos de energía dispuestos en corona.
-  for(let i=0;i<24;i++){
-    const angle=i/24*Math.PI*2;
-    const x=Math.cos(angle),z=Math.sin(angle);
-    mesh.beam([x*3.05,-0.08,z*3.05],[x*4.53,-0.12,z*4.53],0.12,i%3===0?polished:darkTitanium);
-    mesh.ellipsoid(x*4.48,-0.22,z*4.48,0.22,0.12,0.28,i%2?steel:graphite,9,6);
-    mesh.box([x*4.74,-0.22,z*4.74],[0.25,0.10,0.18],i%4===0?copper:darkTitanium);
-    if(i%3===0){
-      mesh.ellipsoid(x*3.86,-0.25,z*3.86,0.14,0.09,0.14,polished,8,5);
+  // Placas superiores superpuestas con bordes biselados y juntas profundas.
+  for(let panel=0;panel<24;panel++){
+    const center=panel/24*TAU+0.035;
+    const half=TAU/24*0.40;
+    const a0=center-half,a1=center+half;
+    const inner=4.46,outer=6.78;
+    const p0=topPoint(inner,a0),p1=topPoint(inner,a1);
+    const p2=topPoint(outer,a1),p3=topPoint(outer,a0);
+    const lift=panel%4===0?0.045:0.022;
+    const raised=(p:V3):V3=>[p[0],p[1]+lift,p[2]];
+    const tone=panel%5===0?polished:panel%3===0?ceramic:panelColors[panel%panelColors.length]!;
+    mesh.quad(raised(p0),raised(p1),raised(p2),raised(p3),tone);
+    const edgeA=topPoint(outer+0.035,a0),edgeB=topPoint(outer+0.035,a1);
+    mesh.beam(raised(p2),edgeB,0.026,darkTitanium);
+    mesh.beam(raised(p3),edgeA,0.026,silverEdge);
+    const bolt=topPoint(outer-0.14,center);
+    mesh.triangle(
+      [bolt[0]-0.045,bolt[1]+0.045,bolt[2]],
+      [bolt[0]+0.045,bolt[1]+0.045,bolt[2]],
+      [bolt[0],bolt[1]+0.065,bolt[2]+0.065],
+      silverEdge,
+    );
+  }
+
+  // Carcasa lateral de varias capas. Se deja vacía la sección de acceso.
+  const skirt=[
+    {r:7.02,y:1.34},{r:7.38,y:1.04},{r:7.58,y:0.61},
+    {r:7.47,y:0.20},{r:6.91,y:-0.12},
+  ];
+  const skirtPoint=(level:number,angle:number):V3=>{
+    const profile=skirt[level]!;
+    const damage=damageAt(angle);
+    const radialDamage=damage*(level===1?0.38:level===2?0.62:level===3?0.30:0.12);
+    const jagged=damage*(level===1?0.16*Math.sin(angle*47):level===2?0.24*Math.sin(angle*53):0.10*Math.sin(angle*37));
+    return [
+      Math.cos(angle)*(profile.r+radialDamage+jagged),
+      profile.y-damage*(level===1?0.23:level===2?0.44:level===3?0.14:0),
+      Math.sin(angle)*(profile.r+radialDamage+jagged),
+    ];
+  };
+  for(let level=0;level<skirt.length-1;level++){
+    for(let step=0;step<segments;step++){
+      const a0=step/segments*TAU,a1=(step+1)/segments*TAU,mid=(a0+a1)*0.5;
+      if(Math.abs(angleDistance(mid,doorCenter))<doorHalfAngle)continue;
+      const a=skirtPoint(level,a0),b=skirtPoint(level,a1);
+      const c=skirtPoint(level+1,a1),d=skirtPoint(level+1,a0);
+      const damaged=damageAt(mid);
+      const tone=damaged>0.36?(level%2?burnt:darkTitanium):
+        (step+level)%4===0?polished:(step+level)%3===0?steel:graphite;
+      mesh.quad(a,b,c,d,tone);
+      if(level===1&&step%3===0)mesh.beam(a,d,0.035,silverEdge);
     }
   }
-  // Conductos circulares, respiraderos y mecanismos concéntricos de la panza.
-  for(let i=0;i<16;i++){
-    const angle=i/16*Math.PI*2;
-    const x=Math.cos(angle),z=Math.sin(angle);
-    mesh.box([x*3.12,-0.315,z*3.12],[0.14,0.10,0.60],i%2?graphite:steel);
-    mesh.beam([x*2.0,-0.31,z*2.0],[x*3.0,-0.31,z*3.0],0.075,polished);
-    mesh.ellipsoid(x*2.86,-0.35,z*2.86,0.085,0.055,0.085,darkTitanium,8,5);
-  }
-  for(let i=0;i<12;i++){
-    const angle=i/12*Math.PI*2;
-    const x=Math.cos(angle),z=Math.sin(angle);
-    mesh.ellipsoid(x*1.22,-0.34,z*1.22,0.13,0.12,0.13,steel,9,6);
-    mesh.beam([x*0.55,-0.38,z*0.55],[x*1.22,-0.38,z*1.22],0.055,polished);
-  }
-  // Ranuras pequeñas en el aro exterior y piezas mecánicas empotradas.
-  for(let i=0;i<36;i++){
-    const angle=i/36*Math.PI*2;
-    const x=Math.cos(angle)*5.17,z=Math.sin(angle)*5.17;
-    mesh.box([x,0.44,z],[0.18,0.065,0.045],i%3===0?copper:darkTitanium);
+
+  // Labios interiores de la abertura y revestimiento de la cámara transitable.
+  const floorY=0.12,interiorRadius=5.82;
+  for(let row=0;row<10;row++){
+    const z0=-5.55+row*1.1,z1=z0+1.1;
+    const half0=Math.sqrt(Math.max(0.25,interiorRadius*interiorRadius-z0*z0));
+    const half1=Math.sqrt(Math.max(0.25,interiorRadius*interiorRadius-z1*z1));
+    const inset=0.24;
+    mesh.quad(
+      [-half0+inset,floorY,z0],[half0-inset,floorY,z0],
+      [half1-inset,floorY,z1],[-half1+inset,floorY,z1],
+      row%2===0?innerSteel:innerDark,
+    );
+    if(row%2===0)mesh.beam([-half0+inset,floorY+0.012,z0],[half0-inset,floorY+0.012,z0],0.022,muted);
   }
 
-  // Rotura lateral: cavidad negra irregular, bordes aplastados y componentes internos expuestos.
-  mesh.ellipsoid(3.68,0.54,2.62,1.44,0.24,1.18,burnt,18,10);
-  mesh.ellipsoid(3.71,0.58,2.64,1.03,0.18,0.82,darkTitanium,16,9);
-  mesh.ellipsoid(3.76,0.63,2.68,0.55,0.19,0.43,hex("#394c55"),12,8);
-  mesh.ellipsoid(3.74,0.68,2.72,0.20,0.16,0.18,amber,10,7);
-  mesh.ellipsoid(4.10,0.72,2.37,0.13,0.15,0.12,ice,9,6);
-  for(let i=0;i<7;i++){
-    const x=3.00+i*0.28;
-    mesh.beam([x,0.45,2.43],[x+(i%2?0.14:-0.12),0.93,2.85],0.075,i%2?polished:steel);
-    mesh.ellipsoid(x,0.54,2.41,0.095,0.08,0.09,darkTitanium,8,5);
+  // Costillas internas, canalizaciones y mamparos angulares visibles desde la compuerta.
+  for(const side of [-1,1]){
+    for(let rib=0;rib<5;rib++){
+      const z=-4.8+rib*2.25;
+      const x=side*(4.45-Math.abs(z)*0.12);
+      mesh.beam([x,0.18,z],[x*0.92,2.18,z-0.12],0.105,steel);
+      mesh.beam([x*0.92,2.18,z-0.12],[side*2.8,2.62,z-0.18],0.075,polished);
+      mesh.beam([side*2.8,2.62,z-0.18],[side*2.5,0.22,z-0.18],0.07,darkTitanium);
+    }
+    mesh.beam([side*4.75,0.22,-4.7],[side*4.22,1.62,3.85],0.12,graphite);
+    mesh.beam([side*4.22,1.62,3.85],[side*2.65,2.20,4.55],0.095,steel);
   }
-  // Placas dobladas: silueta dentada que rompe la simetría del disco.
-  mesh.triangle([2.58,0.80,2.78],[2.94,1.02,2.30],[3.74,0.58,3.62],steel);
-  mesh.triangle([3.64,0.67,3.51],[4.23,0.89,3.18],[4.60,0.36,2.77],polished);
-  mesh.triangle([4.18,0.77,1.83],[4.93,0.49,2.48],[4.31,0.22,2.98],shadowSteel);
-  mesh.triangle([2.66,0.33,2.45],[3.16,0.12,3.29],[3.48,0.50,2.96],darkTitanium);
-  mesh.triangle([3.52,0.34,1.75],[4.38,0.12,1.83],[3.88,0.18,2.54],graphite);
-  mesh.box([4.30,0.48,2.27],[0.16,0.55,0.14],copper);
-  mesh.box([3.08,0.39,3.02],[0.18,0.62,0.12],steel);
-  mesh.torusXZ(3.70,0.64,2.67,0.72,0.065,polished);
+  for(let conduit=0;conduit<7;conduit++){
+    const x=-2.55+conduit*0.85;
+    mesh.beam([x,0.18,-4.8],[x*0.92,0.25,4.55],0.045,conduit%2?copper:paleBlue);
+    mesh.beam([x,2.47,-3.4],[x*0.92,2.26,3.85],0.035,muted);
+  }
+  mesh.quad([-4.38,2.38,-5.18],[4.38,2.38,-5.18],[3.25,2.67,-4.2],[-3.25,2.67,-4.2],darkTitanium);
+  mesh.quad([-3.25,2.67,-4.2],[3.25,2.67,-4.2],[2.55,2.8,-3.45],[-2.55,2.8,-3.45],innerSteel);
+  for(let i=0;i<9;i++){
+    const x=-3.15+i*0.79;
+    mesh.beam([x,2.71,-4.0],[x*0.88,2.96,-2.65],0.055,i%3===0?ice:steel);
+  }
 
-  // Microarañazos y marcas de rozamiento: líneas finas, no texturas pintadas uniformes.
-  for(let i=0;i<42;i++){
-    const angle=i*2.39996;
-    const radius=3.25+(i%9)*0.19;
-    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
-    const y=topY(radius)+0.022;
-    const length=0.12+(i%4)*0.055;
-    mesh.beam([x,y,z],[x+Math.cos(angle+0.6)*length,y+0.006,z+Math.sin(angle+0.6)*length],0.012,i%3===0?silverEdge:shadowSteel);
+  // Armazón de la compuerta: dintel reforzado y jambas inclinadas, totalmente abierta.
+  const doorLeft=-1.86,doorRight=1.86,doorInnerZ=5.48,doorOuterZ=7.44,doorTop=2.56;
+  for(const side of [-1,1]){
+    const x=side*1.90;
+    mesh.beam([x,0.12,doorInnerZ],[side*2.08,doorTop,6.15],0.19,polished);
+    mesh.beam([side*2.08,doorTop,6.15],[side*2.02,2.24,doorOuterZ],0.16,steel);
+    mesh.beam([side*1.62,0.15,doorInnerZ],[side*1.73,2.08,6.05],0.075,ice);
+    // Panel abatido hacia afuera, apoyado al costado y sin invadir el paso.
+    const flapA:V3=[side*2.12,0.32,6.92];
+    const flapB:V3=[side*2.66,0.62,7.72];
+    const flapC:V3=[side*2.60,2.12,7.48];
+    const flapD:V3=[side*2.18,2.28,6.58];
+    mesh.quad(flapA,flapB,flapC,flapD,graphite);
+    mesh.beam(flapB,flapC,0.065,silverEdge);
+    mesh.beam(flapD,flapC,0.045,copper);
   }
-  for(let i=0;i<18;i++){
-    const angle=i/18*Math.PI*2;
-    mesh.beam([Math.cos(angle)*4.82,0.09,Math.sin(angle)*4.82],
-              [Math.cos(angle+0.035)*5.36,0.16,Math.sin(angle+0.035)*5.36],0.022,polished);
+  mesh.beam([doorLeft,doorTop,6.12],[doorRight,doorTop,6.12],0.22,polished);
+  mesh.beam([doorLeft,2.27,7.30],[doorRight,2.27,7.30],0.12,darkTitanium);
+  mesh.quad([-1.50,2.40,6.02],[1.50,2.40,6.02],[1.27,2.68,5.64],[-1.27,2.68,5.64],steel);
+  mesh.quad([-1.44,0.18,5.62],[1.44,0.18,5.62],[1.55,0.18,7.25],[-1.55,0.18,7.25],innerDark);
+
+  // Rampa integrada: chapa estriada, largueros y bordes rotos que llegan al terreno.
+  mesh.quad([-1.74,0.16,5.35],[1.74,0.16,5.35],[1.94,0.015,9.62],[-1.94,0.015,9.62],shadowSteel);
+  for(let rib=0;rib<11;rib++){
+    const z=5.58+rib*0.35;
+    const y=0.16-(z-5.35)*0.034+0.018;
+    mesh.beam([-1.62,y,z],[1.62,y,z],0.035,rib%2===0?silverEdge:muted);
   }
+  for(const side of [-1,1]){
+    mesh.beam([side*1.73,0.17,5.45],[side*2.00,0.025,9.58],0.12,steel);
+    mesh.beam([side*1.73,0.29,5.45],[side*1.93,0.13,8.10],0.055,ice);
+  }
+  mesh.triangle([-2.03,0.02,9.2],[-1.67,0.035,9.7],[-1.18,0.015,9.34],burnt);
+  mesh.triangle([1.32,0.018,9.5],[1.95,0.03,9.65],[2.10,0.014,9.0],steel);
+
+  // En el flanco dañado: paneles hundidos, placas arrancadas y maquinaria expuesta.
+  const breachCenter:V3=[5.12,1.42,2.72];
+  mesh.triangle([4.42,1.34,2.28],[5.30,0.86,2.02],[6.30,1.08,2.80],burnt);
+  mesh.triangle([4.62,1.76,2.72],[5.62,1.38,2.25],[6.15,1.62,3.16],darkTitanium);
+  mesh.triangle([4.58,0.78,2.42],[5.45,0.52,2.17],[5.83,0.92,3.16],steel);
+  mesh.triangle([5.12,1.42,2.72],[5.72,1.93,2.96],[6.58,1.52,3.28],polished);
+  mesh.triangle([4.92,1.15,3.30],[5.42,1.78,3.65],[6.21,1.16,3.84],shadowSteel);
+  mesh.triangle([4.62,1.64,1.96],[4.18,2.14,1.58],[5.14,1.88,1.66],graphite);
+  mesh.beam([4.16,0.65,2.30],[5.02,1.85,2.18],0.12,steel);
+  mesh.beam([5.02,1.85,2.18],[6.24,1.18,2.70],0.095,polished);
+  mesh.beam([4.40,1.20,3.62],[5.44,0.72,3.24],0.085,copper);
+  mesh.beam([5.44,0.72,3.24],[6.48,1.40,3.58],0.11,darkTitanium);
+  mesh.beam([4.65,1.90,2.50],[5.32,2.45,2.92],0.045,ice);
+  mesh.beam([5.32,2.45,2.92],[5.90,1.96,3.52],0.04,amber);
+  mesh.beam([4.72,0.38,2.70],[5.28,0.82,3.06],0.055,paleBlue);
+  mesh.triangle([3.76,0.45,2.85],[3.98,1.46,3.44],[4.64,0.72,3.78],burnt);
+  mesh.triangle([5.78,0.33,2.35],[6.72,0.58,2.08],[6.40,1.18,2.95],copper);
+  mesh.triangle([5.86,1.12,3.62],[6.82,1.65,3.10],[6.93,1.12,4.08],steel);
+  for(let cable=0; cable<5; cable++){
+    const x=4.48+cable*0.27;
+    mesh.beam([x,0.86,2.36],[x+0.20,1.30+0.08*(cable%2),3.16],0.025,cable%2?amber:ice);
+  }
+  // Módulos inferiores, toberas planas y nervaduras estructurales segmentadas.
+  for(let panel=0;panel<22;panel++){
+    const angle=panel/22*TAU;
+    if(Math.abs(angleDistance(angle,doorCenter))<doorHalfAngle+0.10)continue;
+    const x=Math.cos(angle),z=Math.sin(angle);
+    const inner:V3=[x*3.15,-0.24,z*3.15];
+    const outer:V3=[x*6.65,-0.04,z*6.65];
+    mesh.beam(inner,outer,0.115,panel%4===0?polished:darkTitanium);
+    const moduleA:V3=[x*5.85,-0.18,z*5.85];
+    const sideX=-z*0.25,sideZ=x*0.25;
+    mesh.quad(
+      [moduleA[0]-sideX,-0.06,moduleA[2]-sideZ],
+      [moduleA[0]+sideX,-0.06,moduleA[2]+sideZ],
+      [x*6.75,-0.16,z*6.75],
+      [x*6.18,-0.35,z*6.18],
+      panel%3===0?copper:steel,
+    );
+  }
+  for(let segment=0;segment<30;segment++){
+    const angle=segment/30*TAU;
+    const x=Math.cos(angle),z=Math.sin(angle);
+    if(Math.abs(angleDistance(angle,doorCenter))<doorHalfAngle+0.06)continue;
+    const r=6.88;
+    const a:V3=[x*r-0.08,0.82,z*r-0.08];
+    const b:V3=[x*r+0.08,0.82,z*r+0.08];
+    const c:V3=[x*(r+0.22),0.60,z*(r+0.22)];
+    mesh.quad(a,b,c,[x*(r+0.18),0.46,z*(r+0.18)],segment%4===0?polished:graphite);
+  }
+
+  // Marcas de arrastre, hollín y costuras geométricas sobre los paneles.
+  for(let scratch=0;scratch<54;scratch++){
+    const angle=scratch*2.39996,r=4.2+(scratch%12)*0.22;
+    const a=topPoint(r,angle),length=0.13+(scratch%5)*0.045;
+    mesh.beam(a,[a[0]+Math.cos(angle+0.48)*length,a[1]-0.018,a[2]+Math.sin(angle+0.48)*length],0.012,scratch%4===0?silverEdge:burnt);
+  }
+  mesh.triangle([3.76,0.10,2.31],[4.22,0.18,1.72],[4.90,0.07,2.13],burnt);
+  mesh.triangle([5.54,0.12,3.54],[6.32,0.14,4.10],[6.74,0.10,3.35],burnt);
   return mesh;
 }
 function buildCampingAlienCraftGlow() {
   const mesh=new MeshBuilder();
-  const ice=hex("#a8d2dd"),coldBlue=hex("#6e9bab"),mutedCyan=hex("#527f88"),amber=hex("#a37d4c");
-  // Pocos testigos de energía residual, separados y casi apagados.
-  for(let i=0;i<16;i++){
-    const angle=i/16*Math.PI*2;
-    const radius=4.82,x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
-    mesh.ellipsoid(x,0.53,z,0.065,0.045,0.065,i%4===0?ice:mutedCyan,8,5);
+  const ice=hex("#b9edf0"),coldBlue=hex("#668f9b"),mutedCyan=hex("#3e6973"),amber=hex("#b27b45");
+  const TAU=Math.PI*2,doorCenter=Math.PI/2;
+  for(let i=0;i<24;i++){
+    const angle=i/24*TAU;
+    if(Math.abs(Math.atan2(Math.sin(angle-doorCenter),Math.cos(angle-doorCenter)))<0.36)continue;
+    const x=Math.cos(angle),z=Math.sin(angle),r=6.94;
+    const center:V3=[x*r,0.84,z*r];
+    const width=0.075,length=0.24;
+    const side:V3=[-z*width,0,x*width],forward:V3=[x*length,0,z*length];
+    const a=add(center,side),b=sub(center,side),c=add(add(center,forward),side),d=sub(add(center,forward),side);
+    mesh.quad(a,b,c,d,i%5===0?ice:mutedCyan);
   }
   for(let i=0;i<8;i++){
-    const angle=i/8*Math.PI*2;
-    const x=Math.cos(angle)*2.46,z=Math.sin(angle)*2.46;
-    mesh.ellipsoid(x,0.99,z,0.07,0.045,0.07,i%2?coldBlue:ice,8,5);
+    const x=-1.45+i*0.415;
+    const y=2.34+0.08*Math.sin(i*0.7);
+    mesh.beam([x,y,5.62],[x*0.96,y+0.09,5.84],0.035,i%2?coldBlue:ice);
   }
-  mesh.ellipsoid(0,-0.49,0,0.18,0.06,0.18,coldBlue,10,6);
-  mesh.ellipsoid(3.74,0.69,2.72,0.20,0.12,0.17,amber,9,6);
-  mesh.ellipsoid(4.10,0.75,2.38,0.075,0.055,0.06,ice,8,5);
+  mesh.beam([4.84,1.54,2.55],[5.38,1.89,2.98],0.06,amber);
+  mesh.beam([5.38,1.89,2.98],[5.92,1.45,3.38],0.045,ice);
+  mesh.beam([5.92,1.45,3.38],[5.14,0.88,2.84],0.035,coldBlue);
+  mesh.beam([4.65,1.12,2.44],[5.23,1.40,2.30],0.03,ice);
   return mesh;
 }
 function buildCampingAlienCrashDebris() {
@@ -4240,13 +4345,12 @@ function findStrongestAudioSlice(buffer:AudioBuffer,targetSeconds=3){
 function buildCampingAlienShipSparks() {
   const mesh=new MeshBuilder();
   const ice=hex("#c3e7ef"),amber=hex("#c18a4e");
-  mesh.beam([3.45,0.70,2.62],[3.13,1.05,2.95],0.035,ice);
-  mesh.beam([3.13,1.05,2.95],[3.32,1.18,3.16],0.025,ice);
-  mesh.beam([3.32,1.18,3.16],[3.01,1.42,3.25],0.022,ice);
-  mesh.beam([4.06,0.61,2.28],[4.30,0.88,2.05],0.028,amber);
-  mesh.beam([4.30,0.88,2.05],[4.47,0.98,2.25],0.018,ice);
-  mesh.ellipsoid(3.45,0.70,2.62,0.075,0.06,0.075,ice,8,5);
-  mesh.ellipsoid(4.06,0.61,2.28,0.07,0.05,0.07,amber,8,5);
+  mesh.beam([4.78,1.22,2.50],[5.16,1.78,2.88],0.035,ice);
+  mesh.beam([5.16,1.78,2.88],[5.46,2.10,3.18],0.025,ice);
+  mesh.beam([5.46,2.10,3.18],[5.88,1.65,3.50],0.022,ice);
+  mesh.beam([4.30,0.82,2.46],[4.62,1.08,2.12],0.028,amber);
+  mesh.beam([4.62,1.08,2.12],[4.98,1.54,2.28],0.018,ice);
+  mesh.beam([5.92,1.10,3.55],[6.22,1.36,3.88],0.021,amber);
   return mesh;
 }
 function buildCampingImpactAshGround(impactX:number,impactZ:number) {
@@ -10706,10 +10810,8 @@ export function Route40LowPolyOpening() {
               }
               campingAlienX=bestAlien.x;campingAlienZ=bestAlien.z;campingAlienYaw=-Math.PI/2;
               campingAlienObstacles.length=0;
-              campingAlienObstacles.push({x:campingAlienShipX,z:campingAlienShipZ,radius:4.35});
-              const axisX=Math.cos(campingAlienShipYaw),axisZ=-Math.sin(campingAlienShipYaw);
-              campingAlienObstacles.push({x:campingAlienShipX-axisX*3.5,z:campingAlienShipZ-axisZ*3.5,radius:2.7});
-              campingAlienObstacles.push({x:campingAlienShipX+axisX*3.5,z:campingAlienShipZ+axisZ*3.5,radius:2.7});
+              // El casco se colisiona por su perímetro dentro de canWalkTo; el hueco frontal
+              // permanece libre. Aquí solo quedan el alien herido y los restos biológicos.
               campingAlienObstacles.push({x:campingAlienX,z:campingAlienZ,radius:0.48});
               const bridgeFarBankZ=campingRiverCenter(CAMPING_BRIDGE_X)-CAMPING_BRIDGE_HALF_LENGTH;
               // El claro se busca entre 15 y 25 m después del extremo de salida de la pasarela.
@@ -11028,6 +11130,15 @@ export function Route40LowPolyOpening() {
                 const dx=nextX-obstacle.x,dz=nextZ-obstacle.z;
                 if(dx*dx+dz*dz < (obstacle.radius+.48)*(obstacle.radius+.48))return false;
               }
+              // Volumen interior explorable y única vía de entrada: compuerta frontal en +Z local.
+              const shipDx=nextX-campingAlienShipX,shipDz=nextZ-campingAlienShipZ;
+              const yawCos=Math.cos(campingAlienShipYaw),yawSin=Math.sin(campingAlienShipYaw);
+              const localShipX=yawCos*shipDx-yawSin*shipDz;
+              const localShipZ=yawSin*shipDx+yawCos*shipDz;
+              const hullDistance=Math.hypot(localShipX,localShipZ);
+              const insideCabin=hullDistance<5.82;
+              const inOpenRamp=Math.abs(localShipX)<1.88&&localShipZ>4.75&&localShipZ<10.1;
+              if(hullDistance<7.58&&!insideCabin&&!inOpenRamp)return false;
             }
             return true;
           };
@@ -13235,8 +13346,8 @@ export function Route40LowPolyOpening() {
           for(let i=0;i<5;i++){
             const plume=i<3?0:1,layer=i%3;
             const drift=now*0.00024+i*1.83;
-            const sourceX=plume===0?3.86:2.85;
-            const sourceZ=plume===0?2.55:3.04;
+            const sourceX=plume===0?5.12:4.58;
+            const sourceZ=plume===0?2.72:3.42;
             const yawCos=Math.cos(campingAlienShipYaw),yawSin=Math.sin(campingAlienShipYaw);
             const riseCycle=(now*0.00016+i*0.19)%1;
             const vaporX=shipWorldX+yawCos*sourceX+yawSin*sourceZ+Math.sin(drift)*(0.32+layer*0.20);
