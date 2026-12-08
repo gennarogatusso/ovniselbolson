@@ -10204,7 +10204,8 @@ export function Route40LowPolyOpening() {
           const doorDistance=Math.hypot(campingPlayerX-CAMPING_CABIN_ANCHOR.x,campingPlayerZ-doorTargetZ);
           if(doorDistance<=2.35&&Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<=1.65){
             event.preventDefault();event.stopPropagation();
-            campingCabinDoorOpen=true;
+            // Desde afuera E abre la puerta para entrar; desde adentro alterna abrir/cerrar.
+            campingCabinDoorOpen=insideCabin?!campingCabinDoorOpen:true;
             return;
           }
         }
@@ -14416,7 +14417,9 @@ export function Route40LowPolyOpening() {
         campingCabinDoorHintRef.current.style.opacity=cabinDoorPromptVisible?"1":"0";
       }
       if(campingCabinDoorHintTextRef.current){
-        campingCabinDoorHintTextRef.current.textContent=cabinInsideForHint?"Presiona E para salir.":"Presiona E para entrar.";
+        campingCabinDoorHintTextRef.current.textContent=cabinInsideForHint
+          ? campingCabinDoorOpen?"Presiona E para cerrar la puerta.":"Presiona E para abrir la puerta."
+          : "Presiona E para entrar.";
       }
       const radioPromptVisible=sniperRadioIncomingPromptStartedAt>0&&sniperRadioConversationStartedAt<=0&&sniperRadioConversationFinishedAt<=0;
       if(sniperRadioIncomingPromptRef.current){
