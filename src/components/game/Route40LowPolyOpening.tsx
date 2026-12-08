@@ -3220,6 +3220,46 @@ function buildCampingAlienCraftGlow() {
   mesh.beam([4.65,1.12,2.44],[5.23,1.40,2.30],0.03,ice);
   return mesh;
 }
+
+function buildCrossAbductionUfo(){
+  const mesh=new MeshBuilder(),hull=hex("#202a35"),hullLight=hex("#506779"),hullDark=hex("#101923");
+  const steel=hex("#8298a6"),blue=hex("#4f9ac0"),cyan=hex("#83e4f1"),warm=hex("#d2c39e");
+  mesh.ellipsoid(0,0,0,3.62,.30,3.62,hull,36,9);
+  mesh.ellipsoid(0,-.13,0,3.78,.15,3.78,hullDark,36,7);
+  mesh.ellipsoid(0,.13,0,3.30,.17,3.30,hullLight,36,7);
+  mesh.torusXZ(0,-.035,0,3.56,.095,steel);
+  mesh.torusXZ(0,.17,0,2.68,.055,hullDark);
+  mesh.ellipsoid(0,.39,0,1.24,.56,1.24,hex("#344c5c"),22,10);
+  mesh.ellipsoid(0,.43,0,1.06,.48,1.06,hex("#506e80"),22,9);
+  mesh.torusXZ(0,.23,0,1.24,.055,cyan);
+  mesh.ellipsoid(0,-.28,0,.86,.12,.86,blue,20,7);
+  mesh.ellipsoid(0,-.39,0,.44,.08,.44,cyan,16,6);
+  for(let i=0;i<28;i++){
+    const angle=i/28*Math.PI*2,x=Math.cos(angle)*3.35,z=Math.sin(angle)*3.35;
+    const light=i%4===0?warm:i%2===0?cyan:blue;
+    mesh.ellipsoid(x,-.075,z,.105,.060,.105,light,8,5);
+    if(i%2===0)mesh.beam([Math.cos(angle)*2.82,.13,Math.sin(angle)*2.82],[x,.06,z],.025,hullDark);
+  }
+  for(let i=0;i<8;i++){
+    const angle=i/8*Math.PI*2;
+    mesh.ellipsoid(Math.cos(angle)*1.45,.27,Math.sin(angle)*1.45,.08,.045,.08,i%2===0?cyan:steel,8,5);
+  }
+  mesh.torusXZ(0,-.25,0,.72,.045,blue);
+  return mesh;
+}
+function buildCrossAbductionBeam(){
+  const mesh=new MeshBuilder();
+  mesh.cone(0,.12,0,2.42,11.02,24,hex("#397fca"),hex("#9dcbff"));
+  mesh.cone(0,.14,0,1.48,10.88,24,hex("#8dc9ef"),hex("#e2f5ff"));
+  return mesh;
+}
+function buildCrossAbductionGroundRing(){
+  const mesh=new MeshBuilder();
+  mesh.torusXZ(0,.13,0,2.22,.075,hex("#78c7f2"));
+  mesh.torusXZ(0,.145,0,1.58,.035,hex("#d9f4ff"));
+  return mesh;
+}
+
 function buildCampingAlienCrashDebris() {
   const mesh=new MeshBuilder(),random=randomSource(91742);
   const metal=[hex("#202830"),hex("#39434b"),hex("#59636b"),hex("#252e35"),hex("#6c7477")];
@@ -7673,6 +7713,10 @@ uniform vec3 uCampfirePosition;
 uniform float uCampfireStrength;
 uniform vec3 uCabinLightPosition;
 uniform float uCabinLightStrength;
+uniform vec3 uCabinBlueLightPosition;
+uniform float uCabinBlueLightStrength;
+uniform vec3 uAbductionLightPosition;
+uniform float uAbductionLightStrength;
 uniform vec3 uMeteorLightPosition;
 uniform float uMeteorLightStrength;
 uniform float uVehicleFinish;
@@ -7860,6 +7904,20 @@ void main() {
   float cabinLight = cabinLightFalloff * (0.24 + cabinLightDiffuse * 0.76);
   color += surfaceColor * vec3(1.0, 0.58, 0.31) * cabinLight * 0.94;
   color += vec3(1.0, 0.49, 0.24) * cabinLightFalloff * 0.055;
+  vec3 fromCabinBlueLight = uCabinBlueLightPosition - vWorldPosition;
+  float cabinBlueDistance = length(fromCabinBlueLight);
+  vec3 cabinBlueDirection = fromCabinBlueLight / max(cabinBlueDistance, 0.001);
+  float cabinBlueFalloff = (1.0 - smoothstep(0.45, 9.2, cabinBlueDistance)) * uCabinBlueLightStrength;
+  float cabinBlueDiffuse = max(dot(n, cabinBlueDirection), 0.0);
+  color += surfaceColor * vec3(0.13, 0.36, 1.0) * cabinBlueFalloff * (0.22 + cabinBlueDiffuse * 1.12) * 1.75;
+  color += vec3(0.09, 0.28, 0.95) * cabinBlueFalloff * 0.12;
+  vec3 fromAbductionLight = uAbductionLightPosition - vWorldPosition;
+  float abductionLightDistance = length(fromAbductionLight);
+  vec3 abductionLightDirection = fromAbductionLight / max(abductionLightDistance, 0.001);
+  float abductionFalloff = (1.0 - smoothstep(1.0, 19.5, abductionLightDistance)) * uAbductionLightStrength;
+  float abductionDiffuse = max(dot(n, abductionLightDirection), 0.0);
+  color += surfaceColor * vec3(0.18, 0.43, 1.0) * abductionFalloff * (0.18 + abductionDiffuse * 0.98) * 1.55;
+  color += vec3(0.18, 0.42, 1.0) * abductionFalloff * 0.105;
   vec3 fromMeteorLight = uMeteorLightPosition - vWorldPosition;
   float meteorDistance = length(fromMeteorLight);
   float meteorFalloff = (1.0 - smoothstep(3.5, 68.0, meteorDistance)) * uMeteorLightStrength;
@@ -8148,6 +8206,94 @@ function playAlienTechnologyPulse(context:AudioContext|undefined,destination:Aud
   low.start(start);high.start(start);low.stop(start+1.42);high.stop(start+1.42);
 }
 
+
+
+function playCabinBulbBurst(context:AudioContext|undefined,destination:AudioNode|undefined){
+  if(!context||!destination||context.state==="closed")return;
+  if(context.state!=="running")void context.resume().catch(()=>{});
+  try{
+    const start=context.currentTime+.012,frames=Math.max(1,Math.floor(context.sampleRate*.46));
+    const buffer=context.createBuffer(1,frames,context.sampleRate),data=buffer.getChannelData(0);
+    for(let i=0;i<frames;i++){
+      const t=i/frames,crack=Math.pow(1-t,2.8);
+      data[i]=(Math.random()*2-1+Math.sin(i*.092)*.22+Math.sin(i*.037)*.12)*crack;
+    }
+    const source=context.createBufferSource(),filter=context.createBiquadFilter(),gain=context.createGain();
+    source.buffer=buffer;filter.type="highpass";filter.frequency.setValueAtTime(520,start);filter.Q.value=.72;
+    gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(.19,start+.008);gain.gain.exponentialRampToValueAtTime(.0001,start+.39);
+    source.connect(filter);filter.connect(gain);gain.connect(destination);
+    const thump=context.createOscillator(),thumpGain=context.createGain();
+    thump.type="sine";thump.frequency.setValueAtTime(138,start);thump.frequency.exponentialRampToValueAtTime(42,start+.17);
+    thumpGain.gain.setValueAtTime(.0001,start);thumpGain.gain.exponentialRampToValueAtTime(.075,start+.006);thumpGain.gain.exponentialRampToValueAtTime(.0001,start+.19);
+    thump.connect(thumpGain);thumpGain.connect(destination);
+    const cleanup=()=>{try{source.disconnect();filter.disconnect();gain.disconnect();thump.disconnect();thumpGain.disconnect();}catch{}};
+    source.onended=cleanup;thump.onended=cleanup;source.start(start);source.stop(start+.47);thump.start(start);thump.stop(start+.20);
+  }catch(error){console.warn("No se pudo reproducir el estallido del bombillo de la cabaña",error);}
+}
+
+function startCrossAbductionHum(context:AudioContext|undefined,destination:AudioNode|undefined){
+  if(!context||!destination||context.state==="closed")return ()=>{};
+  if(context.state!=="running")void context.resume().catch(()=>{});
+  try{
+    const start=context.currentTime+.025,output=context.createGain(),filter=context.createBiquadFilter();
+    const low=context.createOscillator(),mid=context.createOscillator(),pulse=context.createOscillator(),pulseGain=context.createGain();
+    low.type="sine";low.frequency.setValueAtTime(38,start);low.frequency.linearRampToValueAtTime(46,start+4.2);
+    mid.type="triangle";mid.frequency.setValueAtTime(73,start);mid.frequency.linearRampToValueAtTime(92,start+3.8);
+    filter.type="lowpass";filter.frequency.setValueAtTime(185,start);filter.frequency.linearRampToValueAtTime(255,start+2.4);
+    output.gain.setValueAtTime(.0001,start);output.gain.linearRampToValueAtTime(.045,start+.82);
+    output.gain.setValueAtTime(.035,start+7.65);output.gain.exponentialRampToValueAtTime(.0001,start+10.65);
+    pulse.type="sine";pulse.frequency.setValueAtTime(.19,start);pulseGain.gain.setValueAtTime(.008,start);
+    low.connect(filter);mid.connect(filter);filter.connect(output);output.connect(destination);pulse.connect(pulseGain);pulseGain.connect(output);
+    low.start(start);mid.start(start);pulse.start(start);low.stop(start+10.75);mid.stop(start+10.75);pulse.stop(start+10.75);
+    let stopped=false;
+    const stop=()=>{
+      if(stopped)return;stopped=true;
+      const stopAt=context.currentTime+.34;
+      try{output.gain.cancelScheduledValues(context.currentTime);output.gain.setTargetAtTime(.0001,context.currentTime,.10);low.stop(stopAt);mid.stop(stopAt);pulse.stop(stopAt);}catch{}
+      window.setTimeout(()=>{try{low.disconnect();mid.disconnect();pulse.disconnect();pulseGain.disconnect();filter.disconnect();output.disconnect();}catch{}},430);
+    };
+    low.onended=()=>{if(!stopped)stop();};
+    return stop;
+  }catch(error){console.warn("No se pudo iniciar el zumbido de la nave sobre la cruz",error);return ()=>{};}
+}
+
+function playCrossAbductionBeam(context:AudioContext|undefined,destination:AudioNode|undefined){
+  if(!context||!destination||context.state==="closed")return;
+  if(context.state!=="running")void context.resume().catch(()=>{});
+  try{
+    const start=context.currentTime+.02,osc=context.createOscillator(),harmonic=context.createOscillator();
+    const filter=context.createBiquadFilter(),gain=context.createGain(),air=context.createOscillator(),airGain=context.createGain();
+    osc.type="sine";osc.frequency.setValueAtTime(82,start);osc.frequency.exponentialRampToValueAtTime(31,start+1.25);
+    harmonic.type="triangle";harmonic.frequency.setValueAtTime(390,start);harmonic.frequency.exponentialRampToValueAtTime(156,start+1.18);
+    filter.type="bandpass";filter.frequency.setValueAtTime(520,start);filter.frequency.exponentialRampToValueAtTime(180,start+1.2);filter.Q.value=1.2;
+    gain.gain.setValueAtTime(.0001,start);gain.gain.linearRampToValueAtTime(.045,start+.12);gain.gain.setValueAtTime(.030,start+.62);gain.gain.exponentialRampToValueAtTime(.0001,start+1.32);
+    air.type="sine";air.frequency.setValueAtTime(1040,start);air.frequency.exponentialRampToValueAtTime(280,start+1.22);
+    airGain.gain.setValueAtTime(.0001,start);airGain.gain.linearRampToValueAtTime(.012,start+.16);airGain.gain.exponentialRampToValueAtTime(.0001,start+1.28);
+    osc.connect(filter);harmonic.connect(filter);filter.connect(gain);gain.connect(destination);air.connect(airGain);airGain.connect(destination);
+    const cleanup=()=>{try{osc.disconnect();harmonic.disconnect();filter.disconnect();gain.disconnect();air.disconnect();airGain.disconnect();}catch{}};
+    osc.onended=cleanup;osc.start(start);harmonic.start(start);air.start(start);osc.stop(start+1.35);harmonic.stop(start+1.35);air.stop(start+1.31);
+  }catch(error){console.warn("No se pudo reproducir la activación del haz",error);}
+}
+
+function playCrossAbductionDeparture(context:AudioContext|undefined,destination:AudioNode|undefined){
+  if(!context||!destination||context.state==="closed")return;
+  if(context.state!=="running")void context.resume().catch(()=>{});
+  try{
+    const start=context.currentTime+.015,frames=Math.max(1,Math.floor(context.sampleRate*.92));
+    const buffer=context.createBuffer(1,frames,context.sampleRate),data=buffer.getChannelData(0);
+    for(let i=0;i<frames;i++)data[i]=(Math.random()*2-1)*Math.pow(1-i/frames,1.65);
+    const source=context.createBufferSource(),filter=context.createBiquadFilter(),noiseGain=context.createGain();
+    source.buffer=buffer;filter.type="lowpass";filter.frequency.setValueAtTime(2100,start);filter.frequency.exponentialRampToValueAtTime(230,start+.86);filter.Q.value=.62;
+    noiseGain.gain.setValueAtTime(.0001,start);noiseGain.gain.linearRampToValueAtTime(.075,start+.075);noiseGain.gain.exponentialRampToValueAtTime(.0001,start+.91);
+    source.connect(filter);filter.connect(noiseGain);noiseGain.connect(destination);
+    const tone=context.createOscillator(),toneGain=context.createGain();
+    tone.type="sawtooth";tone.frequency.setValueAtTime(66,start);tone.frequency.exponentialRampToValueAtTime(420,start+.74);
+    toneGain.gain.setValueAtTime(.0001,start);toneGain.gain.linearRampToValueAtTime(.028,start+.12);toneGain.gain.exponentialRampToValueAtTime(.0001,start+.77);
+    tone.connect(toneGain);toneGain.connect(destination);
+    const cleanup=()=>{try{source.disconnect();filter.disconnect();noiseGain.disconnect();tone.disconnect();toneGain.disconnect();}catch{}};
+    source.onended=cleanup;source.start(start);source.stop(start+.94);tone.start(start);tone.stop(start+.80);
+  }catch(error){console.warn("No se pudo reproducir la salida del OVNI",error);}
+}
 
 function startAlienDimensionAmbience(context:AudioContext|undefined,destination:AudioNode|undefined){if(!context||!destination||context.state==="closed")return ()=>{};const now=context.currentTime,out=context.createGain(),filter=context.createBiquadFilter(),lo=context.createOscillator(),hi=context.createOscillator(),lfo=context.createOscillator(),lfoGain=context.createGain();lo.type="sine";lo.frequency.setValueAtTime(46,now);hi.type="triangle";hi.frequency.setValueAtTime(92,now);filter.type="lowpass";filter.frequency.setValueAtTime(190,now);out.gain.setValueAtTime(.0001,now);out.gain.linearRampToValueAtTime(.010,now+1.8);lfo.type="sine";lfo.frequency.setValueAtTime(.13,now);lfoGain.gain.setValueAtTime(.0018,now);lo.connect(filter);hi.connect(filter);filter.connect(out);out.connect(destination);lfo.connect(lfoGain);lfoGain.connect(out);lo.start(now);hi.start(now);lfo.start(now);let stopped=false;return ()=>{if(stopped)return;stopped=true;const stopAt=context.currentTime+.32;try{out.gain.cancelScheduledValues(context.currentTime);out.gain.setTargetAtTime(.0001,context.currentTime,.085);lo.stop(stopAt);hi.stop(stopAt);lfo.stop(stopAt);}catch{}window.setTimeout(()=>{try{lo.disconnect();hi.disconnect();lfo.disconnect();lfoGain.disconnect();filter.disconnect();out.disconnect();}catch{}},420);};}
 function playAlienMedicalBeep(context:AudioContext|undefined,destination:AudioNode|undefined){if(!context||!destination||context.state!=="running")return;const now=context.currentTime,osc=context.createOscillator(),gain=context.createGain();osc.type="sine";osc.frequency.setValueAtTime(740,now);osc.frequency.exponentialRampToValueAtTime(610,now+.22);gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.006,now+.018);gain.gain.exponentialRampToValueAtTime(.0001,now+.26);osc.connect(gain);gain.connect(destination);osc.onended=()=>{try{osc.disconnect();gain.disconnect();}catch{}};osc.start(now);osc.stop(now+.28);}
@@ -8906,6 +9052,7 @@ export function Route40LowPolyOpening() {
   const cabinPhotoInspectRef = useRef<number | null>(null);
   const cabinPhotoPointerLockWasActiveRef = useRef(false);
   const [cabinPhotoPan, setCabinPhotoPan] = useState({ x: 0, y: 0 });
+  const [cabinAbductionActive, setCabinAbductionActive] = useState(false);
   const campingMeteorFlashRef = useRef<HTMLDivElement | null>(null);
   const campingMeteorFadeRef = useRef<HTMLDivElement | null>(null);
   const campingMeteorEndingRef = useRef(false);
@@ -9524,6 +9671,13 @@ export function Route40LowPolyOpening() {
     let campingPlayerX=0,campingPlayerZ=0,onFootYaw=0,onFootPitch=0;
     let campingCabinDoorOpen=false,campingCabinDoorBlend=0;
     let activeCabinResearchPhoto=-1;
+    let cabinPhotoEverInspected=false,cabinPowerCutStartedAt=0,cabinBulbSoundPlayed=false;
+    let cabinExitedAfterPowerCut=false,cabinAbductionCinematicStartedAt=0,cabinAbductionCinematicFinished=false;
+    let cabinAbductionCameraReady=false,cabinAbductionCameraStartEye:V3=[0,0,0];
+    let cabinAbductionCameraStartYaw=0,cabinAbductionCameraStartPitch=0,cabinAbductionSniperYaw=0;
+    let cabinAbductionPointerLockWasActive=false;
+    let cabinAbductionBeamSoundPlayed=false,cabinAbductionDepartureSoundPlayed=false;
+    let cabinAbductionHumStop:(()=>void)|null=null;
     let onFootRunBlend=0,onFootStepPhase=0,onFootMoving=false,onFootCrouchBlend=0,onFootCameraLean=0;
     let lastGrassStepIndex=0;
     let campingPlayerStartX=0,campingPlayerStartZ=0,campingMaxExploreDistance=0,campingNightProgress=0;
@@ -10477,6 +10631,7 @@ export function Route40LowPolyOpening() {
     let campingAlienShipSparksMesh: Mesh | null = null;
     let campingAlienShipDebrisMesh: Mesh | null = null;
     let campingAlienVaporMesh: Mesh | null = null;
+    let campingAbductionUfoMesh:Mesh|null=null,campingAbductionBeamMesh:Mesh|null=null,campingAbductionGroundRingMesh:Mesh|null=null;
     let campingGreyAlienMesh: Mesh | null = null;
     let campingPortalRingMesh:Mesh|null=null;
     let campingPortalApertureMesh:Mesh|null=null,campingPortalGlowMesh:Mesh|null=null;
@@ -10674,6 +10829,10 @@ export function Route40LowPolyOpening() {
     const campfireStrengthLocation = gl.getUniformLocation(program, "uCampfireStrength");
     const cabinLightPositionLocation = gl.getUniformLocation(program, "uCabinLightPosition");
     const cabinLightStrengthLocation = gl.getUniformLocation(program, "uCabinLightStrength");
+    const cabinBlueLightPositionLocation=gl.getUniformLocation(program,"uCabinBlueLightPosition");
+    const cabinBlueLightStrengthLocation=gl.getUniformLocation(program,"uCabinBlueLightStrength");
+    const abductionLightPositionLocation=gl.getUniformLocation(program,"uAbductionLightPosition");
+    const abductionLightStrengthLocation=gl.getUniformLocation(program,"uAbductionLightStrength");
     const meteorLightPositionLocation = gl.getUniformLocation(program, "uMeteorLightPosition");
     const meteorLightStrengthLocation = gl.getUniformLocation(program, "uMeteorLightStrength");
     const flashlightPositionLocation = gl.getUniformLocation(program, "uFlashlightPosition");
@@ -11231,6 +11390,14 @@ export function Route40LowPolyOpening() {
               campingAlienShipMesh=null;campingAlienShipGlowMesh=null;campingAlienShipDebrisMesh=null;
               campingAlienShipSparksMesh=null;
               campingAlienVaporMesh=null;campingGreyAlienMesh=null;surgeryJumpscareRig=null;
+            }
+            try{
+              campingAbductionUfoMesh=createMesh(gl,buildCrossAbductionUfo());
+              campingAbductionBeamMesh=createMesh(gl,buildCrossAbductionBeam());
+              campingAbductionGroundRingMesh=createMesh(gl,buildCrossAbductionGroundRing());
+            }catch(abductionMeshError){
+              console.warn("No se pudo preparar la geometría de la abducción; la escena principal se conserva",abductionMeshError);
+              campingAbductionUfoMesh=null;campingAbductionBeamMesh=null;campingAbductionGroundRingMesh=null;
             }
             campingRiverGlintsMesh=createMesh(gl,buildCampingRiverGlints());
             campingRiverWavesMesh=createMesh(gl,buildCampingRiverWaves());
@@ -11909,12 +12076,39 @@ export function Route40LowPolyOpening() {
       const campfireFlicker=campfireEnabled?1.28+Math.sin(now*0.014)*0.17+Math.sin(now*0.027+0.8)*0.085:0;
       gl.uniform3f(campfirePositionLocation,campingOriginX+campingCampfireX,campingGroundY+campfireGroundForLight+0.68,campingOriginZ+campingCampfireZ);
       gl.uniform1f(campfireStrengthLocation,campfireFlicker);
+      const cabinLightingEnabled=campingStage&&stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0;
+      const cabinPowerAge=cabinPowerCutStartedAt>0?now-cabinPowerCutStartedAt:-1;
       gl.uniform3f(cabinLightPositionLocation,
         campingOriginX+CAMPING_CABIN_ANCHOR.x-0.02,
         campingGroundY+campingGroundHeight(CAMPING_CABIN_ANCHOR.x,CAMPING_CABIN_ANCHOR.z)+1.50,
         campingOriginZ+CAMPING_CABIN_ANCHOR.z-1.15);
-      gl.uniform1f(cabinLightStrengthLocation,
-        campingStage&&stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0?1.0:0.0);
+      let cabinLampStrength=cabinLightingEnabled?1.0:0.0;
+      if(cabinPowerAge>=0){
+        cabinLampStrength*=cabinPowerAge<82?1.0:cabinPowerAge<148?.16:cabinPowerAge<220?1.0:
+          cabinPowerAge<292?.045:cabinPowerAge<356?.84:cabinPowerAge<424?.11:
+          cabinPowerAge<488?.52:cabinPowerAge<545?.018:0.0;
+        if(cabinPowerAge>=545&&!cabinBulbSoundPlayed){
+          cabinBulbSoundPlayed=true;
+          playCabinBulbBurst(engineAudioRef.current?.context,engineAudioRef.current?.master);
+        }
+      }
+      gl.uniform1f(cabinLightStrengthLocation,cabinLampStrength);
+      const cabinBlueRamp=cabinPowerAge>=700?smooth(700,1320,cabinPowerAge):0;
+      const cabinBluePulse=.94+.06*Math.sin(now*.0061);
+      const cabinBlueFade=cabinAbductionCinematicStartedAt>0?1-smooth(0,1450,now-cabinAbductionCinematicStartedAt):1;
+      gl.uniform3f(cabinBlueLightPositionLocation,
+        campingOriginX+CAMPING_CABIN_ANCHOR.x+4.38,
+        campingGroundY+campingGroundHeight(CAMPING_CABIN_ANCHOR.x,CAMPING_CABIN_ANCHOR.z)+2.15,
+        campingOriginZ+CAMPING_CABIN_ANCHOR.z-.82);
+      gl.uniform1f(cabinBlueLightStrengthLocation,
+        cabinLightingEnabled&&cabinPowerAge>=0?cabinBlueRamp*cabinBluePulse*cabinBlueFade*2.05:0);
+      const abductionAge=cabinAbductionCinematicStartedAt>0?now-cabinAbductionCinematicStartedAt:-1;
+      const abductionLightStrength=abductionAge>=0?smooth(2050,2550,abductionAge)*(1-smooth(8420,9000,abductionAge))*1.65:0;
+      const crossLightX=campingOriginX+CAMPING_CROSS_LOOKOUT_ANCHOR.x;
+      const crossLightZ=campingOriginZ+CAMPING_CROSS_LOOKOUT_ANCHOR.z;
+      const crossLightGround=campingGroundY+campingGroundHeight(CAMPING_CROSS_LOOKOUT_ANCHOR.x,CAMPING_CROSS_LOOKOUT_ANCHOR.z);
+      gl.uniform3f(abductionLightPositionLocation,crossLightX,crossLightGround+5.65,crossLightZ);
+      gl.uniform1f(abductionLightStrengthLocation,abductionLightStrength);
 
       // Choque por volumen de ambos autos: invadir el carril contrario puede terminar en accidente.
       if (crashStartedAt === 0 && elapsed >= DURATION &&
