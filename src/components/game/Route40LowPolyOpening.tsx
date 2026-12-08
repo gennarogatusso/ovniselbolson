@@ -3222,29 +3222,62 @@ function buildCampingAlienCraftGlow() {
 }
 
 function buildCrossAbductionUfo(){
-  const mesh=new MeshBuilder(),hull=hex("#202a35"),hullLight=hex("#506779"),hullDark=hex("#101923");
-  const steel=hex("#8298a6"),blue=hex("#4f9ac0"),cyan=hex("#83e4f1"),warm=hex("#d2c39e");
-  mesh.ellipsoid(0,0,0,3.62,.30,3.62,hull,36,9);
-  mesh.ellipsoid(0,-.13,0,3.78,.15,3.78,hullDark,36,7);
-  mesh.ellipsoid(0,.13,0,3.30,.17,3.30,hullLight,36,7);
-  mesh.torusXZ(0,-.035,0,3.56,.095,steel);
+  const mesh=new MeshBuilder(),hull=hex("#2b3945"),hullLight=hex("#829ba8"),hullDark=hex("#111b24");
+  const steel=hex("#b3c8d1"),blue=hex("#438eb8"),cyan=hex("#a4f1ff"),warm=hex("#e6d6ad");
+  const panelColors=[hex("#667d8b"),hex("#536a79"),hex("#91a7b0"),hex("#405663")];
+  mesh.ellipsoid(0,0,0,3.62,.30,3.62,hull,42,11);
+  mesh.ellipsoid(0,-.13,0,3.78,.15,3.78,hullDark,42,8);
+  mesh.ellipsoid(0,.13,0,3.30,.17,3.30,hullLight,42,9);
+  mesh.torusXZ(0,-.035,0,3.58,.095,steel);
+  mesh.torusXZ(0,.075,0,3.43,.034,hullLight);
   mesh.torusXZ(0,.17,0,2.68,.055,hullDark);
-  mesh.ellipsoid(0,.39,0,1.24,.56,1.24,hex("#344c5c"),22,10);
-  mesh.ellipsoid(0,.43,0,1.06,.48,1.06,hex("#506e80"),22,9);
+  mesh.ellipsoid(0,.39,0,1.24,.56,1.24,hex("#405c6e"),26,12);
+  mesh.ellipsoid(0,.43,0,1.06,.48,1.06,hex("#668596"),26,10);
   mesh.torusXZ(0,.23,0,1.24,.055,cyan);
+  mesh.torusXZ(0,.29,0,1.55,.026,steel);
   mesh.ellipsoid(0,-.28,0,.86,.12,.86,blue,20,7);
   mesh.ellipsoid(0,-.39,0,.44,.08,.44,cyan,16,6);
-  for(let i=0;i<28;i++){
-    const angle=i/28*Math.PI*2,x=Math.cos(angle)*3.35,z=Math.sin(angle)*3.35;
+  // Paneles radiales y remaches: detalles del casco metálico cepillado.
+  for(let i=0;i<20;i++){
+    const angle=i/20*Math.PI*2;
+    const innerRadius=1.58,outerRadius=3.02;
+    const yAt=(radius:number)=>.13+.17*Math.sqrt(Math.max(.035,1-(radius/3.30)*(radius/3.30)))+.012;
+    mesh.beam(
+      [Math.cos(angle)*innerRadius,yAt(innerRadius),Math.sin(angle)*innerRadius],
+      [Math.cos(angle)*outerRadius,yAt(outerRadius),Math.sin(angle)*outerRadius],
+      i%4===0?.032:.021,panelColors[i%panelColors.length]!,
+    );
+    const boltRadius=2.93,bx=Math.cos(angle)*boltRadius,bz=Math.sin(angle)*boltRadius;
+    mesh.ellipsoid(bx,yAt(boltRadius)+.018,bz,.052,.027,.052,i%3===0?warm:steel,7,4);
+  }
+  // Luces de navegación y segmentos luminosos en el perímetro inferior.
+  for(let i=0;i<32;i++){
+    const angle=i/32*Math.PI*2,x=Math.cos(angle)*3.35,z=Math.sin(angle)*3.35;
     const light=i%4===0?warm:i%2===0?cyan:blue;
-    mesh.ellipsoid(x,-.075,z,.105,.060,.105,light,8,5);
+    mesh.ellipsoid(x,-.075,z,.112,.062,.112,light,9,5);
     if(i%2===0)mesh.beam([Math.cos(angle)*2.82,.13,Math.sin(angle)*2.82],[x,.06,z],.025,hullDark);
+  }
+  for(let i=0;i<10;i++){
+    const angle=i/10*Math.PI*2,x=Math.cos(angle)*2.12,z=Math.sin(angle)*2.12;
+    mesh.ellipsoid(x,.255,z,.145,.048,.09,i%2===0?cyan:steel,9,5);
   }
   for(let i=0;i<8;i++){
     const angle=i/8*Math.PI*2;
     mesh.ellipsoid(Math.cos(angle)*1.45,.27,Math.sin(angle)*1.45,.08,.045,.08,i%2===0?cyan:steel,8,5);
   }
   mesh.torusXZ(0,-.25,0,.72,.045,blue);
+  mesh.torusXZ(0,-.30,0,3.34,.028,cyan);
+  return mesh;
+}
+function buildCrossAbductionSpeedTrail(){
+  const mesh=new MeshBuilder(),ice=hex("#e9fbff"),cyan=hex("#8beaff"),blue=hex("#4aa9e0");
+  mesh.beam([-39,0,0],[-1.8,0,0],.072,ice);
+  mesh.beam([-35,.18,.38],[-1.4,.055,.08],.028,cyan);
+  mesh.beam([-33,-.16,-.48],[-1.2,-.04,-.10],.026,blue);
+  mesh.beam([-29,.34,-.88],[-1.0,.07,-.16],.019,ice);
+  mesh.beam([-31,-.29,.92],[-1.1,-.06,.15],.020,cyan);
+  mesh.beam([-24,.48,.18],[-.9,.10,.04],.014,blue);
+  mesh.beam([-27,-.48,-.20],[-.9,-.09,-.04],.016,ice);
   return mesh;
 }
 function buildCrossAbductionBeam(){
@@ -9034,6 +9067,7 @@ export function Route40LowPolyOpening() {
   const campingPortalTransitionRef = useRef<HTMLDivElement | null>(null);
   const campingAwakeningFadeRef = useRef<HTMLDivElement | null>(null);
   const campingAwakeningDialogueRef = useRef<HTMLDivElement | null>(null);
+  const cabinCrossDialogueRef = useRef<HTMLDivElement | null>(null);
   const campingAwakeningDiscoveryDialogueRef = useRef<HTMLDivElement | null>(null);
   const campingAwakeningContinueRef = useRef<HTMLDivElement | null>(null);
   const campingBinocularsOverlayRef = useRef<HTMLDivElement | null>(null);
@@ -9683,6 +9717,8 @@ export function Route40LowPolyOpening() {
     let activeCabinResearchPhoto=-1;
     let cabinPhotoEverInspected=false,cabinPowerCutStartedAt=0,cabinBulbSoundPlayed=false;
     let cabinExitedAfterPowerCutAt=0,cabinAbductionCinematicStartedAt=0,cabinAbductionCinematicFinished=false;
+    let cabinCrossLookStartX=0,cabinCrossLookStartZ=0,cabinCrossLookStartYaw=0,cabinCrossLookStartPitch=0;
+    let cabinCrossDialogueVoicePlayed=false;
     let cabinAbductionCameraReady=false,cabinAbductionCameraStartEye:V3=[0,0,0];
     let cabinAbductionCameraStartYaw=0,cabinAbductionCameraStartPitch=0,cabinAbductionSniperYaw=0;
     let cabinAbductionPointerLockWasActive=false;
@@ -10316,6 +10352,9 @@ export function Route40LowPolyOpening() {
       if(cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished){
         event.preventDefault();event.stopPropagation();return;
       }
+      if(cabinExitedAfterPowerCutAt>0&&!cabinAbductionCinematicFinished){
+        event.preventDefault();event.stopPropagation();return;
+      }
       if(campingAwakeningUfoStartedAt>0&&!campingAwakeningUfoFinished){event.preventDefault();return;}
       if(!pausedRef.current&&stageRef.current==="campingAfterMeteor"&&campingAwakeningBinocularsTaken&&alienShotSequenceStartedAt<=0&&key==="t"&&!event.repeat){
         event.preventDefault();
@@ -10487,7 +10526,8 @@ export function Route40LowPolyOpening() {
     };
     const onPointerLockError = () => { pointerLockFallback = true; };
     const onPointerDown = (event: PointerEvent) => {
-      if(cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished){event.preventDefault();return;}
+      if((cabinExitedAfterPowerCutAt>0&&!cabinAbductionCinematicFinished)||
+        (cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished)){event.preventDefault();return;}
       if(campingForestAwakeningControlsLocked){event.preventDefault();return;}
       if(stageRef.current==="campingAfterMeteor"&&campingPortalTransitionStartedAt>0){event.preventDefault();return;}
       if(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished){event.preventDefault();return;}
@@ -10516,7 +10556,8 @@ export function Route40LowPolyOpening() {
       }
     };
     const onPointerMove = (event: PointerEvent) => {
-      if(cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished)return;
+      if((cabinExitedAfterPowerCutAt>0&&!cabinAbductionCinematicFinished)||
+        (cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished))return;
       if(cabinPhotoInspectRef.current!==null)return;
       if(campingAwakeningUfoStartedAt>0&&!campingAwakeningUfoFinished)return;
       if(campingForestAwakeningControlsLocked)return;
@@ -10779,6 +10820,7 @@ export function Route40LowPolyOpening() {
     let campingAlienShipDebrisMesh: Mesh | null = null;
     let campingAlienVaporMesh: Mesh | null = null;
     let campingAbductionUfoMesh:Mesh|null=null,campingAbductionBeamMesh:Mesh|null=null,campingAbductionGroundRingMesh:Mesh|null=null;
+    let campingAbductionSpeedTrailMesh:Mesh|null=null;
     let campingGreyAlienMesh: Mesh | null = null;
     let campingPortalRingMesh:Mesh|null=null;
     let campingPortalApertureMesh:Mesh|null=null,campingPortalGlowMesh:Mesh|null=null;
@@ -11542,9 +11584,10 @@ export function Route40LowPolyOpening() {
               campingAbductionUfoMesh=createMesh(gl,buildCrossAbductionUfo());
               campingAbductionBeamMesh=createMesh(gl,buildCrossAbductionBeam());
               campingAbductionGroundRingMesh=createMesh(gl,buildCrossAbductionGroundRing());
+              campingAbductionSpeedTrailMesh=createMesh(gl,buildCrossAbductionSpeedTrail());
             }catch(abductionMeshError){
               console.warn("No se pudo preparar la geometría de la abducción; la escena principal se conserva",abductionMeshError);
-              campingAbductionUfoMesh=null;campingAbductionBeamMesh=null;campingAbductionGroundRingMesh=null;
+              campingAbductionUfoMesh=null;campingAbductionBeamMesh=null;campingAbductionGroundRingMesh=null;campingAbductionSpeedTrailMesh=null;
             }
             campingRiverGlintsMesh=createMesh(gl,buildCampingRiverGlints());
             campingRiverWavesMesh=createMesh(gl,buildCampingRiverWaves());
@@ -11658,21 +11701,41 @@ export function Route40LowPolyOpening() {
         const portalTransitionLock=campingPortalTransitionStartedAt>0;
         const forestGreyMovementLock=campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished;
         const radioSequenceLock=alienShotSequenceStartedAt>0&&campingAwakeningRadioTaken&&sniperRadioConversationFinishedAt<=0;
+        const cabinCrossLookAge=cabinExitedAfterPowerCutAt>0?now-cabinExitedAfterPowerCutAt:-1;
+        const cabinCrossLookActive=cabinCrossLookAge>=0&&cabinCrossLookAge<3000&&
+          cabinAbductionCinematicStartedAt<=0&&!cabinAbductionCinematicFinished;
+        const cabinAutoWalkActive=cabinCrossLookActive&&cabinCrossLookAge<1850;
+        const cabinAutoWalkBlend=cabinAutoWalkActive?1-smooth(1320,1850,cabinCrossLookAge):0;
+        if(cabinCrossLookActive){
+          const crossDx=CAMPING_CROSS_LOOKOUT_ANCHOR.x-cabinCrossLookStartX;
+          const crossDz=CAMPING_CROSS_LOOKOUT_ANCHOR.z-cabinCrossLookStartZ;
+          const crossDistance=Math.max(.001,Math.hypot(crossDx,crossDz));
+          const desiredYaw=Math.atan2(crossDx,-crossDz);
+          const yawDelta=Math.atan2(Math.sin(desiredYaw-cabinCrossLookStartYaw),Math.cos(desiredYaw-cabinCrossLookStartYaw));
+          const lookBlend=smooth(0,1850,cabinCrossLookAge);
+          const currentGround=campingGroundY+campingWalkingHeight(campingPlayerX,campingPlayerZ);
+          const crossFocusY=campingGroundY+campingGroundHeight(CAMPING_CROSS_LOOKOUT_ANCHOR.x,CAMPING_CROSS_LOOKOUT_ANCHOR.z)+4.25;
+          const desiredPitch=Math.atan2(crossFocusY-(currentGround+1.58),crossDistance);
+          onFootYaw=cabinCrossLookStartYaw+yawDelta*lookBlend;
+          onFootPitch=mix(cabinCrossLookStartPitch,desiredPitch,lookBlend);
+        }
         const alienMovementLock=portalTransitionLock||forestGreyMovementLock||surgeryJumpscareActive||campingForestAwakeningControlsLocked||
           cabinPhotoInspectRef.current!==null||(cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished)||alienShotStandUpStartedAt>0||
-          (alienShotSequenceStartedAt>0&&(alienShotSequenceFinaleAt<=0||radioSequenceLock));
-        const forward=alienMovementLock?0:clamp((keys.has("w")?1:0)-(keys.has("s")?1:0)-mobileWalkStickRef.current.y,-1,1);
-        const strafe=alienMovementLock?0:clamp((keys.has("d")?1:0)-(keys.has("a")?1:0)+mobileWalkStickRef.current.x,-1,1);
+          (alienShotSequenceStartedAt>0&&(alienShotSequenceFinaleAt<=0||radioSequenceLock))||
+          (cabinExitedAfterPowerCutAt>0&&cabinAbductionCinematicStartedAt<=0&&!cabinAbductionCinematicFinished&&!cabinAutoWalkActive);
+        const forward=cabinAutoWalkActive?cabinAutoWalkBlend:alienMovementLock?0:clamp((keys.has("w")?1:0)-(keys.has("s")?1:0)-mobileWalkStickRef.current.y,-1,1);
+        const strafe=cabinAutoWalkActive?0:alienMovementLock?0:clamp((keys.has("d")?1:0)-(keys.has("a")?1:0)+mobileWalkStickRef.current.x,-1,1);
         const magnitude=Math.hypot(forward,strafe);
-        const wantsRun=!alienMovementLock&&(keys.has("r")||mobileRunRef.current);
+        const wantsRun=!cabinAutoWalkActive&&!alienMovementLock&&(keys.has("r")||mobileRunRef.current);
         onFootRunBlend=mix(onFootRunBlend,wantsRun?1:0,1-Math.exp(-dt*8.5));
-        onFootCrouchBlend=mix(onFootCrouchBlend,(!alienMovementLock&&(keys.has("control")||mobileCrouchRef.current))?1:0,1-Math.exp(-dt*11));
+        onFootCrouchBlend=mix(onFootCrouchBlend,(!cabinAutoWalkActive&&!alienMovementLock&&(keys.has("control")||mobileCrouchRef.current))?1:0,1-Math.exp(-dt*11));
         onFootMoving=magnitude>.001;
-        const lateralLeanTarget=clamp((keys.has("a")?-1:0)+(keys.has("d")?1:0)+mobileWalkStickRef.current.x,-1,1);
+        const lateralLeanTarget=cabinAutoWalkActive?0:clamp((keys.has("a")?-1:0)+(keys.has("d")?1:0)+mobileWalkStickRef.current.x,-1,1);
         onFootCameraLean=mix(onFootCameraLean,-lateralLeanTarget*(0.009+onFootRunBlend*0.016),1-Math.exp(-dt*7.2));
         if(onFootMoving){
-          const fx=Math.sin(onFootYaw),fz=-Math.cos(onFootYaw);
-          const rx=Math.cos(onFootYaw),rz=Math.sin(onFootYaw);
+          const movementYaw=cabinAutoWalkActive?cabinCrossLookStartYaw:onFootYaw;
+          const fx=Math.sin(movementYaw),fz=-Math.cos(movementYaw);
+          const rx=Math.cos(movementYaw),rz=Math.sin(movementYaw);
           const dirX=(fx*forward+rx*strafe)/magnitude;
           const dirZ=(fz*forward+rz*strafe)/magnitude;
           const footSpeed=mix(2.35,6.375,onFootRunBlend);
@@ -11757,7 +11820,15 @@ export function Route40LowPolyOpening() {
           const isInsideCabin=Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<3.28&&
             Math.abs(campingPlayerZ-CAMPING_CABIN_ANCHOR.z)<3.28;
           if(stageRef.current==="campingAfterMeteor"&&cabinPhotoEverInspected&&cabinPowerCutStartedAt>0&&
-            cabinExitedAfterPowerCutAt<=0&&wasInsideCabin&&!isInsideCabin)cabinExitedAfterPowerCutAt=now;
+            cabinExitedAfterPowerCutAt<=0&&wasInsideCabin&&!isInsideCabin){
+            cabinExitedAfterPowerCutAt=now;
+            cabinCrossLookStartX=campingPlayerX;cabinCrossLookStartZ=campingPlayerZ;
+            cabinCrossLookStartYaw=onFootYaw;cabinCrossLookStartPitch=onFootPitch;
+            cabinCrossDialogueVoicePlayed=false;
+            cabinAbductionPointerLockWasActive=document.pointerLockElement===canvas;
+            if(cabinAbductionPointerLockWasActive)document.exitPointerLock();
+            keys.clear();resetMobileTouchControls();
+          }
           // El paso depende del desplazamiento real sobre el suelo, no solo de mantener una tecla.
           const actualFootTravel=Math.hypot(campingPlayerX-previousFootX,campingPlayerZ-previousFootZ);
           if(actualFootTravel>0.012&&!alienMovementLock){
@@ -12257,11 +12328,11 @@ export function Route40LowPolyOpening() {
         cabinLightingEnabled&&cabinPowerAge>=0?cabinBlueRamp*cabinBluePulse*cabinBlueFade*2.05:0);
       const abductionAge=cabinAbductionCinematicStartedAt>0?now-cabinAbductionCinematicStartedAt:-1;
       const abductionLightStrength=abductionAge>=0?smooth(2050,2550,abductionAge)*(1-smooth(8420,9000,abductionAge))*1.65:0;
-      const crossLightX=campingOriginX+CAMPING_CROSS_LOOKOUT_ANCHOR.x;
-      const crossLightZ=campingOriginZ+CAMPING_CROSS_LOOKOUT_ANCHOR.z;
+      const crossLightX=campingOriginX+CAMPING_CROSS_LOOKOUT_ANCHOR.x+1.55;
+      const crossLightZ=campingOriginZ+CAMPING_CROSS_LOOKOUT_ANCHOR.z+.10;
       const crossLightGround=campingGroundY+campingGroundHeight(CAMPING_CROSS_LOOKOUT_ANCHOR.x,CAMPING_CROSS_LOOKOUT_ANCHOR.z);
-      gl.uniform3f(abductionLightPositionLocation,crossLightX,crossLightGround+5.65,crossLightZ);
-      gl.uniform1f(abductionLightStrengthLocation,abductionLightStrength);
+      gl.uniform3f(abductionLightPositionLocation,crossLightX,crossLightGround+6.45,crossLightZ);
+      gl.uniform1f(abductionLightStrengthLocation,abductionLightStrength*1.18);
 
       // Choque por volumen de ambos autos: invadir el carril contrario puede terminar en accidente.
       if (crashStartedAt === 0 && elapsed >= DURATION &&
@@ -12828,8 +12899,7 @@ export function Route40LowPolyOpening() {
           Math.atan2(campingPlayerX-(CAMPING_CROSS_LOOKOUT_ANCHOR.x+1.92),
             campingPlayerZ-(CAMPING_CROSS_LOOKOUT_ANCHOR.z+.12));
         cabinAbductionHumStop=startCrossAbductionHum(engineAudioRef.current?.context,engineAudioRef.current?.master);
-        cabinAbductionPointerLockWasActive=document.pointerLockElement===canvas;
-        if(cabinAbductionPointerLockWasActive&&document.pointerLockElement===canvas)document.exitPointerLock();
+        if(document.pointerLockElement===canvas)document.exitPointerLock();
         keys.clear();resetMobileTouchControls();
         onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
         activeCampingPrompt="none";setCampingPrompt("none");setFlashlightHintVisible(false);
@@ -12877,6 +12947,7 @@ export function Route40LowPolyOpening() {
         const liftProgress=smooth(3750,8200,age);
         const lift=liftProgress*8.55+Math.sin(age*.0062)*.055*liftProgress;
         const sniperFade=1-smooth(8120,8830,age);
+        const sniperSideRoll=smooth(3020,7850,age)*.92;
         alienShotSequenceRef.current={
           active:true,id:alienShotSequenceId+777,phase:"done",
           position:[0,0,0],yaw:0,scale:1,shotAt:0,
@@ -12884,6 +12955,7 @@ export function Route40LowPolyOpening() {
           riflemanVisible:true,riflemanPosition:sniperWorldPosition,
           riflemanYaw:cabinAbductionSniperYaw,riflemanRunBlend:0,riflemanAimBlend:1,
           riflemanRunPhase:0,riflemanOpacity:sniperFade,riflemanOnly:true,riflemanLiftY:lift,
+          riflemanRoll:sniperSideRoll,
         };
         if(age>=2050&&!cabinAbductionBeamSoundPlayed){
           cabinAbductionBeamSoundPlayed=true;playCrossAbductionBeam(engineAudioRef.current?.context,engineAudioRef.current?.master);
@@ -12908,6 +12980,30 @@ export function Route40LowPolyOpening() {
             }else pointerLockFallback=true;
           }
           cabinAbductionPointerLockWasActive=false;
+        }
+      }
+
+      const cabinCrossDialogueAge=cabinExitedAfterPowerCutAt>0?now-cabinExitedAfterPowerCutAt:-1;
+      const cabinCrossDialogueOpacity=cabinCrossDialogueAge>=0
+        ?smooth(1500,1900,cabinCrossDialogueAge)*(1-smooth(3950,4350,cabinCrossDialogueAge)):0;
+      if(cabinCrossDialogueRef.current){
+        cabinCrossDialogueRef.current.style.visibility=cabinCrossDialogueOpacity>.005?"visible":"hidden";
+        cabinCrossDialogueRef.current.style.opacity=String(cabinCrossDialogueOpacity);
+      }
+      if(cabinCrossDialogueAge>=1800&&!cabinCrossDialogueVoicePlayed){
+        cabinCrossDialogueVoicePlayed=true;
+        if(typeof window!=="undefined"&&typeof SpeechSynthesisUtterance!=="undefined"&&"speechSynthesis" in window){
+          try{
+            const synth=window.speechSynthesis;
+            synth.cancel();
+            const utterance=new SpeechSynthesisUtterance("Dios mío...");
+            utterance.lang="es-AR";utterance.rate=.94;utterance.pitch=1.0;utterance.volume=.82;
+            const voices=synth.getVoices();
+            const spanishVoice=voices.find(voice=>voice.lang.toLowerCase().startsWith("es-ar"))??
+              voices.find(voice=>voice.lang.toLowerCase().startsWith("es"));
+            if(spanishVoice)utterance.voice=spanishVoice;
+            synth.speak(utterance);
+          }catch(error){console.warn("No se pudo reproducir la frase del protagonista",error);}
         }
       }
 
@@ -14246,24 +14342,34 @@ export function Route40LowPolyOpening() {
         const crossZ=campingOriginZ+CAMPING_CROSS_LOOKOUT_ANCHOR.z;
         const groundY=campingGroundY+campingGroundHeight(CAMPING_CROSS_LOOKOUT_ANCHOR.x,CAMPING_CROSS_LOOKOUT_ANCHOR.z);
         const beamStrength=smooth(2050,2520,age)*(1-smooth(8420,8940,age));
+        const abductionX=crossX+1.55,abductionZ=crossZ+.10;
         if(beamStrength>.001&&(campingAbductionBeamMesh||campingAbductionGroundRingMesh)){
           gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
-          const beamModel=translation(crossX,groundY,crossZ);
-          if(campingAbductionBeamMesh)bindMesh(gl,program,campingAbductionBeamMesh,viewProjection,view,beamModel,.18*beamStrength);
+          const beamModel=translation(abductionX,groundY,abductionZ);
+          if(campingAbductionBeamMesh)bindMesh(gl,program,campingAbductionBeamMesh,viewProjection,view,beamModel,.27*beamStrength);
           if(campingAbductionGroundRingMesh){
             const ringPulse=.76+.24*Math.sin(now*.008);
             bindMesh(gl,program,campingAbductionGroundRingMesh,viewProjection,view,
-              multiply(translation(crossX,groundY,crossZ),scaling(1+ringPulse*.035,1,1+ringPulse*.035)),
-              .48*beamStrength*ringPulse);
+              multiply(translation(abductionX,groundY,abductionZ),scaling(1+ringPulse*.045,1,1+ringPulse*.045)),
+              .64*beamStrength*ringPulse);
           }
           gl.depthMask(true);gl.disable(gl.BLEND);
         }
-        const departure=smooth(9200,10350,age),spawn=smooth(180,920,age);
-        const ufoY=groundY+11.45+departure*42,ufoZ=crossZ-departure*13;
-        const ufoScale=mix(.92,.035,departure)*spawn,ufoOpacity=(1-smooth(9840,10350,age))*spawn;
+        const departureProgress=clamp((age-9180)/1120,0,1);
+        const departure=1-Math.pow(1-departureProgress,3.2),spawn=smooth(180,920,age);
+        const cameraRightX=Math.cos(onFootYaw),cameraRightZ=Math.sin(onFootYaw);
+        const cameraForwardX=Math.sin(onFootYaw),cameraForwardZ=-Math.cos(onFootYaw);
+        const flightVectorX=cameraRightX*108+cameraForwardX*34;
+        const flightVectorZ=cameraRightZ*108+cameraForwardZ*34;
+        const flightYaw=Math.atan2(-flightVectorZ,flightVectorX);
+        const ufoX=abductionX+flightVectorX*departure;
+        const ufoY=groundY+11.45+departure*13.2;
+        const ufoZ=abductionZ+flightVectorZ*departure;
+        const ufoScale=mix(.92,.075,departure)*spawn;
+        const ufoOpacity=(1-smooth(10080,10350,age))*spawn;
         if(ufoOpacity>.002){
-          const ufoModel=multiply(translation(crossX,ufoY,ufoZ),
-            multiply(rotationY(age*.0145),multiply(rotationZ(Math.sin(age*.0019)*.018),scaling(ufoScale,ufoScale,ufoScale))));
+          const ufoModel=multiply(translation(ufoX,ufoY,ufoZ),
+            multiply(rotationY(flightYaw+age*.0055),multiply(rotationZ(Math.sin(age*.0019)*.055),scaling(ufoScale,ufoScale,ufoScale))));
           gl.uniform1f(alienDiscMaterialLocation,1);
           if(age<9600){
             gl.disable(gl.BLEND);gl.depthMask(true);
@@ -14274,6 +14380,16 @@ export function Route40LowPolyOpening() {
             gl.depthMask(true);gl.disable(gl.BLEND);
           }
           gl.uniform1f(alienDiscMaterialLocation,0);
+        }
+        const trailOpacity=smooth(9240,9460,age)*(1-smooth(10110,10350,age))*clamp(departure*1.35,0,1);
+        if(campingAbductionSpeedTrailMesh&&trailOpacity>.002){
+          const trailModel=multiply(translation(ufoX,ufoY,ufoZ),
+            multiply(rotationY(flightYaw),scaling(Math.max(.001,departure*1.2),1,1)));
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+          gl.uniform1f(alienDiscMaterialLocation,1);
+          bindMesh(gl,program,campingAbductionSpeedTrailMesh,viewProjection,view,trailModel,.92*trailOpacity);
+          gl.uniform1f(alienDiscMaterialLocation,0);
+          gl.depthMask(true);gl.disable(gl.BLEND);
         }
       }
 
@@ -15123,6 +15239,7 @@ export function Route40LowPolyOpening() {
       if(campingAbductionUfoMesh)gl.deleteBuffer(campingAbductionUfoMesh.buffer);
       if(campingAbductionBeamMesh)gl.deleteBuffer(campingAbductionBeamMesh.buffer);
       if(campingAbductionGroundRingMesh)gl.deleteBuffer(campingAbductionGroundRingMesh.buffer);
+      if(campingAbductionSpeedTrailMesh)gl.deleteBuffer(campingAbductionSpeedTrailMesh.buffer);
       if(campingPortalRingMesh)gl.deleteBuffer(campingPortalRingMesh.buffer);
       if(campingPortalApertureMesh)gl.deleteBuffer(campingPortalApertureMesh.buffer);
       if(campingForestDeadExplorerMesh)gl.deleteBuffer(campingForestDeadExplorerMesh.buffer);
@@ -16238,7 +16355,10 @@ export function Route40LowPolyOpening() {
         </div>
       )}
       <div ref={campingAwakeningFadeRef} aria-hidden="true" className="absolute inset-0 z-[210] bg-black" style={{opacity:0,visibility:"hidden",pointerEvents:"auto",willChange:"opacity"}} />
-      <div ref={campingAwakeningDialogueRef} className="pointer-events-none absolute inset-x-4 bottom-[12%] z-[211] flex justify-center px-3 text-center" style={{opacity:0,visibility:"hidden"}}>
+      <div ref={cabinCrossDialogueRef} aria-live="polite" className="pointer-events-none absolute inset-x-4 bottom-[12%] z-[214] flex justify-center px-3 text-center" style={{opacity:0,visibility:"hidden",transition:"opacity 220ms ease"}}>
+         <p className="font-serif text-2xl italic tracking-[.025em] text-white drop-shadow-[0_3px_22px_rgba(0,0,0,.98)] sm:text-4xl">Dios mío...</p>
+       </div>
+       <div ref={campingAwakeningDialogueRef} className="pointer-events-none absolute inset-x-4 bottom-[12%] z-[211] flex justify-center px-3 text-center" style={{opacity:0,visibility:"hidden"}}>
         <p className="font-serif text-2xl italic tracking-[.025em] text-white drop-shadow-[0_3px_22px_rgba(0,0,0,.98)] sm:text-4xl">¿Dónde mierda estoy?</p>
       </div>
       <div ref={campingAwakeningDiscoveryDialogueRef} className="pointer-events-none absolute inset-x-4 bottom-[12%] z-[212] flex justify-center px-3 text-center" style={{opacity:0,visibility:"hidden"}}>
