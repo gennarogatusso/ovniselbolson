@@ -12702,7 +12702,8 @@ export function Route40LowPolyOpening() {
         setCabinAbductionActive(true);
         for(const element of [campingCabinDoorHintRef.current,cabinResearchPhotoHintRef.current,
           campingBinocularsPickupHintRef.current,sniperRadioIncomingPromptRef.current,sniperRadioDialogueRef.current,
-          campingAwakeningDialogueRef.current,campingAwakeningDiscoveryDialogueRef.current]){
+          campingAwakeningDialogueRef.current,campingAwakeningDiscoveryDialogueRef.current,
+          campingAwakeningContinueRef.current,campingBinocularsOverlayRef.current]){
           if(element){element.style.visibility="hidden";element.style.opacity="0";}
         }
         if(gameHudRef.current)gameHudRef.current.style.visibility="hidden";
@@ -14103,6 +14104,45 @@ export function Route40LowPolyOpening() {
           bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,forestGreyModel,1);
         }
       }
+
+      if(stageRef.current==="campingAfterMeteor"&&cabinAbductionCinematicStartedAt>0&&
+        !cabinAbductionCinematicFinished&&campingAbductionUfoMesh){
+        const age=now-cabinAbductionCinematicStartedAt;
+        const crossX=campingOriginX+CAMPING_CROSS_LOOKOUT_ANCHOR.x;
+        const crossZ=campingOriginZ+CAMPING_CROSS_LOOKOUT_ANCHOR.z;
+        const groundY=campingGroundY+campingGroundHeight(CAMPING_CROSS_LOOKOUT_ANCHOR.x,CAMPING_CROSS_LOOKOUT_ANCHOR.z);
+        const beamStrength=smooth(2050,2520,age)*(1-smooth(8420,8940,age));
+        if(beamStrength>.001&&(campingAbductionBeamMesh||campingAbductionGroundRingMesh)){
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+          const beamModel=translation(crossX,groundY,crossZ);
+          if(campingAbductionBeamMesh)bindMesh(gl,program,campingAbductionBeamMesh,viewProjection,view,beamModel,.105*beamStrength);
+          if(campingAbductionGroundRingMesh){
+            const ringPulse=.76+.24*Math.sin(now*.008);
+            bindMesh(gl,program,campingAbductionGroundRingMesh,viewProjection,view,
+              multiply(translation(crossX,groundY,crossZ),scaling(1+ringPulse*.035,1,1+ringPulse*.035)),
+              .48*beamStrength*ringPulse);
+          }
+          gl.depthMask(true);gl.disable(gl.BLEND);
+        }
+        const departure=smooth(9200,10350,age),spawn=smooth(180,920,age);
+        const ufoY=groundY+11.45+departure*42,ufoZ=crossZ-departure*13;
+        const ufoScale=mix(.92,.035,departure)*spawn,ufoOpacity=(1-smooth(9840,10350,age))*spawn;
+        if(ufoOpacity>.002){
+          const ufoModel=multiply(translation(crossX,ufoY,ufoZ),
+            multiply(rotationY(age*.0145),multiply(rotationZ(Math.sin(age*.0019)*.018),scaling(ufoScale,ufoScale,ufoScale))));
+          gl.uniform1f(alienDiscMaterialLocation,1);
+          if(age<9600){
+            gl.disable(gl.BLEND);gl.depthMask(true);
+            bindMesh(gl,program,campingAbductionUfoMesh,viewProjection,view,ufoModel,ufoOpacity);
+          }else{
+            gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+            bindMesh(gl,program,campingAbductionUfoMesh,viewProjection,view,ufoModel,ufoOpacity);
+            gl.depthMask(true);gl.disable(gl.BLEND);
+          }
+          gl.uniform1f(alienDiscMaterialLocation,0);
+        }
+      }
+
       if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&!campingForestAwakeningSceneReady){
         const cowDistanceToPlayer=Math.hypot(campingPlayerX-campingCowX,campingPlayerZ-campingCowZ);
         const voiceAudio=cowVoiceAudioRef.current,audioContext=engineAudioRef.current?.context;
@@ -14715,7 +14755,7 @@ export function Route40LowPolyOpening() {
       const cabinDoorTargetZ=CAMPING_CABIN_FRONT_Z+(cabinInsideForHint?-0.72:0.82);
       const cabinDoorDistance=Math.hypot(campingPlayerX-CAMPING_CABIN_ANCHOR.x,campingPlayerZ-cabinDoorTargetZ);
       const cabinDoorPromptVisible=stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&
-        !campingPortalDimensionActive&&!pausedRef.current&&activeCabinResearchPhoto<0&&
+        !campingPortalDimensionActive&&!pausedRef.current&&cabinAbductionCinematicStartedAt<=0&&activeCabinResearchPhoto<0&&
         cabinPhotoInspectRef.current===null&&cabinDoorDistance<=2.45&&
         Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<=1.75;
       if(campingCabinDoorHintRef.current){
@@ -14843,6 +14883,7 @@ export function Route40LowPolyOpening() {
       document.removeEventListener("pointerlockchange", onPointerLockChange);
       document.removeEventListener("pointerlockerror", onPointerLockError);
       if (document.pointerLockElement === canvas) document.exitPointerLock();
+      cabinAbductionHumStop?.();cabinAbductionHumStop=null;
       window.cancelAnimationFrame(frame);
       if(campingBinocularsOverlayRef.current){campingBinocularsOverlayRef.current.style.opacity="0";campingBinocularsOverlayRef.current.style.visibility="hidden";}
       if(campingBinocularsPickupHintRef.current){campingBinocularsPickupHintRef.current.style.opacity="0";campingBinocularsPickupHintRef.current.style.visibility="hidden";}
@@ -14909,6 +14950,9 @@ export function Route40LowPolyOpening() {
       if (campingAlienShipSparksMesh) gl.deleteBuffer(campingAlienShipSparksMesh.buffer);
       if (campingAlienShipDebrisMesh) gl.deleteBuffer(campingAlienShipDebrisMesh.buffer);
       if (campingAlienVaporMesh) gl.deleteBuffer(campingAlienVaporMesh.buffer);
+      if(campingAbductionUfoMesh)gl.deleteBuffer(campingAbductionUfoMesh.buffer);
+      if(campingAbductionBeamMesh)gl.deleteBuffer(campingAbductionBeamMesh.buffer);
+      if(campingAbductionGroundRingMesh)gl.deleteBuffer(campingAbductionGroundRingMesh.buffer);
       if(campingPortalRingMesh)gl.deleteBuffer(campingPortalRingMesh.buffer);
       if(campingPortalApertureMesh)gl.deleteBuffer(campingPortalApertureMesh.buffer);
       if(campingForestDeadExplorerMesh)gl.deleteBuffer(campingForestDeadExplorerMesh.buffer);
@@ -15511,7 +15555,7 @@ export function Route40LowPolyOpening() {
           ))}
         </div>
       )}
-      {interactionStage==="campingAfterMeteor" && flashlightHintVisible && (
+      {interactionStage==="campingAfterMeteor" && flashlightHintVisible && !cabinAbductionActive && (
         <div className="pointer-events-none absolute inset-x-4 bottom-[21%] z-[75] flex justify-center px-4">
           <span className="border border-amber-100/25 bg-[#07101a]/75 px-4 py-2 font-mono text-[10px] font-bold tracking-[.15em] text-amber-50 shadow-[0_5px_24px_rgba(0,0,0,.48)] backdrop-blur-sm">
             {supportsTouchControls ? "TOCÁ EL BOTÓN PARA ENCENDER LA LINTERNA" : "PRESIONÁ F PARA ENCENDER LA LINTERNA"}
@@ -15796,7 +15840,7 @@ export function Route40LowPolyOpening() {
         <span ref={nitroMobileStatusRef}>NITRO · R</span>
       </button>
       )}
-      {campingPrompt !== "none" && !awakeningSequenceActive && (
+      {campingPrompt !== "none" && !awakeningSequenceActive && !cabinAbductionActive && (
         <div className="pointer-events-none absolute inset-x-0 bottom-[18%] z-50 flex justify-center px-5">
           <button
             type="button"
@@ -15856,9 +15900,9 @@ export function Route40LowPolyOpening() {
       <div
         className="pointer-events-none absolute inset-x-0 top-[4.5%] z-40 flex justify-center px-4 transition-[opacity,transform] duration-500 ease-out"
         style={{
-          opacity: campingObjectiveVisible ? 1 : 0,
+          opacity: cabinAbductionActive?0:campingObjectiveVisible ? 1 : 0,
           transform: campingObjectiveVisible ? "translateY(0)" : "translateY(-13px)",
-          visibility: campingObjectiveVisible ? "visible" : "hidden",
+          visibility: cabinAbductionActive?"hidden":campingObjectiveVisible ? "visible" : "hidden",
         }}
         aria-live="polite"
       >
@@ -15912,7 +15956,7 @@ export function Route40LowPolyOpening() {
           </button>
         </div>
       )}
-      {supportsTouchControls && !awakeningSequenceActive && !menuVisible && !pauseVisible && (interactionStage==="campingOnFoot" || interactionStage==="campingAfterMeteor") && (
+      {supportsTouchControls && !awakeningSequenceActive && !menuVisible && !pauseVisible && !cabinAbductionActive && (interactionStage==="campingOnFoot" || interactionStage==="campingAfterMeteor") && (
         <div className="game-onfoot-touch-controls pointer-events-none absolute inset-0 z-[80]">
           <div className="pointer-events-auto absolute left-3" style={{ bottom:"max(12px, env(safe-area-inset-bottom))" }}>
             <div role="group" aria-label="Joystick virtual para caminar por el camping" onContextMenu={(event) => event.preventDefault()}
