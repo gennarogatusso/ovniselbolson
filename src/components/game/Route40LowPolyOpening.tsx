@@ -9163,6 +9163,7 @@ export function Route40LowPolyOpening() {
   const smokeActionRef = useRef<(() => void) | null>(null);
   const standUpActionRef = useRef<(() => void) | null>(null);
   const skipPrologueActionRef = useRef<(() => void) | null>(null);
+  const chapterThreeTestActionRef = useRef<(() => void) | null>(null);
   const flashlightToggleActionRef = useRef<(() => void) | null>(null);
   const flashlightEnabledRef = useRef(false);
   const flashlightObjectiveRevealedRef = useRef(false);
@@ -9728,6 +9729,7 @@ export function Route40LowPolyOpening() {
     // El reloj de las aves avanza con deltaTime limitado y se congela durante pausas.
     let campingBirdClock = 0;
     let driveElapsed = 0;
+    let chapterThreeTestRequested=false;
     let climbElapsed = 0;
     let travelled = 0;
     let signalEncounterStartedAt=0,signalAimStartedAt=0,escapeStartedAt=0,npcImpactAt=0;
@@ -9914,6 +9916,17 @@ export function Route40LowPolyOpening() {
       setStage("campingFade");
     };
     skipPrologueActionRef.current = skipPrologue;
+    chapterThreeTestActionRef.current = () => {
+      if(gameStartedRef.current || stageRef.current!=="driving")return;
+      chapterThreeTestRequested=true;
+      gameStartedRef.current=true;
+      setNitroHintDismissed(false);
+      setRadioHintDismissed(true);
+      const audio=engineAudioRef.current;
+      if(audio&&audio.context.state!=="running")void audio.context.resume();
+      skipPrologue();
+      setMenuVisible(false);
+    };
     const trunkLocalPoint = () => ({
       x: campingPathCenter(-campingProgress),
       z: -campingProgress + 2.35,
@@ -11664,7 +11677,38 @@ export function Route40LowPolyOpening() {
             campingNightProgress=0;
             campingSceneStartedAt=now;
             driveSpeed=0;
-            setStage("campingArrival");
+            if(chapterThreeTestRequested){
+              // Usa el mismo escenario generado y la misma transición de despertar de la historia normal.
+              chapterThreeTestRequested=false;
+              campingProgress=48;
+              campingPlayerX=0;campingPlayerZ=0;
+              campingPlayerStartX=0;campingPlayerStartZ=0;campingMaxExploreDistance=0;
+              onFootYaw=0;onFootPitch=0;onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+              campingSunsetStartedAt=now-180000;campingRestFinished=true;campingRestFinishedAt=now;campingSmokingCount=4;
+              campingAfterMeteorStartedAt=now-1600;
+              campingPortalFloorY=campingWalkingHeight(0,0);
+              campingAfterMeteorCameraStartEye=[campingOriginX,campingGroundY+campingPortalFloorY+1.58,campingOriginZ];
+              campingAfterMeteorCameraStartTarget=[campingOriginX,campingGroundY+campingPortalFloorY+1.58,campingOriginZ-28];
+              campingPortalTransitionStartedAt=0;campingPortalDimensionActive=true;campingPortalPositionReady=true;
+              surgeryDimensionEnteredAt=0;surgeryJumpscareTurnStartedAt=0;surgeryJumpscareAttackStartedAt=0;
+              surgeryJumpscareRecoveryStartedAt=now-SURGERY_TRANSITION_DELAY_MS-1;
+              surgeryJumpscareActive=false;surgeryJumpscareFinished=true;surgeryJumpscareAudioStartedAt=0;surgeryJumpscareSoundStarted=false;
+              campingForestAwakeningStartedAt=0;campingForestAwakeningSceneReady=false;campingForestAwakeningControlsLocked=false;
+              campingAwakeningDiscoveryObservedAt=0;campingAwakeningBinocularsTaken=false;campingAwakeningBinocularsTakenAt=0;
+              campingAwakeningRadioTaken=false;campingAwakeningRadioTakenRef.current=false;
+              campingAwakeningBinocularsEquipped=false;campingAwakeningBinocularsEquipBlend=0;
+              campingAwakeningBinocularsZoom=2;campingAwakeningBinocularsZoomTarget=2;campingAwakeningSkyObservationMs=0;
+              campingAwakeningUfoStartedAt=0;campingAwakeningUfoDiscovered=false;campingAwakeningUfoFinished=false;
+              campingBirdFlockFledAt=now;
+              startCampingBirdFlockEscape(campingBirds,campingTreeShadowData,campingMeteorImpactLocalX,campingMeteorImpactLocalZ,campingChairX,campingChairZ,campingBirdClock);
+              campingPlayerX=0;campingPlayerZ=0;
+              activeCampingPrompt="none";setCampingPrompt("none");revealCampingObjective("none");
+              setStage("campingAfterMeteor");
+              const testAudio=engineAudioRef.current;
+              testAudio?.setCampingAmbience(false);testAudio?.setCampingMusic(false);testAudio?.setAfterMeteorMusic(false);
+            }else{
+              setStage("campingArrival");
+            }
           }catch(error){
             console.error("No se pudo preparar la llegada al camping",error);
             setStage("finished");
@@ -15382,6 +15426,12 @@ export function Route40LowPolyOpening() {
                       setMenuVisible(false);
                     }} className="w-full border border-amber-100/55 bg-[#9d6945]/75 px-5 py-4 text-left font-mono text-xs font-bold tracking-[.3em] text-[#fff3df] shadow-[0_6px_24px_rgba(0,0,0,.25)] transition hover:border-amber-100 hover:bg-[#b17b51]/90">
                       JUGAR
+                    </button>
+                    <button type="button" onClick={() => chapterThreeTestActionRef.current?.()}
+                      className="w-full border border-cyan-100/35 bg-[#07151d]/75 px-5 py-3.5 text-left font-mono text-xs font-bold tracking-[.24em] text-cyan-50/90 shadow-[0_5px_20px_rgba(0,0,0,.22)] transition hover:border-cyan-100/70 hover:bg-[#10232c]/90"
+                      aria-label="Saltar directamente al inicio del capítulo 3, secuencia de despertar en el bosque"
+                      title="Iniciar secuencia de despertar en el bosque">
+                      CAPÍTULO 3 TEST
                     </button>
                     <button type="button" onClick={() => setMenuPanel("controls")} className="w-full border border-white/20 bg-[#101820]/55 px-5 py-3.5 text-left font-mono text-xs tracking-[.26em] text-white/90 transition hover:border-amber-100/60 hover:bg-[#1b2832]/85">
                       CONTROLES
