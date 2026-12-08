@@ -2938,10 +2938,18 @@ function buildCampingAlienCraft() {
     {r:4.25,y:2.76},{r:5.72,y:1.99},{r:7.02,y:1.34},
   ];
   const topPoint=(radius:number,angle:number):V3=>{
+    let profileY=upperProfile[upperProfile.length-1]!.y;
+    for(let index=0;index<upperProfile.length-1;index++){
+      const from=upperProfile[index]!,to=upperProfile[index+1]!;
+      if(radius<=to.r){
+        const t=Math.max(0,Math.min(1,(radius-from.r)/(to.r-from.r)));
+        profileY=from.y+(to.y-from.y)*t;
+        break;
+      }
+    }
     const damage=damageAt(angle)*Math.max(0,Math.min(1,(radius-3.8)/2.6));
     const warpedRadius=radius+damage*(0.24+0.14*Math.sin(angle*23));
-    const y=upperProfile[0]!.y
-      +0.035*Math.sin(angle*7+radius*.8)
+    const y=profileY+0.035*Math.sin(angle*7+radius*.8)
       -damage*(0.40+0.28*Math.sin(angle*31));
     return [Math.cos(angle)*warpedRadius,y,Math.sin(angle)*warpedRadius];
   };
@@ -3034,8 +3042,8 @@ function buildCampingAlienCraft() {
     const half1=Math.sqrt(Math.max(0.25,interiorRadius*interiorRadius-z1*z1));
     const inset=0.24;
     mesh.quad(
-      [-half0+inset,floorY,z0],[half0-inset,floorY,z0],
-      [half1-inset,floorY,z1],[-half1+inset,floorY,z1],
+      [-half0+inset,floorY,z0],[-half1+inset,floorY,z1],
+      [half1-inset,floorY,z1],[half0-inset,floorY,z0],
       row%2===0?innerSteel:innerDark,
     );
     if(row%2===0)mesh.beam([-half0+inset,floorY+0.012,z0],[half0-inset,floorY+0.012,z0],0.022,muted);
@@ -3084,10 +3092,10 @@ function buildCampingAlienCraft() {
   mesh.beam([doorLeft,doorTop,6.12],[doorRight,doorTop,6.12],0.22,polished);
   mesh.beam([doorLeft,2.27,7.30],[doorRight,2.27,7.30],0.12,darkTitanium);
   mesh.quad([-1.50,2.40,6.02],[1.50,2.40,6.02],[1.27,2.68,5.64],[-1.27,2.68,5.64],steel);
-  mesh.quad([-1.44,0.18,5.62],[1.44,0.18,5.62],[1.55,0.18,7.25],[-1.55,0.18,7.25],innerDark);
+  mesh.quad([-1.44,0.18,5.62],[-1.55,0.18,7.25],[1.55,0.18,7.25],[1.44,0.18,5.62],innerDark);
 
   // Rampa integrada: chapa estriada, largueros y bordes rotos que llegan al terreno.
-  mesh.quad([-1.74,0.16,5.35],[1.74,0.16,5.35],[1.94,0.015,9.62],[-1.94,0.015,9.62],shadowSteel);
+  mesh.quad([-1.74,0.16,5.35],[-1.94,0.015,9.62],[1.94,0.015,9.62],[1.74,0.16,5.35],shadowSteel);
   for(let rib=0;rib<11;rib++){
     const z=5.58+rib*0.35;
     const y=0.16-(z-5.35)*0.034+0.018;
