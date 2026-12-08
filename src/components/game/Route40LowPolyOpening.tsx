@@ -9046,6 +9046,11 @@ export function Route40LowPolyOpening() {
   const campingCabinDoorHintRef = useRef<HTMLDivElement | null>(null);
   const campingCabinDoorHintTextRef = useRef<HTMLSpanElement | null>(null);
   const cabinResearchPhotoHintRef = useRef<HTMLDivElement | null>(null);
+  const mobileInteractButtonRef = useRef<HTMLButtonElement | null>(null);
+  const mobileRadioActionButtonRef = useRef<HTMLButtonElement | null>(null);
+  const mobileBinocularToggleButtonRef = useRef<HTMLButtonElement | null>(null);
+  const mobileBinocularZoomControlsRef = useRef<HTMLDivElement | null>(null);
+  const mobilePhotoCloseButtonRef = useRef<HTMLButtonElement | null>(null);
   const cabinResearchPhotoElementsRef = useRef<Array<HTMLDivElement | null>>([]);
   const cabinResearchPhraseElementsRef = useRef<Array<HTMLDivElement | null>>([]);
   const [cabinPhotoInspectIndex, setCabinPhotoInspectIndex] = useState<number | null>(null);
@@ -9091,6 +9096,11 @@ export function Route40LowPolyOpening() {
   const takeFlashlightActionRef = useRef<(() => void) | null>(null);
   const takeBinocularsActionRef = useRef<(() => void) | null>(null);
   const takeRadioActionRef = useRef<(() => void) | null>(null);
+  const mobileInteractActionRef = useRef<(() => void) | null>(null);
+  const mobileRadioActionRef = useRef<(() => void) | null>(null);
+  const mobileBinocularToggleActionRef = useRef<(() => void) | null>(null);
+  const mobileBinocularZoomActionRef = useRef<((direction: number) => void) | null>(null);
+  const mobilePhotoCloseActionRef = useRef<(() => void) | null>(null);
   const campingAwakeningRadioTakenRef = useRef(false);
   const takeMetalCaseActionRef = useRef<(() => void) | null>(null);
   const sitRestActionRef = useRef<(() => void) | null>(null);
@@ -10309,8 +10319,7 @@ export function Route40LowPolyOpening() {
       if(campingAwakeningUfoStartedAt>0&&!campingAwakeningUfoFinished){event.preventDefault();return;}
       if(!pausedRef.current&&stageRef.current==="campingAfterMeteor"&&campingAwakeningBinocularsTaken&&alienShotSequenceStartedAt<=0&&key==="t"&&!event.repeat){
         event.preventDefault();
-        campingAwakeningBinocularsEquipped=!campingAwakeningBinocularsEquipped;
-        campingAwakeningSkyObservationMs=0;
+        toggleMobileBinoculars();
         return;
       }
       if (key === "escape" && !event.repeat) {
@@ -10325,8 +10334,7 @@ export function Route40LowPolyOpening() {
         sniperRadioIncomingPromptStartedAt>0&&sniperRadioConversationStartedAt<=0&&sniperRadioConversationFinishedAt<=0&&
         campingAwakeningRadioTakenRef.current){
         event.preventDefault();event.stopPropagation();
-        sniperRadioConversationStartedAt=performance.now();sniperRadioDialogueLineIndex=-1;
-        keys.clear();playWalkieActivation();
+        startMobileRadioConversation();
         return;
       }
       if(sniperRadioConversationStartedAt>0&&sniperRadioConversationFinishedAt<=0){event.preventDefault();return;}
@@ -10535,17 +10543,143 @@ export function Route40LowPolyOpening() {
         lookPitchTarget = clamp(lookPitchTarget - dy * 0.0021, -0.48, 0.48);
       }
     };
+    const closeMobileCabinPhoto = () => {
+      if (cabinPhotoInspectRef.current === null) return;
+      const playerInsideCabin = stageRef.current === "campingAfterMeteor" &&
+        Math.abs(campingPlayerX - CAMPING_CABIN_ANCHOR.x) < 3.28 &&
+        Math.abs(campingPlayerZ - CAMPING_CABIN_ANCHOR.z) < 3.28;
+      if (!cabinPhotoEverInspected && playerInsideCabin && cabinPowerCutStartedAt <= 0 &&
+        !cabinAbductionCinematicFinished) {
+        cabinPhotoEverInspected = true;
+        cabinPowerCutStartedAt = performance.now();
+        cabinBulbSoundPlayed = false;
+      }
+      cabinPhotoInspectRef.current = null;
+      setCabinPhotoInspectIndex(null);
+      setCabinPhotoPan({ x: 0, y: 0 });
+      activeCabinResearchPhoto = -1;
+      if (cabinResearchPhotoHintRef.current) {
+        cabinResearchPhotoHintRef.current.style.visibility = "hidden";
+        cabinResearchPhotoHintRef.current.style.opacity = "0";
+      }
+      const restorePointerLock = cabinPhotoPointerLockWasActiveRef.current;
+      cabinPhotoPointerLockWasActiveRef.current = false;
+      if (restorePointerLock) {
+        const requestLock = (canvas as HTMLCanvasElement & { requestPointerLock?: () => void | Promise<void> }).requestPointerLock;
+        if (requestLock) {
+          try {
+            const result = requestLock.call(canvas);
+            if (result && typeof (result as Promise<void>).catch === "function") {
+              void (result as Promise<void>).catch(() => { pointerLockFallback = true; });
+            }
+          } catch { pointerLockFallback = true; }
+        } else pointerLockFallback = true;
+      }
+    };
+    const openMobileCabinPhoto = () => {
+      if (stageRef.current !== "campingAfterMeteor" || activeCabinResearchPhoto < 0 ||
+        sniperRadioConversationFinishedAt <= 0 || campingPortalDimensionActive ||
+        cabinPhotoInspectRef.current !== null) return;
+      cabinPhotoPointerLockWasActiveRef.current = document.pointerLockElement === canvas;
+      if (cabinPhotoPointerLockWasActiveRef.current) document.exitPointerLock();
+      cabinPhotoInspectRef.current = activeCabinResearchPhoto;
+      setCabinPhotoInspectIndex(activeCabinResearchPhoto);
+      setCabinPhotoPan({ x: 0, y: 0 });
+      keys.clear();
+      resetMobileTouchControls();
+      if (cabinResearchPhotoHintRef.current) {
+        cabinResearchPhotoHintRef.current.style.visibility = "hidden";
+        cabinResearchPhotoHintRef.current.style.opacity = "0";
+      }
+    };
+    const performMobileInteraction = () => {
+      if (!gameStartedRef.current || pausedRef.current) return;
+      if (cabinPhotoInspectRef.current !== null) {
+        closeMobileCabinPhoto();
+        return;
+      }
+      if (stageRef.current === "campingAfterMeteor" && sniperRadioConversationFinishedAt > 0 &&
+        !campingPortalDimensionActive) {
+        if (activeCabinResearchPhoto >= 0) {
+          openMobileCabinPhoto();
+          return;
+        }
+        const insideCabin = Math.abs(campingPlayerX - CAMPING_CABIN_ANCHOR.x) < 3.28 &&
+          Math.abs(campingPlayerZ - CAMPING_CABIN_ANCHOR.z) < 3.28;
+        const doorTargetZ = CAMPING_CABIN_FRONT_Z + (insideCabin ? -0.72 : 0.82);
+        const doorDistance = Math.hypot(campingPlayerX - CAMPING_CABIN_ANCHOR.x, campingPlayerZ - doorTargetZ);
+        if (doorDistance <= 2.35 && Math.abs(campingPlayerX - CAMPING_CABIN_ANCHOR.x) <= 1.65) {
+          campingCabinDoorOpen = insideCabin ? !campingCabinDoorOpen : true;
+          return;
+        }
+      }
+      if (stageRef.current === "campingOnFoot" && activeCampingPrompt !== "none") {
+        switch (activeCampingPrompt) {
+          case "openTrunk": openTrunkActionRef.current?.(); break;
+          case "takeTent": takeTentActionRef.current?.(); break;
+          case "assembleTent": assembleTentActionRef.current?.(); break;
+          case "takeToolbox": takeToolboxActionRef.current?.(); break;
+          case "placeToolbox": placeToolboxActionRef.current?.(); break;
+          case "collectWood": collectWoodActionRef.current?.(); break;
+          case "lightCampfire": lightCampfireActionRef.current?.(); break;
+          case "openToolbox": openToolboxActionRef.current?.(); break;
+          case "takeFlashlight": takeFlashlightActionRef.current?.(); break;
+          case "takeMetalCase": takeMetalCaseActionRef.current?.(); break;
+          case "sitRest": sitRestActionRef.current?.(); break;
+        }
+        return;
+      }
+      if (stageRef.current === "campingAfterMeteor" &&
+        (activeCampingPrompt === "takeBinoculars" || activeCampingPrompt === "takeRadio")) {
+        if (activeCampingPrompt === "takeBinoculars") takeBinocularsActionRef.current?.();
+        else takeRadioActionRef.current?.();
+      } else if (stageRef.current === "campingResting" && activeCampingPrompt !== "none") {
+        if (activeCampingPrompt === "openRestCase") openRestCaseActionRef.current?.();
+        else if (activeCampingPrompt === "smoke") smokeActionRef.current?.();
+        else if (activeCampingPrompt === "standUp") standUpActionRef.current?.();
+      }
+    };
+    const toggleMobileBinoculars = () => {
+      if (pausedRef.current || stageRef.current !== "campingAfterMeteor" ||
+        !campingAwakeningBinocularsTaken || alienShotSequenceStartedAt > 0 ||
+        campingForestAwakeningControlsLocked ||
+        (campingAwakeningUfoStartedAt > 0 && !campingAwakeningUfoFinished)) return;
+      campingAwakeningBinocularsEquipped = !campingAwakeningBinocularsEquipped;
+      campingAwakeningSkyObservationMs = 0;
+    };
+    const changeMobileBinocularZoom = (direction: number) => {
+      if (pausedRef.current || stageRef.current !== "campingAfterMeteor" ||
+        alienShotSequenceStartedAt > 0 || !campingAwakeningBinocularsTaken ||
+        !campingAwakeningBinocularsEquipped ||
+        (campingAwakeningUfoStartedAt > 0 && !campingAwakeningUfoFinished)) return;
+      const step = direction > 0 ? 1 : -1;
+      const nextZoom = clamp(campingAwakeningBinocularsZoomTarget + step, 2, 10);
+      if (nextZoom === campingAwakeningBinocularsZoomTarget) return;
+      campingAwakeningBinocularsZoomTarget = nextZoom;
+      playCampingBinocularZoomSound(step);
+    };
+    const startMobileRadioConversation = () => {
+      if (pausedRef.current || stageRef.current !== "campingAfterMeteor" ||
+        sniperRadioIncomingPromptStartedAt <= 0 || sniperRadioConversationStartedAt > 0 ||
+        sniperRadioConversationFinishedAt > 0 || !campingAwakeningRadioTakenRef.current) return;
+      sniperRadioConversationStartedAt = performance.now();
+      sniperRadioDialogueLineIndex = -1;
+      keys.clear();
+      playWalkieActivation();
+    };
+    mobileInteractActionRef.current = performMobileInteraction;
+    mobilePhotoCloseActionRef.current = closeMobileCabinPhoto;
+    mobileBinocularToggleActionRef.current = toggleMobileBinoculars;
+    mobileBinocularZoomActionRef.current = changeMobileBinocularZoom;
+    mobileRadioActionRef.current = startMobileRadioConversation;
+
     const onPointerUp = () => { dragging = false; };
     const onWheel = (event:WheelEvent) => {
       if(pausedRef.current||stageRef.current!=="campingAfterMeteor"||alienShotSequenceStartedAt>0||!campingAwakeningBinocularsTaken||
         !campingAwakeningBinocularsEquipped||
         (campingAwakeningUfoStartedAt>0&&!campingAwakeningUfoFinished))return;
       event.preventDefault();
-      const direction=event.deltaY<0?1:-1;
-      const nextZoom=clamp(campingAwakeningBinocularsZoomTarget+direction,2,10);
-      if(nextZoom===campingAwakeningBinocularsZoomTarget)return;
-      campingAwakeningBinocularsZoomTarget=nextZoom;
-      playCampingBinocularZoomSound(direction);
+      changeMobileBinocularZoom(event.deltaY<0?1:-1);
     };
     const onWebGLContextLost = (event:Event) => {
       event.preventDefault();
@@ -14750,6 +14884,18 @@ export function Route40LowPolyOpening() {
           campingBinocularsOverlayRef.current.style.opacity=String(opticBlend);
         }
       }
+      const mobileBinocularsAvailable = stageRef.current==="campingAfterMeteor" &&
+        campingAwakeningSceneReady && campingAwakeningBinocularsTaken && alienShotSequenceStartedAt<=0 &&
+        !campingForestAwakeningControlsLocked &&
+        !(campingAwakeningUfoStartedAt>0&&!campingAwakeningUfoFinished) &&
+        cabinPhotoInspectRef.current===null && !pausedRef.current;
+      if(mobileBinocularToggleButtonRef.current){
+        mobileBinocularToggleButtonRef.current.style.display=mobileBinocularsAvailable?"flex":"none";
+        mobileBinocularToggleButtonRef.current.textContent=campingAwakeningBinocularsEquipped?"GUARDAR BINOCULARES":"USAR BINOCULARES";
+      }
+      if(mobileBinocularZoomControlsRef.current){
+        mobileBinocularZoomControlsRef.current.style.display=mobileBinocularsAvailable&&campingAwakeningBinocularsEquipped?"flex":"none";
+      }
 
       const cabinInsideForHint=Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<3.28&&
         Math.abs(campingPlayerZ-CAMPING_CABIN_ANCHOR.z)<3.28;
@@ -14768,10 +14914,28 @@ export function Route40LowPolyOpening() {
           ? campingCabinDoorOpen?"Presiona E para cerrar la puerta.":"Presiona E para abrir la puerta."
           : "Presiona E para entrar.";
       }
+      const mobileCanInteract = stageRef.current==="campingAfterMeteor" && !pausedRef.current &&
+        !cabinAbductionCinematicFinished && cabinAbductionCinematicStartedAt<=0 &&
+        cabinPhotoInspectRef.current===null &&
+        (activeCabinResearchPhoto>=0 || cabinDoorPromptVisible ||
+          activeCampingPrompt==="takeBinoculars" || activeCampingPrompt==="takeRadio");
+      if(mobileInteractButtonRef.current){
+        let mobileLabel="INTERACTUAR";
+        if(activeCampingPrompt==="takeBinoculars")mobileLabel="RECOGER BINOCULARES";
+        else if(activeCampingPrompt==="takeRadio")mobileLabel="RECOGER RADIO";
+        else if(activeCabinResearchPhoto>=0)mobileLabel="VER FOTOGRAFÍA";
+        else if(cabinDoorPromptVisible)mobileLabel=cabinInsideForHint
+          ?(campingCabinDoorOpen?"CERRAR PUERTA":"ABRIR PUERTA"):"ENTRAR A LA CABAÑA";
+        mobileInteractButtonRef.current.textContent=mobileLabel;
+        mobileInteractButtonRef.current.style.display=mobileCanInteract?"flex":"none";
+      }
       const radioPromptVisible=sniperRadioIncomingPromptStartedAt>0&&sniperRadioConversationStartedAt<=0&&sniperRadioConversationFinishedAt<=0;
       if(sniperRadioIncomingPromptRef.current){
         sniperRadioIncomingPromptRef.current.style.visibility=radioPromptVisible?"visible":"hidden";
         sniperRadioIncomingPromptRef.current.style.opacity=radioPromptVisible?String(.88+.12*Math.sin(now*.006)):"0";
+      }
+      if(mobileRadioActionButtonRef.current){
+        mobileRadioActionButtonRef.current.style.display=radioPromptVisible&&!pausedRef.current?"flex":"none";
       }
       if(sniperRadioConversationStartedAt>0&&sniperRadioConversationFinishedAt<=0){
         const conversationAge=now-sniperRadioConversationStartedAt;
@@ -14865,6 +15029,11 @@ export function Route40LowPolyOpening() {
       smokeActionRef.current = null;
       standUpActionRef.current = null;
       skipPrologueActionRef.current = null;
+      mobileInteractActionRef.current = null;
+      mobileRadioActionRef.current = null;
+      mobileBinocularToggleActionRef.current = null;
+      mobileBinocularZoomActionRef.current = null;
+      mobilePhotoCloseActionRef.current = null;
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
@@ -15973,6 +16142,39 @@ export function Route40LowPolyOpening() {
                 style={{ transform: `translate(calc(-50% + ${walkStickVisual.x * 23}px), calc(-50% + ${walkStickVisual.y * 23}px))` }} />
             </div>
           </div>
+          <button ref={mobileInteractButtonRef} type="button"
+            onClick={() => mobileInteractActionRef.current?.()}
+            onPointerDown={(event) => event.stopPropagation()}
+            className="pointer-events-auto absolute bottom-[max(12px,env(safe-area-inset-bottom))] left-1/2 min-h-11 -translate-x-1/2 touch-none select-none items-center justify-center rounded-xl border border-amber-100/55 bg-[#101820]/92 px-5 py-2.5 font-mono text-[10px] font-black tracking-[.12em] text-amber-50 shadow-[0_6px_24px_rgba(0,0,0,.55)] backdrop-blur-md active:scale-95"
+            style={{display:"none"}} aria-label="Interactuar con el objeto cercano">
+            INTERACTUAR
+          </button>
+          <button ref={mobileRadioActionButtonRef} type="button"
+            onClick={() => mobileRadioActionRef.current?.()}
+            onPointerDown={(event) => event.stopPropagation()}
+            className="pointer-events-auto absolute bottom-[max(78px,calc(env(safe-area-inset-bottom)+72px))] left-1/2 min-h-11 -translate-x-1/2 touch-none select-none items-center justify-center rounded-xl border border-cyan-100/55 bg-[#071b27]/94 px-5 py-2.5 font-mono text-[10px] font-black tracking-[.12em] text-cyan-50 shadow-[0_6px_24px_rgba(0,0,0,.55)] backdrop-blur-md active:scale-95"
+            style={{display:"none"}} aria-label="Usar la radio del francotirador">
+            USAR RADIO
+          </button>
+          <button ref={mobileBinocularToggleButtonRef} type="button"
+            onClick={() => mobileBinocularToggleActionRef.current?.()}
+            onPointerDown={(event) => event.stopPropagation()}
+            className="pointer-events-auto absolute bottom-[max(78px,calc(env(safe-area-inset-bottom)+72px))] right-3 min-h-11 touch-none select-none items-center justify-center rounded-xl border border-slate-100/45 bg-[#101820]/92 px-3 py-2.5 font-mono text-[9px] font-black tracking-[.08em] text-white shadow-[0_6px_24px_rgba(0,0,0,.55)] backdrop-blur-md active:scale-95"
+            style={{display:"none"}} aria-label="Activar o guardar los binoculares">
+            USAR BINOCULARES
+          </button>
+          <div ref={mobileBinocularZoomControlsRef}
+            className="pointer-events-auto absolute bottom-[max(132px,calc(env(safe-area-inset-bottom)+126px))] right-3 flex items-center gap-2"
+            style={{display:"none"}}>
+            <button type="button" onClick={() => mobileBinocularZoomActionRef.current?.(-1)}
+              onPointerDown={(event) => event.stopPropagation()}
+              className="grid h-11 w-11 touch-none select-none place-items-center rounded-full border border-white/55 bg-[#071018]/88 text-xl font-bold text-white shadow-[0_5px_18px_rgba(0,0,0,.6)] active:scale-95"
+              aria-label="Alejar binoculares">−</button>
+            <button type="button" onClick={() => mobileBinocularZoomActionRef.current?.(1)}
+              onPointerDown={(event) => event.stopPropagation()}
+              className="grid h-11 w-11 touch-none select-none place-items-center rounded-full border border-white/55 bg-[#071018]/88 text-xl font-bold text-white shadow-[0_5px_18px_rgba(0,0,0,.6)] active:scale-95"
+              aria-label="Acercar binoculares">+</button>
+          </div>
           <div className="game-foot-buttons pointer-events-auto absolute right-3 grid grid-cols-2 gap-2" style={{ bottom:"max(12px, env(safe-area-inset-bottom))" }}>
             {interactionStage==="campingAfterMeteor" && !awakeningSequenceActive && (
               <button type="button" onClick={() => flashlightToggleActionRef.current?.()} onContextMenu={(event) => event.preventDefault()}
@@ -16112,10 +16314,19 @@ export function Route40LowPolyOpening() {
               alt={`Fotografía de investigación ${cabinPhotoInspectIndex+1}`} draggable={false}
               className="block max-h-[76vh] max-w-[82vw] object-contain" />
           </div>
-          <div className="pointer-events-none absolute inset-x-4 bottom-[6%] flex justify-center">
-            <p className="border border-[#d7c8ad]/25 bg-[#080706]/85 px-5 py-3 font-mono text-[10px] font-bold tracking-[.19em] text-[#e8ddca] shadow-[0_6px_28px_rgba(0,0,0,.7)]">
-              PRESIONA E PARA SALIR
-            </p>
+          <div className="absolute inset-x-4 bottom-[6%] z-[502] flex justify-center">
+            {supportsTouchControls ? (
+              <button ref={mobilePhotoCloseButtonRef} type="button"
+                onClick={() => mobilePhotoCloseActionRef.current?.()}
+                onPointerDown={(event) => event.stopPropagation()}
+                className="pointer-events-auto min-h-12 touch-none select-none border border-[#d7c8ad]/45 bg-[#080706]/90 px-7 py-3 font-mono text-[10px] font-black tracking-[.19em] text-[#f1e7d7] shadow-[0_6px_28px_rgba(0,0,0,.7)] backdrop-blur-md active:scale-95">
+                CERRAR FOTOGRAFÍA
+              </button>
+            ) : (
+              <p className="border border-[#d7c8ad]/25 bg-[#080706]/85 px-5 py-3 font-mono text-[10px] font-bold tracking-[.19em] text-[#e8ddca] shadow-[0_6px_28px_rgba(0,0,0,.7)]">
+                PRESIONA E PARA SALIR
+              </p>
+            )}
           </div>
         </div>
       )}
@@ -16175,7 +16386,7 @@ export function Route40LowPolyOpening() {
         style={{visibility:"hidden",opacity:0,transition:"opacity 240ms ease"}}>
         <div className="border border-cyan-100/35 bg-[#06121b]/88 px-6 py-3 shadow-[0_0_28px_rgba(71,190,220,.18)] backdrop-blur-md">
           <p className="font-mono text-[8px] font-bold tracking-[.25em] text-cyan-100/60">RADIO · LLAMADA ENTRANTE</p>
-          <p className="mt-1 font-mono text-[11px] font-black tracking-[.16em] text-white sm:text-sm">Presiona Q para usar radio</p>
+          <p className="mt-1 font-mono text-[11px] font-black tracking-[.16em] text-white sm:text-sm">{supportsTouchControls ? "Toca USAR RADIO" : "Presiona Q para usar radio"}</p>
         </div>
       </div>
       <div ref={sniperRadioDialogueRef} aria-live="polite" className="pointer-events-none absolute inset-x-4 bottom-[7%] z-[231] flex justify-center px-3 text-center"
