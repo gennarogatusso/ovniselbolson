@@ -10061,6 +10061,33 @@ export function Route40LowPolyOpening() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!gameStartedRef.current) return;
       const key = event.key.toLowerCase();
+      if(cabinPhotoInspectRef.current!==null){
+        event.preventDefault();event.stopPropagation();
+        if(key==="escape"&&!event.repeat){
+          cabinPhotoInspectRef.current=null;
+          setCabinPhotoInspectIndex(null);
+          setCabinPhotoPan({x:0,y:0});
+          activeCabinResearchPhoto=-1;
+          if(cabinResearchPhotoHintRef.current){
+            cabinResearchPhotoHintRef.current.style.visibility="hidden";
+            cabinResearchPhotoHintRef.current.style.opacity="0";
+          }
+          const restorePointerLock=cabinPhotoPointerLockWasActiveRef.current;
+          cabinPhotoPointerLockWasActiveRef.current=false;
+          if(restorePointerLock){
+            const requestLock=(canvas as HTMLCanvasElement&{requestPointerLock?:()=>void|Promise<void>}).requestPointerLock;
+            if(requestLock){
+              try{
+                const result=requestLock.call(canvas);
+                if(result&&typeof(result as Promise<void>).catch==="function"){
+                  void(result as Promise<void>).catch(()=>{pointerLockFallback=true;});
+                }
+              }catch{pointerLockFallback=true;}
+            }else pointerLockFallback=true;
+          }
+        }
+        return;
+      }
       if(campingAwakeningUfoStartedAt>0&&!campingAwakeningUfoFinished){event.preventDefault();return;}
       if(!pausedRef.current&&stageRef.current==="campingAfterMeteor"&&campingAwakeningBinocularsTaken&&alienShotSequenceStartedAt<=0&&key==="t"&&!event.repeat){
         event.preventDefault();
@@ -10101,6 +10128,22 @@ export function Route40LowPolyOpening() {
       }
       if(keys.has("control")&&["w","a","s","d","r","e"].includes(key))event.preventDefault();
       if (key === "e" && !event.repeat) {
+        if(stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&
+          !campingPortalDimensionActive&&activeCabinResearchPhoto>=0){
+          event.preventDefault();event.stopPropagation();
+          cabinPhotoPointerLockWasActiveRef.current=document.pointerLockElement===canvas;
+          if(cabinPhotoPointerLockWasActiveRef.current)document.exitPointerLock();
+          cabinPhotoInspectRef.current=activeCabinResearchPhoto;
+          setCabinPhotoInspectIndex(activeCabinResearchPhoto);
+          setCabinPhotoPan({x:0,y:0});
+          keys.clear();
+          resetMobileTouchControls();
+          if(cabinResearchPhotoHintRef.current){
+            cabinResearchPhotoHintRef.current.style.visibility="hidden";
+            cabinResearchPhotoHintRef.current.style.opacity="0";
+          }
+          return;
+        }
         if(stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&!campingPortalDimensionActive){
           const insideCabin=Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<3.28&&
             Math.abs(campingPlayerZ-CAMPING_CABIN_ANCHOR.z)<3.28;
@@ -10245,6 +10288,7 @@ export function Route40LowPolyOpening() {
       }
     };
     const onPointerMove = (event: PointerEvent) => {
+      if(cabinPhotoInspectRef.current!==null)return;
       if(campingAwakeningUfoStartedAt>0&&!campingAwakeningUfoFinished)return;
       if(campingForestAwakeningControlsLocked)return;
       if(stageRef.current==="campingAfterMeteor"&&campingPortalTransitionStartedAt>0)return;
@@ -12447,6 +12491,87 @@ export function Route40LowPolyOpening() {
       }
       const view = lookAt(eye, target, cameraUp);
       const viewProjection = multiply(projection, view);
+
+      const cabinResearchActive=stageRef.current==="campingAfterMeteor"&&
+        sniperRadioConversationFinishedAt>0&&!campingPortalDimensionActive&&
+        Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<3.28&&
+        Math.abs(campingPlayerZ-CAMPING_CABIN_ANCHOR.z)<3.28;
+      if(cabinResearchActive){
+        const cabinBase=campingGroundHeight(CAMPING_CABIN_ANCHOR.x,CAMPING_CABIN_ANCHOR.z);
+        const backZ=CAMPING_CABIN_ANCHOR.z-CAMPING_CABIN_HALF_DEPTH;
+        const wallZ=campingOriginZ+backZ+CABIN_RESEARCH_WALL_PLANE_OFFSET;
+        const viewport={width:measuredCanvasWidth,height:measuredCanvasHeight,left:measuredCanvasLeft,top:measuredCanvasTop};
+        const rootBounds=gameRootRef.current?.getBoundingClientRect()??{left:0,top:0};
+        for(let index=0;index<CABIN_RESEARCH_PHOTOS.length;index++){
+          const photo=CABIN_RESEARCH_PHOTOS[index]!;
+          const centerX=campingOriginX+CAMPING_CABIN_ANCHOR.x+photo.x;
+          const centerY=campingGroundY+cabBase+photo.y;
+          const corners:CabinProjectedQuad=[
+            [centerX-photo.width*.5,centerY+photo.height*.5,wallZ],
+            [centerX+photo.width*.5,centerY+photo.height*.5,wallZ],
+            [centerX+photo.width*.5,centerY-photo.height*.5,wallZ],
+            [centerX-photo.width*.5,centerY-photo.height*.5,wallZ],
+          ];
+          projectCabinWallElement(
+            cabinResearchPhotoElementsRef.current[index]??null,
+            viewProjection,viewport,rootBounds,corners,176,132,
+          );
+        }
+        const phrasePlaneZ=wallZ+0.003;
+        const phraseLayouts=[
+          {x:0,y:2.56,width:3.75,height:0.28,cssWidth:520,cssHeight:40},
+          {x:0,y:0.48,width:5.55,height:0.27,cssWidth:760,cssHeight:40},
+        ] as const;
+        for(let index=0;index<phraseLayouts.length;index++){
+          const phrase=phraseLayouts[index]!;
+          const centerX=campingOriginX+CAMPING_CABIN_ANCHOR.x+phrase.x;
+          const centerY=campingGroundY+cabBase+phrase.y;
+          const corners:CabinProjectedQuad=[
+            [centerX-phrase.width*.5,centerY+phrase.height*.5,phrasePlaneZ],
+            [centerX+phrase.width*.5,centerY+phrase.height*.5,phrasePlaneZ],
+            [centerX+phrase.width*.5,centerY-phrase.height*.5,phrasePlaneZ],
+            [centerX-phrase.width*.5,centerY-phrase.height*.5,phrasePlaneZ],
+          ];
+          projectCabinWallElement(
+            cabinResearchPhraseElementsRef.current[index]??null,
+            viewProjection,viewport,rootBounds,corners,phrase.cssWidth,phrase.cssHeight,
+          );
+        }
+
+        activeCabinResearchPhoto=-1;
+        if(cabinPhotoInspectRef.current===null){
+          const rayDirection=norm(sub(target,eye));
+          if(Math.abs(rayDirection[2])>0.0001){
+            const distanceToWall=(wallZ-eye[2])/rayDirection[2];
+            if(distanceToWall>0){
+              const hitX=eye[0]+rayDirection[0]*distanceToWall-
+                (campingOriginX+CAMPING_CABIN_ANCHOR.x);
+              const hitY=eye[1]+rayDirection[1]*distanceToWall-
+                (campingGroundY+cabBase);
+              for(let index=0;index<CABIN_RESEARCH_PHOTOS.length;index++){
+                const photo=CABIN_RESEARCH_PHOTOS[index]!;
+                if(Math.abs(hitX-photo.x)<=photo.width*.5&&Math.abs(hitY-photo.y)<=photo.height*.5){
+                  activeCabinResearchPhoto=index;
+                  break;
+                }
+              }
+            }
+          }
+        }
+      }else{
+        activeCabinResearchPhoto=-1;
+        for(const element of cabinResearchPhotoElementsRef.current){
+          if(element){element.style.visibility="hidden";element.style.opacity="0";}
+        }
+        for(const element of cabinResearchPhraseElementsRef.current){
+          if(element){element.style.visibility="hidden";element.style.opacity="0";}
+        }
+      }
+      if(cabinResearchPhotoHintRef.current){
+        const hintVisible=cabinResearchActive&&activeCabinResearchPhoto>=0&&cabinPhotoInspectRef.current===null;
+        cabinResearchPhotoHintRef.current.style.visibility=hintVisible?"visible":"hidden";
+        cabinResearchPhotoHintRef.current.style.opacity=hintVisible?"1":"0";
+      }
       const injuredAlienFrame = injuredAlienFrameRef.current;
       injuredAlienFrame.visible = stageRef.current === "campingAfterMeteor" &&
         !campingPortalDimensionActive && !campingForestAwakeningSceneReady;
@@ -15569,6 +15694,64 @@ export function Route40LowPolyOpening() {
           <span ref={campingCabinDoorHintTextRef}>Presiona E para entrar.</span>
         </p>
       </div>
+      <div ref={cabinResearchPhotoHintRef} className="pointer-events-none absolute inset-x-4 bottom-[16%] z-[217] flex justify-center px-4 text-center"
+        style={{opacity:0,visibility:"hidden",transition:"opacity 160ms ease"}}>
+        <p className="flex items-center gap-2 border border-red-200/25 bg-[#100908]/90 px-5 py-3 font-mono text-[10px] font-bold tracking-[.12em] text-[#f2e6d7] shadow-[0_8px_28px_rgba(0,0,0,.62)] backdrop-blur-md sm:text-xs">
+          <kbd className="rounded border border-red-100/40 bg-red-100/10 px-2 py-1 text-white">E</kbd>
+          <span>Presiona E para ver la fotografía</span>
+        </p>
+      </div>
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[218] overflow-hidden">
+        {CABIN_RESEARCH_PHOTOS.map((photo,index)=>(
+          <div key={photo.src} ref={element=>{cabinResearchPhotoElementsRef.current[index]=element;}}
+            className="absolute left-0 top-0 overflow-hidden"
+            style={{width:176,height:132,transformOrigin:"0 0",visibility:"hidden",opacity:0}}>
+            <div className="relative flex h-full w-full items-center justify-center border-[6px] border-[#cbbda4] bg-[#d7cbb4] p-[5px] shadow-[0_5px_18px_rgba(0,0,0,.62)]">
+              <img src={photo.src} alt="" draggable={false} className="h-full w-full bg-[#bdb09a] object-contain" />
+              <span className="absolute -top-[2px] left-[13%] h-[12px] w-[35px] -rotate-[9deg] border border-[#887a64]/60 bg-[#d7c9a7]/80 shadow-sm" />
+              <span className="absolute -top-[1px] right-[12%] h-[11px] w-[31px] rotate-[7deg] border border-[#887a64]/60 bg-[#d7c9a7]/80 shadow-sm" />
+            </div>
+          </div>
+        ))}
+        <div ref={element=>{cabinResearchPhraseElementsRef.current[0]=element;}}
+          className="absolute left-0 top-0 flex items-center justify-center whitespace-nowrap font-black uppercase tracking-[.09em] text-[#8f2927] drop-shadow-[0_1px_1px_rgba(0,0,0,.85)]"
+          style={{width:520,height:40,transformOrigin:"0 0",visibility:"hidden",opacity:0,
+            fontFamily:'"Comic Sans MS","Segoe Print","Bradley Hand",cursive',fontSize:17,letterSpacing:"1.5px",
+            textShadow:"1px 1px 0 #241513,-1px 0 0 rgba(30,10,8,.45)"}}>
+          ESTÁN ABAJO DEL PILTRI
+        </div>
+        <div ref={element=>{cabinResearchPhraseElementsRef.current[1]=element;}}
+          className="absolute left-0 top-0 flex items-center justify-center whitespace-nowrap font-black uppercase tracking-[.07em] text-[#251c19] drop-shadow-[0_1px_1px_rgba(0,0,0,.9)]"
+          style={{width:760,height:40,transformOrigin:"0 0",visibility:"hidden",opacity:0,
+            fontFamily:'"Comic Sans MS","Segoe Print","Bradley Hand",cursive',fontSize:15,letterSpacing:"1px",
+            textShadow:"1px 1px 0 rgba(0,0,0,.7),-1px 0 0 rgba(70,25,18,.45)"}}>
+          ESTÁN ANTES QUE NOSOTROS EN EL BOLSÓN
+        </div>
+      </div>
+      {cabinPhotoInspectIndex!==null&&(
+        <div className="absolute inset-0 z-[500] flex cursor-default items-center justify-center overflow-hidden bg-[#020303]/92 px-5 py-8 backdrop-blur-[3px]"
+          onMouseMove={event=>{
+            const bounds=event.currentTarget.getBoundingClientRect();
+            const x=event.clientX-(bounds.left+bounds.width*.5);
+            const y=event.clientY-(bounds.top+bounds.height*.5);
+            setCabinPhotoPan({x:clamp(x*.055,-20,20),y:clamp(y*.055,-16,16)});
+          }}
+          onMouseLeave={()=>setCabinPhotoPan({x:0,y:0})}>
+          <div className="pointer-events-none absolute inset-0 opacity-25"
+            style={{backgroundImage:"radial-gradient(ellipse at center,rgba(171,140,104,.20),transparent 68%),repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0px,rgba(255,255,255,.018) 1px,transparent 1px,transparent 5px)"}} />
+          <div className="relative max-h-[84vh] max-w-[88vw] border-[9px] border-[#b9a88d] bg-[#d7c8ad] p-2 shadow-[0_22px_90px_rgba(0,0,0,.9)]"
+            style={{transform:`perspective(1100px) translate3d(${cabinPhotoPan.x}px,${cabinPhotoPan.y}px,0) rotateY(${cabinPhotoPan.x*.018}deg) rotateX(${-cabinPhotoPan.y*.018}deg)`,transition:"transform 90ms ease-out"}}>
+            <img src={CABIN_RESEARCH_PHOTOS[cabinPhotoInspectIndex]?.src??"/imagens/foto1.png"}
+              alt={`Fotografía de investigación ${cabinPhotoInspectIndex+1}`} draggable={false}
+              className="block max-h-[76vh] max-w-[82vw] object-contain" />
+          </div>
+          <div className="pointer-events-none absolute inset-x-4 bottom-[6%] flex justify-center">
+            <p className="border border-[#d7c8ad]/25 bg-[#080706]/85 px-5 py-3 font-mono text-[10px] font-bold tracking-[.19em] text-[#e8ddca] shadow-[0_6px_28px_rgba(0,0,0,.7)]">
+              ESC · CERRAR FOTOGRAFÍA
+            </p>
+          </div>
+        </div>
+      )}
       <div ref={campingBinocularsOverlayRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[215] overflow-hidden"
         style={{opacity:0,visibility:"hidden",transition:"opacity 160ms ease",willChange:"opacity"}}>
         <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
