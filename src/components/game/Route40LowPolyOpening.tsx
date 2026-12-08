@@ -8483,7 +8483,18 @@ export function Route40LowPolyOpening() {
   const gameRootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const injuredAlienFrameRef = useRef<InjuredAlienSceneFrame>({
-    visible: false, position: [0, 0, 0], yaw: 0, projection: null, view: null, deltaSeconds: 0, frameId: 0,
+    visible: false,
+    position: [0, 0, 0],
+    yaw: 0,
+    projection: null,
+    view: null,
+    deltaSeconds: 0,
+    frameId: 0,
+    origin: [0, 0],
+    shipPosition: [0, 0],
+    obstacles: [],
+    alienObstacles: [],
+    groundHeightAt: null,
   });
   const titleRef = useRef<HTMLDivElement | null>(null);
   const npcDialogueRef = useRef<HTMLDivElement | null>(null);
@@ -12101,6 +12112,15 @@ export function Route40LowPolyOpening() {
           campingOriginZ + campingAlienZ,
         ];
         injuredAlienFrame.yaw = campingAlienYaw;
+        // Referencias locales exclusivas para validar el arrastre del alien herido.
+        injuredAlienFrame.origin[0] = campingOriginX;
+        injuredAlienFrame.origin[1] = campingOriginZ;
+        injuredAlienFrame.shipPosition[0] = campingAlienShipX;
+        injuredAlienFrame.shipPosition[1] = campingAlienShipZ;
+        injuredAlienFrame.obstacles = campingObstacles;
+        injuredAlienFrame.alienObstacles = campingAlienObstacles;
+        injuredAlienFrame.groundHeightAt = (localX, localZ) =>
+          campingGroundY + campingGroundHeight(localX, localZ) + 0.012;
       }
       injuredAlienFrame.projection = projection;
       injuredAlienFrame.view = view;
