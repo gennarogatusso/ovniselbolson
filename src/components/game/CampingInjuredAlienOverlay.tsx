@@ -253,6 +253,7 @@ export function CampingInjuredAlienOverlay({ frameRef }: Props) {
     let crawlProgress = 0;
     let rootBone: any = null;
     let rootBoneRest: any = null;
+    let contactShadow: any = null;
     let fitScale = 1;
     const actions = new Map<string, any>();
 
@@ -397,7 +398,7 @@ export function CampingInjuredAlienOverlay({ frameRef }: Props) {
           // Sombra de contacto independiente: la escena original conserva su iluminación.
           const shadowGeometry = new THREE.CircleGeometry(1, 48);
           shadowGeometry.rotateX(-Math.PI / 2);
-          const contactShadow = new THREE.Mesh(
+          contactShadow = new THREE.Mesh(
             shadowGeometry,
             new THREE.MeshBasicMaterial({
               color: 0x030609,
@@ -535,18 +536,26 @@ export function CampingInjuredAlienOverlay({ frameRef }: Props) {
         let rootOffsetX = 0;
         let rootOffsetY = 0;
         let rootOffsetZ = 0;
+        let rootLocalOffsetX = 0;
+        let rootLocalOffsetZ = 0;
         if (rootBone?.position && rootBoneRest) {
           const dx = (rootBone.position.x - rootBoneRest.x) * fitScale;
           const dy = (rootBone.position.y - rootBoneRest.y) * fitScale;
           const dz = (rootBone.position.z - rootBoneRest.z) * fitScale;
           const cosine = Math.cos(finalYaw);
           const sine = Math.sin(finalYaw);
+          rootLocalOffsetX = dx;
+          rootLocalOffsetZ = dz;
           rootOffsetX = dx * cosine + dz * sine;
           rootOffsetZ = -dx * sine + dz * cosine;
           rootOffsetY = dy;
         }
 
         alienRoot.position.set(worldX - rootOffsetX, groundY - rootOffsetY, worldZ - rootOffsetZ);
+        // La sombra compensa el mismo root local para seguir pegada al terreno.
+        if (contactShadow) {
+          contactShadow.position.set(rootLocalOffsetX, rootOffsetY + 0.008, rootLocalOffsetZ);
+        }
         alienRoot.rotation.y = finalYaw;
         alienRoot.updateMatrixWorld(true);
         renderer.render(scene, camera);
