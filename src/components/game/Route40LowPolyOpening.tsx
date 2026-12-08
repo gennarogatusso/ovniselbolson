@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Route40Opening as CanvasFallback } from "./Route40Opening";
 import { AlienJumpscareOverlay, type AlienShotSequenceState, type AlienShotCameraState } from "./AlienJumpscareOverlay";
+import { CampingInjuredAlienOverlay, type InjuredAlienSceneFrame } from "./CampingInjuredAlienOverlay";
 
 type MobileStick = { x: number; y: number };
 type TouchPointerRef = { current: number | null };
@@ -8481,6 +8482,9 @@ export function Route40LowPolyOpening() {
   const [initialMotionBlurPreferences] = useState(readMotionBlurPreferences);
   const gameRootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const injuredAlienFrameRef = useRef<InjuredAlienSceneFrame>({
+    visible: false, position: [0, 0, 0], yaw: 0, projection: null, view: null, deltaSeconds: 0, frameId: 0,
+  });
   const titleRef = useRef<HTMLDivElement | null>(null);
   const npcDialogueRef = useRef<HTMLDivElement | null>(null);
   const npcDialogueTextRef = useRef<HTMLSpanElement | null>(null);
@@ -12087,6 +12091,21 @@ export function Route40LowPolyOpening() {
       }
       const view = lookAt(eye, target, cameraUp);
       const viewProjection = multiply(projection, view);
+      const injuredAlienFrame = injuredAlienFrameRef.current;
+      injuredAlienFrame.visible = stageRef.current === "campingAfterMeteor" &&
+        !campingPortalDimensionActive && !campingForestAwakeningSceneReady;
+      if (injuredAlienFrame.visible) {
+        injuredAlienFrame.position = [
+          campingOriginX + campingAlienX,
+          campingGroundY + campingGroundHeight(campingAlienX, campingAlienZ) + 0.012,
+          campingOriginZ + campingAlienZ,
+        ];
+        injuredAlienFrame.yaw = campingAlienYaw;
+      }
+      injuredAlienFrame.projection = projection;
+      injuredAlienFrame.view = view;
+      injuredAlienFrame.deltaSeconds = dt;
+      injuredAlienFrame.frameId += 1;
       let motionBlurInverseForFrame: Float32Array | null = null;
       let motionBlurLagViewProjection: Float32Array | null = null;
       let motionBlurFallbackVelocity: [number, number] = [0, 0];
@@ -13241,21 +13260,6 @@ export function Route40LowPolyOpening() {
           bindMesh(gl,program,campingCowWormMesh,viewProjection,view,cowModel,1,0,0,1,0);
         }
       }
-      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&!campingForestAwakeningSceneReady&&campingGreyAlienMesh){
-        const alienGroundX=campingOriginX+campingAlienX;
-        const alienGroundY=campingGroundY+campingGroundHeight(campingAlienX,campingAlienZ)+0.18;
-        const alienGroundZ=campingOriginZ+campingAlienZ;
-        const breath=1+Math.sin(now*0.0021)*0.012;
-        const headTremor=Math.sin(now*0.00115)*0.018;
-        const distanceToPlayer=Math.hypot(campingPlayerX-campingAlienX,campingPlayerZ-campingAlienZ);
-        const weakReaction=0.10*(1-smooth(2.6,5.2,distanceToPlayer))*Math.sin(now*0.0013);
-        const alienModel=multiply(
-          translation(alienGroundX,alienGroundY,alienGroundZ),
-          multiply(rotationY(campingAlienYaw+headTremor+weakReaction),multiply(rotationX(-Math.PI/2),scaling(0.72,0.72*breath,0.72))),
-        );
-        bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,alienModel,1);
-      }
-
       if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&campingForestGreyCinematicStartedAt>0&&
         !campingForestGreyCinematicFinished&&campingForestGreyTree&&campingGreyAlienMesh){
         const forestAge=now-campingForestGreyCinematicStartedAt;
@@ -14459,6 +14463,7 @@ export function Route40LowPolyOpening() {
         role="img"
         aria-label="Cinemática 3D low poly de PATAGONIA UNKNOWN: un auto atraviesa una carretera patagónica entre pinos geométricos y montañas."
       />
+      <CampingInjuredAlienOverlay frameRef={injuredAlienFrameRef} />
       <div
         ref={magneticInterferenceRef}
         aria-hidden="true"
