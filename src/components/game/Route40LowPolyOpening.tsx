@@ -5134,6 +5134,79 @@ const CAMPING_CABIN_HALF_DEPTH = 3.6;
 const CAMPING_CABIN_DOOR_WIDTH = 1.36;
 const CAMPING_CABIN_DOOR_HEIGHT = 2.16;
 const CAMPING_CABIN_FRONT_Z = CAMPING_CABIN_ANCHOR.z + CAMPING_CABIN_HALF_DEPTH;
+const CABIN_RESEARCH_WALL_PLANE_OFFSET = 0.195;
+const CABIN_RESEARCH_PHOTOS = [
+  { src: "/imagens/foto1.png", x: -0.72, y: 2.04, width: 1.08, height: 0.74 },
+  { src: "/imagens/foto2.jpg", x: 0.72, y: 2.04, width: 1.08, height: 0.74 },
+  { src: "/imagens/foto3.jpg", x: -0.72, y: 1.16, width: 1.08, height: 0.74 },
+  { src: "/imagens/foto4.jpg", x: 0.72, y: 1.16, width: 1.08, height: 0.74 },
+] as const;
+const CABIN_FURNITURE_COLLIDERS = [
+  { x: 1.28, z: -0.30, halfX: 0.82, halfZ: 1.20 },  // cama
+  { x: -0.40, z: -1.24, halfX: 0.34, halfZ: 0.34 }, // mesa de luz
+  { x: -2.55, z: -2.20, halfX: 0.43, halfZ: 0.52 }, // armario
+  { x: -2.15, z: 1.42, halfX: 0.48, halfZ: 0.48 },  // butaca
+  { x: 2.45, z: 1.32, halfX: 0.38, halfZ: 0.38 },   // mesa auxiliar
+  { x: -2.30, z: 2.55, halfX: 0.62, halfZ: 0.32 },  // baul
+] as const;
+
+type CabinProjectedQuad = [V3, V3, V3, V3];
+
+function projectCabinWallElement(
+  element: HTMLElement | null,
+  matrix: Float32Array,
+  viewport: { width: number; height: number; left: number; top: number },
+  rootBounds: { left: number; top: number },
+  corners: CabinProjectedQuad,
+  elementWidth: number,
+  elementHeight: number,
+) {
+  if (!element) return false;
+  const project = (point: V3) => {
+    const clipX = matrix[0]! * point[0] + matrix[4]! * point[1] + matrix[8]! * point[2] + matrix[12]!;
+    const clipY = matrix[1]! * point[0] + matrix[5]! * point[1] + matrix[9]! * point[2] + matrix[13]!;
+    const clipW = matrix[3]! * point[0] + matrix[7]! * point[1] + matrix[11]! * point[2] + matrix[15]!;
+    if (clipW <= 0.015) return null;
+    const ndcX = clipX / clipW, ndcY = clipY / clipW;
+    if (Math.abs(ndcX) > 3.2 || Math.abs(ndcY) > 3.2) return null;
+    return {
+      x: (ndcX * 0.5 + 0.5) * viewport.width + viewport.left - rootBounds.left,
+      y: (0.5 - ndcY * 0.5) * viewport.height + viewport.top - rootBounds.top,
+    };
+  };
+  const points = corners.map(project);
+  if (points.some(point => point === null)) {
+    element.style.visibility = "hidden";
+    element.style.opacity = "0";
+    return false;
+  }
+  const p0 = points[0]!, p1 = points[1]!, p2 = points[2]!, p3 = points[3]!;
+  const dx1 = p1.x - p2.x, dx2 = p3.x - p2.x, dx3 = p0.x - p1.x + p2.x - p3.x;
+  const dy1 = p1.y - p2.y, dy2 = p3.y - p2.y, dy3 = p0.y - p1.y + p2.y - p3.y;
+  const denominator = dx1 * dy2 - dx2 * dy1;
+  let g = 0, h = 0;
+  if (Math.abs(dx3) > 0.0001 || Math.abs(dy3) > 0.0001) {
+    if (Math.abs(denominator) < 0.000001) {
+      element.style.visibility = "hidden";
+      element.style.opacity = "0";
+      return false;
+    }
+    g = (dx3 * dy2 - dx2 * dy3) / denominator;
+    h = (dx1 * dy3 - dx3 * dy1) / denominator;
+  }
+  const a = p1.x - p0.x + g * p1.x;
+  const b = p3.x - p0.x + h * p3.x;
+  const c = p0.x;
+  const d = p1.y - p0.y + g * p1.y;
+  const e = p3.y - p0.y + h * p3.y;
+  const f = p0.y;
+  element.style.width = `${elementWidth}px`;
+  element.style.height = `${elementHeight}px`;
+  element.style.transform = `matrix3d(${a / elementWidth},${d / elementWidth},0,${g / elementWidth},${b / elementHeight},${e / elementHeight},0,${h / elementHeight},0,0,1,0,${c},${f},0,1)`;
+  element.style.visibility = "visible";
+  element.style.opacity = "1";
+  return true;
+}
 
 function buildCampingCabinTrail() {
   const mesh = new MeshBuilder();
@@ -5429,82 +5502,173 @@ function buildCampingCabin() {
     mesh.box([x,base-0.02,frontZ+2.18],[0.13,0.22,0.42],stone,stoneLight);
   }
 
-  // Interior: alfombra, cama completa, mesas, asiento, armario y lámpara cálida.
+  // Interior: alfombra de lana gastada, cama compacta y muebles ajustados a una habitación pequeña.
   const floorY=base+0.115;
-  mesh.box([cx,floorY,cz+0.65],[3.42,0.045,2.75],hex("#5a4036"),hex("#80604c"));
-  for(let fringe=0;fringe<15;fringe++){
-    const x=cx-1.62+fringe*0.23;
-    mesh.box([x,floorY+0.028,cz+2.04],[0.045,0.025,0.22],hex("#9a795b"));
-    mesh.box([x,floorY+0.028,cz-0.74],[0.045,0.025,0.22],hex("#9a795b"));
+  mesh.box([cx,floorY,cz+0.55],[3.12,0.045,2.42],hex("#473a33"),hex("#76604d"));
+  mesh.box([cx,floorY+0.028,cz+0.55],[3.02,0.018,2.32],hex("#665044"),hex("#4f4036"));
+  for(let fringe=0;fringe<13;fringe++){
+    const x=cx-1.48+fringe*0.247;
+    mesh.box([x,floorY+0.045,cz+1.76],[0.035,0.018,0.16],hex("#8c7056"));
+    mesh.box([x,floorY+0.045,cz-0.66],[0.035,0.018,0.16],hex("#8c7056"));
   }
 
-  const bedX=cx+1.28,bedZ=cz-0.62;
-  const bedFrame=hex("#493327"),bedWood=hex("#77543a");
-  mesh.box([bedX,base+0.34,bedZ],[1.83,0.35,2.78],bedFrame,bedWood);
-  for(const x of [bedX-0.78,bedX+0.78]){
-    for(const z of [bedZ-1.15,bedZ+1.15]){
-      mesh.box([x,base+0.18,z],[0.17,0.36,0.18],bedWood,bedFrame);
+  // Tablas interiores: juntas, vetas y pequeños golpes de uso.
+  for(let plank=0;plank<14;plank++){
+    const z=backZ+0.28+plank*0.48;
+    const y=base+0.078;
+    mesh.beam([cx-3.15,y,z],[cx+3.15,y,z],0.012,plank%3===0?woodLight:woodShadow);
+    if(plank%2===0){
+      const x=cx-2.55+(plank%5)*0.72;
+      mesh.beam([x,y+0.012,z-0.11],[x+0.18,y+0.012,z+0.08],0.009,woodPale);
     }
   }
-  mesh.box([bedX,base+0.90,bedZ-1.43],[1.94,1.38,0.17],bedWood,bedFrame);
-  mesh.box([bedX,base+0.76,bedZ],[1.65,0.31,2.55],hex("#c8bba4"),hex("#928575"));
-  // Sábana clara, colchón con borde de tela y manta gruesa.
-  mesh.box([bedX,base+0.925,bedZ+0.08],[1.62,0.10,2.36],hex("#d9d2c1"),hex("#b8ae9e"));
-  mesh.box([bedX,base+1.005,bedZ+0.55],[1.66,0.20,1.38],hex("#485b51"),hex("#2f4039"));
-  mesh.box([bedX,base+1.11,bedZ+0.98],[1.69,0.16,0.48],hex("#6b4937"),hex("#4d372d"));
+
+  const bedX=cx+1.28,bedZ=cz-0.30;
+  const bedFrame=hex("#382b23"),bedWood=hex("#76543a"),bedEdge=hex("#9a7550");
+  mesh.box([bedX,base+0.29,bedZ],[1.48,0.28,2.22],bedFrame,bedWood);
+  for(const x of [bedX-0.61,bedX+0.61]){
+    for(const z of [bedZ-0.91,bedZ+0.91]){
+      mesh.box([x,base+0.17,z],[0.13,0.30,0.14],bedWood,bedFrame);
+    }
+  }
+  mesh.box([bedX,base+0.78,bedZ-1.17],[1.59,1.03,0.14],bedWood,bedFrame);
+  mesh.beam([bedX-0.66,base+1.26,bedZ-1.22],[bedX+0.66,base+1.26,bedZ-1.22],0.055,bedEdge);
+  mesh.box([bedX,base+0.62,bedZ],[1.37,0.28,2.04],hex("#a99d8d"),hex("#83796d"));
+  // Colchón cosido, sábana con caída, manta doblada y almohada de tela.
+  mesh.box([bedX,base+0.79,bedZ],[1.40,0.085,2.02],hex("#ddd4c2"),hex("#b9b09f"));
+  mesh.box([bedX,base+0.86,bedZ+0.38],[1.42,0.16,1.02],hex("#354a45"),hex("#253833"));
+  mesh.box([bedX,base+0.95,bedZ+0.80],[1.43,0.12,0.42],hex("#75503c"),hex("#56392c"));
   for(let fold=0;fold<5;fold++){
-    const x=bedX-0.62+fold*0.31;
-    mesh.beam([x,base+1.12,bedZ+0.10],[x+0.06,base+1.15,bedZ+1.04],0.042,
-      fold%2===0?hex("#6e7e6b"):hex("#36483e"));
+    const x=bedX-0.56+fold*0.28;
+    mesh.beam([x,base+0.96,bedZ+0.10],[x+0.035,base+0.99,bedZ+0.76],0.026,
+      fold%2===0?hex("#829085"):hex("#273c36"));
   }
-  mesh.box([bedX,base+1.075,bedZ-0.82],[1.34,0.22,0.48],hex("#e5dfd0"),hex("#c5bcae"));
-  mesh.box([bedX-0.12,base+1.19,bedZ-0.86],[0.62,0.055,0.30],hex("#efe8d8"));
-  mesh.box([bedX+0.22,base+1.19,bedZ-0.86],[0.62,0.055,0.30],hex("#d7d0c2"));
-
-  // Mesa de noche y lámpara: el punto de luz queda confinado a la zona de la cabaña.
-  const nightX=cx-0.02,nightZ=cz-1.15;
-  mesh.box([nightX,base+0.49,nightZ],[0.82,0.76,0.75],bedWood,bedFrame);
-  mesh.box([nightX,base+0.78,nightZ+0.02],[0.91,0.10,0.82],woodLight,bedFrame);
-  mesh.box([nightX,base+0.48,nightZ+0.39],[0.67,0.21,0.04],woodMid,bedFrame);
-  mesh.sphere(nightX+0.25,base+0.48,nightZ+0.425,0.055,metal,8,5);
-  mesh.box([nightX,base+0.88,nightZ],[0.14,0.10,0.14],metal);
-  mesh.ellipsoid(nightX,base+1.12,nightZ,0.24,0.29,0.24,hex("#d7a65e"),10,6);
-  mesh.cone(nightX,base+1.22,nightZ,0.36,0.37,8,hex("#d7a65e"),hex("#f3cb86"));
-  mesh.ellipsoid(nightX,base+1.44,nightZ,0.09,0.055,0.09,hex("#fff0bd"),9,5);
-  mesh.beam([nightX,base+1.47,nightZ],[nightX,base+1.60,nightZ],0.035,lampGold);
-
-  // Armario rústico sin objetos narrativos.
-  const wardrobeX=cx-2.55,wardrobeZ=cz-2.25;
-  mesh.box([wardrobeX,base+1.18,wardrobeZ],[0.92,2.20,1.22],wood,woodDark);
-  mesh.box([wardrobeX,base+1.20,wardrobeZ+0.63],[0.86,2.10,0.08],woodMid,woodShadow);
+  mesh.box([bedX,base+0.97,bedZ-0.78],[1.08,0.17,0.34],hex("#e8dfcf"),hex("#c7bdae"));
+  mesh.beam([bedX-0.48,base+1.065,bedZ-0.79],[bedX+0.47,base+1.065,bedZ-0.79],0.016,hex("#aaa091"));
   for(const side of [-1,1]){
-    mesh.beam([wardrobeX+side*0.19,base+0.23,wardrobeZ+0.69],
-      [wardrobeX+side*0.19,base+2.17,wardrobeZ+0.69],0.055,woodLight);
-    mesh.sphere(wardrobeX+side*0.09,base+1.20,wardrobeZ+0.75,0.055,metal,8,5);
+    mesh.box([bedX+side*0.59,base+0.80,bedZ+0.10],[0.035,0.12,1.48],bedEdge);
   }
-  mesh.box([wardrobeX,base+2.33,wardrobeZ],[1.08,0.14,1.36],woodLight,woodDark);
 
-  // Pequeña butaca y mesa auxiliar: mobiliario cotidiano, sin pistas ni documentos.
-  const chairX=cx+2.25,chairZ=cz+1.40;
-  mesh.box([chairX,base+0.53,chairZ],[1.08,0.22,1.08],hex("#73523c"),woodDark);
-  mesh.box([chairX,base+1.02,chairZ-0.43],[1.08,1.08,0.18],woodMid,woodDark);
-  mesh.box([chairX,base+0.68,chairZ],[0.94,0.22,0.94],hex("#7c6048"));
-  for(const x of [chairX-0.43,chairX+0.43]){
-    for(const z of [chairZ-0.43,chairZ+0.43]){
-      mesh.box([x,base+0.25,z],[0.12,0.48,0.12],woodDark);
+  // Mesa de luz reducida, con cajón fino, tirador metálico y lámpara de lectura.
+  const nightX=cx-0.40,nightZ=cz-1.24;
+  mesh.box([nightX,base+0.37,nightZ],[0.58,0.54,0.58],bedWood,bedFrame);
+  mesh.box([nightX,base+0.66,nightZ+0.015],[0.65,0.075,0.64],bedEdge,bedFrame);
+  mesh.box([nightX,base+0.36,nightZ+0.30],[0.44,0.16,0.035],woodMid,bedFrame);
+  mesh.beam([nightX-0.10,base+0.37,nightZ+0.325],[nightX+0.10,base+0.37,nightZ+0.325],0.026,metal);
+  for(const x of [nightX-0.19,nightX+0.19]){
+    mesh.box([x,base+0.12,nightZ-0.20],[0.075,0.22,0.075],bedFrame);
+  }
+  mesh.box([nightX,base+0.73,nightZ],[0.095,0.075,0.095],metal);
+  mesh.ellipsoid(nightX,base+0.92,nightZ,0.15,0.20,0.15,hex("#d5a25d"),10,6);
+  mesh.cone(nightX,base+0.99,nightZ,0.24,0.27,8,hex("#b47a45"),hex("#e4b875"));
+  mesh.ellipsoid(nightX,base+1.18,nightZ,0.065,0.04,0.065,hex("#fff0bd"),9,5);
+  mesh.beam([nightX,base+1.20,nightZ],[nightX,base+1.28,nightZ],0.025,lampGold);
+
+  // Armario más estrecho: puertas, bisagras gastadas y tiradores.
+  const wardrobeX=cx-2.55,wardrobeZ=cz-2.20;
+  mesh.box([wardrobeX,base+1.08,wardrobeZ],[0.86,2.00,1.08],wood,woodDark);
+  mesh.box([wardrobeX,base+1.09,wardrobeZ+0.56],[0.79,1.91,0.055],woodMid,woodShadow);
+  for(const side of [-1,1]){
+    mesh.beam([wardrobeX+side*0.18,base+0.20,wardrobeZ+0.60],
+      [wardrobeX+side*0.18,base+1.96,wardrobeZ+0.60],0.042,woodLight);
+    mesh.sphere(wardrobeX+side*0.095,base+1.10,wardrobeZ+0.63,0.045,metal,8,5);
+  }
+  mesh.box([wardrobeX,base+2.13,wardrobeZ],[0.98,0.12,1.18],woodLight,woodDark);
+  mesh.beam([wardrobeX-0.27,base+0.24,wardrobeZ-0.57],[wardrobeX+0.28,base+0.24,wardrobeZ-0.57],0.018,woodPale);
+
+  // Butaca envejecida compacta, situada junto al lateral izquierdo.
+  const chairX=cx-2.15,chairZ=cz+1.42;
+  mesh.box([chairX,base+0.46,chairZ],[0.96,0.19,0.92],hex("#684b3a"),woodDark);
+  mesh.box([chairX,base+0.91,chairZ-0.37],[0.96,0.91,0.16],woodMid,woodDark);
+  mesh.box([chairX,base+0.61,chairZ],[0.82,0.16,0.78],hex("#795b45"));
+  for(const x of [chairX-0.38,chairX+0.38]){
+    for(const z of [chairZ-0.34,chairZ+0.34]){
+      mesh.box([x,base+0.22,z],[0.10,0.42,0.10],woodDark);
     }
   }
-  const sideTableX=cx+2.35,sideTableZ=cz-1.10;
-  mesh.box([sideTableX,base+0.43,sideTableZ],[0.92,0.76,0.86],wood,woodDark);
-  mesh.box([sideTableX,base+0.84,sideTableZ],[1.02,0.10,0.96],woodLight,woodDark);
-  mesh.box([sideTableX+0.18,base+0.86,sideTableZ+0.20],[0.20,0.075,0.20],hex("#82745d"));
-  mesh.ellipsoid(sideTableX-0.18,base+0.96,sideTableZ-0.15,0.12,0.09,0.12,hex("#b5a080"),8,5);
 
-  // Repisas y detalles de carpintería discretos para que el refugio se sienta habitado.
+  // Mesa auxiliar pequeña, separada de la cama para dejar un pasillo central libre.
+  const sideTableX=cx+2.45,sideTableZ=cz+1.32;
+  mesh.box([sideTableX,base+0.36,sideTableZ],[0.72,0.62,0.72],wood,woodDark);
+  mesh.box([sideTableX,base+0.70,sideTableZ],[0.80,0.08,0.78],woodLight,woodDark);
+  mesh.box([sideTableX+0.14,base+0.74,sideTableZ+0.16],[0.16,0.045,0.16],hex("#706454"));
+  mesh.ellipsoid(sideTableX-0.15,base+0.81,sideTableZ-0.14,0.09,0.065,0.09,hex("#a18c6d"),8,5);
+  for(const x of [sideTableX-0.27,sideTableX+0.27]){
+    for(const z of [sideTableZ-0.27,sideTableZ+0.27]){
+      mesh.box([x,base+0.12,z],[0.075,0.22,0.075],woodDark);
+    }
+  }
+
+  // Baúl con cuaderno abierto, hojas y lápices: rastros discretos de uso cotidiano.
+  const chestX=cx-2.30,chestZ=cz+2.55;
+  mesh.box([chestX,base+0.24,chestZ],[1.15,0.42,0.58],woodDark,woodMid);
+  mesh.box([chestX,base+0.49,chestZ],[1.22,0.09,0.62],woodLight,woodDark);
+  mesh.box([chestX+0.09,base+0.55,chestZ-0.02],[0.46,0.018,0.34],hex("#d0c3a8"),hex("#a7967d"));
+  mesh.beam([chestX-0.10,base+0.565,chestZ-0.12],[chestX+0.12,base+0.565,chestZ+0.13],0.012,hex("#57483a"));
+  mesh.beam([chestX+0.15,base+0.565,chestZ-0.12],[chestX+0.34,base+0.565,chestZ+0.10],0.012,hex("#6a5140"));
+  mesh.beam([chestX-0.42,base+0.57,chestZ+0.12],[chestX-0.12,base+0.57,chestZ+0.12],0.018,hex("#8b4438"));
+  mesh.beam([chestX+0.44,base+0.12,chestZ-0.27],[chestX+0.44,base+0.12,chestZ+0.27],0.04,metal);
+
+  // Carpintería, estante y pequeños objetos de investigación con siluetas sobrias.
   mesh.box([cx+1.9,base+1.76,backZ+0.20],[1.9,0.13,0.50],woodMid,woodDark);
   mesh.beam([cx+1.02,base+1.48,backZ+0.22],[cx+2.78,base+1.48,backZ+0.22],0.10,woodLight);
-  mesh.box([cx-2.3,base+0.24,cz+2.55],[1.15,0.42,0.58],woodDark,woodMid);
-  mesh.box([cx-2.3,base+0.49,cz+2.55],[1.22,0.09,0.62],woodLight,woodDark);
+  mesh.box([cx-2.10,base+1.76,backZ+0.20],[1.35,0.12,0.46],woodMid,woodDark);
+  for(let shelfItem=0;shelfItem<5;shelfItem++){
+    const x=cx-2.62+shelfItem*0.25;
+    const h=0.24+(shelfItem%3)*0.08;
+    mesh.box([x,base+1.94+h*0.5,backZ+0.18],[0.16,h,0.25],
+      shelfItem%2===0?hex("#65503e"):hex("#4d5d5a"));
+  }
+
+  // Panel de investigación: cuatro fotografías impresas, esquinas fijadas con cinta,
+  // líneas de marcador rojo, flechas, círculos y notas alrededor de las pruebas.
+  const researchWallZ=backZ+0.155;
+  const paper=hex("#d5c9b4"),paperEdge=hex("#8c7b64"),markerRed=hex("#8f2e2c");
+  for(let index=0;index<CABIN_RESEARCH_PHOTOS.length;index++){
+    const photo=CABIN_RESEARCH_PHOTOS[index]!;
+    const px=cx+photo.x,py=base+photo.y,pz=researchWallZ;
+    mesh.box([px,py,pz],[1.15,0.81,0.035],paper,paperEdge);
+    mesh.box([px,py,pz+0.022],[1.08,0.74,0.012],hex("#c4b8a3"),hex("#e1d7c4"));
+    for(const side of [-1,1]){
+      mesh.box([px+side*0.48,py+0.39,pz+0.032],[0.20,0.065,0.015],hex("#baae8f"));
+    }
+    mesh.box([px-0.48,py-0.38,pz+0.032],[0.16,0.05,0.015],hex("#ad9d7e"));
+    mesh.beam([px-0.40,py-0.46,pz+0.043],[px-0.20,py-0.42,pz+0.043],0.012,paperEdge);
+  }
+  const stringZ=researchWallZ+0.045;
+  mesh.beam([cx-2.12,base+2.33,stringZ],[cx-1.36,base+2.22,stringZ],0.018,markerRed);
+  mesh.beam([cx-1.36,base+2.22,stringZ],[cx-0.18,base+2.50,stringZ],0.018,markerRed);
+  mesh.beam([cx+0.18,base+2.50,stringZ],[cx+1.33,base+2.22,stringZ],0.018,markerRed);
+  mesh.beam([cx+1.33,base+2.22,stringZ],[cx+2.10,base+2.34,stringZ],0.018,markerRed);
+  mesh.beam([cx-1.76,base+1.64,stringZ],[cx-1.26,base+1.43,stringZ],0.017,markerRed);
+  mesh.beam([cx+1.24,base+1.42,stringZ],[cx+1.83,base+1.63,stringZ],0.017,markerRed);
+  mesh.beam([cx-1.98,base+1.00,stringZ],[cx-1.52,base+0.89,stringZ],0.018,markerRed);
+  mesh.beam([cx+1.56,base+0.89,stringZ],[cx+2.04,base+1.02,stringZ],0.018,markerRed);
+  for(const marker of [
+    [-2.08,2.36],[-1.96,1.02],[2.05,2.37],[1.98,1.01],
+  ] as const){
+    mesh.ellipsoid(cx+marker[0],base+marker[1],stringZ+0.012,0.105,0.105,0.014,markerRed,10,6);
+    mesh.ellipsoid(cx+marker[0],base+marker[1],stringZ+0.029,0.064,0.064,0.012,paper,10,6);
+  }
+  // Flechas dibujadas a mano y pequeñas anotaciones sin tapar las fotografías.
+  mesh.beam([cx-2.05,base+2.20,stringZ],[cx-2.21,base+2.26,stringZ],0.022,markerRed);
+  mesh.beam([cx-2.05,base+2.20,stringZ],[cx-2.10,base+2.36,stringZ],0.022,markerRed);
+  mesh.beam([cx+2.01,base+1.23,stringZ],[cx+2.20,base+1.32,stringZ],0.022,markerRed);
+  mesh.beam([cx+2.01,base+1.23,stringZ],[cx+2.17,base+1.12,stringZ],0.022,markerRed);
+  mesh.box([cx-2.28,base+1.74,stringZ+0.01],[0.48,0.30,0.02],paper,paperEdge);
+  mesh.beam([cx-2.46,base+1.76,stringZ+0.03],[cx-2.12,base+1.76,stringZ+0.03],0.014,markerRed);
+  mesh.beam([cx-2.43,base+1.68,stringZ+0.03],[cx-2.18,base+1.68,stringZ+0.03],0.010,woodDark);
+  mesh.box([cx+2.28,base+1.75,stringZ+0.01],[0.48,0.30,0.02],paper,paperEdge);
+  mesh.beam([cx+2.45,base+1.81,stringZ+0.03],[cx+2.16,base+1.70,stringZ+0.03],0.014,markerRed);
+  mesh.beam([cx+2.42,base+1.69,stringZ+0.03],[cx+2.18,base+1.69,stringZ+0.03],0.010,woodDark);
+
+  // Desgaste sutil de la madera: rayas, clavos y marcas de humedad en el zócalo.
+  for(let stain=0;stain<17;stain++){
+    const x=cx-3.02+(stain%9)*0.73;
+    const y=base+0.22+(stain%3)*0.035;
+    mesh.beam([x,y,backZ+0.135],[x+0.10+(stain%4)*0.035,y+0.012,backZ+0.135],0.012,
+      stain%3===0?woodPale:woodShadow);
+  }
 
   // Remates de tejado, canaleta corta y marcas de desgaste de la madera.
   for(const z of [frontZ+0.20,backZ-0.20]){
@@ -8963,7 +9127,7 @@ export function Route40LowPolyOpening() {
     // Únicamente se precarga el disparo de la secuencia de la cruz; nunca se reproduce en otros momentos.
     if(!crossRifleShotAudioBufferRef.current&&!crossRifleShotAudioLoadingRef.current){
       crossRifleShotAudioLoadingRef.current=true;
-      void fetch("https://sfxmint.com/dl/impact-gunshot-30.mp3",{mode:"cors",cache:"force-cache"})
+      void fetch("/imagens/disparo.mp3",{cache:"force-cache"})
         .then(response=>{if(!response.ok)throw new Error("No se pudo cargar el sonido del rifle de la cruz");return response.arrayBuffer();})
         .then(data=>audioEngine.context.decodeAudioData(data))
         .then(buffer=>{crossRifleShotAudioBufferRef.current=buffer;crossRifleShotAudioLoadingRef.current=false;})
@@ -12149,7 +12313,7 @@ export function Route40LowPolyOpening() {
               bus.connect(compressor);compressor.connect(audio.master);
 
               const dry=context.createGain();
-              dry.gain.value=crossRifleShotAudioBufferRef.current?5.6:2.0;
+              dry.gain.value=5.6;
               panner.connect(dry);dry.connect(bus);
 
               const echoBands=[
@@ -12212,28 +12376,9 @@ export function Route40LowPolyOpening() {
                 source.onended=()=>{try{source.disconnect();}catch{}cleanup();};
                 source.start(at);
               }else{
-                // Respaldo procedural del mismo disparo, por si no hay conexión al cargar la muestra.
-                const duration=.24;
-                const buffer=context.createBuffer(1,Math.floor(context.sampleRate*duration),context.sampleRate);
-                const data=buffer.getChannelData(0);
-                for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*Math.pow(1-i/data.length,2.05);
-                const noise=context.createBufferSource(),filter=context.createBiquadFilter(),noiseGain=context.createGain();
-                noise.buffer=buffer;filter.type="bandpass";filter.frequency.value=1820;filter.Q.value=.72;
-                noiseGain.gain.setValueAtTime(.0001,at);
-                noiseGain.gain.exponentialRampToValueAtTime(1.32,at+.006);
-                noiseGain.gain.exponentialRampToValueAtTime(.0001,at+.22);
-                noise.connect(filter);filter.connect(noiseGain);noiseGain.connect(panner);
-                const thump=context.createOscillator(),thumpGain=context.createGain();
-                thump.type="sine";thump.frequency.setValueAtTime(112,at);
-                thump.frequency.exponentialRampToValueAtTime(34,at+.25);
-                thumpGain.gain.setValueAtTime(.0001,at);
-                thumpGain.gain.exponentialRampToValueAtTime(.62,at+.012);
-                thumpGain.gain.exponentialRampToValueAtTime(.0001,at+.27);
-                thump.connect(thumpGain);thumpGain.connect(panner);
-                noise.onended=()=>{try{noise.disconnect();filter.disconnect();noiseGain.disconnect();}catch{}cleanup();};
-                noise.start(at);noise.stop(at+duration);
-                thump.onended=()=>{try{thump.disconnect();thumpGain.disconnect();}catch{}};
-                thump.start(at);thump.stop(at+.28);
+                // No se reproduce un sonido alternativo: evita que vuelva el disparo anterior.
+                cleanup();
+                console.warn("disparo.mp3 todavía no está disponible; se conserva el momento del disparo sin duplicar audio");
               }
             }catch(error){console.warn("No se pudo reproducir el disparo del rifle desde la cruz",error);}
           }
