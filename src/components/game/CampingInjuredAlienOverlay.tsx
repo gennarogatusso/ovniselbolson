@@ -4,6 +4,8 @@ import * as THREE from "three";
 // @ts-ignore -- GLTFLoader is available through the installed Three.js addons.
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
+export type InjuredAlienObstacle = { x: number; z: number; radius: number };
+
 export type InjuredAlienSceneFrame = {
   visible: boolean;
   position: [number, number, number];
@@ -12,11 +14,172 @@ export type InjuredAlienSceneFrame = {
   view: Float32Array | null;
   deltaSeconds: number;
   frameId: number;
+  origin: [number, number];
+  shipPosition: [number, number];
+  obstacles: readonly InjuredAlienObstacle[];
+  alienObstacles: readonly InjuredAlienObstacle[];
+  groundHeightAt: ((localX: number, localZ: number) => number) | null;
 };
 
 type Props = {
   frameRef: { current: InjuredAlienSceneFrame };
 };
+
+type CrawlRoute = {
+  directionX: number;
+  directionZ: number;
+  distance: number;
+  yaw: number;
+};
+
+type CrawlState = "injuredIdle" | "weakCrawl" | "dying" | "dead";
+
+const INJURED_IDLE_SECONDS = 7.5;
+const CRAWL_BODY_RADIUS = 0.58;
+const CRAWL_STEP = 0.12;
+const ANIMATION_CROSS_FADE_SECONDS = 0.42;
+
+function clamp01(value: number) {
+  return Math.max(0, Math.min(1, value));
+}
+
+function smooth01(value: number) {
+  const t = clamp01(value);
+  return t * t * (3 - 2 * t);
+}
+
+function lerpAngle(from: number, to: number, amount: number) {
+  const delta = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  return from + delta * amount;
+}
+
+/**
+ * Mide el desplazamiento horizontal neto del nodo raíz de un clip.
+ * En el GLB actual Weak_Crawl cambia menos de 0,12 m en X/Z, por lo que
+ * es una animación in-place y el avance se aplica a la instancia exterior.
+ */
+function getHorizontalRootMotion(clip: any) {
+  let largestDelta = 0;
+  for (const track of clip?.tracks ?? []) {
+    const name = String(track.name ?? "").toLowerCase();
+    if (!name.includes("root") || !name.endsWith(".position")) continue;
+    const values = track.values;
+    const stride = track.getValueSize?.() ?? 3;
+    if (!values || stride < 3 || values.length < stride * 2) continue;
+    const last = values.length - stride;
+    const deltaX = values[last] - values[0];
+    const deltaZ = values[last + 2] - values[2];
+    largestDelta = Math.max(largestDelta, Math.hypot(deltaX, deltaZ));
+  }
+  return largestDelta;
+}
+
+function chooseCrawlRoute(
+  frame: InjuredAlienSceneFrame,
+  startX: number,
+  startZ: number,
+  startYaw: number,
+): CrawlRoute | null {
+  const shipX = frame.shipPosition[0];
+  const shipZ = frame.shipPosition[1];
+  let awayX = startX - shipX;
+  let awayZ = startZ - shipZ;
+  const awayLength = Math.hypot(awayX, awayZ);
+
+  const bodyForwardX = Math.sin(startYaw);
+  const bodyForwardZ = -Math.cos(startYaw);
+  if (awayLength > 0.001) {
+    awayX /= awayLength;
+    awayZ /= awayLength;
+  } else {
+    awayX = bodyForwardX;
+    awayZ = bodyForwardZ;
+  }
+
+  const obstacles = [...frame.obstacles, ...frame.alienObstacles].filter((obstacle) => {
+    // Excluye únicamente el pequeño colisionador que ya ocupa el propio alien.
+    return !(Math.hypot(obstacle.x - startX, obstacle.z - startZ) < 0.18 && obstacle.radius <= 0.55);
+  });
+  const groundAt = (x: number, z: number) => {
+    const height = frame.groundHeightAt?.(x, z) ?? frame.position[1];
+    return Number.isFinite(height) ? height : Number.NaN;
+  };
+  const startHeight = groundAt(startX, startZ);
+  if (!Number.isFinite(startHeight)) return null;
+
+  const angles = [0, 20, -20, 38, -38, 58, -58, 78, -78, 90, -90];
+  const distances = [2.1, 1.9, 1.7, 1.5, 1.3, 1.1, 0.9];
+  let best: (CrawlRoute & { score: number }) | null = null;
+
+  for (const angleDegrees of angles) {
+    const angle = angleDegrees * Math.PI / 180;
+    const cosine = Math.cos(angle);
+    const sine = Math.sin(angle);
+    const directionX = awayX * cosine - awayZ * sine;
+    const directionZ = awayX * sine + awayZ * cosine;
+    const awayDot = directionX * awayX + directionZ * awayZ;
+
+    // Un avance lateral o de alejamiento es válido; acercarse al OVNI no lo es.
+    if (awayDot < -0.0001) continue;
+
+    const bodyAlignment = directionX * bodyForwardX + directionZ * bodyForwardZ;
+    for (const distance of distances) {
+      let blocked = false;
+      let minimumClearance = Infinity;
+      let previousHeight = startHeight;
+      let previousShipDistance = awayLength;
+      const sampleCount = Math.max(1, Math.ceil(distance / CRAWL_STEP));
+
+      for (let sample = 1; sample <= sampleCount; sample++) {
+        const travelled = distance * sample / sampleCount;
+        const x = startX + directionX * travelled;
+        const z = startZ + directionZ * travelled;
+        const height = groundAt(x, z);
+
+        if (!Number.isFinite(height) ||
+          Math.abs(height - previousHeight) > CRAWL_STEP * 0.58 + 0.025 ||
+          Math.abs(height - startHeight) > 0.42) {
+          blocked = true;
+          break;
+        }
+        previousHeight = height;
+
+        const shipDistance = Math.hypot(x - shipX, z - shipZ);
+        if (shipDistance + 0.005 < previousShipDistance) {
+          blocked = true;
+          break;
+        }
+        previousShipDistance = shipDistance;
+
+        for (const obstacle of obstacles) {
+          const clearance = Math.hypot(x - obstacle.x, z - obstacle.z) -
+            (Math.max(0, obstacle.radius) + CRAWL_BODY_RADIUS);
+          minimumClearance = Math.min(minimumClearance, clearance);
+          if (clearance < 0) {
+            blocked = true;
+            break;
+          }
+        }
+        if (blocked) break;
+      }
+
+      if (blocked) continue;
+      const safeClearance = Number.isFinite(minimumClearance) ? Math.min(4, minimumClearance) : 4;
+      const score = awayDot * 4 + bodyAlignment * 0.7 + safeClearance * 0.12 + distance * 0.2;
+      if (!best || score > best.score) {
+        best = {
+          directionX,
+          directionZ,
+          distance,
+          yaw: Math.atan2(directionX, -directionZ),
+          score,
+        };
+      }
+    }
+  }
+
+  return best;
+}
 
 function disposeObject3D(root: any) {
   root?.traverse?.((object: any) => {
@@ -38,7 +201,7 @@ function disposeObject3D(root: any) {
 /**
  * Renderiza únicamente al Grey herido de la zona del impacto.
  * Usa una segunda capa transparente para conservar intacto el renderer WebGL
- * original y, especialmente, el modelo procedural que sigue usando el bosque.
+ * original y el modelo procedural que sigue usando el bosque.
  */
 export function CampingInjuredAlienOverlay({ frameRef }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -76,6 +239,22 @@ export function CampingInjuredAlienOverlay({ frameRef }: Props) {
     let renderHeight = 0;
     let alienRoot: any = null;
     let mixer: any = null;
+    let activeAction: any = null;
+    let animationState: CrawlState = "injuredIdle";
+    let stateElapsed = 0;
+    let sequenceStarted = false;
+    let weakCrawlDuration = 5.0333333333;
+    let rootMotionDistance = 0;
+    let externalCrawlDistance = 0;
+    let crawlRoute: CrawlRoute | null = null;
+    let crawlStartLocalX = 0;
+    let crawlStartLocalZ = 0;
+    let crawlStartYaw = 0;
+    let crawlProgress = 0;
+    let rootBone: any = null;
+    let rootBoneRest: any = null;
+    let fitScale = 1;
+    const actions = new Map<string, any>();
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 520);
@@ -107,6 +286,44 @@ export function CampingInjuredAlienOverlay({ frameRef }: Props) {
     window.addEventListener("resize", resize, { passive: true });
     resize();
 
+    const startClip = (name: string, loop: number, repetitions: number, fadeSeconds: number) => {
+      const clip = gltfClipMap.get(name);
+      if (!clip || !mixer) return null;
+      const nextAction = mixer.clipAction(clip);
+      nextAction.reset();
+      nextAction.enabled = true;
+      nextAction.setLoop(loop, repetitions);
+      nextAction.timeScale = 1;
+      nextAction.clampWhenFinished = loop === THREE.LoopOnce;
+      nextAction.setEffectiveTimeScale(1);
+      nextAction.setEffectiveWeight(1);
+      nextAction.play();
+      if (activeAction && activeAction !== nextAction) {
+        activeAction.crossFadeTo(nextAction, fadeSeconds, false);
+      } else if (fadeSeconds > 0) {
+        nextAction.fadeIn(fadeSeconds);
+      }
+      activeAction = nextAction;
+      actions.set(name, nextAction);
+      return nextAction;
+    };
+
+    const onAnimationFinished = (event: any) => {
+      if (event.action === actions.get("Weak_Crawl") && animationState === "weakCrawl") {
+        // El desplazamiento ya alcanza el punto final antes de iniciar la agonía.
+        crawlProgress = 1;
+        animationState = "dying";
+        stateElapsed = 0;
+        startClip("Dying", THREE.LoopOnce, 1, ANIMATION_CROSS_FADE_SECONDS);
+      } else if (event.action === actions.get("Dying") && animationState === "dying") {
+        animationState = "dead";
+        stateElapsed = 0;
+        startClip("Dead", THREE.LoopOnce, 1, ANIMATION_CROSS_FADE_SECONDS);
+      }
+      // Dead es LoopOnce + clampWhenFinished: queda congelado en su última pose.
+    };
+
+    let gltfClipMap = new Map<string, any>();
     const loader = new GLTFLoader();
     loader.load(
       "/imagens/alien_injured_crawl.glb",
@@ -118,22 +335,33 @@ export function CampingInjuredAlienOverlay({ frameRef }: Props) {
 
         try {
           const content = gltf.scene;
-          mixer = new THREE.AnimationMixer(content);
-          const injuredClip =
-            gltf.animations.find((clip: any) => clip.name === "Weak_Crawl") ??
-            gltf.animations.find((clip: any) => clip.name === "Injured_Idle") ??
-            gltf.animations[0];
-
-          if (injuredClip) {
-            const action = mixer.clipAction(injuredClip);
-            action.reset();
-            action.enabled = true;
-            action.setLoop(THREE.LoopRepeat, Infinity);
-            action.timeScale = 0.72;
-            action.clampWhenFinished = false;
-            action.play();
-            mixer.update(0.05);
+          const requiredNames = ["Injured_Idle", "Weak_Crawl", "Dying", "Dead"];
+          gltfClipMap = new Map<string, any>((gltf.animations ?? []).map((clip: any) => [clip.name, clip]));
+          const missingClips = requiredNames.filter((name) => !gltfClipMap.has(name));
+          if (missingClips.length > 0) {
+            throw new Error(`Faltan clips requeridos en alien_injured_crawl.glb: ${missingClips.join(", ")}`);
           }
+
+          mixer = new THREE.AnimationMixer(content);
+          const idleClip = gltfClipMap.get("Injured_Idle");
+          const crawlClip = gltfClipMap.get("Weak_Crawl");
+          weakCrawlDuration = Number(crawlClip.duration) > 0 ? crawlClip.duration : weakCrawlDuration;
+          rootMotionDistance = getHorizontalRootMotion(crawlClip);
+          externalCrawlDistance = rootMotionDistance > 0.12 ? 0 : 2.1;
+
+          const idleAction = mixer.clipAction(idleClip);
+          idleAction.reset();
+          idleAction.enabled = true;
+          idleAction.setLoop(THREE.LoopRepeat, Infinity);
+          idleAction.timeScale = 1;
+          idleAction.clampWhenFinished = false;
+          idleAction.play();
+          activeAction = idleAction;
+          actions.set("Injured_Idle", idleAction);
+          mixer.update(0.05);
+
+          rootBone = content.getObjectByName("root") ?? null;
+          rootBoneRest = rootBone?.position?.clone?.() ?? null;
 
           content.updateMatrixWorld(true);
           content.traverse((object: any) => {
@@ -150,7 +378,7 @@ export function CampingInjuredAlienOverlay({ frameRef }: Props) {
           const dimensions = bounds.getSize(new THREE.Vector3());
           const center = bounds.getCenter(new THREE.Vector3());
           const largestDimension = Math.max(dimensions.x, dimensions.y, dimensions.z);
-          const fitScale = Number.isFinite(largestDimension) && largestDimension > 0.001
+          fitScale = Number.isFinite(largestDimension) && largestDimension > 0.001
             ? Math.min(1.25, Math.max(0.72, 1.92 / largestDimension))
             : 1;
 
@@ -188,6 +416,20 @@ export function CampingInjuredAlienOverlay({ frameRef }: Props) {
           contactShadow.renderOrder = 0;
           alienRoot.add(contactShadow);
           scene.add(alienRoot);
+
+          console.info(
+            "Alien herido: clips verificados",
+            requiredNames.map((name) => ({
+              name,
+              duration: Number(gltfClipMap.get(name).duration.toFixed(3)),
+            })),
+            {
+              weakCrawlRootMotionMeters: Number(rootMotionDistance.toFixed(3)),
+              externalCrawlMeters: Number(externalCrawlDistance.toFixed(2)),
+            },
+          );
+
+          mixer.addEventListener("finished", onAnimationFinished);
         } catch (error) {
           mixer?.stopAllAction?.();
           mixer = null;
@@ -213,9 +455,49 @@ export function CampingInjuredAlienOverlay({ frameRef }: Props) {
         lastRenderedFrameId = frame.frameId;
       } else if (frame.frameId !== lastRenderedFrameId) {
         resize();
-        if (mixer && frame.deltaSeconds > 0) {
-          mixer.update(Math.min(0.05, Math.max(0, frame.deltaSeconds)));
+        const delta = frame.deltaSeconds > 0
+          ? Math.min(0.05, Math.max(0, frame.deltaSeconds))
+          : 0;
+
+        if (!sequenceStarted) sequenceStarted = true;
+        else if (delta > 0) {
+          if (animationState === "injuredIdle") {
+            stateElapsed += delta;
+            if (stateElapsed >= INJURED_IDLE_SECONDS) {
+              const localX = frame.position[0] - frame.origin[0];
+              const localZ = frame.position[2] - frame.origin[1];
+              crawlStartLocalX = localX;
+              crawlStartLocalZ = localZ;
+              crawlStartYaw = frame.yaw;
+              crawlRoute = chooseCrawlRoute(frame, localX, localZ, frame.yaw);
+              if (crawlRoute) {
+                crawlStartYaw = frame.yaw;
+                if (externalCrawlDistance <= 0) {
+                  crawlRoute = { ...crawlRoute, distance: 0 };
+                } else {
+                  crawlRoute = { ...crawlRoute, distance: Math.min(crawlRoute.distance, externalCrawlDistance) };
+                }
+              } else {
+                console.warn("El alien herido no encontró una ruta libre y segura para arrastrarse.");
+                crawlRoute = {
+                  directionX: Math.sin(frame.yaw),
+                  directionZ: -Math.cos(frame.yaw),
+                  distance: 0,
+                  yaw: frame.yaw,
+                };
+              }
+              animationState = "weakCrawl";
+              stateElapsed = 0;
+              crawlProgress = 0;
+              startClip("Weak_Crawl", THREE.LoopOnce, 1, ANIMATION_CROSS_FADE_SECONDS);
+            }
+          } else if (animationState === "weakCrawl") {
+            stateElapsed += delta;
+            crawlProgress = clamp01(stateElapsed / weakCrawlDuration);
+          }
         }
+
+        if (mixer && delta > 0) mixer.update(delta);
 
         camera.projectionMatrix.fromArray(frame.projection);
         camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
@@ -224,8 +506,44 @@ export function CampingInjuredAlienOverlay({ frameRef }: Props) {
         camera.matrixWorld.decompose(camera.position, camera.quaternion, camera.scale);
         camera.matrixWorldNeedsUpdate = false;
 
-        alienRoot.position.set(frame.position[0], frame.position[1], frame.position[2]);
-        alienRoot.rotation.y = frame.yaw;
+        const localProgress = smooth01(crawlProgress);
+        const directionX = crawlRoute?.directionX ?? 0;
+        const directionZ = crawlRoute?.directionZ ?? 0;
+        const localX = crawlStartLocalX + directionX * (crawlRoute?.distance ?? 0) * localProgress;
+        const localZ = crawlStartLocalZ + directionZ * (crawlRoute?.distance ?? 0) * localProgress;
+        const originX = frame.origin[0];
+        const originZ = frame.origin[1];
+        const worldX = sequenceStarted ? originX + localX : frame.position[0];
+        const worldZ = sequenceStarted ? originZ + localZ : frame.position[2];
+        const groundY = frame.groundHeightAt?.(localX, localZ) ?? frame.position[1];
+        const modelYaw = animationState === "injuredIdle"
+          ? frame.yaw
+          : crawlRoute?.yaw ?? frame.yaw;
+        const yawBlend = animationState === "weakCrawl"
+          ? smooth01(stateElapsed / 0.75)
+          : 1;
+        const finalYaw = animationState === "injuredIdle"
+          ? frame.yaw
+          : lerpAngle(crawlStartYaw, modelYaw, yawBlend);
+
+        // El root del GLB cambia de altura y posición durante los clips. Se compensa
+        // ese desplazamiento local en el grupo exterior para conservar el apoyo del cuerpo.
+        let rootOffsetX = 0;
+        let rootOffsetY = 0;
+        let rootOffsetZ = 0;
+        if (rootBone?.position && rootBoneRest) {
+          const dx = (rootBone.position.x - rootBoneRest.x) * fitScale;
+          const dy = (rootBone.position.y - rootBoneRest.y) * fitScale;
+          const dz = (rootBone.position.z - rootBoneRest.z) * fitScale;
+          const cosine = Math.cos(finalYaw);
+          const sine = Math.sin(finalYaw);
+          rootOffsetX = dx * cosine + dz * sine;
+          rootOffsetZ = -dx * sine + dz * cosine;
+          rootOffsetY = dy;
+        }
+
+        alienRoot.position.set(worldX - rootOffsetX, groundY - rootOffsetY, worldZ - rootOffsetZ);
+        alienRoot.rotation.y = finalYaw;
         alienRoot.updateMatrixWorld(true);
         renderer.render(scene, camera);
         renderedVisibleFrame = true;
@@ -242,6 +560,8 @@ export function CampingInjuredAlienOverlay({ frameRef }: Props) {
       window.cancelAnimationFrame(animationFrame);
       resizeObserver?.disconnect();
       window.removeEventListener("resize", resize);
+      window.cancelAnimationFrame(animationFrame);
+      mixer?.removeEventListener?.("finished", onAnimationFinished);
       mixer?.stopAllAction?.();
       if (alienRoot) {
         scene.remove(alienRoot);
