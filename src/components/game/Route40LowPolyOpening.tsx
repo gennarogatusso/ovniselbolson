@@ -2922,7 +2922,7 @@ function addCampingScorchedPine(mesh: MeshBuilder, x: number, z: number, baseY: 
   }
 }
 
-/** Hojas chamuscadas y ceniza depositada sobre el suelo junto al cráter. */
+/** Casco, cámara interior y compuerta física de la nave estrellada en el bosque. */
 function buildCampingAlienCraft() {
   const mesh=new MeshBuilder();
   const graphite=hex("#202a31"),darkTitanium=hex("#10171d"),steel=hex("#46545e");
@@ -3197,21 +3197,51 @@ function buildCampingAlienCraftGlow() {
 function buildCampingAlienCrashDebris() {
   const mesh=new MeshBuilder(),random=randomSource(91742);
   const metal=[hex("#202830"),hex("#39434b"),hex("#59636b"),hex("#252e35"),hex("#6c7477")];
-  for(let i=0;i<30;i++){
-    const angle=i/30*Math.PI*2,radius=5.7+random()*3.8;
-    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius*0.84;
-    const y=-0.025+random()*0.09;
-    const length=0.20+random()*0.85,width=0.09+random()*0.38;
+  const doorCenter=Math.PI/2;
+  const angleDistance=(a:number,b:number)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+  for(let i=0;i<36;i++){
+    const angle=i/36*Math.PI*2+0.035;
+    // Se conserva libre el corredor de la rampa y la entrada.
+    if(Math.abs(angleDistance(angle,doorCenter))<0.34)continue;
+    const radius=8.35+random()*3.25;
+    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius*0.88;
+    const y=-0.025+random()*0.10;
+    const length=0.28+random()*0.92,width=0.12+random()*0.42;
     const color=metal[Math.floor(random()*metal.length)]!;
-    mesh.triangle([x-length,y,z-width],[x+length*0.72,y+0.12,z+width],[x+Math.cos(angle+1.1)*0.42,y+0.04,z+Math.sin(angle+1.1)*0.42],color);
-    if(i%3===0)mesh.box([x,y+0.06,z],[width,0.075,length*0.62],color,hex("#171e24"));
+    mesh.triangle(
+      [x-length,y,z-width],
+      [x+length*0.72,y+0.14,z+width],
+      [x+Math.cos(angle+1.1)*0.52,y+0.045,z+Math.sin(angle+1.1)*0.52],
+      color,
+    );
+    if(i%3===0)mesh.quad(
+      [x-length*0.46,y+0.035,z-width*0.62],
+      [x+length*0.42,y+0.12,z-width*0.18],
+      [x+length*0.22,y+0.19,z+width*0.78],
+      [x-length*0.35,y+0.08,z+width*0.44],
+      color,
+    );
   }
-  // Fragmentos grandes con el borde torcido, algunos hundidos en la tierra.
-  for(let i=0;i<9;i++){
-    const angle=0.35+i*0.72,radius=6.0+(i%3)*0.68;
+  // Placas mayores desprendidas: se agrupan en los flancos, nunca delante de la compuerta.
+  for(let i=0;i<11;i++){
+    const angle=0.24+i*0.53;
+    if(Math.abs(angleDistance(angle,doorCenter))<0.42)continue;
+    const radius=8.35+(i%3)*0.92;
     const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
-    const scale=0.48+(i%4)*0.17;
-    mesh.triangle([x-scale,0.02,z-scale*0.25],[x+scale*0.7,0.20,z+scale*0.42],[x+scale*0.12,0.04,z-scale],metal[i%metal.length]!);
+    const scale=0.58+(i%4)*0.18;
+    const y=0.025+(i%2)*0.04;
+    mesh.triangle(
+      [x-scale,y,z-scale*0.28],
+      [x+scale*0.78,y+0.22,z+scale*0.46],
+      [x+scale*0.14,y+0.055,z-scale],
+      metal[i%metal.length]!,
+    );
+    mesh.triangle(
+      [x+scale*0.1,y+0.06,z-scale*0.92],
+      [x+scale*0.84,y+0.19,z+scale*0.42],
+      [x+scale*0.58,y+0.10,z+scale*0.82],
+      i%2===0?hex("#171e24"):metal[(i+2)%metal.length]!,
+    );
   }
   return mesh;
 }
