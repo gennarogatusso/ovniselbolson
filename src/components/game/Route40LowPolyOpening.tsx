@@ -11769,17 +11769,17 @@ export function Route40LowPolyOpening() {
         const forestGreyMovementLock=campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished;
         const radioSequenceLock=alienShotSequenceStartedAt>0&&campingAwakeningRadioTaken&&sniperRadioConversationFinishedAt<=0;
         const cabinCrossLookAge=cabinExitedAfterPowerCutAt>0?now-cabinExitedAfterPowerCutAt:-1;
-        const cabinCrossLookActive=cabinCrossLookAge>=0&&cabinCrossLookAge<10200&&
+        const cabinCrossLookActive=cabinCrossLookAge>=0&&cabinCrossLookAge<5700&&
           cabinAbductionCinematicStartedAt<=0&&!cabinAbductionCinematicFinished;
-        const cabinAutoWalkActive=cabinCrossLookActive&&cabinCrossLookAge<8190;
-        const cabinAutoWalkBlend=cabinAutoWalkActive?1-smooth(7660,8190,cabinCrossLookAge):0;
+        const cabinAutoWalkActive=cabinCrossLookActive&&cabinCrossLookAge<3700;
+        const cabinAutoWalkBlend=cabinAutoWalkActive?1-smooth(3170,3700,cabinCrossLookAge):0;
         if(cabinCrossLookActive){
           const crossDx=CAMPING_CROSS_LOOKOUT_ANCHOR.x-cabinCrossLookStartX;
           const crossDz=CAMPING_CROSS_LOOKOUT_ANCHOR.z-cabinCrossLookStartZ;
           const crossDistance=Math.max(.001,Math.hypot(crossDx,crossDz));
           const desiredYaw=Math.atan2(crossDx,-crossDz);
           const yawDelta=Math.atan2(Math.sin(desiredYaw-cabinCrossLookStartYaw),Math.cos(desiredYaw-cabinCrossLookStartYaw));
-          const lookBlend=smooth(8190,10040,cabinCrossLookAge);
+          const lookBlend=smooth(3700,5550,cabinCrossLookAge);
           const currentGround=campingGroundY+campingWalkingHeight(campingPlayerX,campingPlayerZ);
           const crossFocusY=campingGroundY+campingGroundHeight(CAMPING_CROSS_LOOKOUT_ANCHOR.x,CAMPING_CROSS_LOOKOUT_ANCHOR.z)+4.25;
           const desiredPitch=Math.atan2(crossFocusY-(currentGround+1.58),crossDistance);
@@ -12958,7 +12958,7 @@ export function Route40LowPolyOpening() {
 
       if(stageRef.current==="campingAfterMeteor"&&cabinExitedAfterPowerCutAt>0&&
         cabinAbductionCinematicStartedAt<=0&&!cabinAbductionCinematicFinished&&
-        now-cabinExitedAfterPowerCutAt>=10500&&
+        now-cabinExitedAfterPowerCutAt>=6000&&
         !(Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<3.28&&Math.abs(campingPlayerZ-CAMPING_CABIN_ANCHOR.z)<3.28)){
         cabinAbductionCinematicStartedAt=now;
         cabinAbductionCameraReady=false;cabinAbductionBeamSoundPlayed=false;cabinAbductionDepartureSoundPlayed=false;
@@ -13050,14 +13050,14 @@ export function Route40LowPolyOpening() {
         }
       }
 
-      const cabinCrossDialogueAge=cabinExitedAfterPowerCutAt>0?now-cabinExitedAfterPowerCutAt:-1;
+      const cabinCrossDialogueAge=cabinAbductionCinematicStartedAt>0?now-cabinAbductionCinematicStartedAt:-1;
       const cabinCrossDialogueOpacity=cabinCrossDialogueAge>=0
-        ?smooth(1500,1900,cabinCrossDialogueAge)*(1-smooth(3950,4350,cabinCrossDialogueAge)):0;
+        ?smooth(820,1080,cabinCrossDialogueAge)*(1-smooth(2850,3250,cabinCrossDialogueAge)):0;
       if(cabinCrossDialogueRef.current){
         cabinCrossDialogueRef.current.style.visibility=cabinCrossDialogueOpacity>.005?"visible":"hidden";
         cabinCrossDialogueRef.current.style.opacity=String(cabinCrossDialogueOpacity);
       }
-      if(cabinCrossDialogueAge>=1800&&!cabinCrossDialogueVoicePlayed){
+      if(cabinCrossDialogueAge>=1000&&!cabinCrossDialogueVoicePlayed){
         cabinCrossDialogueVoicePlayed=true;
         if(typeof window!=="undefined"&&typeof SpeechSynthesisUtterance!=="undefined"&&"speechSynthesis" in window){
           try{
