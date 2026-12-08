@@ -23,6 +23,8 @@ export type AlienShotSequenceState = {
   riflemanAimBlend: number;
   riflemanRunPhase: number;
   riflemanOpacity: number;
+  riflemanOnly?: boolean;
+  riflemanLiftY?: number;
 };
 
 export type AlienShotCameraState = {
@@ -189,7 +191,7 @@ export function AlienJumpscareOverlay({
           }
         }
 
-        if (lastShotSequencePhase !== shotState.phase && shotState.phase !== "done") {
+        if (lastShotSequencePhase !== shotState.phase && shotState.phase !== "done" && !shotState.riflemanOnly) {
           mixer.stopAllAction();
           const clipName = shotState.phase === "walk" ? "Alien_Walk" : "Alien_HitByBullet";
           activeAction = mixer.clipAction(gltfScene.animationsByName.get(clipName));
@@ -203,16 +205,22 @@ export function AlienJumpscareOverlay({
         }
 
         if (gltfScene) {
-          gltfScene.visible = true;
-          gltfScene.position.set(shotState.position[0], shotState.position[1], shotState.position[2]);
-          gltfScene.rotation.set(0, shotState.yaw, 0);
-          gltfScene.scale.setScalar(shotState.scale);
+          gltfScene.visible = !shotState.riflemanOnly;
+          if(!shotState.riflemanOnly){
+            gltfScene.position.set(shotState.position[0], shotState.position[1], shotState.position[2]);
+            gltfScene.rotation.set(0, shotState.yaw, 0);
+            gltfScene.scale.setScalar(shotState.scale);
+          }
         }
 
         if (riflemanGroup) {
           riflemanGroup.visible = shotState.riflemanVisible && shotState.riflemanOpacity > 0.002;
           if (riflemanGroup.visible) {
-            riflemanGroup.position.set(shotState.riflemanPosition[0], shotState.riflemanPosition[1], shotState.riflemanPosition[2]);
+            riflemanGroup.position.set(
+              shotState.riflemanPosition[0],
+              shotState.riflemanPosition[1] + (shotState.riflemanLiftY ?? 0),
+              shotState.riflemanPosition[2],
+            );
             riflemanGroup.rotation.y = shotState.riflemanYaw;
             const run = Math.max(0, Math.min(1, shotState.riflemanRunBlend));
             const aim = Math.max(0, Math.min(1, shotState.riflemanAimBlend));
@@ -220,10 +228,19 @@ export function AlienJumpscareOverlay({
             if (riflemanWeaponGroup) riflemanWeaponGroup.rotation.x = 0.46 * (1 - aim) + 0.12 * run;
             if (riflemanTorso) riflemanTorso.position.y = 1.00 + Math.abs(Math.sin(phase * 2)) * 0.035 * run;
             riflemanLegPivots.forEach((leg, index) => { leg.rotation.x = Math.sin(phase + index * Math.PI) * 0.48 * run; });
-            for (const material of riflemanMaterials) material.opacity = shotState.riflemanOpacity * (material.userData.baseOpacity ?? 1);
-            if (riflemanBeamMaterial) riflemanBeamMaterial.opacity = 0.105 * shotState.riflemanOpacity;
-            if (riflemanFlashlightLight) riflemanFlashlightLight.intensity = 1.35 * shotState.riflemanOpacity;
+            for (const material of riflemanMaterials) {
+              if(material.color?.setHex){
+                material.color.setHex(shotState.riflemanOnly?0x030911:(material.userData.baseColor??0x171d20));
+              }
+              material.opacity = shotState.riflemanOpacity * (material.userData.baseOpacity ?? 1);
+            }
+            if (riflemanBeamMaterial) riflemanBeamMaterial.opacity = shotState.riflemanOnly?0:0.105 * shotState.riflemanOpacity;
+            if (riflemanFlashlightLight) riflemanFlashlightLight.intensity = shotState.riflemanOnly?0:1.35 * shotState.riflemanOpacity;
             if (riflemanMuzzleFlash && riflemanMuzzleFlashMaterial && riflemanMuzzleLight) {
+              if(shotState.riflemanOnly){
+                riflemanMuzzleFlash.visible=false;
+                riflemanMuzzleLight.intensity=0;
+              }else{
               const flash = shotAge >= 0 && shotAge < 210 ? 1 - smoothStep(58, 210, shotAge) : 0;
               riflemanMuzzleFlash.visible = flash > 0.01;
               riflemanMuzzleFlash.scale.setScalar(0.95 + flash * 2.02);
@@ -231,6 +248,7 @@ export function AlienJumpscareOverlay({
               if (riflemanMuzzleFlashOuterMaterial) riflemanMuzzleFlashOuterMaterial.opacity = flash * 1.2 * shotState.riflemanOpacity;
               if (riflemanMuzzleFlashCoreMaterial) riflemanMuzzleFlashCoreMaterial.opacity = flash * 1.18 * shotState.riflemanOpacity;
               riflemanMuzzleLight.intensity = flash * 148;
+              }
             }
           }
         }
@@ -367,6 +385,14 @@ export function AlienJumpscareOverlay({
           impactBloodMaterial.opacity=bloodStrength*.92;
         }
       } else {
+        if(gltfScene)gltfScene.visible=true;
+        if(riflemanGroup)riflemanGroup.visible=false;
+        for(const material of riflemanMaterials){
+          if(material.color?.setHex&&material.userData.baseColor!==undefined)material.color.setHex(material.userData.baseColor);
+          if(material.userData.baseOpacity!==undefined)material.opacity=material.userData.baseOpacity;
+        }
+        if(riflemanBeamMaterial)riflemanBeamMaterial.opacity=.105;
+        if(riflemanFlashlightLight)riflemanFlashlightLight.intensity=1.35;
         if (lastShotSequenceId !== -1) {
           lastShotSequenceId = -1;
           lastShotSequencePhase = "";
@@ -537,6 +563,7 @@ export function AlienJumpscareOverlay({
         const makeRiflemanMaterial = (color: number, opacity = 0.96) => {
           const material = new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0.08, transparent: true, opacity });
           material.userData.baseOpacity = opacity;
+          material.userData.baseColor = color;
           riflemanMaterials.push(material);
           return material;
         };
@@ -649,10 +676,12 @@ export function AlienJumpscareOverlay({
         addRiflemanWeaponMesh(new THREE.CylinderGeometry(0.055, 0.055, 0.25, 8), rifleMetalMaterial, [0, 1.22, 0.81]).rotation.x = Math.PI / 2;
         const flashlightLensMaterial = new THREE.MeshBasicMaterial({ color: 0xe7f3ff, transparent: true, opacity: 0.96, toneMapped: false });
         flashlightLensMaterial.userData.baseOpacity = 0.96;
+        flashlightLensMaterial.userData.baseColor = 0xe7f3ff;
         riflemanMaterials.push(flashlightLensMaterial);
         addRiflemanWeaponMesh(new THREE.SphereGeometry(0.052, 8, 6), flashlightLensMaterial, [0, 1.22, 0.94]);
         riflemanBeamMaterial = new THREE.MeshBasicMaterial({ color: 0xb9d9ee, transparent: true, opacity: 0.105, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
         riflemanBeamMaterial.userData.baseOpacity = 0.105;
+        riflemanBeamMaterial.userData.baseColor = 0xb9d9ee;
         riflemanMaterials.push(riflemanBeamMaterial);
         const flashlightBeam = new THREE.Mesh(new THREE.ConeGeometry(2.15, 14, 12, 1, true), riflemanBeamMaterial);
         flashlightBeam.position.set(0, 1.22 - 1.30, 7.94);
