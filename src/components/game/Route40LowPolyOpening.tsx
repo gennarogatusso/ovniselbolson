@@ -2925,11 +2925,12 @@ function addCampingScorchedPine(mesh: MeshBuilder, x: number, z: number, baseY: 
 /** Casco, cámara interior y compuerta física de la nave estrellada en el bosque. */
 function buildCampingAlienCraft() {
   const mesh=new MeshBuilder();
-  const graphite=hex("#202a31"),darkTitanium=hex("#10171d"),steel=hex("#46545e");
-  const polished=hex("#71808a"),shadowSteel=hex("#29343d"),silverEdge=hex("#9aa7ad");
-  const ceramic=hex("#35424b"),burnt=hex("#171b1e"),copper=hex("#725239");
-  const innerDark=hex("#080e12"),innerSteel=hex("#27343b"),ice=hex("#a7cbd3");
-  const paleBlue=hex("#62818c"),amber=hex("#b27a43"),muted=hex("#53616a");
+  const graphite=hex("#263641"),darkTitanium=hex("#101a21"),steel=hex("#5c707a");
+  const polished=hex("#a9bac1"),shadowSteel=hex("#202e37"),silverEdge=hex("#c0cbd0");
+  const ceramic=hex("#3a4f59"),burnt=hex("#12191d"),copper=hex("#8b6247");
+  const innerDark=hex("#070e14"),innerSteel=hex("#293b44"),ice=hex("#8fdce4");
+  const paleBlue=hex("#4f8797"),amber=hex("#c58a50"),muted=hex("#405661");
+  const signalCyan=hex("#69cbd6");
   const TAU=Math.PI*2,segments=72,doorCenter=Math.PI/2,doorHalfAngle=0.275;
   const angleDistance=(a:number,b:number)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
   const damageAt=(angle:number)=>Math.exp(-Math.pow(angleDistance(angle,0.64)/0.235,2));
@@ -2953,7 +2954,7 @@ function buildCampingAlienCraft() {
       -damage*(0.40+0.28*Math.sin(angle*31));
     return [Math.cos(angle)*warpedRadius,y,Math.sin(angle)*warpedRadius];
   };
-  const panelColors=[graphite,steel,shadowSteel,ceramic,muted,hex("#3b474f")];
+  const panelColors=[graphite,steel,shadowSteel,ceramic,muted,hex("#334751"),hex("#4b606b"),hex("#2d3b44")];
 
   // Cúpula superior: una superficie continua de perfiles modelados, no una esfera añadida.
   for(let ring=0;ring<upperProfile.length-1;ring++){
@@ -3002,6 +3003,31 @@ function buildCampingAlienCraft() {
       [bolt[0],bolt[1]+0.065,bolt[2]+0.065],
       silverEdge,
     );
+  }
+
+  // Trazas de circuito mecanizadas sobre el casco: anillos y canales radiales
+  // siguen la curvatura existente y no alteran el diámetro ni la silueta.
+  const circuitRadii=[2.12,3.68,5.18];
+  for(let track=0;track<circuitRadii.length;track++){
+    const radius=circuitRadii[track]!;
+    for(let step=0;step<segments;step++){
+      const a0=step/segments*TAU+0.004,a1=(step+1)/segments*TAU-0.004;
+      const mid=(a0+a1)*0.5;
+      if(Math.abs(angleDistance(mid,doorCenter))<doorHalfAngle+0.055||damageAt(mid)>0.42)continue;
+      const p0=topPoint(radius,a0),p1=topPoint(radius,a1);
+      const color=track===1?signalCyan:track===2?paleBlue:muted;
+      mesh.beam([p0[0],p0[1]+0.052,p0[2]],[p1[0],p1[1]+0.052,p1[2]],0.022,color);
+    }
+  }
+  for(let channel=0;channel<24;channel++){
+    const angle=channel/24*TAU+0.018;
+    if(Math.abs(angleDistance(angle,doorCenter))<doorHalfAngle+0.085||damageAt(angle)>0.48)continue;
+    const innerRadius=2.20+(channel%3)*0.12,outerRadius=5.52-(channel%4)*0.075;
+    const from=topPoint(innerRadius,angle),to=topPoint(outerRadius,angle);
+    const lineColor=channel%6===0?amber:channel%3===0?ice:paleBlue;
+    mesh.beam([from[0],from[1]+0.056,from[2]],[to[0],to[1]+0.056,to[2]],0.018,lineColor);
+    mesh.ellipsoid(to[0],to[1]+0.072,to[2],0.064,0.033,0.064,
+      channel%6===0?amber:signalCyan,8,5);
   }
 
   // Carcasa lateral de varias capas. Se deja vacía la sección de acceso.
@@ -7645,20 +7671,23 @@ void main() {
   float paintRim = pow(1.0 - viewFacing, 3.2);
   float sunGlint = pow(max(dot(reflect(-sunsetSun, n), viewDirection), 0.0), 22.0) * (1.0 - night);
   if(uAlienDiscMaterial>0.5){
-    float microRoughness=0.20+valueNoise(vLocalPosition.xz*17.0)*0.13;
-    float flashlightSpecular=pow(max(dot(reflect(flashlightRay,n),viewDirection),0.0),mix(68.0,24.0,microRoughness))*flashlightLight;
-    float moonSpecular=pow(max(dot(reflect(-moonDirection,n),viewDirection),0.0),mix(34.0,15.0,microRoughness))*night;
-    float sunSpecular=pow(max(dot(reflect(-sunsetSun,n),viewDirection),0.0),mix(46.0,20.0,microRoughness))*(1.0-night);
-    float fresnel=pow(1.0-max(dot(n,viewDirection),0.0),4.2);
-    float brushed=valueNoise(vLocalPosition.xy*42.0)*0.030;
-    float scratch=step(0.986,hash(floor(vLocalPosition.xz*91.0)))*0.11;
-    vec3 reflectedEnvironment=mix(vec3(0.025,0.034,0.045),vec3(0.20,0.25,0.30),0.22+max(n.y,0.0)*0.34);
-    vec3 metalBase=surfaceColor*(0.38+light*0.42)+reflectedEnvironment*(0.32+fresnel*0.45);
-    metalBase*=1.0-brushed+scratch;
-    vec3 metallicReflection=vec3(0.76,0.84,0.90)*flashlightSpecular*1.75
-      +vec3(0.34,0.43,0.51)*moonSpecular*0.42
-      +vec3(0.86,0.76,0.62)*sunSpecular*0.28;
-    color=mix(color,metalBase+metallicReflection+reflectedEnvironment*fresnel*0.30,uAlienDiscMaterial);
+    float microRoughness=0.19+valueNoise(vLocalPosition.xz*8.5)*0.16+valueNoise(vLocalPosition.xy*31.0)*0.055;
+    float flashlightSpecular=pow(max(dot(reflect(flashlightRay,n),viewDirection),0.0),mix(76.0,21.0,microRoughness))*flashlightLight;
+    float moonSpecular=pow(max(dot(reflect(-moonDirection,n),viewDirection),0.0),mix(38.0,13.0,microRoughness))*night;
+    float sunSpecular=pow(max(dot(reflect(-sunsetSun,n),viewDirection),0.0),mix(54.0,18.0,microRoughness))*(1.0-night);
+    float fresnel=pow(1.0-max(dot(n,viewDirection),0.0),3.6);
+    float brushed=valueNoise(vLocalPosition.xy*58.0)*0.048+valueNoise(vLocalPosition.xz*4.6)*0.042;
+    float anisotropicGrain=0.5+0.5*sin(vLocalPosition.x*116.0+valueNoise(vLocalPosition.yz*6.0)*7.0);
+    float scratch=step(0.991,hash(floor(vLocalPosition.xz*91.0)))*0.16;
+    vec3 reflectedEnvironment=mix(vec3(0.035,0.052,0.066),vec3(0.25,0.34,0.39),0.20+max(n.y,0.0)*0.38);
+    vec3 metalBase=surfaceColor*(0.47+light*0.48)+reflectedEnvironment*(0.30+fresnel*0.50);
+    metalBase*=1.0-(brushed-0.045)*0.74-(anisotropicGrain-0.5)*0.045+scratch;
+    metalBase+=vec3(0.012,0.027,0.034)*fresnel*0.55;
+    vec3 metallicReflection=vec3(0.82,0.92,0.96)*flashlightSpecular*1.85
+      +vec3(0.39,0.54,0.62)*moonSpecular*0.52
+      +vec3(0.92,0.82,0.68)*sunSpecular*0.34
+      +vec3(0.18,0.39,0.47)*fresnel*0.13;
+    color=mix(color,metalBase+metallicReflection+reflectedEnvironment*fresnel*0.36,uAlienDiscMaterial);
   }
   float paintMask = uVehicleFinish
     * step(0.055, vColor.r) * (1.0 - step(0.39, vColor.r))
@@ -8634,6 +8663,8 @@ export function Route40LowPolyOpening() {
     frameId: 0,
     origin: [0, 0],
     shipPosition: [0, 0],
+    shipYaw: 0,
+    treeOccluders: [],
     obstacles: [],
     alienObstacles: [],
     groundHeightAt: null,
@@ -12266,6 +12297,8 @@ export function Route40LowPolyOpening() {
         injuredAlienFrame.origin[1] = campingOriginZ;
         injuredAlienFrame.shipPosition[0] = campingAlienShipX;
         injuredAlienFrame.shipPosition[1] = campingAlienShipZ;
+        injuredAlienFrame.shipYaw = campingAlienShipYaw;
+        injuredAlienFrame.treeOccluders = campingTreeShadowData;
         injuredAlienFrame.obstacles = campingObstacles;
         injuredAlienFrame.alienObstacles = campingAlienObstacles;
         injuredAlienFrame.groundHeightAt = (localX, localZ) =>
