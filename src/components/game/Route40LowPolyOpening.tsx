@@ -5143,7 +5143,7 @@ const CABIN_RESEARCH_PHOTOS = [
 ] as const;
 const CABIN_FURNITURE_COLLIDERS = [
   { x: 1.28, z: -0.30, halfX: 0.82, halfZ: 1.20 },  // cama
-  { x: -0.40, z: -1.24, halfX: 0.34, halfZ: 0.34 }, // mesa de luz
+  { x: -1.10, z: -1.24, halfX: 0.34, halfZ: 0.34 }, // mesa de luz
   { x: -2.55, z: -2.20, halfX: 0.43, halfZ: 0.52 }, // armario
   { x: -2.15, z: 1.42, halfX: 0.48, halfZ: 0.48 },  // butaca
   { x: 2.45, z: 1.32, halfX: 0.38, halfZ: 0.38 },   // mesa auxiliar
@@ -5180,7 +5180,10 @@ function projectCabinWallElement(
     element.style.opacity = "0";
     return false;
   }
-  const p0 = points[0]!, p1 = points[1]!, p2 = points[2]!, p3 = points[3]!;
+  const p0 = points[0] as { x: number; y: number };
+  const p1 = points[1] as { x: number; y: number };
+  const p2 = points[2] as { x: number; y: number };
+  const p3 = points[3] as { x: number; y: number };
   const dx1 = p1.x - p2.x, dx2 = p3.x - p2.x, dx3 = p0.x - p1.x + p2.x - p3.x;
   const dy1 = p1.y - p2.y, dy2 = p3.y - p2.y, dy3 = p0.y - p1.y + p2.y - p3.y;
   const denominator = dx1 * dy2 - dx2 * dy1;
@@ -5550,7 +5553,7 @@ function buildCampingCabin() {
   }
 
   // Mesa de luz reducida, con cajón fino, tirador metálico y lámpara de lectura.
-  const nightX=cx-0.40,nightZ=cz-1.24;
+  const nightX=cx-1.10,nightZ=cz-1.24;
   mesh.box([nightX,base+0.37,nightZ],[0.58,0.54,0.58],bedWood,bedFrame);
   mesh.box([nightX,base+0.66,nightZ+0.015],[0.65,0.075,0.64],bedEdge,bedFrame);
   mesh.box([nightX,base+0.36,nightZ+0.30],[0.44,0.16,0.035],woodMid,bedFrame);
@@ -8857,6 +8860,13 @@ export function Route40LowPolyOpening() {
   const campingBinocularsPickupHintRef = useRef<HTMLDivElement | null>(null);
   const campingCabinDoorHintRef = useRef<HTMLDivElement | null>(null);
   const campingCabinDoorHintTextRef = useRef<HTMLSpanElement | null>(null);
+  const cabinResearchPhotoHintRef = useRef<HTMLDivElement | null>(null);
+  const cabinResearchPhotoElementsRef = useRef<Array<HTMLDivElement | null>>([]);
+  const cabinResearchPhraseElementsRef = useRef<Array<HTMLDivElement | null>>([]);
+  const [cabinPhotoInspectIndex, setCabinPhotoInspectIndex] = useState<number | null>(null);
+  const cabinPhotoInspectRef = useRef<number | null>(null);
+  const cabinPhotoPointerLockWasActiveRef = useRef(false);
+  const [cabinPhotoPan, setCabinPhotoPan] = useState({ x: 0, y: 0 });
   const campingMeteorFlashRef = useRef<HTMLDivElement | null>(null);
   const campingMeteorFadeRef = useRef<HTMLDivElement | null>(null);
   const campingMeteorEndingRef = useRef(false);
@@ -9474,6 +9484,7 @@ export function Route40LowPolyOpening() {
     let campingExitStartedAt=0,campingExitFromX=0,campingExitToX=0;
     let campingPlayerX=0,campingPlayerZ=0,onFootYaw=0,onFootPitch=0;
     let campingCabinDoorOpen=false,campingCabinDoorBlend=0;
+    let activeCabinResearchPhoto=-1;
     let onFootRunBlend=0,onFootStepPhase=0,onFootMoving=false,onFootCrouchBlend=0,onFootCameraLean=0;
     let lastGrassStepIndex=0;
     let campingPlayerStartX=0,campingPlayerStartZ=0,campingMaxExploreDistance=0,campingNightProgress=0;
@@ -11300,7 +11311,8 @@ export function Route40LowPolyOpening() {
         const forestGreyMovementLock=campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished;
         const radioSequenceLock=alienShotSequenceStartedAt>0&&campingAwakeningRadioTaken&&sniperRadioConversationFinishedAt<=0;
         const alienMovementLock=portalTransitionLock||forestGreyMovementLock||surgeryJumpscareActive||campingForestAwakeningControlsLocked||
-          alienShotStandUpStartedAt>0||(alienShotSequenceStartedAt>0&&(alienShotSequenceFinaleAt<=0||radioSequenceLock));
+          cabinPhotoInspectRef.current!==null||alienShotStandUpStartedAt>0||
+          (alienShotSequenceStartedAt>0&&(alienShotSequenceFinaleAt<=0||radioSequenceLock));
         const forward=alienMovementLock?0:clamp((keys.has("w")?1:0)-(keys.has("s")?1:0)-mobileWalkStickRef.current.y,-1,1);
         const strafe=alienMovementLock?0:clamp((keys.has("d")?1:0)-(keys.has("a")?1:0)+mobileWalkStickRef.current.x,-1,1);
         const magnitude=Math.hypot(forward,strafe);
@@ -11358,6 +11370,14 @@ export function Route40LowPolyOpening() {
             if(cabinInFootprint&&!cabinInsideNext&&!cabinDoorwayOpen)return false;
             if(cabinInsideCurrent&&!cabinInsideNext&&!cabinDoorwayOpen)return false;
             if(!cabinInsideCurrent&&cabinInsideNext&&!cabinDoorwayOpen)return false;
+            if(cabinInsideNext){
+              const cabinClearance=0.48;
+              for(const furniture of CABIN_FURNITURE_COLLIDERS){
+                const dx=Math.max(Math.abs(cabinDx-furniture.x)-furniture.halfX,0);
+                const dz=Math.max(Math.abs(cabinDz-furniture.z)-furniture.halfZ,0);
+                if(dx*dx+dz*dz<cabinClearance*cabinClearance)return false;
+              }
+            }
             if(stageRef.current==="campingAfterMeteor"){
               for(const obstacle of campingAlienObstacles){
                 const dx=nextX-obstacle.x,dz=nextZ-obstacle.z;
