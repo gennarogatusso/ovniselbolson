@@ -14885,7 +14885,7 @@ export function Route40LowPolyOpening() {
         }
       }
       const mobileBinocularsAvailable = stageRef.current==="campingAfterMeteor" &&
-        campingAwakeningSceneReady && campingAwakeningBinocularsTaken && alienShotSequenceStartedAt<=0 &&
+        campingForestAwakeningSceneReady && campingAwakeningBinocularsTaken && alienShotSequenceStartedAt<=0 &&
         !campingForestAwakeningControlsLocked &&
         !(campingAwakeningUfoStartedAt>0&&!campingAwakeningUfoFinished) &&
         cabinPhotoInspectRef.current===null && !pausedRef.current;
