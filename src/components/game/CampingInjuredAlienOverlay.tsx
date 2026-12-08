@@ -244,6 +244,7 @@ export function CampingInjuredAlienOverlay({ frameRef }: Props) {
     let animationState: CrawlState = "injuredIdle";
     let stateElapsed = 0;
     let sequenceStarted = false;
+    let sequencePlaybackRate = 1;
     let weakCrawlDuration = 5.0333333333;
     let rootMotionDistance = 0;
     let externalCrawlDistance = 0;
