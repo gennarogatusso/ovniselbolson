@@ -459,8 +459,12 @@ export function CampingInjuredAlienOverlay({ frameRef }: Props) {
           ? Math.min(0.05, Math.max(0, frame.deltaSeconds))
           : 0;
 
-        if (!sequenceStarted) sequenceStarted = true;
-        else if (delta > 0) {
+        if (!sequenceStarted) {
+          sequenceStarted = true;
+          crawlStartLocalX = frame.position[0] - frame.origin[0];
+          crawlStartLocalZ = frame.position[2] - frame.origin[1];
+          crawlStartYaw = frame.yaw;
+        } else if (delta > 0) {
           if (animationState === "injuredIdle") {
             stateElapsed += delta;
             if (stateElapsed >= INJURED_IDLE_SECONDS) {
