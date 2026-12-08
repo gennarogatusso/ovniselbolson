@@ -7688,6 +7688,8 @@ uniform mat4 uModel;
 uniform float uCampingWindTime;
 uniform float uCampingWind;
 uniform float uCampingWindDirection;
+uniform float uAbductionGust;
+uniform vec2 uAbductionWindOrigin;
 uniform float uGreyHandCurl;
 varying vec3 vColor;
 varying vec3 vNormal;
@@ -7720,6 +7722,25 @@ void main() {
     float sway = (breezeWave * 0.30 + gustWave * 0.19) * windStrength;
     world.xz += windDirection * sway;
     world.xz += vec2(-windDirection.y, windDirection.x) * gustWave * 0.052 * windStrength;
+
+    // Durante la abducción, una ráfaga de presión empuja las copas desde el OVNI.
+    // El desplazamiento depende de la altura para doblar visualmente las copas y ramas.
+    float abductionGust = clamp(uAbductionGust, 0.0, 1.0);
+    if (abductionGust > 0.001) {
+      vec2 fromUfo = aPosition.xz - uAbductionWindOrigin;
+      float radialDistance = max(length(fromUfo), 1.0);
+      vec2 radialDirection = fromUfo / radialDistance;
+      vec2 blastDirection = normalize(mix(windDirection, radialDirection, 0.72));
+      float gustFront = 0.72 + 0.28 * sin(uCampingWindTime * 1.65 - radialDistance * 0.028 + treePhase * 1.8);
+      float pressureWave = sin(uCampingWindTime * 2.65 + treePhase * 3.2 + aPosition.y * 0.19)
+        + 0.36 * sin(uCampingWindTime * 4.35 - treePhase * 2.3 + aPosition.x * 0.08 + aPosition.z * 0.06);
+      float crownLever = 0.58 + smoothstep(1.4, 10.0, aPosition.y) * 1.15;
+      float bend = pressureWave * gustFront * abductionGust * heightWeight * crownLever * 0.92;
+      world.xz += blastDirection * bend;
+      vec2 crossWind = vec2(-blastDirection.y, blastDirection.x);
+      world.xz += crossWind * sin(uCampingWindTime * 3.25 + treePhase * 2.6 + aPosition.y * 0.13)
+        * 0.24 * abductionGust * heightWeight * crownLever;
+    }
   }
   vec4 viewPosition = uView * world;
   vDepth = length(viewPosition.xyz);
@@ -11030,6 +11051,8 @@ export function Route40LowPolyOpening() {
     const campingWindLocation = gl.getUniformLocation(program, "uCampingWind");
     const campingWindTimeLocation = gl.getUniformLocation(program, "uCampingWindTime");
     const campingWindDirectionLocation = gl.getUniformLocation(program, "uCampingWindDirection");
+    const abductionGustLocation = gl.getUniformLocation(program, "uAbductionGust");
+    const abductionWindOriginLocation = gl.getUniformLocation(program, "uAbductionWindOrigin");
     const alienDiscMaterialLocation=gl.getUniformLocation(program,"uAlienDiscMaterial");
     gl.useProgram(program);
     gl.uniform1f(alienDiscMaterialLocation,0);
@@ -13229,10 +13252,18 @@ export function Route40LowPolyOpening() {
         }
         if(campingTreeCanopyMesh){
           const canopyModel=translation(campingOriginX,campingGroundY,campingOriginZ);
+          const abductionWindAge=cabinAbductionCinematicStartedAt>0
+            ?now-cabinAbductionCinematicStartedAt:-1;
+          const abductionWindStrength=abductionWindAge>=0
+            ?smooth(1050,2250,abductionWindAge)*(1-smooth(10000,10350,abductionWindAge)):0;
           gl.uniform1f(campingWindTimeLocation,elapsed);
           gl.uniform1f(campingWindDirectionLocation,campingWindDirection);
           gl.uniform1f(campingWindLocation,campingWindStrength);
+          gl.uniform2f(abductionWindOriginLocation,
+            CAMPING_CROSS_LOOKOUT_ANCHOR.x+1.55,CAMPING_CROSS_LOOKOUT_ANCHOR.z+.10);
+          gl.uniform1f(abductionGustLocation,abductionWindStrength);
           bindMesh(gl,program,campingTreeCanopyMesh,viewProjection,view,canopyModel);
+          gl.uniform1f(abductionGustLocation,0);
           gl.uniform1f(campingWindLocation,0);
         }
         if(campingTreeShadowMesh){
