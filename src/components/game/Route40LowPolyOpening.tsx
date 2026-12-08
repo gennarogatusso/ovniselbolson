@@ -14115,7 +14115,7 @@ export function Route40LowPolyOpening() {
         if(beamStrength>.001&&(campingAbductionBeamMesh||campingAbductionGroundRingMesh)){
           gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
           const beamModel=translation(crossX,groundY,crossZ);
-          if(campingAbductionBeamMesh)bindMesh(gl,program,campingAbductionBeamMesh,viewProjection,view,beamModel,.105*beamStrength);
+          if(campingAbductionBeamMesh)bindMesh(gl,program,campingAbductionBeamMesh,viewProjection,view,beamModel,.18*beamStrength);
           if(campingAbductionGroundRingMesh){
             const ringPulse=.76+.24*Math.sin(now*.008);
             bindMesh(gl,program,campingAbductionGroundRingMesh,viewProjection,view,
@@ -14717,7 +14717,8 @@ export function Route40LowPolyOpening() {
       }
       if(campingForestAwakeningStartedAt>0){
         const age=now-campingForestAwakeningStartedAt;
-        let fadeOpacity=age<900?smooth(0,900,age):age<1320?1:age<2650?1-smooth(1320,2650,age):0;
+        const cinematicUiHidden=cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished;
+        let fadeOpacity=(age<900?smooth(0,900,age):age<1320?1:age<2650?1-smooth(1320,2650,age):0)*(cinematicUiHidden?0:1);
         const blink=(start:number)=>{
           if(age<start||age>start+225)return 0;
           if(age<start+48)return smooth(start,start+48,age);
@@ -14726,24 +14727,24 @@ export function Route40LowPolyOpening() {
         };
         fadeOpacity=Math.max(fadeOpacity,blink(3220),blink(4080));
         if(campingAwakeningFadeRef.current){const fadeVisible=fadeOpacity>.005;campingAwakeningFadeRef.current.style.visibility=fadeVisible?"visible":"hidden";campingAwakeningFadeRef.current.style.opacity=String(clamp(fadeOpacity,0,1));campingAwakeningFadeRef.current.style.pointerEvents=fadeVisible?"auto":"none";}
-        const dialogueOpacity=smooth(7900,8250,age)*(1-smooth(10050,10600,age));
+        const dialogueOpacity=smooth(7900,8250,age)*(1-smooth(10050,10600,age))*(cinematicUiHidden?0:1);
         if(campingAwakeningDialogueRef.current){campingAwakeningDialogueRef.current.style.visibility=dialogueOpacity>.005?"visible":"hidden";campingAwakeningDialogueRef.current.style.opacity=String(dialogueOpacity);}
         const discoveryAge=campingAfterUfoDialogueStartedAt>0?now-campingAfterUfoDialogueStartedAt:-1;
-        const discoveryDialogueOpacity=discoveryAge>=0?smooth(180,520,discoveryAge)*(1-smooth(4100,4700,discoveryAge)):0;
+        const discoveryDialogueOpacity=(discoveryAge>=0?smooth(180,520,discoveryAge)*(1-smooth(4100,4700,discoveryAge)):0)*(cinematicUiHidden?0:1);
         if(campingAwakeningDiscoveryDialogueRef.current){
           campingAwakeningDiscoveryDialogueRef.current.style.visibility=discoveryDialogueOpacity>.005?"visible":"hidden";
           campingAwakeningDiscoveryDialogueRef.current.style.opacity=String(discoveryDialogueOpacity);
         }
         const pickedAge=campingAwakeningBinocularsTakenAt>0?now-campingAwakeningBinocularsTakenAt:-1;
         const finaleAge=alienShotSequenceFinaleAt>0?now-alienShotSequenceFinaleAt:-1;
-        const titleOpacity=campingAwakeningRadioTaken?0:(finaleAge>=0?smooth(220,650,finaleAge):0);
+        const titleOpacity=(campingAwakeningRadioTaken?0:(finaleAge>=0?smooth(220,650,finaleAge):0))*(cinematicUiHidden?0:1);
         if(campingAwakeningContinueRef.current){campingAwakeningContinueRef.current.style.visibility=titleOpacity>.005?"visible":"hidden";campingAwakeningContinueRef.current.style.opacity=String(titleOpacity);}
-        const pickupHintOpacity=pickedAge>=0?smooth(120,360,pickedAge)*(1-smooth(3900,4550,pickedAge))*(campingAwakeningBinocularsEquipped?0:1):0;
+        const pickupHintOpacity=(pickedAge>=0?smooth(120,360,pickedAge)*(1-smooth(3900,4550,pickedAge))*(campingAwakeningBinocularsEquipped?0:1):0)*(cinematicUiHidden?0:1);
         if(campingBinocularsPickupHintRef.current){
           campingBinocularsPickupHintRef.current.style.visibility=pickupHintOpacity>.005?"visible":"hidden";
           campingBinocularsPickupHintRef.current.style.opacity=String(pickupHintOpacity);
         }
-        const opticBlend=stageRef.current==="campingAfterMeteor"?campingAwakeningBinocularsEquipBlend:0;
+        const opticBlend=stageRef.current==="campingAfterMeteor"&&!cinematicUiHidden?campingAwakeningBinocularsEquipBlend:0;
         if(campingBinocularsOverlayRef.current){
           campingBinocularsOverlayRef.current.style.visibility=opticBlend>.008?"visible":"hidden";
           campingBinocularsOverlayRef.current.style.opacity=String(opticBlend);
