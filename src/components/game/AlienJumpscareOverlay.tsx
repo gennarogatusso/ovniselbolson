@@ -565,32 +565,83 @@ export function AlienJumpscareOverlay({
         riflemanTorso = new THREE.Group();
         riflemanTorso.position.set(0, 1, 0);
         riflemanGroup.add(riflemanTorso);
-        addRiflemanMesh(new THREE.BoxGeometry(0.49, 0.72, 0.31), coatMaterial, [0, 0, 0], riflemanTorso);
-        addRiflemanMesh(new THREE.BoxGeometry(0.51, 0.15, 0.33), coatEdgeMaterial, [0, 0.24, -0.005], riflemanTorso);
-        addRiflemanMesh(new THREE.SphereGeometry(0.17, 9, 7), skinMaterial, [0, 0.49, 0.005], riflemanTorso);
-        addRiflemanMesh(new THREE.SphereGeometry(0.18, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMaterial, [0, 0.56, 0.005], riflemanTorso);
+        // Torso de abrigo con volumen anatómico: hombros anchos, cintura más estrecha
+        // y pecho ligeramente adelantado, en lugar de una caja rectangular.
+        const torsoProfile = [
+          new THREE.Vector2(0.145, -0.39),
+          new THREE.Vector2(0.188, -0.32),
+          new THREE.Vector2(0.176, -0.17),
+          new THREE.Vector2(0.192, -0.035),
+          new THREE.Vector2(0.235, 0.12),
+          new THREE.Vector2(0.275, 0.235),
+          new THREE.Vector2(0.246, 0.315),
+          new THREE.Vector2(0.145, 0.375),
+          new THREE.Vector2(0.09, 0.39),
+        ];
+        addRiflemanMesh(new THREE.LatheGeometry(torsoProfile, 14), coatMaterial, [0, 0, 0], riflemanTorso);
+        const chestPanel = addRiflemanMesh(
+          new THREE.SphereGeometry(1, 14, 10), coatEdgeMaterial, [0, 0.105, 0.018], riflemanTorso,
+        );
+        chestPanel.scale.set(0.226, 0.16, 0.157);
+        for (const side of [-1, 1]) {
+          const shoulder = addRiflemanMesh(
+            new THREE.SphereGeometry(1, 12, 9), coatMaterial, [side * 0.235, 0.235, 0.002], riflemanTorso,
+          );
+          shoulder.scale.set(0.132, 0.126, 0.145);
+        }
+        // Cuello visible y cabeza ovalada, con cabello que sigue la forma del cráneo.
+        addRiflemanMesh(new THREE.CylinderGeometry(0.073, 0.088, 0.16, 10), coatEdgeMaterial, [0, 0.405, 0], riflemanTorso);
+        const head = addRiflemanMesh(new THREE.SphereGeometry(0.17, 14, 10), skinMaterial, [0, 0.515, 0.005], riflemanTorso);
+        head.scale.set(0.91, 1.15, 0.94);
+        const hair = addRiflemanMesh(
+          new THREE.SphereGeometry(0.18, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+          hairMaterial, [0, 0.585, 0.005], riflemanTorso,
+        );
+        hair.scale.set(0.93, 1.08, 0.96);
         for (const side of [-1, 1]) {
           const leg = new THREE.Group();
           leg.position.set(side * 0.145, 0.85, 0);
           riflemanGroup.add(leg);
-          addRiflemanMesh(new THREE.CylinderGeometry(0.105, 0.12, 0.48, 7), trouserMaterial, [0, -0.23, 0], leg);
-          addRiflemanMesh(new THREE.CylinderGeometry(0.075, 0.095, 0.34, 7), trouserMaterial, [0, -0.58, 0.035], leg);
-          addRiflemanMesh(new THREE.BoxGeometry(0.17, 0.12, 0.30), bootMaterial, [0, -0.79, 0.12], leg);
+          const thigh = addRiflemanMesh(
+            new THREE.SphereGeometry(1, 12, 9), trouserMaterial, [0, -0.235, 0], leg,
+          );
+          thigh.scale.set(0.126, 0.255, 0.132);
+          addRiflemanMesh(new THREE.CylinderGeometry(0.082, 0.112, 0.48, 10), trouserMaterial, [0, -0.23, 0], leg);
+          const knee = addRiflemanMesh(
+            new THREE.SphereGeometry(1, 10, 8), trouserMaterial, [0, -0.475, 0.012], leg,
+          );
+          knee.scale.set(0.086, 0.105, 0.092);
+          addRiflemanMesh(new THREE.CylinderGeometry(0.066, 0.091, 0.34, 10), trouserMaterial, [0, -0.58, 0.035], leg);
+          const boot = addRiflemanMesh(
+            new THREE.SphereGeometry(1, 12, 9), bootMaterial, [0, -0.79, 0.13], leg,
+          );
+          boot.scale.set(0.104, 0.069, 0.205);
           riflemanLegPivots.push(leg);
         }
         const addArmSegment = (a: [number, number, number], b: [number, number, number], radius: number, material: any) => {
           const start = new THREE.Vector3(a[0], a[1] - 1.30, a[2]), end = new THREE.Vector3(b[0], b[1] - 1.30, b[2]);
           const direction = new THREE.Vector3().subVectors(end, start);
-          const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.82, radius, direction.length(), 7), material);
+          const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.84, radius, direction.length(), 10), material);
           mesh.position.copy(start).add(end).multiplyScalar(0.5);
           mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
           mesh.frustumCulled = false;
           riflemanWeaponGroup.add(mesh);
         };
         for (const side of [-1, 1]) {
-          addArmSegment([side * 0.24, 1.31, 0.01], [side * 0.15, 1.27, 0.43], 0.091, coatMaterial);
-          addArmSegment([side * 0.15, 1.27, 0.43], [side * 0.09, 1.30, 0.78], 0.073, coatEdgeMaterial);
-          addRiflemanWeaponMesh(new THREE.SphereGeometry(0.082, 7, 5), skinMaterial, [side * 0.09, 1.30, 0.79]);
+          const shoulder = addRiflemanWeaponMesh(
+            new THREE.SphereGeometry(1, 12, 9), coatMaterial, [side * 0.24, 1.31, 0.01],
+          );
+          shoulder.scale.set(0.122, 0.132, 0.142);
+          addArmSegment([side * 0.24, 1.31, 0.01], [side * 0.15, 1.27, 0.43], 0.098, coatMaterial);
+          const elbow = addRiflemanWeaponMesh(
+            new THREE.SphereGeometry(1, 10, 8), coatEdgeMaterial, [side * 0.15, 1.27, 0.43],
+          );
+          elbow.scale.set(0.078, 0.078, 0.082);
+          addArmSegment([side * 0.15, 1.27, 0.43], [side * 0.09, 1.30, 0.78], 0.078, coatEdgeMaterial);
+          const hand = addRiflemanWeaponMesh(
+            new THREE.SphereGeometry(1, 10, 8), skinMaterial, [side * 0.09, 1.30, 0.79],
+          );
+          hand.scale.set(0.067, 0.055, 0.092);
         }
         addRiflemanWeaponMesh(new THREE.BoxGeometry(0.13, 0.10, 0.88), rifleMaterial, [0, 1.32, 0.59]);
         addRiflemanWeaponMesh(new THREE.BoxGeometry(0.075, 0.075, 0.25), rifleMetalMaterial, [0, 1.39, 0.50]);
