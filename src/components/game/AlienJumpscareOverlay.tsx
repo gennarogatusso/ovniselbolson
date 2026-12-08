@@ -25,6 +25,7 @@ export type AlienShotSequenceState = {
   riflemanOpacity: number;
   riflemanOnly?: boolean;
   riflemanLiftY?: number;
+  riflemanRoll?: number;
 };
 
 export type AlienShotCameraState = {
@@ -221,7 +222,7 @@ export function AlienJumpscareOverlay({
               shotState.riflemanPosition[1] + (shotState.riflemanLiftY ?? 0),
               shotState.riflemanPosition[2],
             );
-            riflemanGroup.rotation.y = shotState.riflemanYaw;
+            riflemanGroup.rotation.set(0, shotState.riflemanYaw, shotState.riflemanRoll ?? 0);
             const run = Math.max(0, Math.min(1, shotState.riflemanRunBlend));
             const aim = Math.max(0, Math.min(1, shotState.riflemanAimBlend));
             const phase = shotState.riflemanRunPhase;
