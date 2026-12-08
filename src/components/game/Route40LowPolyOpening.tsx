@@ -5142,15 +5142,54 @@ const CABIN_RESEARCH_PHOTOS = [
   { src: "/imagens/foto4.jpg", x: 0.72, y: 1.16, width: 1.08, height: 0.74 },
 ] as const;
 const CABIN_FURNITURE_COLLIDERS = [
-  { x: 1.28, z: -0.30, halfX: 0.82, halfZ: 1.20 },  // cama
-  { x: -1.10, z: -1.24, halfX: 0.34, halfZ: 0.34 }, // mesa de luz
-  { x: -2.55, z: -2.20, halfX: 0.43, halfZ: 0.52 }, // armario
-  { x: -2.15, z: 1.42, halfX: 0.48, halfZ: 0.48 },  // butaca
-  { x: 2.45, z: 1.32, halfX: 0.38, halfZ: 0.38 },   // mesa auxiliar
-  { x: -2.30, z: 2.55, halfX: 0.62, halfZ: 0.32 },  // baul
+  { x: 1.28, z: -0.30, halfX: 0.82, halfZ: 1.20, minY: 0.12, maxY: 1.42 }, // cama
+  { x: -1.10, z: -1.24, halfX: 0.34, halfZ: 0.34, minY: 0.08, maxY: 1.32 }, // mesa de luz
+  { x: -2.55, z: -2.20, halfX: 0.43, halfZ: 0.52, minY: 0.08, maxY: 2.20 }, // armario
+  { x: -2.15, z: 1.42, halfX: 0.48, halfZ: 0.48, minY: 0.08, maxY: 1.48 },  // butaca
+  { x: 2.45, z: 1.32, halfX: 0.38, halfZ: 0.38, minY: 0.08, maxY: 0.94 },   // mesa auxiliar
+  { x: -2.30, z: 2.55, halfX: 0.62, halfZ: 0.32, minY: 0.08, maxY: 0.66 },  // baul
 ] as const;
 
 type CabinProjectedQuad = [V3, V3, V3, V3];
+
+function cabinPhotoRayHitsFurniture(start: V3, end: V3) {
+  for (const furniture of CABIN_FURNITURE_COLLIDERS) {
+    const minimum: V3 = [
+      furniture.x - furniture.halfX,
+      furniture.minY,
+      furniture.z - furniture.halfZ,
+    ];
+    const maximum: V3 = [
+      furniture.x + furniture.halfX,
+      furniture.maxY,
+      furniture.z + furniture.halfZ,
+    ];
+    let enter = 0, exit = 1;
+    let blocked = true;
+    for (let axis = 0; axis < 3; axis++) {
+      const origin = start[axis]!;
+      const direction = end[axis]! - origin;
+      if (Math.abs(direction) < 0.00001) {
+        if (origin < minimum[axis]! || origin > maximum[axis]!) {
+          blocked = false;
+          break;
+        }
+        continue;
+      }
+      let near = (minimum[axis]! - origin) / direction;
+      let far = (maximum[axis]! - origin) / direction;
+      if (near > far) [near, far] = [far, near];
+      enter = Math.max(enter, near);
+      exit = Math.min(exit, far);
+      if (enter > exit) {
+        blocked = false;
+        break;
+      }
+    }
+    if (blocked && exit > 0.015 && enter < 0.985) return true;
+  }
+  return false;
+}
 
 function projectCabinWallElement(
   element: HTMLElement | null,
@@ -10053,6 +10092,20 @@ export function Route40LowPolyOpening() {
       resetMobileTouchControls();
       setPausePanel("main");
       setPauseVisible(true);
+      for(const element of cabinResearchPhotoElementsRef.current){
+        if(element){element.style.visibility="hidden";element.style.opacity="0";}
+      }
+      for(const element of cabinResearchPhraseElementsRef.current){
+        if(element){element.style.visibility="hidden";element.style.opacity="0";}
+      }
+      if(cabinResearchPhotoHintRef.current){
+        cabinResearchPhotoHintRef.current.style.visibility="hidden";
+        cabinResearchPhotoHintRef.current.style.opacity="0";
+      }
+      if(campingCabinDoorHintRef.current){
+        campingCabinDoorHintRef.current.style.visibility="hidden";
+        campingCabinDoorHintRef.current.style.opacity="0";
+      }
       if (document.pointerLockElement) document.exitPointerLock();
       engineAudioRef.current?.pauseRadio();
       const audioContext = engineAudioRef.current?.context;
@@ -10063,7 +10116,7 @@ export function Route40LowPolyOpening() {
       const key = event.key.toLowerCase();
       if(cabinPhotoInspectRef.current!==null){
         event.preventDefault();event.stopPropagation();
-        if(key==="escape"&&!event.repeat){
+        if((key==="e"||key==="escape")&&!event.repeat){
           cabinPhotoInspectRef.current=null;
           setCabinPhotoInspectIndex(null);
           setCabinPhotoPan({x:0,y:0});
@@ -11124,81 +11177,17 @@ export function Route40LowPolyOpening() {
               campingAlienObstacles.push({x:campingCowX-0.94,z:campingCowZ,radius:0.58});
               campingAlienObstacles.push({x:campingCowX,z:campingCowZ,radius:0.72});
               campingAlienObstacles.push({x:campingCowX+0.94,z:campingCowZ,radius:0.58});
-              // La ubicación se calcula desde la nave existente, pero el portal se interna
-              // bastante más en el bosque y prioriza el flanco derecho desde la orientación de la nave.
-              // El mismo resultado alimenta el render y el disparador de entrada.
-              const shipSideX=Math.cos(campingAlienShipYaw),shipSideZ=-Math.sin(campingAlienShipYaw);
-              const shipForwardX=Math.sin(campingAlienShipYaw),shipForwardZ=Math.cos(campingAlienShipYaw);
-              const portalSightlinePenalty=(viewX:number,viewZ:number,viewY:number,x:number,z:number)=>{
-                const targetY=campingGroundHeight(x,z)+2.04;
-                let obstruction=0;
-                for(let sample=1;sample<14;sample++){
-                  const t=sample/14;
-                  const rayX=mix(viewX,x,t),rayZ=mix(viewZ,z,t);
-                  const rayY=mix(viewY,targetY,t);
-                  obstruction=Math.max(obstruction,campingGroundHeight(rayX,rayZ)-(rayY-0.22));
-                }
-                return Math.max(0,obstruction);
-              };
-              // Prefiere un portal tapado por copas de árboles al mirarlo desde la zona de la nave.
-              const portalHasForestCover=(x:number,z:number)=>{
-                const viewX=campingAlienShipX+shipForwardX*3.2;
-                const viewZ=campingAlienShipZ+shipForwardZ*3.2;
-                const viewY=campingGroundHeight(viewX,viewZ)+1.65;
-                const targetY=campingGroundHeight(x,z)+2.04;
-                const dx=x-viewX,dz=z-viewZ,lengthSquared=dx*dx+dz*dz;
-                for(const tree of campingTreeShadowData){
-                  const t=((tree.x-viewX)*dx+(tree.z-viewZ)*dz)/lengthSquared;
-                  if(t<0.10||t>0.90)continue;
-                  const nearestX=viewX+dx*t,nearestZ=viewZ+dz*t;
-                  const canopyRadius=Math.max(1.8,tree.height*0.30);
-                  if(Math.hypot(tree.x-nearestX,tree.z-nearestZ)>canopyRadius)continue;
-                  const sightlineY=mix(viewY,targetY,t);
-                  const treeTop=campingGroundHeight(tree.x,tree.z)+tree.height*0.90;
-                  if(treeTop>sightlineY-0.32)return true;
-                }
-                return false;
-              };
-              let bestPortal:{x:number;z:number;yaw:number}|null=null;
-              let bestPortalScore=-Infinity;
-              // +1 representa el lado derecho local de la nave. El lado opuesto queda solo como
-              // respaldo si no existe ningún claro transitable en el sector solicitado.
-              for(const sideSign of [1,-1]){
-                const outwardX=shipSideX*sideSign,outwardZ=shipSideZ*sideSign;
-                const viewX=campingAlienShipX+shipForwardX*3.2,viewZ=campingAlienShipZ+shipForwardZ*3.2;
-                const viewY=campingGroundHeight(viewX,viewZ)+1.65;
-                for(const distance of [12,15,18,21,24]){
-                  for(const along of [-4,-2,0,2,4]){
-                    const x=campingAlienShipX+outwardX*distance+shipForwardX*along;
-                    const z=campingAlienShipZ+outwardZ*distance+shipForwardZ*along;
-                    if(x < -238 || x > 238 || z < -286 || z > -190)continue;
-                    if(campingTerrainSlope(x,z)>0.62)continue;
-                    if(!campingHasStableFooting(x,z,.42,.22,.72,.46))continue;
-                    let clearance=Math.hypot(x-campingAlienShipX,z-campingAlienShipZ)-5.4;
-                    for(const tree of campingTreeShadowData)
-                      clearance=Math.min(clearance,Math.hypot(x-tree.x,z-tree.z)-(tree.height>8?4.9:3.25));
-                    for(const obstacle of campingObstacles)
-                      clearance=Math.min(clearance,Math.hypot(x-obstacle.x,z-obstacle.z)-obstacle.radius);
-                    if(clearance<0.2)continue;
-                    const sightlinePenalty=portalSightlinePenalty(viewX,viewZ,viewY,x,z);
-                    const mountainPenalty=campingMountainElevation(x,z)*0.38;
-                    const hiddenFromShip=portalHasForestCover(x,z);
-                    const sidePreference=sideSign===1?42:-42;
-                    const forestPreference=hiddenFromShip?24:-8;
-                    const depthPreference=(distance-12)*0.16;
-                    const score=clearance+sidePreference+forestPreference+depthPreference
-                      -Math.abs(along)*0.06-sightlinePenalty*80-mountainPenalty;
-                    if(score>bestPortalScore){bestPortalScore=score;bestPortal={x,z,yaw:Math.atan2(outwardX,outwardZ)};}
-                  }
-                }
-              }
-              campingPortalPositionReady=bestPortal!==null;
-              if(bestPortal){
-                campingPortalX=bestPortal.x;campingPortalZ=bestPortal.z;campingPortalYaw=bestPortal.yaw;
-                campingPortalGroundY=campingGroundHeight(campingPortalX,campingPortalZ);
-              }else{
-                console.warn("No se encontró un claro estable para el portal en el bosque; permanece oculto para no romper el recorrido");
-              }
+              // El portal está fijado al interior del platillo, sobre el piso de la cámara,
+              // frente al mamparo posterior. Las coordenadas se transforman con la orientación
+              // real de la nave para que permanezca dentro aunque cambie su ubicación en el impacto.
+              const portalInteriorX=0;
+              const portalInteriorZ=-4.18;
+              const shipCos=Math.cos(campingAlienShipYaw),shipSin=Math.sin(campingAlienShipYaw);
+              campingPortalX=campingAlienShipX+shipCos*portalInteriorX+shipSin*portalInteriorZ;
+              campingPortalZ=campingAlienShipZ-shipSin*portalInteriorX+shipCos*portalInteriorZ;
+              campingPortalYaw=campingAlienShipYaw;
+              campingPortalGroundY=campingGroundHeight(campingAlienShipX,campingAlienShipZ)+0.01;
+              campingPortalPositionReady=true;
               campingCowWormsLastUpdatedAt=0;
               try{
                 campingCowMesh=createMesh(gl,buildCampingDeadCow());
@@ -11493,12 +11482,18 @@ export function Route40LowPolyOpening() {
             activeCampingPrompt="none";setCampingPrompt("none");revealCampingObjective("none");
           }
         }
-        if(stageRef.current==="campingAfterMeteor"&&campingPortalPositionReady&&!campingPortalDimensionActive&&campingPortalTransitionStartedAt<=0&&onFootMoving){
+        if(stageRef.current==="campingAfterMeteor"&&campingPortalPositionReady&&!campingPortalDimensionActive&&
+          campingPortalTransitionStartedAt<=0&&onFootMoving){
+          const shipDeltaX=campingPlayerX-campingAlienShipX,shipDeltaZ=campingPlayerZ-campingAlienShipZ;
+          const shipCos=Math.cos(campingAlienShipYaw),shipSin=Math.sin(campingAlienShipYaw);
+          const localShipX=shipCos*shipDeltaX-shipSin*shipDeltaZ;
+          const localShipZ=shipSin*shipDeltaX+shipCos*shipDeltaZ;
+          const playerInsideCraft=Math.hypot(localShipX,localShipZ)<5.78;
           const relX=campingPlayerX-campingPortalX,relZ=campingPlayerZ-campingPortalZ;
           const normalX=Math.sin(campingPortalYaw),normalZ=Math.cos(campingPortalYaw);
           const signedDistance=relX*normalX+relZ*normalZ;
           const lateralDistance=relX*Math.cos(campingPortalYaw)-relZ*Math.sin(campingPortalYaw);
-          if(Math.abs(signedDistance)<0.58&&Math.abs(lateralDistance)<0.80){
+          if(playerInsideCraft&&Math.abs(signedDistance)<0.58&&Math.abs(lateralDistance)<0.80){
             campingPortalTransitionStartedAt=now;
             keys.clear();resetMobileTouchControls();
             onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
@@ -12493,7 +12488,8 @@ export function Route40LowPolyOpening() {
       const viewProjection = multiply(projection, view);
 
       const cabinResearchActive=stageRef.current==="campingAfterMeteor"&&
-        sniperRadioConversationFinishedAt>0&&!campingPortalDimensionActive&&
+        sniperRadioConversationFinishedAt>0&&!campingPortalDimensionActive&&!pausedRef.current&&
+        cabinPhotoInspectRef.current===null&&
         Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<3.28&&
         Math.abs(campingPlayerZ-CAMPING_CABIN_ANCHOR.z)<3.28;
       if(cabinResearchActive){
@@ -12512,10 +12508,20 @@ export function Route40LowPolyOpening() {
             [centerX+photo.width*.5,centerY-photo.height*.5,wallZ],
             [centerX-photo.width*.5,centerY-photo.height*.5,wallZ],
           ];
-          projectCabinWallElement(
-            cabinResearchPhotoElementsRef.current[index]??null,
-            viewProjection,viewport,rootBounds,corners,176,132,
-          );
+          const photoCenter:V3=[photo.x,photo.y,-CAMPING_CABIN_HALF_DEPTH+CABIN_RESEARCH_WALL_PLANE_OFFSET];
+          const eyeInCabin:V3=[
+            eye[0]-(campingOriginX+CAMPING_CABIN_ANCHOR.x),
+            eye[1]-(campingGroundY+cabinBase),
+            eye[2]-(campingOriginZ+CAMPING_CABIN_ANCHOR.z),
+          ];
+          const photoBlocked=cabinPhotoRayHitsFurniture(eyeInCabin,photoCenter);
+          const photoElement=cabinResearchPhotoElementsRef.current[index]??null;
+          if(photoBlocked&&photoElement){
+            photoElement.style.visibility="hidden";
+            photoElement.style.opacity="0";
+          }else{
+            projectCabinWallElement(photoElement,viewProjection,viewport,rootBounds,corners,176,132);
+          }
         }
         const phrasePlaneZ=wallZ+0.003;
         const phraseLayouts=[
@@ -13628,19 +13634,25 @@ export function Route40LowPolyOpening() {
         }
         gl.depthMask(true); gl.disable(gl.BLEND);
       }
-      if(stageRef.current==="campingAfterMeteor"&&campingPortalPositionReady&&!campingPortalDimensionActive&&campingPortalRingMesh&&campingPortalApertureMesh){
+      const portalShipDX=campingPlayerX-campingAlienShipX,portalShipDZ=campingPlayerZ-campingAlienShipZ;
+      const portalShipCos=Math.cos(campingAlienShipYaw),portalShipSin=Math.sin(campingAlienShipYaw);
+      const portalPlayerLocalX=portalShipCos*portalShipDX-portalShipSin*portalShipDZ;
+      const portalPlayerLocalZ=portalShipSin*portalShipDX+portalShipCos*portalShipDZ;
+      const playerInsideAlienCraft=Math.hypot(portalPlayerLocalX,portalPlayerLocalZ)<5.78;
+      if(stageRef.current==="campingAfterMeteor"&&campingPortalPositionReady&&!campingPortalDimensionActive&&
+        playerInsideAlienCraft&&campingPortalRingMesh&&campingPortalApertureMesh){
         const portalWorldX=campingOriginX+campingPortalX,portalWorldY=campingGroundY+campingPortalGroundY,portalWorldZ=campingOriginZ+campingPortalZ;
         const portalBase=multiply(translation(portalWorldX,portalWorldY,portalWorldZ),rotationY(campingPortalYaw));
-        const portalCenterY=2.04;
+        const portalCenterY=1.42;
         // La elipse blanca llena el umbral y escribe profundidad: no se renderiza nada de la cirugía
         // ni de la dimensión interior hasta que campingPortalDimensionActive pasa a true.
-        const apertureModel=multiply(portalBase,multiply(translation(0,portalCenterY,0.065),scaling(1.02,1.92,1)));
+        const apertureModel=multiply(portalBase,multiply(translation(0,portalCenterY,0.065),scaling(0.76,1.22,1)));
         gl.disable(gl.BLEND);
         gl.depthMask(true);
         bindMesh(gl,program,campingPortalApertureMesh,viewProjection,view,apertureModel,1);
 
         // Contorno blanco fino, dibujado por delante de la superficie opaca.
-        const ringModel=multiply(portalBase,multiply(translation(0,portalCenterY,0.12),scaling(1.04,1.96,1)));
+        const ringModel=multiply(portalBase,multiply(translation(0,portalCenterY,0.12),scaling(0.79,1.25,1)));
         bindMesh(gl,program,campingPortalRingMesh,viewProjection,view,ringModel);
         if(campingPortalGlowMesh){
           gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
@@ -14396,8 +14408,9 @@ export function Route40LowPolyOpening() {
       const cabinDoorTargetZ=CAMPING_CABIN_FRONT_Z+(cabinInsideForHint?-0.72:0.82);
       const cabinDoorDistance=Math.hypot(campingPlayerX-CAMPING_CABIN_ANCHOR.x,campingPlayerZ-cabinDoorTargetZ);
       const cabinDoorPromptVisible=stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&
-        !campingPortalDimensionActive&&activeCabinResearchPhoto<0&&cabinPhotoInspectRef.current===null&&
-        cabinDoorDistance<=2.45&&Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<=1.75;
+        !campingPortalDimensionActive&&!pausedRef.current&&activeCabinResearchPhoto<0&&
+        cabinPhotoInspectRef.current===null&&cabinDoorDistance<=2.45&&
+        Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<=1.75;
       if(campingCabinDoorHintRef.current){
         campingCabinDoorHintRef.current.style.visibility=cabinDoorPromptVisible?"visible":"hidden";
         campingCabinDoorHintRef.current.style.opacity=cabinDoorPromptVisible?"1":"0";
@@ -15701,7 +15714,7 @@ export function Route40LowPolyOpening() {
           <span>Presiona E para ver la fotografía</span>
         </p>
       </div>
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[218] overflow-hidden">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[28] overflow-hidden">
         {CABIN_RESEARCH_PHOTOS.map((photo,index)=>(
           <div key={photo.src} ref={element=>{cabinResearchPhotoElementsRef.current[index]=element;}}
             className="absolute left-0 top-0 overflow-hidden"
@@ -15747,7 +15760,7 @@ export function Route40LowPolyOpening() {
           </div>
           <div className="pointer-events-none absolute inset-x-4 bottom-[6%] flex justify-center">
             <p className="border border-[#d7c8ad]/25 bg-[#080706]/85 px-5 py-3 font-mono text-[10px] font-bold tracking-[.19em] text-[#e8ddca] shadow-[0_6px_28px_rgba(0,0,0,.7)]">
-              ESC · CERRAR FOTOGRAFÍA
+              PRESIONA E PARA SALIR
             </p>
           </div>
         </div>
