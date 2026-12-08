@@ -12505,7 +12505,7 @@ export function Route40LowPolyOpening() {
         for(let index=0;index<CABIN_RESEARCH_PHOTOS.length;index++){
           const photo=CABIN_RESEARCH_PHOTOS[index]!;
           const centerX=campingOriginX+CAMPING_CABIN_ANCHOR.x+photo.x;
-          const centerY=campingGroundY+cabBase+photo.y;
+          const centerY=campingGroundY+cabinBase+photo.y;
           const corners:CabinProjectedQuad=[
             [centerX-photo.width*.5,centerY+photo.height*.5,wallZ],
             [centerX+photo.width*.5,centerY+photo.height*.5,wallZ],
@@ -12525,7 +12525,7 @@ export function Route40LowPolyOpening() {
         for(let index=0;index<phraseLayouts.length;index++){
           const phrase=phraseLayouts[index]!;
           const centerX=campingOriginX+CAMPING_CABIN_ANCHOR.x+phrase.x;
-          const centerY=campingGroundY+cabBase+phrase.y;
+          const centerY=campingGroundY+cabinBase+phrase.y;
           const corners:CabinProjectedQuad=[
             [centerX-phrase.width*.5,centerY+phrase.height*.5,phrasePlaneZ],
             [centerX+phrase.width*.5,centerY+phrase.height*.5,phrasePlaneZ],
@@ -12547,7 +12547,7 @@ export function Route40LowPolyOpening() {
               const hitX=eye[0]+rayDirection[0]*distanceToWall-
                 (campingOriginX+CAMPING_CABIN_ANCHOR.x);
               const hitY=eye[1]+rayDirection[1]*distanceToWall-
-                (campingGroundY+cabBase);
+                (campingGroundY+cabinBase);
               for(let index=0;index<CABIN_RESEARCH_PHOTOS.length;index++){
                 const photo=CABIN_RESEARCH_PHOTOS[index]!;
                 if(Math.abs(hitX-photo.x)<=photo.width*.5&&Math.abs(hitY-photo.y)<=photo.height*.5){
@@ -14396,8 +14396,8 @@ export function Route40LowPolyOpening() {
       const cabinDoorTargetZ=CAMPING_CABIN_FRONT_Z+(cabinInsideForHint?-0.72:0.82);
       const cabinDoorDistance=Math.hypot(campingPlayerX-CAMPING_CABIN_ANCHOR.x,campingPlayerZ-cabinDoorTargetZ);
       const cabinDoorPromptVisible=stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&
-        !campingPortalDimensionActive&&cabinDoorDistance<=2.45&&
-        Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<=1.75;
+        !campingPortalDimensionActive&&activeCabinResearchPhoto<0&&cabinPhotoInspectRef.current===null&&
+        cabinDoorDistance<=2.45&&Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<=1.75;
       if(campingCabinDoorHintRef.current){
         campingCabinDoorHintRef.current.style.visibility=cabinDoorPromptVisible?"visible":"hidden";
         campingCabinDoorHintRef.current.style.opacity=cabinDoorPromptVisible?"1":"0";
