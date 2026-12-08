@@ -10271,6 +10271,14 @@ export function Route40LowPolyOpening() {
       if(cabinPhotoInspectRef.current!==null){
         event.preventDefault();event.stopPropagation();
         if((key==="e"||key==="escape")&&!event.repeat){
+          const photoWasOpened=cabinPhotoInspectRef.current!==null;
+          const playerInsideCabin=stageRef.current==="campingAfterMeteor"&&
+            Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<3.28&&
+            Math.abs(campingPlayerZ-CAMPING_CABIN_ANCHOR.z)<3.28;
+          if(photoWasOpened&&playerInsideCabin&&!cabinPhotoEverInspected&&cabinPowerCutStartedAt<=0&&
+            !cabinAbductionCinematicFinished){
+            cabinPhotoEverInspected=true;cabinPowerCutStartedAt=performance.now();cabinBulbSoundPlayed=false;
+          }
           cabinPhotoInspectRef.current=null;
           setCabinPhotoInspectIndex(null);
           setCabinPhotoPan({x:0,y:0});
@@ -10294,6 +10302,9 @@ export function Route40LowPolyOpening() {
           }
         }
         return;
+      }
+      if(cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished){
+        event.preventDefault();event.stopPropagation();return;
       }
       if(campingAwakeningUfoStartedAt>0&&!campingAwakeningUfoFinished){event.preventDefault();return;}
       if(!pausedRef.current&&stageRef.current==="campingAfterMeteor"&&campingAwakeningBinocularsTaken&&alienShotSequenceStartedAt<=0&&key==="t"&&!event.repeat){
@@ -10468,6 +10479,7 @@ export function Route40LowPolyOpening() {
     };
     const onPointerLockError = () => { pointerLockFallback = true; };
     const onPointerDown = (event: PointerEvent) => {
+      if(cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished){event.preventDefault();return;}
       if(campingForestAwakeningControlsLocked){event.preventDefault();return;}
       if(stageRef.current==="campingAfterMeteor"&&campingPortalTransitionStartedAt>0){event.preventDefault();return;}
       if(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished){event.preventDefault();return;}
@@ -10496,6 +10508,7 @@ export function Route40LowPolyOpening() {
       }
     };
     const onPointerMove = (event: PointerEvent) => {
+      if(cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished)return;
       if(cabinPhotoInspectRef.current!==null)return;
       if(campingAwakeningUfoStartedAt>0&&!campingAwakeningUfoFinished)return;
       if(campingForestAwakeningControlsLocked)return;
@@ -11512,7 +11525,7 @@ export function Route40LowPolyOpening() {
         const forestGreyMovementLock=campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished;
         const radioSequenceLock=alienShotSequenceStartedAt>0&&campingAwakeningRadioTaken&&sniperRadioConversationFinishedAt<=0;
         const alienMovementLock=portalTransitionLock||forestGreyMovementLock||surgeryJumpscareActive||campingForestAwakeningControlsLocked||
-          cabinPhotoInspectRef.current!==null||alienShotStandUpStartedAt>0||
+          cabinPhotoInspectRef.current!==null||(cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished)||alienShotStandUpStartedAt>0||
           (alienShotSequenceStartedAt>0&&(alienShotSequenceFinaleAt<=0||radioSequenceLock));
         const forward=alienMovementLock?0:clamp((keys.has("w")?1:0)-(keys.has("s")?1:0)-mobileWalkStickRef.current.y,-1,1);
         const strafe=alienMovementLock?0:clamp((keys.has("d")?1:0)-(keys.has("a")?1:0)+mobileWalkStickRef.current.x,-1,1);
@@ -11605,6 +11618,12 @@ export function Route40LowPolyOpening() {
             if(canWalkTo(nextX,campingPlayerZ))campingPlayerX=nextX;
             if(canWalkTo(campingPlayerX,nextZ))campingPlayerZ=nextZ;
           }
+          const wasInsideCabin=Math.abs(previousFootX-CAMPING_CABIN_ANCHOR.x)<3.28&&
+            Math.abs(previousFootZ-CAMPING_CABIN_ANCHOR.z)<3.28;
+          const isInsideCabin=Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<3.28&&
+            Math.abs(campingPlayerZ-CAMPING_CABIN_ANCHOR.z)<3.28;
+          if(stageRef.current==="campingAfterMeteor"&&cabinPhotoEverInspected&&cabinPowerCutStartedAt>0&&
+            wasInsideCabin&&!isInsideCabin)cabinExitedAfterPowerCut=true;
           // El paso depende del desplazamiento real sobre el suelo, no solo de mantener una tecla.
           const actualFootTravel=Math.hypot(campingPlayerX-previousFootX,campingPlayerZ-previousFootZ);
           if(actualFootTravel>0.012&&!alienMovementLock){
@@ -12664,6 +12683,99 @@ export function Route40LowPolyOpening() {
           alienShotCameraStateRef.current=null;
         }
       }
+
+      if(stageRef.current==="campingAfterMeteor"&&cabinExitedAfterPowerCut&&
+        cabinAbductionCinematicStartedAt<=0&&!cabinAbductionCinematicFinished&&
+        cabinPowerCutStartedAt>0&&now-cabinPowerCutStartedAt>=1180&&
+        !(Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<3.28&&Math.abs(campingPlayerZ-CAMPING_CABIN_ANCHOR.z)<3.28)){
+        cabinAbductionCinematicStartedAt=now;
+        cabinAbductionCameraReady=false;cabinAbductionBeamSoundPlayed=false;cabinAbductionDepartureSoundPlayed=false;
+        cabinAbductionSniperYaw=alienShotSequenceRef.current.riflemanYaw||
+          Math.atan2(campingPlayerX-(CAMPING_CROSS_LOOKOUT_ANCHOR.x+1.92),
+            campingPlayerZ-(CAMPING_CROSS_LOOKOUT_ANCHOR.z+.12));
+        cabinAbductionHumStop=startCrossAbductionHum(engineAudioRef.current?.context,engineAudioRef.current?.master);
+        cabinAbductionPointerLockWasActive=document.pointerLockElement===canvas;
+        if(cabinAbductionPointerLockWasActive&&document.pointerLockElement===canvas)document.exitPointerLock();
+        keys.clear();resetMobileTouchControls();
+        onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+        activeCampingPrompt="none";setCampingPrompt("none");setFlashlightHintVisible(false);
+        setCabinAbductionActive(true);
+        for(const element of [campingCabinDoorHintRef.current,cabinResearchPhotoHintRef.current,
+          campingBinocularsPickupHintRef.current,sniperRadioIncomingPromptRef.current,sniperRadioDialogueRef.current,
+          campingAwakeningDialogueRef.current,campingAwakeningDiscoveryDialogueRef.current]){
+          if(element){element.style.visibility="hidden";element.style.opacity="0";}
+        }
+        if(gameHudRef.current)gameHudRef.current.style.visibility="hidden";
+        if(radioPanelRef.current)radioPanelRef.current.style.visibility="hidden";
+      }
+      if(cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished){
+        const age=now-cabinAbductionCinematicStartedAt;
+        const sniperX=CAMPING_CROSS_LOOKOUT_ANCHOR.x+1.92;
+        const sniperZ=CAMPING_CROSS_LOOKOUT_ANCHOR.z+.12;
+        const sniperGround=campingGroundY+campingGroundHeight(sniperX,sniperZ);
+        const sniperWorldPosition:V3=[campingOriginX+sniperX,sniperGround+.625,campingOriginZ+sniperZ];
+        if(!cabinAbductionCameraReady){
+          cabinAbductionCameraStartEye=[eye[0],eye[1],eye[2]];
+          cabinAbductionCameraStartYaw=onFootYaw;cabinAbductionCameraStartPitch=onFootPitch;
+          cabinAbductionCameraReady=true;
+        }
+        const crossWorldX=campingOriginX+CAMPING_CROSS_LOOKOUT_ANCHOR.x;
+        const crossWorldZ=campingOriginZ+CAMPING_CROSS_LOOKOUT_ANCHOR.z;
+        const focusY=sniperGround+7.55;
+        const deltaX=crossWorldX-cabinAbductionCameraStartEye[0],deltaZ=crossWorldZ-cabinAbductionCameraStartEye[2];
+        const horizontalDistance=Math.max(.001,Math.hypot(deltaX,deltaZ));
+        const desiredYaw=Math.atan2(deltaX,-deltaZ);
+        const desiredPitch=Math.atan2(focusY-cabinAbductionCameraStartEye[1],horizontalDistance);
+        const pan=smooth(0,2200,age);
+        const yawDelta=Math.atan2(Math.sin(desiredYaw-cabinAbductionCameraStartYaw),Math.cos(desiredYaw-cabinAbductionCameraStartYaw));
+        onFootYaw=cabinAbductionCameraStartYaw+yawDelta*pan;
+        onFootPitch=mix(cabinAbductionCameraStartPitch,desiredPitch,pan);
+        eye=[cabinAbductionCameraStartEye[0],cabinAbductionCameraStartEye[1],cabinAbductionCameraStartEye[2]];
+        const pitchCos=Math.cos(onFootPitch);
+        target=[
+          eye[0]+Math.sin(onFootYaw)*pitchCos*36,
+          eye[1]+Math.sin(onFootPitch)*36,
+          eye[2]-Math.cos(onFootYaw)*pitchCos*36,
+        ];
+        fov=mix(fov,34*Math.PI/180,smooth(280,2100,age));
+
+        const liftProgress=smooth(3750,8200,age);
+        const lift=liftProgress*8.55+Math.sin(age*.0062)*.055*liftProgress;
+        const sniperFade=1-smooth(8120,8830,age);
+        alienShotSequenceRef.current={
+          active:true,id:alienShotSequenceId+777,phase:"done",
+          position:[0,0,0],yaw:0,scale:1,shotAt:0,
+          bulletFrom:[0,0,0],bulletTo:[0,0,0],
+          riflemanVisible:true,riflemanPosition:sniperWorldPosition,
+          riflemanYaw:cabinAbductionSniperYaw,riflemanRunBlend:0,riflemanAimBlend:1,
+          riflemanRunPhase:0,riflemanOpacity:sniperFade,riflemanOnly:true,riflemanLiftY:lift,
+        };
+        if(age>=2050&&!cabinAbductionBeamSoundPlayed){
+          cabinAbductionBeamSoundPlayed=true;playCrossAbductionBeam(engineAudioRef.current?.context,engineAudioRef.current?.master);
+        }
+        if(age>=9140&&!cabinAbductionDepartureSoundPlayed){
+          cabinAbductionDepartureSoundPlayed=true;playCrossAbductionDeparture(engineAudioRef.current?.context,engineAudioRef.current?.master);
+        }
+        if(age>=10350){
+          cabinAbductionCinematicFinished=true;
+          cabinAbductionHumStop?.();cabinAbductionHumStop=null;
+          alienShotSequenceRef.current.active=false;alienShotCameraStateRef.current=null;
+          setCabinAbductionActive(false);
+          if(gameHudRef.current)gameHudRef.current.style.visibility="";
+          if(radioPanelRef.current)radioPanelRef.current.style.visibility="";
+          if(cabinAbductionPointerLockWasActive){
+            const requestLock=(canvas as HTMLCanvasElement&{requestPointerLock?:()=>void|Promise<void>}).requestPointerLock;
+            if(requestLock){
+              try{
+                const lockResult=requestLock.call(canvas);
+                if(lockResult&&typeof(lockResult as Promise<void>).catch==="function")void(lockResult as Promise<void>).catch(()=>{pointerLockFallback=true;});
+              }catch{pointerLockFallback=true;}
+            }else pointerLockFallback=true;
+          }
+          cabinAbductionPointerLockWasActive=false;
+        }
+      }
+
       const projection = perspective(fov, width / height, 0.1, 520);
       const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
       const cameraLean=onFootMoving?onFootCameraLean:0;
@@ -12673,7 +12785,7 @@ export function Route40LowPolyOpening() {
         1,
         Math.sin(now * 0.017) * shake * 0.12 - runRoll + Math.sin(scareViewYaw)*surgeryCameraRoll,
       ];
-      if(alienShotSequenceStartedAt>0){
+      if(alienShotSequenceStartedAt>0||(cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished)){
         alienShotCameraStateRef.current={eye:[eye[0],eye[1],eye[2]],target:[target[0],target[1],target[2]],up:[cameraUp[0],cameraUp[1],cameraUp[2]],fov:fov*180/Math.PI,aspect:width/height};
       }else{
         alienShotCameraStateRef.current=null;
