@@ -9672,7 +9672,7 @@ export function Route40LowPolyOpening() {
     let campingCabinDoorOpen=false,campingCabinDoorBlend=0;
     let activeCabinResearchPhoto=-1;
     let cabinPhotoEverInspected=false,cabinPowerCutStartedAt=0,cabinBulbSoundPlayed=false;
-    let cabinExitedAfterPowerCut=false,cabinAbductionCinematicStartedAt=0,cabinAbductionCinematicFinished=false;
+    let cabinExitedAfterPowerCutAt=0,cabinAbductionCinematicStartedAt=0,cabinAbductionCinematicFinished=false;
     let cabinAbductionCameraReady=false,cabinAbductionCameraStartEye:V3=[0,0,0];
     let cabinAbductionCameraStartYaw=0,cabinAbductionCameraStartPitch=0,cabinAbductionSniperYaw=0;
     let cabinAbductionPointerLockWasActive=false;
@@ -11623,7 +11623,7 @@ export function Route40LowPolyOpening() {
           const isInsideCabin=Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<3.28&&
             Math.abs(campingPlayerZ-CAMPING_CABIN_ANCHOR.z)<3.28;
           if(stageRef.current==="campingAfterMeteor"&&cabinPhotoEverInspected&&cabinPowerCutStartedAt>0&&
-            wasInsideCabin&&!isInsideCabin)cabinExitedAfterPowerCut=true;
+            cabinExitedAfterPowerCutAt<=0&&wasInsideCabin&&!isInsideCabin)cabinExitedAfterPowerCutAt=now;
           // El paso depende del desplazamiento real sobre el suelo, no solo de mantener una tecla.
           const actualFootTravel=Math.hypot(campingPlayerX-previousFootX,campingPlayerZ-previousFootZ);
           if(actualFootTravel>0.012&&!alienMovementLock){
@@ -12684,9 +12684,9 @@ export function Route40LowPolyOpening() {
         }
       }
 
-      if(stageRef.current==="campingAfterMeteor"&&cabinExitedAfterPowerCut&&
+      if(stageRef.current==="campingAfterMeteor"&&cabinExitedAfterPowerCutAt>0&&
         cabinAbductionCinematicStartedAt<=0&&!cabinAbductionCinematicFinished&&
-        cabinPowerCutStartedAt>0&&now-cabinPowerCutStartedAt>=1180&&
+        now-cabinExitedAfterPowerCutAt>=3000&&
         !(Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<3.28&&Math.abs(campingPlayerZ-CAMPING_CABIN_ANCHOR.z)<3.28)){
         cabinAbductionCinematicStartedAt=now;
         cabinAbductionCameraReady=false;cabinAbductionBeamSoundPlayed=false;cabinAbductionDepartureSoundPlayed=false;
