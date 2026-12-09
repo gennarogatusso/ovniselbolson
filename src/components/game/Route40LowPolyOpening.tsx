@@ -6132,6 +6132,11 @@ function buildCampingBasementInterior() {
       mesh.box([0,groundAt((d0+d1)*0.5)+3.35,-(d0+d1)*0.5],[0.98,0.08,0.20],strip,stripBlue);
     }
   }
+  // Pulsador interior de liberación montado en la pared derecha, al alcance al regresar.
+  mesh.box([2.08,1.42,-1.28],[0.16,0.88,0.64],console,frame);
+  mesh.box([1.985,1.75,-1.28],[0.035,0.14,0.42],screen,screenGlow);
+  mesh.box([1.985,1.22,-1.28],[0.035,0.13,0.30],metal);
+  mesh.sphere(1.97,1.22,-1.28,0.075,hex("#7ce0ae"),8,5);
   // Pasillo nivelado bajo tierra, con zócalos, techo y luminarias empotradas.
   mesh.box([0,-4.42,-26],[4.44,0.20,16.2],floor,floorLight);
   mesh.box([-2.22,-2.58,-26],[0.22,3.72,16.2],wallShade,frame);
@@ -6217,6 +6222,16 @@ function buildCampingBasementInterior() {
   mesh.box([0,-1.22,-35.05],[1.38,0.065,0.12],screen,screenGlow);
   return mesh;
 }
+
+const CAMPING_BASEMENT_LAB_COLLIDERS=[
+  {x:-6.75,z:-45.0,halfX:1.92,halfZ:5.35},
+  {x:6.75,z:-45.0,halfX:1.92,halfZ:5.35},
+  {x:0,z:-45.1,halfX:2.42,halfZ:1.32},
+  {x:-3.65,z:-50.2,halfX:0.92,halfZ:0.92},
+  {x:3.65,z:-50.2,halfX:0.92,halfZ:0.92},
+  {x:-5.9,z:-38.7,halfX:1.72,halfZ:0.85},
+  {x:5.8,z:-38.8,halfX:0.88,halfZ:0.82},
+] as const;
 
 function findCampingBasementAnchor(obstacles:CampingObstacle[]) {
   let best={x:CAMPING_CABIN_ANCHOR.x,z:CAMPING_CABIN_ANCHOR.z-CAMPING_CABIN_HALF_DEPTH-8};
@@ -12498,6 +12513,13 @@ export function Route40LowPolyOpening() {
             if(nextBasementDepth>=0&&nextBasementDepth<=55){
               if(nextBasementDepth<34&&Math.abs(nextX-campingBasementAnchor.x)>2.03)return false;
               if(nextBasementDepth>=34&&Math.abs(nextX-campingBasementAnchor.x)>8.82)return false;
+              if(nextBasementDepth>=34){
+                const labX=nextX-campingBasementAnchor.x,labZ=nextZ-campingBasementAnchor.z;
+                for(const fixture of CAMPING_BASEMENT_LAB_COLLIDERS){
+                  if(Math.abs(labX-fixture.x)<fixture.halfX+0.40&&
+                    Math.abs(labZ-fixture.z)<fixture.halfZ+0.40)return false;
+                }
+              }
             }
             if(currentInBasement&&nextBasementDepth>55)return false;
             if(nextBasementDepth>-1.25&&nextBasementDepth<1.25&&
