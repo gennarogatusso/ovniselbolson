@@ -16740,7 +16740,7 @@ export function Route40LowPolyOpening() {
         style={{opacity:0,visibility:"hidden",transition:"opacity 160ms ease"}}>
         <p className="flex items-center gap-2 border border-amber-100/30 bg-[#100d08]/90 px-5 py-3 font-mono text-[10px] font-bold tracking-[.13em] text-[#f1e5ce] shadow-[0_8px_28px_rgba(0,0,0,.65)] backdrop-blur-md sm:text-xs">
           <kbd className="rounded border border-amber-100/45 bg-amber-100/10 px-2 py-1 text-white">E</kbd>
-          <span>Leer Nota</span>
+          <span>— Leer Nota</span>
         </p>
       </div>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[28] overflow-hidden">
