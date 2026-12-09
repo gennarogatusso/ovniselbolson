@@ -12508,7 +12508,8 @@ export function Route40LowPolyOpening() {
             if(Math.abs(nextZ-riverCenter)<riverWidth+.62&&!nextOnBridge)return false;
             // La entrada y la pasarela se reservan libres de objetos pequeños; fuera de ellas
             // todas las colisiones originales contra pinos, rocas y arbustos siguen activas.
-            if(!isCampingBridgeAccess(nextX,nextZ)){
+            if(!isCampingBridgeAccess(nextX,nextZ)&&
+              !isCampingBasementInterior(nextX,nextZ)&&!isCampingBasementInterior(campingPlayerX,campingPlayerZ)){
               for(const obstacle of campingObstacles){
                 const dx=nextX-obstacle.x,dz=nextZ-obstacle.z;
                 if(dx*dx+dz*dz < (obstacle.radius+.48)*(obstacle.radius+.48))return false;
@@ -15881,7 +15882,7 @@ export function Route40LowPolyOpening() {
             : "Presiona E para entrar.";
       }
       const mobileCanInteract = stageRef.current==="campingAfterMeteor" && !pausedRef.current &&
-        !cabinAbductionCinematicFinished && cabinAbductionCinematicStartedAt<=0 &&
+        (!cabinAbductionCinematicFinished||basementPanelNearby) && cabinAbductionCinematicStartedAt<=0 &&
         cabinPhotoInspectRef.current===null && cabinNoteInspectRef.current===false &&
         (activeCabinNote || activeCabinResearchPhoto>=0 || cabinDoorPromptVisible ||
           activeCampingPrompt==="takeBinoculars" || activeCampingPrompt==="takeRadio");
