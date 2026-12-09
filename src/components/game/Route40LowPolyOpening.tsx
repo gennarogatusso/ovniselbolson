@@ -1701,60 +1701,165 @@ function buildCampingMilkyWayDome() {
 
 function buildCampingSaturn() {
   const mesh = new MeshBuilder();
-  const segments = 96;
-  const ringBands: Array<[number, number, string]> = [
-    [1.22, 1.48, "#766d5b"],
-    [1.49, 1.83, "#c4b58e"],
-    [1.84, 1.96, "#655d50"],
-    [1.97, 2.34, "#d1c29b"],
-    [2.35, 2.57, "#a99c7b"],
+  const radius = 1.13;
+  const latitudeBands = 52;
+  const longitudeSegments = 144;
+  const point = (lat:number,lon:number,r=radius):V3 => [
+    r*Math.cos(lat)*Math.cos(lon),r*Math.sin(lat),r*Math.cos(lat)*Math.sin(lon),
   ];
+  const blendColor = (a:V3,b:V3,t:number):V3 => [
+    a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t,
+  ];
+  const pale=hex("#d9cba9"),gold=hex("#c6b38c"),cream=hex("#e4d8bd");
+  const dark=hex("#8b795c"),shadow=hex("#71654f"),polar=hex("#b5aa91");
 
-  // Los anillos se construyen en el plano XZ, con huecos y bandas discretas.
-  for (const [innerRadius, outerRadius, color] of ringBands) {
-    const tint = hex(color);
-    for (let i = 0; i < segments; i++) {
-      const a0 = (i / segments) * Math.PI * 2;
-      const a1 = ((i + 1) / segments) * Math.PI * 2;
-      const point = (radius: number, angle: number): V3 =>
-        [Math.cos(angle) * radius, 0, Math.sin(angle) * radius];
-      mesh.quad(
-        point(innerRadius, a0),
-        point(outerRadius, a0),
-        point(outerRadius, a1),
-        point(innerRadius, a1),
-        tint,
-      );
+  // Globo esférico de alta resolución: bandas atmosféricas sutiles con variación
+  // longitudinal para evitar un patrón de círculos o franjas geométricas rígidas.
+  for(let row=0;row<latitudeBands;row++){
+    const lat0=-Math.PI/2+(row/latitudeBands)*Math.PI;
+    const lat1=-Math.PI/2+((row+1)/latitudeBands)*Math.PI;
+    for(let column=0;column<longitudeSegments;column++){
+      const lon0=(column/longitudeSegments)*Math.PI*2;
+      const lon1=((column+1)/longitudeSegments)*Math.PI*2;
+      const lat=(lat0+lat1)*0.5,lon=(lon0+lon1)*0.5;
+      const latitudeNoise=Math.sin(lat*37+Math.sin(lon*3.2)*0.48)*0.5+
+        Math.sin(lat*73-lon*5.1)*0.18;
+      const broadBand=Math.sin(lat*17+Math.sin(lon*2.1)*0.22);
+      let color=blendColor(gold,pale,clamp(0.48+broadBand*0.22+latitudeNoise*0.12,0,1));
+      if(Math.abs(lat)<0.15)color=blendColor(color,cream,0.36);
+      if(Math.abs(lat)>1.08)color=blendColor(color,polar,0.66);
+      if((lat>0.24&&lat<0.34)||(lat< -0.38&&lat> -0.49))color=blendColor(color,dark,0.42);
+      if((lat>0.42&&lat<0.46)||(lat< -0.57&&lat> -0.61))color=blendColor(color,shadow,0.34);
+      const shade=0.96+0.035*Math.sin(lon*2.7+lat*8.0);
+      const faceColor:V3=[color[0]*shade,color[1]*shade,color[2]*shade];
+      mesh.quad(point(lat0,lon0),point(lat1,lon0),point(lat1,lon1),point(lat0,lon1),faceColor);
     }
   }
 
-  // Globo con bandas atmosféricas tenues, sin texturas externas ni sprites.
-  const radius = 1.13;
-  const latitudeBands = 22;
-  const longitudeSegments = 44;
-  for (let row = 0; row < latitudeBands; row++) {
-    const lat0 = -Math.PI / 2 + (row / latitudeBands) * Math.PI;
-    const lat1 = -Math.PI / 2 + ((row + 1) / latitudeBands) * Math.PI;
-    const latitude = (lat0 + lat1) * 0.5;
-    const stripe = Math.sin(latitude * 19.0);
-    const base = stripe > 0.52 ? hex("#e0d1aa")
-      : stripe < -0.48 ? hex("#a99a78")
-      : hex("#cabb96");
-    for (let column = 0; column < longitudeSegments; column++) {
-      const lon0 = (column / longitudeSegments) * Math.PI * 2;
-      const lon1 = ((column + 1) / longitudeSegments) * Math.PI * 2;
-      const point = (lat: number, lon: number): V3 => [
-        radius * Math.cos(lat) * Math.cos(lon),
-        radius * Math.sin(lat),
-        radius * Math.cos(lat) * Math.sin(lon),
+  // Tormenta atmosférica ovalada integrada sobre la superficie del planeta.
+  const stormLat=0.18,stormLon=1.43,stormSteps=32;
+  const stormCenter=point(stormLat,stormLon,1.137);
+  const stormOuter=hex("#a17f58"),stormInner=hex("#b39168");
+  for(let step=0;step<stormSteps;step++){
+    const a0=step/stormSteps*Math.PI*2,a1=(step+1)/stormSteps*Math.PI*2;
+    const stormPoint=(a:number,scale:number):V3=>point(
+      stormLat+Math.sin(a)*0.045*scale,
+      stormLon+Math.cos(a)*0.095*scale,
+      1.137,
+    );
+    const inner0=stormPoint(a0,0.78),inner1=stormPoint(a1,0.78);
+    const outer0=stormPoint(a0,1),outer1=stormPoint(a1,1);
+    mesh.triangle(stormCenter,inner0,inner1,stormInner);
+    mesh.quad(inner0,outer0,outer1,inner1,stormOuter);
+  }
+
+  // Anillos con espesor físico, caras superior e inferior, cantos y divisiones
+  // inspiradas en las bandas A/B/C y la separación de Cassini.
+  const ringBands:Array<[number,number,string]>=[
+    [1.17,1.30,"#8f8066"],[1.31,1.46,"#c1ae86"],[1.47,1.65,"#dfd0ad"],
+    [1.66,1.72,"#726653"],[1.73,1.92,"#c8b58d"],[1.93,2.13,"#e1d2ad"],
+    [2.14,2.22,"#99886b"],[2.23,2.42,"#c7b58f"],[2.43,2.58,"#8e8068"],
+    [2.59,2.66,"#b8a783"],
+  ];
+  const ringSegments=288,halfThickness=0.018;
+  for(let band=0;band<ringBands.length;band++){
+    const [innerRadius,outerRadius,colorName]=ringBands[band]!;
+    const baseColor=hex(colorName);
+    for(let i=0;i<ringSegments;i++){
+      const a0=i/ringSegments*Math.PI*2,a1=(i+1)/ringSegments*Math.PI*2;
+      const variation=0.94+0.055*Math.sin(i*0.37+band*1.9)+0.025*Math.sin(i*1.73+band);
+      const tint:V3=[baseColor[0]*variation,baseColor[1]*variation,baseColor[2]*variation];
+      const p=(r:number,a:number,z:number):V3=>[Math.cos(a)*r,z,Math.sin(a)*r];
+      const innerTop0=p(innerRadius,a0,halfThickness),innerTop1=p(innerRadius,a1,halfThickness);
+      const outerTop0=p(outerRadius,a0,halfThickness),outerTop1=p(outerRadius,a1,halfThickness);
+      const innerBottom0=p(innerRadius,a0,-halfThickness),innerBottom1=p(innerRadius,a1,-halfThickness);
+      const outerBottom0=p(outerRadius,a0,-halfThickness),outerBottom1=p(outerRadius,a1,-halfThickness);
+      mesh.quad(innerTop0,outerTop0,outerTop1,innerTop1,tint);
+      const underside:V3=[tint[0]*0.66,tint[1]*0.65,tint[2]*0.62];
+      mesh.quad(innerBottom1,outerBottom1,outerBottom0,innerBottom0,underside);
+      const edge:V3=[tint[0]*0.72,tint[1]*0.70,tint[2]*0.66];
+      mesh.quad(outerTop0,outerBottom0,outerBottom1,outerTop1,edge);
+      mesh.quad(innerBottom0,innerTop0,innerTop1,innerBottom1,edge);
+    }
+  }
+  return mesh;
+}
+
+function buildCampingSaturnOrbits() {
+  const mesh=new MeshBuilder();
+  const orbitSpecs=[
+    {radius:3.02,inclination:0.055,color:"#d1c3a6"},
+    {radius:3.78,inclination:-0.12,color:"#aeb3bd"},
+    {radius:4.62,inclination:0.19,color:"#c4b28d"},
+    {radius:5.48,inclination:-0.24,color:"#a7b0bc"},
+  ];
+  const segments=192;
+  for(const orbit of orbitSpecs){
+    const tint=hex(orbit.color);
+    const point=(angle:number):V3=>[
+      Math.cos(angle)*orbit.radius,
+      Math.sin(angle)*orbit.radius*Math.sin(orbit.inclination),
+      Math.sin(angle)*orbit.radius*Math.cos(orbit.inclination),
+    ];
+    for(let i=0;i<segments;i++){
+      const a0=i/segments*Math.PI*2,a1=(i+1)/segments*Math.PI*2;
+      mesh.beam(point(a0),point(a1),0.014,tint);
+    }
+  }
+  return mesh;
+}
+
+function buildCampingSaturnMoon(index:number) {
+  const mesh=new MeshBuilder();
+  const palettes=[
+    {base:"#bbb7ad",light:"#e0dbd0",dark:"#69675f"},
+    {base:"#c5c2b8",light:"#e5e1d7",dark:"#77776f"},
+    {base:"#b8a78e",light:"#d8c8ab",dark:"#716653"},
+    {base:"#9ca8ad",light:"#c8d0d1",dark:"#56646b"},
+  ];
+  const palette=palettes[index%palettes.length]!;
+  const base=hex(palette.base),light=hex(palette.light),dark=hex(palette.dark);
+  const point=(lat:number,lon:number,r=1):V3=>[
+    r*Math.cos(lat)*Math.cos(lon),r*Math.sin(lat),r*Math.cos(lat)*Math.sin(lon),
+  ];
+  const latBands=28,longitudeSegments=64;
+  for(let row=0;row<latBands;row++){
+    const lat0=-Math.PI/2+row/latBands*Math.PI;
+    const lat1=-Math.PI/2+(row+1)/latBands*Math.PI;
+    for(let column=0;column<longitudeSegments;column++){
+      const lon0=column/longitudeSegments*Math.PI*2;
+      const lon1=(column+1)/longitudeSegments*Math.PI*2;
+      const lat=(lat0+lat1)*0.5,lon=(lon0+lon1)*0.5;
+      const terrain=0.86+0.08*Math.sin(lon*8.3+index*1.7)*Math.cos(lat*11.0)+
+        0.045*Math.sin(lon*19.0-lat*13.0+index);
+      const tint=0.76+0.24*(0.5+0.5*Math.sin(lat*5.8+lon*3.1));
+      const surface:V3=[
+        Math.min(1,base[0]*terrain*tint+light[0]*0.08),
+        Math.min(1,base[1]*terrain*tint+light[1]*0.08),
+        Math.min(1,base[2]*terrain*tint+light[2]*0.08),
       ];
-      mesh.quad(
-        point(lat0, lon0),
-        point(lat1, lon0),
-        point(lat1, lon1),
-        point(lat0, lon1),
-        base,
+      mesh.quad(point(lat0,lon0),point(lat1,lon0),point(lat1,lon1),point(lat0,lon1),surface);
+    }
+  }
+  // Cráteres pequeños con bordes iluminados y fondos sombreados sobre la esfera.
+  const craters=[
+    {lat:0.36,lon:0.82,size:0.17},{lat:-0.22,lon:2.05,size:0.13},
+    {lat:0.66,lon:3.72,size:0.10},{lat:-0.58,lon:4.85,size:0.15},
+    {lat:0.08,lon:5.62,size:0.085},
+  ];
+  for(let crater=0;crater<craters.length;crater++){
+    const c=craters[crater]!,center=point(c.lat,c.lon,1.003),steps=18;
+    for(let i=0;i<steps;i++){
+      const a0=i/steps*Math.PI*2,a1=(i+1)/steps*Math.PI*2;
+      const rimPoint=(angle:number,r:number):V3=>point(
+        c.lat+Math.sin(angle)*c.size*r,
+        c.lon+Math.cos(angle)*c.size*r/Math.max(0.34,Math.cos(c.lat)),
+        1.006,
       );
+      const inner0=rimPoint(a0,0.56),inner1=rimPoint(a1,0.56);
+      const outer0=rimPoint(a0,1),outer1=rimPoint(a1,1);
+      mesh.quad(inner0,outer0,outer1,inner1,light);
+      mesh.triangle(center,inner1,inner0,dark);
     }
   }
   return mesh;
@@ -10832,7 +10937,7 @@ export function Route40LowPolyOpening() {
       if(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)return;
       if(stageRef.current==="campingExit" || stageRef.current==="campingOnFoot" || stageRef.current==="campingAssembly" || stageRef.current==="campingAfterMeteor"){
         onFootYaw += dx * mouseSensitivityRef.current;
-        onFootPitch = clamp(onFootPitch - dy * 0.0021, -0.38, 0.54);
+        onFootPitch = clamp(onFootPitch - dy * 0.0021, -0.38, 1.08);
       }else{
         lookYawTarget += dx * mouseSensitivityRef.current;
         lookPitchTarget = clamp(lookPitchTarget - dy * 0.0021, -0.48, 0.48);
@@ -11035,6 +11140,8 @@ export function Route40LowPolyOpening() {
     let campingNebulaMesh: Mesh | null = null;
     let campingMilkyWayDomeMesh: Mesh | null = null;
     let campingSaturnMesh: Mesh | null = null;
+    let campingSaturnOrbitsMesh: Mesh | null = null;
+    let campingSaturnMoonMeshes: Mesh[] = [];
     const campingTreeShadowData: Array<{x:number;z:number;height:number}> = [];
     let lastCampingShadowProgress = -1;
     let campingSunMesh: Mesh | null = null;
@@ -11858,6 +11965,8 @@ export function Route40LowPolyOpening() {
             campingNebulaMesh=createMesh(gl,buildCampingMilkyWayNebulae());
             campingMilkyWayDomeMesh=createMesh(gl,buildCampingMilkyWayDome());
             campingSaturnMesh=createMesh(gl,buildCampingSaturn());
+            campingSaturnOrbitsMesh=createMesh(gl,buildCampingSaturnOrbits());
+            campingSaturnMoonMeshes=[0,1,2,3].map(index=>createMesh(gl,buildCampingSaturnMoon(index)));
             campingSunMesh=createMesh(gl,buildCampingSun());
             campingSunGlowMesh=createMesh(gl,buildCampingSunGlow());
             campingMoonGlowMesh=createMesh(gl,buildCampingMoonGlow());
@@ -13934,9 +14043,40 @@ export function Route40LowPolyOpening() {
               translation(saturnPosition[0], saturnPosition[1], saturnPosition[2]),
               multiply(rotationAlignY(saturnDirection), rotationX(0.96)),
             );
-            // El depth test permite que el planeta oculte la parte trasera de sus anillos.
+            // El planeta y sus anillos escriben profundidad para ocultar lunas y órbitas
+            // cuando pasan por detrás; las trayectorias permanecen visibles alrededor.
             gl.depthMask(true);
             bindMesh(gl, program, campingSaturnMesh, viewProjection, view, saturnModel, saturnOpacity, 0, 2);
+            gl.depthMask(false);
+            if(campingSaturnOrbitsMesh){
+              bindMesh(gl,program,campingSaturnOrbitsMesh,viewProjection,view,saturnModel,saturnOpacity*0.48,0,2);
+            }
+            const moonOrbits=[
+              {radius:3.02,inclination:0.055,speed:0.000052,phase:0.45,size:0.125,spin:0.00021},
+              {radius:3.78,inclination:-0.12,speed:-0.000039,phase:2.18,size:0.16,spin:0.00016},
+              {radius:4.62,inclination:0.19,speed:0.000028,phase:4.26,size:0.19,spin:0.00012},
+              {radius:5.48,inclination:-0.24,speed:-0.000021,phase:5.35,size:0.145,spin:0.00009},
+            ];
+            gl.depthMask(true);
+            for(let moonIndex=0;moonIndex<moonOrbits.length;moonIndex++){
+              const orbit=moonOrbits[moonIndex]!;
+              const angle=now*orbit.speed+orbit.phase;
+              const moonLocal:V3=[
+                Math.cos(angle)*orbit.radius,
+                Math.sin(angle)*orbit.radius*Math.sin(orbit.inclination),
+                Math.sin(angle)*orbit.radius*Math.cos(orbit.inclination),
+              ];
+              const moonMesh=campingSaturnMoonMeshes[moonIndex];
+              if(!moonMesh)continue;
+              const moonModel=multiply(
+                saturnModel,
+                multiply(
+                  translation(moonLocal[0],moonLocal[1],moonLocal[2]),
+                  multiply(rotationY(now*orbit.spin),scaling(orbit.size,orbit.size,orbit.size)),
+                ),
+              );
+              bindMesh(gl,program,moonMesh,viewProjection,view,moonModel,saturnOpacity,0,2);
+            }
             gl.depthMask(false);
           }
         }
@@ -15535,6 +15675,9 @@ export function Route40LowPolyOpening() {
       if (campingNebulaMesh) gl.deleteBuffer(campingNebulaMesh.buffer);
       if (campingMilkyWayDomeMesh) gl.deleteBuffer(campingMilkyWayDomeMesh.buffer);
       if (campingSaturnMesh) gl.deleteBuffer(campingSaturnMesh.buffer);
+      if (campingSaturnOrbitsMesh) gl.deleteBuffer(campingSaturnOrbitsMesh.buffer);
+      for(const moonMesh of campingSaturnMoonMeshes)gl.deleteBuffer(moonMesh.buffer);
+      campingSaturnMoonMeshes=[];
       if (campingSunMesh) gl.deleteBuffer(campingSunMesh.buffer);
       if (campingSunGlowMesh) gl.deleteBuffer(campingSunGlowMesh.buffer);
       if (campingMoonMesh) gl.deleteBuffer(campingMoonMesh.buffer);
@@ -15691,12 +15834,6 @@ export function Route40LowPolyOpening() {
                       setMenuVisible(false);
                     }} className="w-full border border-amber-100/55 bg-[#9d6945]/75 px-5 py-4 text-left font-mono text-xs font-bold tracking-[.3em] text-[#fff3df] shadow-[0_6px_24px_rgba(0,0,0,.25)] transition hover:border-amber-100 hover:bg-[#b17b51]/90">
                       JUGAR
-                    </button>
-                    <button type="button" onClick={() => chapterThreeTestActionRef.current?.()}
-                      className="w-full border border-cyan-100/35 bg-[#07151d]/75 px-5 py-3.5 text-left font-mono text-xs font-bold tracking-[.24em] text-cyan-50/90 shadow-[0_5px_20px_rgba(0,0,0,.22)] transition hover:border-cyan-100/70 hover:bg-[#10232c]/90"
-                      aria-label="Saltar directamente al inicio del capítulo 3, secuencia de despertar en el bosque"
-                      title="Iniciar secuencia de despertar en el bosque">
-                      CAPÍTULO 3 TEST
                     </button>
                     <button type="button" onClick={() => setMenuPanel("controls")} className="w-full border border-white/20 bg-[#101820]/55 px-5 py-3.5 text-left font-mono text-xs tracking-[.26em] text-white/90 transition hover:border-amber-100/60 hover:bg-[#1b2832]/85">
                       CONTROLES
