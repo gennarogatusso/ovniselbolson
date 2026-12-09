@@ -5319,6 +5319,8 @@ const CABIN_FURNITURE_COLLIDERS = [
   { x: 2.45, z: 1.32, halfX: 0.38, halfZ: 0.38, minY: 0.08, maxY: 0.94 },   // mesa auxiliar
   { x: -2.30, z: 2.55, halfX: 0.62, halfZ: 0.32, minY: 0.08, maxY: 0.66 },  // baul
 ] as const;
+const CABIN_NOTE_LOCAL_POSITION = { x: 2.56, z: 1.27 };
+const CABIN_NOTE_INTERACTION_RADIUS = 1.55;
 
 type CabinProjectedQuad = [V3, V3, V3, V3];
 
@@ -5805,6 +5807,16 @@ function buildCampingCabin() {
   mesh.box([sideTableX,base+0.70,sideTableZ],[0.80,0.08,0.78],woodLight,woodDark);
   mesh.box([sideTableX+0.14,base+0.74,sideTableZ+0.16],[0.16,0.045,0.16],hex("#706454"));
   mesh.ellipsoid(sideTableX-0.15,base+0.81,sideTableZ-0.14,0.09,0.065,0.09,hex("#a18c6d"),8,5);
+  // Una hoja envejecida sobre la superficie libre de la mesa auxiliar existente.
+  const cabinNoteX=cx+CABIN_NOTE_LOCAL_POSITION.x,cabinNoteZ=cz+CABIN_NOTE_LOCAL_POSITION.z;
+  const cabinNoteBorder=hex("#9e8e73"),cabinNotePaper=hex("#dfd2b8"),cabinNoteInk=hex("#685644");
+  mesh.box([cabinNoteX,base+0.752,cabinNoteZ],[0.34,0.016,0.24],cabinNoteBorder,hex("#5e503e"));
+  mesh.box([cabinNoteX,base+0.763,cabinNoteZ],[0.32,0.006,0.22],cabinNotePaper,hex("#b3a486"));
+  for(let line=0;line<4;line++){
+    const lineZ=cabinNoteZ-0.058+line*0.034;
+    mesh.beam([cabinNoteX-0.105,base+0.768,lineZ],
+      [cabinNoteX+(line===3?0.065:0.105),base+0.768,lineZ],0.006,cabinNoteInk);
+  }
   for(const x of [sideTableX-0.27,sideTableX+0.27]){
     for(const z of [sideTableZ-0.27,sideTableZ+0.27]){
       mesh.box([x,base+0.12,z],[0.075,0.22,0.075],woodDark);
@@ -9258,6 +9270,7 @@ export function Route40LowPolyOpening() {
   const campingCabinDoorHintRef = useRef<HTMLDivElement | null>(null);
   const campingCabinDoorHintTextRef = useRef<HTMLSpanElement | null>(null);
   const cabinResearchPhotoHintRef = useRef<HTMLDivElement | null>(null);
+  const cabinNoteHintRef = useRef<HTMLDivElement | null>(null);
   const mobileInteractButtonRef = useRef<HTMLButtonElement | null>(null);
   const mobileRadioActionButtonRef = useRef<HTMLButtonElement | null>(null);
   const mobileBinocularToggleButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -9269,6 +9282,9 @@ export function Route40LowPolyOpening() {
   const cabinPhotoInspectRef = useRef<number | null>(null);
   const cabinPhotoPointerLockWasActiveRef = useRef(false);
   const [cabinPhotoPan, setCabinPhotoPan] = useState({ x: 0, y: 0 });
+  const [cabinNoteOpen, setCabinNoteOpen] = useState(false);
+  const cabinNoteInspectRef = useRef(false);
+  const cabinNotePointerLockWasActiveRef = useRef(false);
   const [cabinAbductionActive, setCabinAbductionActive] = useState(false);
   const campingMeteorFlashRef = useRef<HTMLDivElement | null>(null);
   const campingMeteorFadeRef = useRef<HTMLDivElement | null>(null);
@@ -9313,6 +9329,7 @@ export function Route40LowPolyOpening() {
   const mobileBinocularToggleActionRef = useRef<(() => void) | null>(null);
   const mobileBinocularZoomActionRef = useRef<((direction: number) => void) | null>(null);
   const mobilePhotoCloseActionRef = useRef<(() => void) | null>(null);
+  const cabinNoteCloseActionRef = useRef<(() => void) | null>(null);
   const campingAwakeningRadioTakenRef = useRef(false);
   const takeMetalCaseActionRef = useRef<(() => void) | null>(null);
   const sitRestActionRef = useRef<(() => void) | null>(null);
@@ -9894,7 +9911,7 @@ export function Route40LowPolyOpening() {
     let campingExitStartedAt=0,campingExitFromX=0,campingExitToX=0;
     let campingPlayerX=0,campingPlayerZ=0,onFootYaw=0,onFootPitch=0;
     let campingCabinDoorOpen=false,campingCabinDoorBlend=0;
-    let activeCabinResearchPhoto=-1;
+    let activeCabinResearchPhoto=-1,activeCabinNote=false;
     let cabinPhotoEverInspected=false,cabinPowerCutStartedAt=0,cabinBulbSoundPlayed=false;
     let cabinExitedAfterPowerCutAt=0,cabinAbductionCinematicStartedAt=0,cabinAbductionCinematicFinished=false;
     let cabinCrossLookStartX=0,cabinCrossLookStartZ=0,cabinCrossLookStartYaw=0,cabinCrossLookStartPitch=0;
@@ -10493,6 +10510,10 @@ export function Route40LowPolyOpening() {
         cabinResearchPhotoHintRef.current.style.visibility="hidden";
         cabinResearchPhotoHintRef.current.style.opacity="0";
       }
+      if(cabinNoteHintRef.current){
+        cabinNoteHintRef.current.style.visibility="hidden";
+        cabinNoteHintRef.current.style.opacity="0";
+      }
       if(campingCabinDoorHintRef.current){
         campingCabinDoorHintRef.current.style.visibility="hidden";
         campingCabinDoorHintRef.current.style.opacity="0";
@@ -10502,9 +10523,46 @@ export function Route40LowPolyOpening() {
       const audioContext = engineAudioRef.current?.context;
       if (audioContext?.state === "running") void audioContext.suspend();
     };
+    const closeCabinNote = () => {
+      if(!cabinNoteInspectRef.current)return;
+      cabinNoteInspectRef.current=false;
+      setCabinNoteOpen(false);
+      const restorePointerLock=cabinNotePointerLockWasActiveRef.current;
+      cabinNotePointerLockWasActiveRef.current=false;
+      if(restorePointerLock){
+        const requestLock=(canvas as HTMLCanvasElement&{requestPointerLock?:()=>void|Promise<void>}).requestPointerLock;
+        if(requestLock){
+          try{
+            const result=requestLock.call(canvas);
+            if(result&&typeof(result as Promise<void>).catch==="function"){
+              void(result as Promise<void>).catch(()=>{pointerLockFallback=true;});
+            }
+          }catch{pointerLockFallback=true;}
+        }else pointerLockFallback=true;
+      }
+    };
+    const openCabinNote = () => {
+      if(stageRef.current!=="campingAfterMeteor"||!activeCabinNote||cabinNoteInspectRef.current)return;
+      cabinNotePointerLockWasActiveRef.current=document.pointerLockElement===canvas;
+      if(cabinNotePointerLockWasActiveRef.current)document.exitPointerLock();
+      cabinNoteInspectRef.current=true;
+      setCabinNoteOpen(true);
+      keys.clear();
+      resetMobileTouchControls();
+      if(cabinNoteHintRef.current){
+        cabinNoteHintRef.current.style.visibility="hidden";
+        cabinNoteHintRef.current.style.opacity="0";
+      }
+    };
+    cabinNoteCloseActionRef.current=closeCabinNote;
     const onKeyDown = (event: KeyboardEvent) => {
       if (!gameStartedRef.current) return;
       const key = event.key.toLowerCase();
+      if(cabinNoteInspectRef.current){
+        event.preventDefault();event.stopPropagation();
+        if((key==="e"||key==="escape")&&!event.repeat)closeCabinNote();
+        return;
+      }
       if(cabinPhotoInspectRef.current!==null){
         event.preventDefault();event.stopPropagation();
         if((key==="e"||key==="escape")&&!event.repeat){
@@ -10584,6 +10642,11 @@ export function Route40LowPolyOpening() {
       }
       if(keys.has("control")&&["w","a","s","d","r","e"].includes(key))event.preventDefault();
       if (key === "e" && !event.repeat) {
+        if(stageRef.current==="campingAfterMeteor"&&activeCabinNote){
+          event.preventDefault();event.stopPropagation();
+          openCabinNote();
+          return;
+        }
         if(stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&
           !campingPortalDimensionActive&&activeCabinResearchPhoto>=0){
           event.preventDefault();event.stopPropagation();
@@ -10749,7 +10812,7 @@ export function Route40LowPolyOpening() {
     const onPointerMove = (event: PointerEvent) => {
       if((cabinExitedAfterPowerCutAt>0&&!cabinAbductionCinematicFinished)||
         (cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished))return;
-      if(cabinPhotoInspectRef.current!==null)return;
+      if(cabinPhotoInspectRef.current!==null||cabinNoteInspectRef.current)return;
       if(campingAwakeningUfoStartedAt>0&&!campingAwakeningUfoFinished)return;
       if(campingForestAwakeningControlsLocked)return;
       if(stageRef.current==="campingAfterMeteor"&&campingPortalTransitionStartedAt>0)return;
@@ -10769,7 +10832,7 @@ export function Route40LowPolyOpening() {
       if(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)return;
       if(stageRef.current==="campingExit" || stageRef.current==="campingOnFoot" || stageRef.current==="campingAssembly" || stageRef.current==="campingAfterMeteor"){
         onFootYaw += dx * mouseSensitivityRef.current;
-        onFootPitch = clamp(onFootPitch - dy * 0.0021, -0.38, 0.44);
+        onFootPitch = clamp(onFootPitch - dy * 0.0021, -0.38, 0.54);
       }else{
         lookYawTarget += dx * mouseSensitivityRef.current;
         lookPitchTarget = clamp(lookPitchTarget - dy * 0.0021, -0.48, 0.48);
@@ -10826,6 +10889,8 @@ export function Route40LowPolyOpening() {
     };
     const performMobileInteraction = () => {
       if (!gameStartedRef.current || pausedRef.current) return;
+      if(cabinNoteInspectRef.current){closeCabinNote();return;}
+      if(activeCabinNote){openCabinNote();return;}
       if (cabinPhotoInspectRef.current !== null) {
         closeMobileCabinPhoto();
         return;
@@ -10901,6 +10966,7 @@ export function Route40LowPolyOpening() {
     };
     mobileInteractActionRef.current = performMobileInteraction;
     mobilePhotoCloseActionRef.current = closeMobileCabinPhoto;
+    cabinNoteCloseActionRef.current = closeCabinNote;
     mobileBinocularToggleActionRef.current = toggleMobileBinoculars;
     mobileBinocularZoomActionRef.current = changeMobileBinocularZoom;
     mobileRadioActionRef.current = startMobileRadioConversation;
@@ -11948,7 +12014,7 @@ export function Route40LowPolyOpening() {
           onFootPitch=mix(cabinCrossLookStartPitch,desiredPitch,lookBlend);
         }
         const alienMovementLock=portalTransitionLock||forestGreyMovementLock||surgeryJumpscareActive||campingForestAwakeningControlsLocked||
-          cabinPhotoInspectRef.current!==null||(cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished)||alienShotStandUpStartedAt>0||
+          cabinPhotoInspectRef.current!==null||cabinNoteInspectRef.current||(cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished)||alienShotStandUpStartedAt>0||
           (alienShotSequenceStartedAt>0&&(alienShotSequenceFinaleAt<=0||radioSequenceLock))||
           (cabinExitedAfterPowerCutAt>0&&cabinAbductionCinematicStartedAt<=0&&!cabinAbductionCinematicFinished&&!cabinAutoWalkActive);
         const forward=cabinAutoWalkActive?cabinAutoWalkBlend:alienMovementLock?0:clamp((keys.has("w")?1:0)-(keys.has("s")?1:0)-mobileWalkStickRef.current.y,-1,1);
@@ -13132,7 +13198,7 @@ export function Route40LowPolyOpening() {
         onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
         activeCampingPrompt="none";setCampingPrompt("none");setFlashlightHintVisible(false);
         setCabinAbductionActive(true);
-        for(const element of [campingCabinDoorHintRef.current,cabinResearchPhotoHintRef.current,
+        for(const element of [campingCabinDoorHintRef.current,cabinResearchPhotoHintRef.current,cabinNoteHintRef.current,
           campingBinocularsPickupHintRef.current,sniperRadioIncomingPromptRef.current,sniperRadioDialogueRef.current,
           campingAwakeningDialogueRef.current,campingAwakeningDiscoveryDialogueRef.current,
           campingAwakeningContinueRef.current,campingBinocularsOverlayRef.current]){
@@ -13255,7 +13321,7 @@ export function Route40LowPolyOpening() {
 
       const cabinResearchActive=stageRef.current==="campingAfterMeteor"&&
         sniperRadioConversationFinishedAt>0&&!campingPortalDimensionActive&&!pausedRef.current&&
-        cabinPhotoInspectRef.current===null&&
+        cabinPhotoInspectRef.current===null&&cabinNoteInspectRef.current===false&&
         Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<3.28&&
         Math.abs(campingPlayerZ-CAMPING_CABIN_ANCHOR.z)<3.28;
       if(cabinResearchActive){
@@ -13310,8 +13376,12 @@ export function Route40LowPolyOpening() {
           );
         }
 
+        activeCabinNote=Math.hypot(
+          campingPlayerX-(CAMPING_CABIN_ANCHOR.x+CABIN_NOTE_LOCAL_POSITION.x),
+          campingPlayerZ-(CAMPING_CABIN_ANCHOR.z+CABIN_NOTE_LOCAL_POSITION.z),
+        )<=CABIN_NOTE_INTERACTION_RADIUS;
         activeCabinResearchPhoto=-1;
-        if(cabinPhotoInspectRef.current===null){
+        if(cabinPhotoInspectRef.current===null&&!activeCabinNote){
           const rayDirection=norm(sub(target,eye));
           if(Math.abs(rayDirection[2])>0.0001){
             const distanceToWall=(wallZ-eye[2])/rayDirection[2];
@@ -13331,6 +13401,7 @@ export function Route40LowPolyOpening() {
           }
         }
       }else{
+        activeCabinNote=false;
         activeCabinResearchPhoto=-1;
         for(const element of cabinResearchPhotoElementsRef.current){
           if(element){element.style.visibility="hidden";element.style.opacity="0";}
@@ -13340,9 +13411,14 @@ export function Route40LowPolyOpening() {
         }
       }
       if(cabinResearchPhotoHintRef.current){
-        const hintVisible=cabinResearchActive&&activeCabinResearchPhoto>=0&&cabinPhotoInspectRef.current===null;
+        const hintVisible=cabinResearchActive&&activeCabinResearchPhoto>=0&&cabinPhotoInspectRef.current===null&&!activeCabinNote;
         cabinResearchPhotoHintRef.current.style.visibility=hintVisible?"visible":"hidden";
         cabinResearchPhotoHintRef.current.style.opacity=hintVisible?"1":"0";
+      }
+      if(cabinNoteHintRef.current){
+        const hintVisible=cabinResearchActive&&activeCabinNote&&cabinNoteInspectRef.current===false;
+        cabinNoteHintRef.current.style.visibility=hintVisible?"visible":"hidden";
+        cabinNoteHintRef.current.style.opacity=hintVisible?"1":"0";
       }
       const injuredAlienFrame = injuredAlienFrameRef.current;
       injuredAlienFrame.visible = stageRef.current === "campingAfterMeteor" &&
@@ -15278,7 +15354,7 @@ export function Route40LowPolyOpening() {
       const cabinDoorTargetZ=CAMPING_CABIN_FRONT_Z+(cabinInsideForHint?-0.72:0.82);
       const cabinDoorDistance=Math.hypot(campingPlayerX-CAMPING_CABIN_ANCHOR.x,campingPlayerZ-cabinDoorTargetZ);
       const cabinDoorPromptVisible=stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&
-        !campingPortalDimensionActive&&!pausedRef.current&&cabinAbductionCinematicStartedAt<=0&&activeCabinResearchPhoto<0&&
+        !campingPortalDimensionActive&&!pausedRef.current&&cabinAbductionCinematicStartedAt<=0&&activeCabinResearchPhoto<0&&!activeCabinNote&&
         cabinPhotoInspectRef.current===null&&cabinDoorDistance<=2.45&&
         Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<=1.75;
       if(campingCabinDoorHintRef.current){
@@ -15292,12 +15368,13 @@ export function Route40LowPolyOpening() {
       }
       const mobileCanInteract = stageRef.current==="campingAfterMeteor" && !pausedRef.current &&
         !cabinAbductionCinematicFinished && cabinAbductionCinematicStartedAt<=0 &&
-        cabinPhotoInspectRef.current===null &&
-        (activeCabinResearchPhoto>=0 || cabinDoorPromptVisible ||
+        cabinPhotoInspectRef.current===null && cabinNoteInspectRef.current===false &&
+        (activeCabinNote || activeCabinResearchPhoto>=0 || cabinDoorPromptVisible ||
           activeCampingPrompt==="takeBinoculars" || activeCampingPrompt==="takeRadio");
       if(mobileInteractButtonRef.current){
         let mobileLabel="INTERACTUAR";
-        if(activeCampingPrompt==="takeBinoculars")mobileLabel="RECOGER BINOCULARES";
+        if(activeCabinNote)mobileLabel="LEER NOTA";
+        else if(activeCampingPrompt==="takeBinoculars")mobileLabel="RECOGER BINOCULARES";
         else if(activeCampingPrompt==="takeRadio")mobileLabel="RECOGER RADIO";
         else if(activeCabinResearchPhoto>=0)mobileLabel="VER FOTOGRAFÍA";
         else if(cabinDoorPromptVisible)mobileLabel=cabinInsideForHint
@@ -15410,6 +15487,7 @@ export function Route40LowPolyOpening() {
       mobileBinocularToggleActionRef.current = null;
       mobileBinocularZoomActionRef.current = null;
       mobilePhotoCloseActionRef.current = null;
+      cabinNoteCloseActionRef.current = null;
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
@@ -16658,6 +16736,13 @@ export function Route40LowPolyOpening() {
           <span>Presiona E para ver la fotografía</span>
         </p>
       </div>
+      <div ref={cabinNoteHintRef} className="pointer-events-none absolute inset-x-4 bottom-[16%] z-[218] flex justify-center px-4 text-center"
+        style={{opacity:0,visibility:"hidden",transition:"opacity 160ms ease"}}>
+        <p className="flex items-center gap-2 border border-amber-100/30 bg-[#100d08]/90 px-5 py-3 font-mono text-[10px] font-bold tracking-[.13em] text-[#f1e5ce] shadow-[0_8px_28px_rgba(0,0,0,.65)] backdrop-blur-md sm:text-xs">
+          <kbd className="rounded border border-amber-100/45 bg-amber-100/10 px-2 py-1 text-white">E</kbd>
+          <span>Leer Nota</span>
+        </p>
+      </div>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[28] overflow-hidden">
         {CABIN_RESEARCH_PHOTOS.map((photo,index)=>(
           <div key={photo.src} ref={element=>{cabinResearchPhotoElementsRef.current[index]=element;}}
@@ -16715,6 +16800,30 @@ export function Route40LowPolyOpening() {
                 PRESIONA E PARA SALIR
               </p>
             )}
+          </div>
+        </div>
+      )}
+      {cabinNoteOpen&&(
+        <div className="absolute inset-0 z-[510] flex items-center justify-center bg-[#030303]/90 px-4 py-6 backdrop-blur-[4px]"
+          role="dialog" aria-modal="true" aria-label="Nota encontrada en la cabaña">
+          <div className="relative flex max-h-[84vh] w-[min(620px,94vw)] flex-col overflow-hidden border border-[#79674e] bg-[#d8c9aa] p-5 shadow-[0_22px_90px_rgba(0,0,0,.92)] sm:p-8">
+            <div className="pointer-events-none absolute inset-2 border border-[#927c5c]/45" />
+            <div className="relative mb-5 flex items-center justify-between border-b border-[#8e795d]/55 pb-3">
+              <span className="font-mono text-[10px] font-black tracking-[.24em] text-[#69563e]">NOTA</span>
+              <span className="h-px w-10 bg-[#8e795d]/65" />
+            </div>
+            <div className="relative min-h-0 flex-1 overflow-y-auto px-1 py-2 sm:px-3">
+              <p className="whitespace-pre-line break-words font-serif text-[clamp(15px,2.2vw,20px)] leading-[1.8] text-[#33271d]">
+                {"No puedo mantener oculto más el sótano.\n\nCada vez hay más actividad en el bosque. Parece que están buscando algo o a alguien.\n\nEl código del sótano detrás de la cabaña es: 33"}
+              </p>
+            </div>
+            <div className="relative mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#8e795d]/55 pt-4">
+              <span className="font-mono text-[9px] font-bold tracking-[.12em] text-[#69563e]">E / ESC PARA CERRAR</span>
+              <button type="button" onClick={()=>cabinNoteCloseActionRef.current?.()}
+                className="min-h-11 border border-[#79674e]/65 bg-[#30261c] px-5 py-2.5 font-mono text-[10px] font-black tracking-[.16em] text-[#f1e7d6] shadow-[0_5px_16px_rgba(0,0,0,.32)] transition active:scale-95">
+                CERRAR NOTA
+              </button>
+            </div>
           </div>
         </div>
       )}
