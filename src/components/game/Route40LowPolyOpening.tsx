@@ -6034,6 +6034,210 @@ function buildCampingCabinDoor() {
 }
 
 
+function buildCampingBasementEntrance() {
+  const mesh=new MeshBuilder();
+  const concrete=hex("#59636a"),concreteLight=hex("#89949a"),steel=hex("#26343d");
+  const steelLight=hex("#71818a"),dark=hex("#101b22"),warning=hex("#c18a36");
+  const white=hex("#d9e5e9"),blue=hex("#73c9df");
+  // Plataforma discreta de hormigón y marco blindado a ras del terreno.
+  mesh.box([0,-0.04,0.32],[5.45,0.26,3.35],concrete,hex("#2c3439"));
+  mesh.box([0,-0.17,0.28],[5.72,0.12,3.62],hex("#303b42"));
+  mesh.box([-1.76,1.48,0.10],[0.40,3.08,0.72],steel,steelLight);
+  mesh.box([1.76,1.48,0.10],[0.40,3.08,0.72],steel,steelLight);
+  mesh.box([0,3.03,0.10],[3.92,0.42,0.72],steel,steelLight);
+  mesh.box([0,0.12,0.10],[3.70,0.22,0.75],steelLight,steel);
+  // Tornillos y refuerzos visibles en el marco.
+  for(const side of [-1,1]){
+    for(const y of [0.32,0.72,1.12,1.52,1.92,2.32,2.72]){
+      mesh.sphere(side*1.76,y,0.485,0.055,hex("#c2cbd0"),8,5);
+    }
+    mesh.box([side*1.43,1.50,0.50],[0.07,2.55,0.055],steelLight);
+    mesh.box([side*2.22,0.015,0.36],[0.55,0.045,2.55],warning);
+    for(let stripe=0;stripe<5;stripe++){
+      mesh.box([side*(1.98+stripe*0.10),0.045,0.36],[0.035,0.035,2.42],dark);
+    }
+  }
+  // Umbral de acero y pasamanos cortos que anuncian el descenso.
+  mesh.box([0,0.20,-0.90],[4.45,0.32,1.0],hex("#3d484d"),steelLight);
+  for(const side of [-1,1]){
+    mesh.beam([side*2.08,0.38,-0.45],[side*2.08,0.10,-1.85],0.075,steelLight);
+    mesh.beam([side*2.08,0.38,-0.45],[side*2.08,0.38,-1.85],0.055,steelLight);
+  }
+  mesh.box([0,3.34,0.48],[2.4,0.11,0.10],dark);
+  for(let i=0;i<3;i++)mesh.box([-0.72+i*0.72,3.34,0.545],[0.48,0.035,0.025],i===0?blue:white);
+  // Placa de identificación industrial sin texto externo dependiente de fuentes.
+  mesh.box([0,2.63,0.49],[1.54,0.24,0.055],dark,steelLight);
+  mesh.box([0,2.64,0.525],[0.88,0.035,0.018],blue);
+  mesh.box([0,2.56,0.525],[0.46,0.025,0.018],white);
+  return mesh;
+}
+
+function buildCampingBasementKeypad() {
+  const mesh=new MeshBuilder();
+  const housing=hex("#111c23"),edge=hex("#617680"),screen=hex("#153c43");
+  const key=hex("#aebcc1"),keyDark=hex("#31424a"),green=hex("#70d8a4");
+  // Consola sobresaliente, orientada hacia el jugador que llega desde el bosque.
+  mesh.box([2.34,1.45,0.46],[0.76,1.66,0.28],housing,edge);
+  mesh.box([2.34,2.02,0.615],[0.56,0.30,0.035],screen,green);
+  mesh.box([2.34,2.02,0.64],[0.39,0.035,0.012],green);
+  const digits=["1","2","3","4","5","6","7","8","9","0"];
+  for(let i=0;i<digits.length;i++){
+    const col=i%3,row=Math.floor(i/3);
+    const x=2.13+col*0.205,y=1.68-row*0.205;
+    mesh.box([x,y,0.632],[0.145,0.142,0.055],i===9?green:key,keyDark);
+  }
+  mesh.box([2.13,0.94,0.625],[0.22,0.12,0.05],keyDark,edge);
+  mesh.box([2.55,0.94,0.625],[0.22,0.12,0.05],green,edge);
+  mesh.sphere(2.34,0.70,0.635,0.045,green,8,5);
+  return mesh;
+}
+
+function buildCampingBasementDoorLeaf() {
+  const mesh=new MeshBuilder();
+  const steel=hex("#4b5b64"),edge=hex("#a8b7bf"),dark=hex("#202d34"),highlight=hex("#71858e");
+  mesh.box([0,1.38,0],[1.30,2.72,0.30],steel,dark);
+  mesh.box([0,1.38,0.17],[1.12,2.48,0.055],highlight,dark);
+  for(const x of [-0.48,-0.16,0.16,0.48]){
+    mesh.beam([x,0.20,0.218],[x,2.56,0.218],0.035,edge);
+  }
+  for(const y of [0.35,2.38]){
+    mesh.box([0,y,0.23],[1.12,0.075,0.045],dark,edge);
+  }
+  for(const x of [-0.49,0.49]){
+    for(const y of [0.20,0.58,2.18,2.55])mesh.sphere(x,y,0.245,0.04,edge,7,5);
+  }
+  return mesh;
+}
+
+function buildCampingBasementInterior() {
+  const mesh=new MeshBuilder();
+  const wall=hex("#e0e7e9"),wallShade=hex("#aebdc3"),floor=hex("#9eabb1");
+  const floorLight=hex("#d8e0e3"),ceiling=hex("#bfcbd0"),frame=hex("#52646d");
+  const strip=hex("#fffef5"),stripBlue=hex("#b9efff"),metal=hex("#697b84");
+  const console=hex("#293941"),screen=hex("#214653"),screenGlow=hex("#8be3f3");
+  const glass=hex("#7daab2"),pod=hex("#d6e4e8"),dark=hex("#18272f");
+  const groundAt=(depth:number)=>-Math.min(depth/18,1)*4.35;
+  // Descenso cerrado: paredes, techo y piso siguen una pendiente continua.
+  for(let i=0;i<12;i++){
+    const d0=i*1.5,d1=(i+1)*1.5,z0=-d0,z1=-d1;
+    const y0=groundAt(d0),y1=groundAt(d1);
+    mesh.quad([-2.22,y0,z0],[2.22,y0,z0],[2.22,y1,z1],[-2.22,y1,z1],floor);
+    mesh.quad([-2.22,y0,z0],[-2.22,y0+3.62,z0],[-2.22,y1+3.62,z1],[-2.22,y1,z1],wallShade);
+    mesh.quad([2.22,y0,z0],[2.22,y1,z1],[2.22,y1+3.62,z1],[2.22,y0+3.62,z0],wall);
+    mesh.quad([-2.22,y0+3.62,z0],[2.22,y0+3.62,z0],[2.22,y1+3.62,z1],[-2.22,y1+3.62,z1],ceiling);
+    // Peldaños antideslizantes sobre el plano inclinado.
+    const stepDepth=0.64;
+    mesh.box([0,groundAt((d0+d1)*0.5)+0.075,-(d0+d1)*0.5],[4.30,0.13,stepDepth],i%2===0?floorLight:floor,frame);
+    if(i%3===1){
+      mesh.box([0,groundAt((d0+d1)*0.5)+3.35,-(d0+d1)*0.5],[0.98,0.08,0.20],strip,stripBlue);
+    }
+  }
+  // Pasillo nivelado bajo tierra, con zócalos, techo y luminarias empotradas.
+  mesh.box([0,-4.42,-26],[4.44,0.20,16.2],floor,floorLight);
+  mesh.box([-2.22,-2.58,-26],[0.22,3.72,16.2],wallShade,frame);
+  mesh.box([2.22,-2.58,-26],[0.22,3.72,16.2],wall,frame);
+  mesh.box([0,-0.68,-26],[4.44,0.20,16.2],ceiling,frame);
+  for(const side of [-1,1]){
+    mesh.box([side*2.075,-4.12,-26],[0.06,0.22,16],frame);
+    for(let i=0;i<4;i++){
+      const z=-20-i*4.2;
+      mesh.box([side*1.98,-0.84,z],[0.12,0.07,1.22],strip,stripBlue);
+      mesh.box([side*2.08,-1.28,z],[0.035,0.40,0.10],screenGlow);
+    }
+  }
+  for(let i=0;i<4;i++){
+    mesh.box([0,-0.82,-20-i*4.1],[2.0,0.08,0.58],strip,stripBlue);
+  }
+  // Sala final: piso blanco, paredes sanitarias, techo modular y acceso desde el corredor.
+  mesh.box([0,-4.43,-44.5],[18.0,0.22,20.0],floorLight,wallShade);
+  mesh.box([-9.0,-2.62,-44.5],[0.30,3.72,20.0],wall,wallShade);
+  mesh.box([9.0,-2.62,-44.5],[0.30,3.72,20.0],wall,wallShade);
+  mesh.box([0,-2.62,-54.5],[18.0,3.72,0.30],wall,wallShade);
+  // Pared frontal segmentada para dejar el acceso de seguridad al laboratorio.
+  mesh.box([-5.85,-2.62,-34.5],[6.30,3.72,0.30],wall,wallShade);
+  mesh.box([5.85,-2.62,-34.5],[6.30,3.72,0.30],wall,wallShade);
+  mesh.box([-3.0,-0.83,-34.5],[3.9,0.10,0.38],frame);
+  mesh.box([3.0,-0.83,-34.5],[3.9,0.10,0.38],frame);
+  mesh.box([-2.55,-2.58,-34.5],[0.18,3.72,0.34],frame,wallShade);
+  mesh.box([2.55,-2.58,-34.5],[0.18,3.72,0.34],frame,wallShade);
+  mesh.box([0,-0.70,-44.5],[18.0,0.20,20.0],ceiling,wall);
+  // Paneles lumínicos de techo y líneas de luz perimetrales.
+  for(let x=-6;x<=6;x+=4){
+    for(const z of [-39,-44,-49]){
+      mesh.box([x,-0.565,z],[2.25,0.045,1.55],strip,stripBlue);
+    }
+  }
+  for(const side of [-1,1]){
+    mesh.box([side*8.72,-1.08,-44.5],[0.055,0.16,17.5],strip,stripBlue);
+  }
+  // Bancadas de investigación laterales y equipos de análisis.
+  for(const side of [-1,1]){
+    mesh.box([side*6.75,-3.48,-45.0],[3.25,0.22,10.2],metal,dark);
+    mesh.box([side*6.75,-3.22,-45.0],[3.38,0.20,10.3],wallShade,wall);
+    for(let i=0;i<3;i++){
+      const z=-41.7-i*3.0;
+      mesh.box([side*6.78,-2.78,z],[1.35,0.92,0.14],console,dark);
+      mesh.box([side*6.78,-2.72,z+0.085],[1.10,0.58,0.025],screen,screenGlow);
+      for(let j=0;j<3;j++)mesh.box([side*(6.30+j*.34),-3.07,z+0.11],[0.12,0.045,0.025],j===0?screenGlow:metal);
+    }
+  }
+  // Isla central de trabajo, instrumental y bandejas de muestras.
+  mesh.box([0,-3.43,-45.1],[4.55,0.24,2.25],metal,dark);
+  mesh.box([0,-3.25,-45.1],[4.42,0.15,2.10],wallShade,wall);
+  for(let i=0;i<4;i++){
+    const x=-1.48+i*.98;
+    mesh.box([x,-3.03,-45.1],[0.52,0.22,0.58],screen,dark);
+    mesh.box([x,-2.90,-45.1],[0.32,0.035,0.38],screenGlow);
+  }
+  // Contenedores de muestras y cápsulas de observación.
+  for(const x of [-3.65,3.65]){
+    mesh.box([x,-3.28,-50.2],[1.48,0.25,1.32],metal,dark);
+    mesh.box([x,-1.95,-50.2],[1.12,2.45,0.10],glass,wall);
+    mesh.box([x,-1.95,-50.2],[0.82,2.18,0.08],pod,glass);
+    mesh.torusXY(x,-2.95,-50.12,0.53,0.055,screenGlow);
+    mesh.torusXY(x,-0.98,-50.12,0.53,0.055,metal);
+    mesh.sphere(x,-1.87,-50.17,0.31,hex("#a8bac0"),14,9);
+  }
+  // Armario de instrumental y paneles de control en la pared de fondo.
+  for(let i=0;i<4;i++){
+    const x=-5.4+i*3.6;
+    mesh.box([x,-2.42,-54.28],[2.25,2.20,0.16],console,frame);
+    mesh.box([x,-2.12,-54.17],[1.82,1.18,0.035],screen,screenGlow);
+    mesh.box([x,-3.08,-54.16],[1.36,0.08,0.03],metal);
+    for(let j=0;j<4;j++)mesh.sphere(x-0.54+j*.36,-3.30,-54.12,0.065,j===1?screenGlow:strip,7,5);
+  }
+  // Muebles auxiliares: fregadero, carro de instrumental y estantes.
+  mesh.box([-5.9,-3.47,-38.7],[3.0,0.20,1.35],metal,dark);
+  mesh.box([-5.9,-3.31,-38.7],[2.85,0.12,1.22],wall,wallShade);
+  mesh.box([5.8,-3.44,-38.8],[1.45,0.18,1.18],metal,dark);
+  mesh.box([5.8,-2.66,-38.8],[1.30,1.36,0.12],wallShade,frame);
+  for(let i=0;i<3;i++)mesh.box([5.8,-3.10+i*.42,-38.71],[1.12,0.035,0.10],screenGlow);
+  // Señalética luminosa y marcos que hacen reconocible el acceso de laboratorio.
+  mesh.box([0,-0.88,-35.0],[2.25,0.12,0.20],strip,stripBlue);
+  mesh.box([0,-1.22,-35.05],[1.38,0.065,0.12],screen,screenGlow);
+  return mesh;
+}
+
+function findCampingBasementAnchor(obstacles:CampingObstacle[]) {
+  let best={x:CAMPING_CABIN_ANCHOR.x,z:CAMPING_CABIN_ANCHOR.z-CAMPING_CABIN_HALF_DEPTH-8};
+  let bestScore=-Infinity;
+  for(let z=CAMPING_CABIN_ANCHOR.z-CAMPING_CABIN_HALF_DEPTH-5;z>=-258;z-=1.25){
+    for(let x=CAMPING_CABIN_ANCHOR.x-14;x<=CAMPING_CABIN_ANCHOR.x+14;x+=1.25){
+      const backDistance=Math.hypot(x-CAMPING_CABIN_ANCHOR.x,z-(CAMPING_CABIN_ANCHOR.z-CAMPING_CABIN_HALF_DEPTH));
+      if(backDistance<5.4||backDistance>30)continue;
+      if(campingMountainElevation(x,z)>0.25||campingTerrainSlope(x,z)>0.54)continue;
+      let clearance=18;
+      for(const obstacle of obstacles){
+        clearance=Math.min(clearance,Math.hypot(x-obstacle.x,z-obstacle.z)-obstacle.radius);
+      }
+      const score=clearance*2.1-backDistance*0.24;
+      if(score>bestScore){bestScore=score;best={x,z};}
+    }
+  }
+  return best;
+}
+
+
 // Vegetación decorativa estática, combinada en una sola malla de bajo costo.
 function buildCampingWildflowers(
   obstacles: CampingObstacle[] = [],
@@ -9390,6 +9594,16 @@ export function Route40LowPolyOpening() {
   const [cabinNoteOpen, setCabinNoteOpen] = useState(false);
   const cabinNoteInspectRef = useRef(false);
   const cabinNotePointerLockWasActiveRef = useRef(false);
+  const [basementPanelOpen, setBasementPanelOpen] = useState(false);
+  const [basementPanelCode, setBasementPanelCode] = useState("");
+  const [basementPanelMessage, setBasementPanelMessage] = useState("INTRODUZCA EL CÓDIGO DE SEGURIDAD");
+  const [basementIsUnlocked, setBasementIsUnlocked] = useState(false);
+  const [basementDoorIsOpen, setBasementDoorIsOpen] = useState(false);
+  const basementDigitActionRef = useRef<((digit:string)=>void)|null>(null);
+  const basementClearActionRef = useRef<(()=>void)|null>(null);
+  const basementConfirmActionRef = useRef<(()=>void)|null>(null);
+  const basementToggleDoorActionRef = useRef<(()=>void)|null>(null);
+  const basementPanelCloseActionRef = useRef<(()=>void)|null>(null);
   const [cabinAbductionActive, setCabinAbductionActive] = useState(false);
   const campingMeteorFlashRef = useRef<HTMLDivElement | null>(null);
   const campingMeteorFadeRef = useRef<HTMLDivElement | null>(null);
@@ -10016,6 +10230,10 @@ export function Route40LowPolyOpening() {
     let campingExitStartedAt=0,campingExitFromX=0,campingExitToX=0;
     let campingPlayerX=0,campingPlayerZ=0,onFootYaw=0,onFootPitch=0;
     let campingCabinDoorOpen=false,campingCabinDoorBlend=0;
+    let campingBasementAnchor:{x:number;z:number}={x:CAMPING_CABIN_ANCHOR.x,z:CAMPING_CABIN_ANCHOR.z-CAMPING_CABIN_HALF_DEPTH-8};
+    let campingBasementBaseGround=0,campingBasementUnlocked=false,campingBasementDoorOpen=false,campingBasementDoorBlend=0;
+    let campingBasementEntered=false,campingBasementPanelActive=false,campingBasementPanelCodeBuffer="";
+    let campingBasementPanelPointerLockWasActive=false;
     let activeCabinResearchPhoto=-1,activeCabinNote=false;
     let cabinPhotoEverInspected=false,cabinPowerCutStartedAt=0,cabinBulbSoundPlayed=false;
     let cabinExitedAfterPowerCutAt=0,cabinAbductionCinematicStartedAt=0,cabinAbductionCinematicFinished=false;
@@ -10085,6 +10303,23 @@ export function Route40LowPolyOpening() {
     let alienShotPlayerStartX=0,alienShotPlayerStartZ=0,alienShotPlayerStartYaw=0;
     let alienShotForwardX=0,alienShotForwardZ=0,alienShotAlienStartX=0,alienShotAlienStartZ=0,alienShotAlienEndX=0,alienShotAlienEndZ=0;
     let campingBinocularZoomOscillator:OscillatorNode|null=null;
+    const campingBasementDepthAt=(z:number)=>campingBasementAnchor.z-z;
+    const isCampingBasementInterior=(x:number,z:number)=>{
+      const depth=campingBasementDepthAt(z),offset=Math.abs(x-campingBasementAnchor.x);
+      if(depth<0||depth>55)return false;
+      return depth<34?offset<=2.16:offset<=9.05;
+    };
+    const campingBasementFloorAt=(z:number)=>{
+      const depth=clamp(campingBasementDepthAt(z),0,18);
+      return campingBasementBaseGround-(depth/18)*4.35;
+    };
+    const campingPlayerWalkingHeight=(x:number,z:number)=>
+      isCampingBasementInterior(x,z)?campingBasementFloorAt(z):campingWalkingHeight(x,z);
+    const isNearCampingBasementPanel=()=>{
+      const outside=Math.hypot(campingPlayerX-(campingBasementAnchor.x+2.48),campingPlayerZ-(campingBasementAnchor.z+0.62));
+      const inside=Math.hypot(campingPlayerX-(campingBasementAnchor.x+1.55),campingPlayerZ-(campingBasementAnchor.z-1.28));
+      return Math.min(outside,inside)<=3.25;
+    };
     const campingAwakeningUfoPositionAt=(at:number):V3=>{
       const progress=clamp((at-campingAwakeningUfoStartedAt)/1600,0,1);
       return [
@@ -10628,6 +10863,62 @@ export function Route40LowPolyOpening() {
       const audioContext = engineAudioRef.current?.context;
       if (audioContext?.state === "running") void audioContext.suspend();
     };
+    const closeCampingBasementPanel=()=>{
+      if(!campingBasementPanelActive)return;
+      campingBasementPanelActive=false;setBasementPanelOpen(false);keys.clear();resetMobileTouchControls();
+      const restorePointerLock=campingBasementPanelPointerLockWasActive;
+      campingBasementPanelPointerLockWasActive=false;
+      if(restorePointerLock){
+        const requestLock=(canvas as HTMLCanvasElement&{requestPointerLock?:()=>void|Promise<void>}).requestPointerLock;
+        if(requestLock){
+          try{
+            const result=requestLock.call(canvas);
+            if(result&&typeof(result as Promise<void>).catch==="function")void(result as Promise<void>).catch(()=>{pointerLockFallback=true;});
+          }catch{pointerLockFallback=true;}
+        }else pointerLockFallback=true;
+      }
+    };
+    const openCampingBasementPanel=()=>{
+      if(stageRef.current!=="campingAfterMeteor"||sniperRadioConversationFinishedAt<=0||
+        campingPortalDimensionActive||pausedRef.current||!isNearCampingBasementPanel()||campingBasementPanelActive)return;
+      campingBasementPanelPointerLockWasActive=document.pointerLockElement===canvas;
+      if(campingBasementPanelPointerLockWasActive)document.exitPointerLock();
+      campingBasementPanelActive=true;campingBasementPanelCodeBuffer="";
+      setBasementPanelCode("");setBasementPanelMessage(campingBasementUnlocked
+        ?"ACCESO AUTORIZADO · COMPUERTA LISTA":"INTRODUZCA EL CÓDIGO DE SEGURIDAD");
+      setBasementPanelOpen(true);keys.clear();resetMobileTouchControls();
+    };
+    const addCampingBasementDigit=(digit:string)=>{
+      if(!campingBasementPanelActive||!/^[0-9]$/.test(digit)||campingBasementPanelCodeBuffer.length>=4)return;
+      campingBasementPanelCodeBuffer+=digit;setBasementPanelCode(campingBasementPanelCodeBuffer);
+      setBasementPanelMessage("CÓDIGO ENTRANTE");
+    };
+    const clearCampingBasementCode=()=>{
+      if(!campingBasementPanelActive)return;
+      campingBasementPanelCodeBuffer="";setBasementPanelCode("");setBasementPanelMessage("INTRODUZCA EL CÓDIGO DE SEGURIDAD");
+    };
+    const toggleCampingBasementDoor=()=>{
+      if(!campingBasementUnlocked)return;
+      campingBasementDoorOpen=!campingBasementDoorOpen;setBasementDoorIsOpen(campingBasementDoorOpen);
+      setBasementPanelMessage(campingBasementDoorOpen?"COMPUERTA ABRIENDO":"COMPUERTA CERRANDO");
+    };
+    const confirmCampingBasementCode=()=>{
+      if(!campingBasementPanelActive)return;
+      if(campingBasementUnlocked){toggleCampingBasementDoor();return;}
+      if(campingBasementPanelCodeBuffer==="33"){
+        campingBasementUnlocked=true;campingBasementDoorOpen=true;
+        setBasementIsUnlocked(true);setBasementDoorIsOpen(true);
+        setBasementPanelMessage("ACCESO CONCEDIDO · PUERTA DESBLOQUEADA");
+      }else{
+        campingBasementPanelCodeBuffer="";setBasementPanelCode("");
+        setBasementPanelMessage("ACCESO DENEGADO · CÓDIGO INCORRECTO");
+      }
+    };
+    basementDigitActionRef.current=addCampingBasementDigit;
+    basementClearActionRef.current=clearCampingBasementCode;
+    basementConfirmActionRef.current=confirmCampingBasementCode;
+    basementToggleDoorActionRef.current=toggleCampingBasementDoor;
+    basementPanelCloseActionRef.current=closeCampingBasementPanel;
     const closeCabinNote = () => {
       if(!cabinNoteInspectRef.current)return;
       cabinNoteInspectRef.current=false;
@@ -10663,6 +10954,14 @@ export function Route40LowPolyOpening() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!gameStartedRef.current) return;
       const key = event.key.toLowerCase();
+      if(campingBasementPanelActive){
+        event.preventDefault();event.stopPropagation();
+        if(/^[0-9]$/.test(key)&&!event.repeat)addCampingBasementDigit(key);
+        else if(key==="backspace")clearCampingBasementCode();
+        else if(key==="enter"&&!event.repeat)confirmCampingBasementCode();
+        else if((key==="escape"||key==="e")&&!event.repeat)closeCampingBasementPanel();
+        return;
+      }
       if(cabinNoteInspectRef.current){
         event.preventDefault();event.stopPropagation();
         if((key==="e"||key==="escape")&&!event.repeat)closeCabinNote();
@@ -10751,6 +11050,10 @@ export function Route40LowPolyOpening() {
           event.preventDefault();event.stopPropagation();
           openCabinNote();
           return;
+        }
+        if(stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&
+          !campingPortalDimensionActive&&isNearCampingBasementPanel()){
+          event.preventDefault();event.stopPropagation();openCampingBasementPanel();return;
         }
         if(stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&
           !campingPortalDimensionActive&&activeCabinResearchPhoto>=0){
@@ -11002,6 +11305,7 @@ export function Route40LowPolyOpening() {
       }
       if (stageRef.current === "campingAfterMeteor" && sniperRadioConversationFinishedAt > 0 &&
         !campingPortalDimensionActive) {
+        if(isNearCampingBasementPanel()){openCampingBasementPanel();return;}
         if (activeCabinResearchPhoto >= 0) {
           openMobileCabinPhoto();
           return;
@@ -11114,6 +11418,9 @@ export function Route40LowPolyOpening() {
     let campingCabinTrailMesh: Mesh | null = null;
     let campingCabinMesh: Mesh | null = null;
     let campingCabinDoorMesh: Mesh | null = null;
+    let campingBasementEntranceMesh:Mesh|null=null,campingBasementKeypadMesh:Mesh|null=null;
+    let campingBasementDoorLeftMesh:Mesh|null=null,campingBasementDoorRightMesh:Mesh|null=null;
+    let campingBasementInteriorMesh:Mesh|null=null;
     let campingTreeCanopyMesh: Mesh | null = null;
     let campingWildflowersMesh: Mesh | null = null;
     let campingTreeShadowMesh: Mesh | null = null;
@@ -11591,6 +11898,21 @@ export function Route40LowPolyOpening() {
             campingObstacles.length=0;campingTreeShadowData.length=0;
             const treeCanopyBuilder = new MeshBuilder();
             campingApproachMesh=createMesh(gl,buildCampingApproach(campingObstacles,campingTreeShadowData,treeCanopyBuilder));
+            campingBasementAnchor=findCampingBasementAnchor(campingObstacles);
+            campingBasementBaseGround=campingGroundHeight(campingBasementAnchor.x,campingBasementAnchor.z);
+            try{
+              campingBasementEntranceMesh=createMesh(gl,buildCampingBasementEntrance());
+              campingBasementKeypadMesh=createMesh(gl,buildCampingBasementKeypad());
+              campingBasementDoorLeftMesh=createMesh(gl,buildCampingBasementDoorLeaf());
+              campingBasementDoorRightMesh=createMesh(gl,buildCampingBasementDoorLeaf());
+              campingBasementInteriorMesh=createMesh(gl,buildCampingBasementInterior());
+              campingBasementUnlocked=false;campingBasementDoorOpen=false;campingBasementDoorBlend=0;campingBasementEntered=false;
+              setBasementIsUnlocked(false);setBasementDoorIsOpen(false);
+            }catch(basementMeshError){
+              console.warn("No se pudo preparar la instalación subterránea; se conserva el resto de la escena",basementMeshError);
+              campingBasementEntranceMesh=null;campingBasementKeypadMesh=null;
+              campingBasementDoorLeftMesh=null;campingBasementDoorRightMesh=null;campingBasementInteriorMesh=null;
+            }
             try{
               campingCabinTrailMesh=createMesh(gl,buildCampingCabinTrail());
               campingCabinMesh=createMesh(gl,buildCampingCabin());
@@ -12101,6 +12423,12 @@ export function Route40LowPolyOpening() {
       }
       if((stageRef.current==="campingOnFoot"||stageRef.current==="campingAfterMeteor")&&campingCampfireIgnitionStartedAt<=0){
         campingCabinDoorBlend=mix(campingCabinDoorBlend,campingCabinDoorOpen?1:0,1-Math.exp(-Math.min(dt,0.05)*7.5));
+        const basementDepth=campingBasementDepthAt(campingPlayerZ);
+        if(campingBasementUnlocked&&basementDepth>3.8&&!campingBasementEntered){
+          campingBasementEntered=true;campingBasementDoorOpen=false;setBasementDoorIsOpen(false);
+        }
+        if(basementDepth< -1.5)campingBasementEntered=false;
+        campingBasementDoorBlend=mix(campingBasementDoorBlend,campingBasementDoorOpen?1:0,1-Math.exp(-Math.min(dt,0.05)*2.05));
         const portalTransitionLock=campingPortalTransitionStartedAt>0;
         const forestGreyMovementLock=campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished;
         const radioSequenceLock=alienShotSequenceStartedAt>0&&campingAwakeningRadioTaken&&sniperRadioConversationFinishedAt<=0;
@@ -12143,7 +12471,7 @@ export function Route40LowPolyOpening() {
           const dirZ=(fz*forward+rz*strafe)/magnitude;
           const footSpeed=mix(2.35,6.375,onFootRunBlend);
           const distance=footSpeed*dt*clamp(magnitude,0,1);
-          const currentGround=campingPortalDimensionActive?campingPortalFloorY:campingWalkingHeight(campingPlayerX,campingPlayerZ);
+          const currentGround=campingPortalDimensionActive?campingPortalFloorY:campingPlayerWalkingHeight(campingPlayerX,campingPlayerZ);
           const canWalkTo=(nextX:number,nextZ:number)=>{
             if(campingPortalDimensionActive){
               if(nextX < -112 || nextX > 112 || nextZ < -112 || nextZ > 112)return false;
@@ -12156,10 +12484,24 @@ export function Route40LowPolyOpening() {
             const carLocalX=campingPathCenter(-campingProgress);
             if(Math.abs(nextX-carLocalX)<1.45 && Math.abs(nextZ+campingProgress)<2.65)return false;
             const nextOnBridge=isCampingOnBridge(nextX,nextZ);
-            const nextGround=campingPortalDimensionActive?campingPortalFloorY:campingWalkingHeight(nextX,nextZ);
-            // Sobre las tablas se usa la cota plana del puente; el resto conserva el control de pendientes.
-            if((!nextOnBridge&&campingTerrainSlope(nextX,nextZ)>0.96) ||
-              Math.abs(nextGround-currentGround)>.42)return false;
+            const nextBasementDepth=campingBasementDepthAt(nextZ);
+            const nextInBasement=isCampingBasementInterior(nextX,nextZ);
+            const currentInBasement=isCampingBasementInterior(campingPlayerX,campingPlayerZ);
+            const nextGround=nextInBasement?campingBasementFloorAt(nextZ):campingWalkingHeight(nextX,nextZ);
+            // La rampa tiene su propio piso; el terreno exterior conserva sus límites originales.
+            if(!nextInBasement&&!currentInBasement&&!nextOnBridge&&campingTerrainSlope(nextX,nextZ)>0.96)return false;
+            if(Math.abs(nextGround-currentGround)>.42)return false;
+            const currentBasementDepth=campingBasementDepthAt(campingPlayerZ);
+            const crossedBasementDoor=(currentBasementDepth<0&&nextBasementDepth>=0)||(currentBasementDepth>=0&&nextBasementDepth<0);
+            if(crossedBasementDoor&&
+              (Math.abs(nextX-campingBasementAnchor.x)>1.48||!campingBasementUnlocked||campingBasementDoorBlend<0.88))return false;
+            if(nextBasementDepth>=0&&nextBasementDepth<=55){
+              if(nextBasementDepth<34&&Math.abs(nextX-campingBasementAnchor.x)>2.03)return false;
+              if(nextBasementDepth>=34&&Math.abs(nextX-campingBasementAnchor.x)>8.82)return false;
+            }
+            if(currentInBasement&&nextBasementDepth>55)return false;
+            if(nextBasementDepth>-1.25&&nextBasementDepth<1.25&&
+              Math.abs(nextX-campingBasementAnchor.x)>1.53&&Math.abs(nextX-campingBasementAnchor.x)<3.35)return false;
             if(campingTentPlaced&&isInsideCampingTentCollider(nextX,nextZ,campingTentX,campingTentZ))return false;
             const riverCenter=campingRiverCenter(nextX);
             const riverWidth=9.6+Math.sin(nextX*.023)*1.25;
@@ -12794,7 +13136,7 @@ export function Route40LowPolyOpening() {
       let target:V3=cockpitTarget;
       let fov = mix(49, 66, transition) * Math.PI / 180;
       if(stageRef.current==="campingExit" || stageRef.current==="campingOnFoot" || stageRef.current==="campingAssembly" || stageRef.current==="campingAfterMeteor"){
-        const playerGround=campingPortalDimensionActive?campingPortalFloorY:campingWalkingHeight(campingPlayerX,campingPlayerZ);
+        const playerGround=campingPortalDimensionActive?campingPortalFloorY:campingPlayerWalkingHeight(campingPlayerX,campingPlayerZ);
         const playerWorldX=campingOriginX+campingPlayerX;
         const playerWorldY=campingGroundY+playerGround;
         const playerWorldZ=campingOriginZ+campingPlayerZ;
@@ -13686,6 +14028,30 @@ export function Route40LowPolyOpening() {
             );
             const doorModel=multiply(doorHinge,rotationY(campingCabinDoorBlend*1.20));
             bindMesh(gl,program,campingCabinDoorMesh,viewProjection,view,doorModel);
+          }
+          const basementOrigin=translation(
+            campingOriginX+campingBasementAnchor.x,
+            campingGroundY+campingBasementBaseGround,
+            campingOriginZ+campingBasementAnchor.z,
+          );
+          if(campingBasementEntranceMesh)bindMesh(gl,program,campingBasementEntranceMesh,viewProjection,view,basementOrigin);
+          if(campingBasementKeypadMesh)bindMesh(gl,program,campingBasementKeypadMesh,viewProjection,view,basementOrigin);
+          if(campingBasementInteriorMesh)bindMesh(gl,program,campingBasementInteriorMesh,viewProjection,view,basementOrigin);
+          if(campingBasementDoorLeftMesh){
+            const leftDoor=multiply(
+              translation(campingOriginX+campingBasementAnchor.x-0.66-campingBasementDoorBlend*1.56,
+                campingGroundY+campingBasementBaseGround,
+                campingOriginZ+campingBasementAnchor.z),
+              translation(0,0,0),
+            );
+            const rightDoor=multiply(
+              translation(campingOriginX+campingBasementAnchor.x+0.66+campingBasementDoorBlend*1.56,
+                campingGroundY+campingBasementBaseGround,
+                campingOriginZ+campingBasementAnchor.z),
+              translation(0,0,0),
+            );
+            bindMesh(gl,program,campingBasementDoorLeftMesh,viewProjection,view,leftDoor);
+            if(campingBasementDoorRightMesh)bindMesh(gl,program,campingBasementDoorRightMesh,viewProjection,view,rightDoor);
           }
         }
         if(campingForestAwakeningSceneReady&&campingAwakeningBloodTrailMesh){
@@ -14832,16 +15198,19 @@ export function Route40LowPolyOpening() {
           gl.depthMask(true);gl.disable(gl.BLEND);
         }
         const departureProgress=clamp((age-9180)/1120,0,1);
-        const departure=1-Math.pow(1-departureProgress,3.2),spawn=smooth(180,920,age);
+        // Aceleración sostenida: la nave gana velocidad y profundidad en vez de deslizarse en paralelo a cámara.
+        const departure=Math.pow(departureProgress,2.05),spawn=smooth(180,920,age);
         const cameraRightX=Math.cos(onFootYaw),cameraRightZ=Math.sin(onFootYaw);
         const cameraForwardX=Math.sin(onFootYaw),cameraForwardZ=-Math.cos(onFootYaw);
-        const flightVectorX=cameraRightX*108+cameraForwardX*34;
-        const flightVectorZ=cameraRightZ*108+cameraForwardZ*34;
+        const rightTravel=96*departure+28*departure*departure;
+        const depthTravel=80*departure+100*departure*departure;
+        const flightVectorX=cameraRightX*rightTravel+cameraForwardX*depthTravel;
+        const flightVectorZ=cameraRightZ*rightTravel+cameraForwardZ*depthTravel;
         const flightYaw=Math.atan2(-flightVectorZ,flightVectorX);
-        const ufoX=abductionX+flightVectorX*departure;
-        const ufoY=groundY+11.45+departure*13.2;
-        const ufoZ=abductionZ+flightVectorZ*departure;
-        const ufoScale=mix(.92,.075,departure)*spawn;
+        const ufoX=abductionX+flightVectorX;
+        const ufoY=groundY+11.45+10.8*departure+5.8*departure*departure;
+        const ufoZ=abductionZ+flightVectorZ;
+        const ufoScale=(.92*Math.pow(1-departure,1.34)+.006)*spawn;
         const ufoOpacity=(1-smooth(10080,10350,age))*spawn;
         if(ufoOpacity>.002){
           const ufoModel=multiply(translation(ufoX,ufoY,ufoZ),
@@ -14860,7 +15229,7 @@ export function Route40LowPolyOpening() {
         const trailOpacity=smooth(9240,9460,age)*(1-smooth(10110,10350,age))*clamp(departure*1.35,0,1);
         if(campingAbductionSpeedTrailMesh&&trailOpacity>.002){
           const trailModel=multiply(translation(ufoX,ufoY,ufoZ),
-            multiply(rotationY(flightYaw),scaling(Math.max(.001,departure*1.2),1,1)));
+            multiply(rotationY(flightYaw),scaling(Math.max(.001,departure*1.48),1,1)));
           gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
           gl.uniform1f(alienDiscMaterialLocation,1);
           bindMesh(gl,program,campingAbductionSpeedTrailMesh,viewProjection,view,trailModel,.92*trailOpacity);
@@ -15493,18 +15862,23 @@ export function Route40LowPolyOpening() {
         Math.abs(campingPlayerZ-CAMPING_CABIN_ANCHOR.z)<3.28;
       const cabinDoorTargetZ=CAMPING_CABIN_FRONT_Z+(cabinInsideForHint?-0.72:0.82);
       const cabinDoorDistance=Math.hypot(campingPlayerX-CAMPING_CABIN_ANCHOR.x,campingPlayerZ-cabinDoorTargetZ);
-      const cabinDoorPromptVisible=stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&
+      const basementPanelNearby=stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&
+        !campingPortalDimensionActive&&!pausedRef.current&&cabinAbductionCinematicStartedAt<=0&&
+        cabinPhotoInspectRef.current===null&&!activeCabinNote&&isNearCampingBasementPanel();
+      const cabinDoorPromptVisible=(stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&
         !campingPortalDimensionActive&&!pausedRef.current&&cabinAbductionCinematicStartedAt<=0&&activeCabinResearchPhoto<0&&!activeCabinNote&&
         cabinPhotoInspectRef.current===null&&cabinDoorDistance<=2.45&&
-        Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<=1.75;
+        Math.abs(campingPlayerX-CAMPING_CABIN_ANCHOR.x)<=1.75)||basementPanelNearby;
       if(campingCabinDoorHintRef.current){
         campingCabinDoorHintRef.current.style.visibility=cabinDoorPromptVisible?"visible":"hidden";
         campingCabinDoorHintRef.current.style.opacity=cabinDoorPromptVisible?"1":"0";
       }
       if(campingCabinDoorHintTextRef.current){
-        campingCabinDoorHintTextRef.current.textContent=cabinInsideForHint
-          ? campingCabinDoorOpen?"Presiona E para cerrar la puerta.":"Presiona E para abrir la puerta."
-          : "Presiona E para entrar.";
+        campingCabinDoorHintTextRef.current.textContent=basementPanelNearby
+          ?(campingBasementUnlocked?"Presiona E para usar el panel de la compuerta.":"Presiona E para introducir el código 33.")
+          :cabinInsideForHint
+            ? campingCabinDoorOpen?"Presiona E para cerrar la puerta.":"Presiona E para abrir la puerta."
+            : "Presiona E para entrar.";
       }
       const mobileCanInteract = stageRef.current==="campingAfterMeteor" && !pausedRef.current &&
         !cabinAbductionCinematicFinished && cabinAbductionCinematicStartedAt<=0 &&
@@ -15517,6 +15891,7 @@ export function Route40LowPolyOpening() {
         else if(activeCampingPrompt==="takeBinoculars")mobileLabel="RECOGER BINOCULARES";
         else if(activeCampingPrompt==="takeRadio")mobileLabel="RECOGER RADIO";
         else if(activeCabinResearchPhoto>=0)mobileLabel="VER FOTOGRAFÍA";
+        else if(basementPanelNearby)mobileLabel="ABRIR PANEL DEL SÓTANO";
         else if(cabinDoorPromptVisible)mobileLabel=cabinInsideForHint
           ?(campingCabinDoorOpen?"CERRAR PUERTA":"ABRIR PUERTA"):"ENTRAR A LA CABAÑA";
         mobileInteractButtonRef.current.textContent=mobileLabel;
@@ -15628,6 +16003,8 @@ export function Route40LowPolyOpening() {
       mobileBinocularZoomActionRef.current = null;
       mobilePhotoCloseActionRef.current = null;
       cabinNoteCloseActionRef.current = null;
+      basementDigitActionRef.current=null;basementClearActionRef.current=null;basementConfirmActionRef.current=null;
+      basementToggleDoorActionRef.current=null;basementPanelCloseActionRef.current=null;
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
@@ -15656,6 +16033,11 @@ export function Route40LowPolyOpening() {
       if (campingCabinTrailMesh) gl.deleteBuffer(campingCabinTrailMesh.buffer);
       if (campingCabinMesh) gl.deleteBuffer(campingCabinMesh.buffer);
       if (campingCabinDoorMesh) gl.deleteBuffer(campingCabinDoorMesh.buffer);
+      if(campingBasementEntranceMesh)gl.deleteBuffer(campingBasementEntranceMesh.buffer);
+      if(campingBasementKeypadMesh)gl.deleteBuffer(campingBasementKeypadMesh.buffer);
+      if(campingBasementDoorLeftMesh)gl.deleteBuffer(campingBasementDoorLeftMesh.buffer);
+      if(campingBasementDoorRightMesh)gl.deleteBuffer(campingBasementDoorRightMesh.buffer);
+      if(campingBasementInteriorMesh)gl.deleteBuffer(campingBasementInteriorMesh.buffer);
       if (campingTreeCanopyMesh) gl.deleteBuffer(campingTreeCanopyMesh.buffer);
       if (campingWildflowersMesh) gl.deleteBuffer(campingWildflowersMesh.buffer);
       if (campingTreeShadowMesh) gl.deleteBuffer(campingTreeShadowMesh.buffer);
@@ -16937,6 +17319,48 @@ export function Route40LowPolyOpening() {
                 PRESIONA E PARA SALIR
               </p>
             )}
+          </div>
+        </div>
+      )}
+      {basementPanelOpen&&(
+        <div className="absolute inset-0 z-[540] flex items-center justify-center bg-[#03080c]/88 px-3 py-5 backdrop-blur-[5px]"
+          role="dialog" aria-modal="true" aria-label="Panel de seguridad del laboratorio subterráneo">
+          <div className="relative flex max-h-[90vh] w-[min(430px,96vw)] flex-col overflow-hidden border border-[#78919a]/70 bg-[#111d24] p-4 shadow-[0_24px_100px_rgba(0,0,0,.92)] sm:p-6">
+            <div className="pointer-events-none absolute inset-2 border border-[#78919a]/25" />
+            <div className="relative mb-4 border-b border-[#78919a]/45 pb-3 text-center">
+              <p className="font-mono text-[9px] font-black tracking-[.25em] text-[#91b9c3]">INSTALACIÓN RESTRINGIDA</p>
+              <h2 className="mt-2 font-mono text-[17px] font-black tracking-[.16em] text-[#e8f2f4]">ACCESO SUBTERRÁNEO</h2>
+              <p className="mt-1 font-mono text-[9px] tracking-[.13em] text-[#78939c]">TECLADO DE SEGURIDAD · NIVEL 03</p>
+            </div>
+            <div className="relative mb-3 border border-[#54747c] bg-[#071419] px-4 py-3 text-center shadow-[inset_0_0_24px_rgba(60,180,200,.08)]">
+              <p className="font-mono text-[8px] font-bold tracking-[.23em] text-[#79a8b2]">CÓDIGO DE ACCESO</p>
+              <p className="mt-2 min-h-8 font-mono text-[24px] font-black tracking-[.52em] text-[#b9f3db]">{basementPanelCode.padEnd(4,"·")}</p>
+              <p className="mt-2 min-h-4 font-mono text-[9px] font-bold tracking-[.10em] text-[#9ac2c9]">{basementPanelMessage}</p>
+              {basementIsUnlocked&&<p className="mt-1 font-mono text-[8px] font-black tracking-[.16em] text-[#8ce7b8]">AUTORIZACIÓN REGISTRADA</p>}
+            </div>
+            <div className="relative grid grid-cols-3 gap-2">
+              {["1","2","3","4","5","6","7","8","9"].map(digit=>(
+                <button key={digit} type="button" onClick={()=>basementDigitActionRef.current?.(digit)}
+                  className="min-h-12 touch-manipulation border border-[#7d969e]/55 bg-[#263840] font-mono text-lg font-black text-[#e8f2f4] shadow-[0_3px_8px_rgba(0,0,0,.35)] active:scale-95 active:bg-[#3b5962]">
+                  {digit}
+                </button>
+              ))}
+              <button type="button" onClick={()=>basementClearActionRef.current?.()}
+                className="min-h-12 touch-manipulation border border-[#9a754d]/55 bg-[#3c3024] font-mono text-[10px] font-black tracking-wider text-[#e9d5b5] active:scale-95">BORRAR</button>
+              <button type="button" onClick={()=>basementDigitActionRef.current?.("0")}
+                className="min-h-12 touch-manipulation border border-[#7d969e]/55 bg-[#263840] font-mono text-lg font-black text-[#e8f2f4] active:scale-95">0</button>
+              <button type="button" onClick={()=>basementConfirmActionRef.current?.()}
+                className="min-h-12 touch-manipulation border border-[#6dbb9b]/65 bg-[#1c493e] font-mono text-[10px] font-black tracking-wider text-[#c7f6df] active:scale-95">
+                {basementIsUnlocked?(basementDoorIsOpen?"CERRAR":"ABRIR"):"CONFIRMAR"}
+              </button>
+            </div>
+            <div className="relative mt-4 flex justify-center">
+              <button type="button" onClick={()=>basementPanelCloseActionRef.current?.()}
+                className="min-h-11 w-full touch-manipulation border border-[#7d969e]/45 bg-[#0b141a] px-5 py-2.5 font-mono text-[10px] font-black tracking-[.18em] text-[#c4d4d9] active:scale-95">
+                CERRAR PANEL
+              </button>
+            </div>
+            <p className="relative mt-3 text-center font-mono text-[8px] tracking-[.12em] text-[#657e87]">TECLADO FÍSICO: 0–9 · ENTER · RETROCESO · ESC</p>
           </div>
         </div>
       )}
