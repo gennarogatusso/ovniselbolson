@@ -12522,7 +12522,7 @@ export function Route40LowPolyOpening() {
               }
             }
             if(currentInBasement&&nextBasementDepth>55)return false;
-            if(nextBasementDepth>-1.25&&nextBasementDepth<1.25&&
+            if(nextBasementDepth>-1.25&&nextBasementDepth<0&&
               Math.abs(nextX-campingBasementAnchor.x)>1.53&&Math.abs(nextX-campingBasementAnchor.x)<3.35)return false;
             if(campingTentPlaced&&isInsideCampingTentCollider(nextX,nextZ,campingTentX,campingTentZ))return false;
             const riverCenter=campingRiverCenter(nextX);
