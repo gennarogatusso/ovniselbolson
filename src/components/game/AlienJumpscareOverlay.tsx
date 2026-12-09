@@ -205,6 +205,13 @@ export function AlienJumpscareOverlay({
           lastShotSequencePhase = shotState.phase;
         }
 
+        // El clip de impacto puede ser más largo que la ventana narrativa del disparo.
+        // Congelarlo al entrar en "done" evita que sus claves posteriores vuelvan a animar un ataque.
+        if (shotState.phase === "done" && lastShotSequencePhase === "hit" && activeAction) {
+          activeAction.paused = true;
+          lastShotSequencePhase = "done";
+        }
+
         if (gltfScene) {
           gltfScene.visible = !shotState.riflemanOnly;
           if(!shotState.riflemanOnly){
