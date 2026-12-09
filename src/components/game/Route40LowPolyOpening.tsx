@@ -1663,6 +1663,103 @@ function buildCampingMilkyWayNebulae() {
   return nebula;
 }
 
+function buildCampingMilkyWayDome() {
+  const mesh = new MeshBuilder();
+  const pole = norm([0.22, 0.62, 0.75]);
+  const reference: V3 = [0, 1, 0];
+  const axisA = norm(cross(pole, reference));
+  const axisB = norm(cross(pole, axisA));
+  const radius = 475.25;
+  const halfWidth = 0.305;
+  const columns = 192;
+  const rows = 38;
+  const white = hex("#ffffff");
+  const point = (angle: number, offset: number): V3 => scale(norm(add(
+    add(scale(axisA, Math.cos(angle)), scale(axisB, Math.sin(angle))),
+    scale(pole, offset),
+  )), radius);
+
+  // Banda sobre una esfera: la superficie sigue la curvatura del cielo y cierra
+  // exactamente en 2π. El shader aporta el ruido y desvanece los bordes.
+  for (let row = 0; row < rows; row++) {
+    const offset0 = -halfWidth + (row / rows) * halfWidth * 2;
+    const offset1 = -halfWidth + ((row + 1) / rows) * halfWidth * 2;
+    for (let column = 0; column < columns; column++) {
+      const angle0 = (column / columns) * Math.PI * 2;
+      const angle1 = ((column + 1) / columns) * Math.PI * 2;
+      mesh.quad(
+        point(angle0, offset0),
+        point(angle1, offset0),
+        point(angle1, offset1),
+        point(angle0, offset1),
+        white,
+      );
+    }
+  }
+  return mesh;
+}
+
+function buildCampingSaturn() {
+  const mesh = new MeshBuilder();
+  const segments = 96;
+  const ringBands: Array<[number, number, string]> = [
+    [1.22, 1.48, "#766d5b"],
+    [1.49, 1.83, "#c4b58e"],
+    [1.84, 1.96, "#655d50"],
+    [1.97, 2.34, "#d1c29b"],
+    [2.35, 2.57, "#a99c7b"],
+  ];
+
+  // Los anillos se construyen en el plano XZ, con huecos y bandas discretas.
+  for (const [innerRadius, outerRadius, color] of ringBands) {
+    const tint = hex(color);
+    for (let i = 0; i < segments; i++) {
+      const a0 = (i / segments) * Math.PI * 2;
+      const a1 = ((i + 1) / segments) * Math.PI * 2;
+      const point = (radius: number, angle: number): V3 =>
+        [Math.cos(angle) * radius, 0, Math.sin(angle) * radius];
+      mesh.quad(
+        point(innerRadius, a0),
+        point(outerRadius, a0),
+        point(outerRadius, a1),
+        point(innerRadius, a1),
+        tint,
+      );
+    }
+  }
+
+  // Globo con bandas atmosféricas tenues, sin texturas externas ni sprites.
+  const radius = 1.13;
+  const latitudeBands = 22;
+  const longitudeSegments = 44;
+  for (let row = 0; row < latitudeBands; row++) {
+    const lat0 = -Math.PI / 2 + (row / latitudeBands) * Math.PI;
+    const lat1 = -Math.PI / 2 + ((row + 1) / latitudeBands) * Math.PI;
+    const latitude = (lat0 + lat1) * 0.5;
+    const stripe = Math.sin(latitude * 19.0);
+    const base = stripe > 0.52 ? hex("#e0d1aa")
+      : stripe < -0.48 ? hex("#a99a78")
+      : hex("#cabb96");
+    for (let column = 0; column < longitudeSegments; column++) {
+      const lon0 = (column / longitudeSegments) * Math.PI * 2;
+      const lon1 = ((column + 1) / longitudeSegments) * Math.PI * 2;
+      const point = (lat: number, lon: number): V3 => [
+        radius * Math.cos(lat) * Math.cos(lon),
+        radius * Math.sin(lat),
+        radius * Math.cos(lat) * Math.sin(lon),
+      ];
+      mesh.quad(
+        point(lat0, lon0),
+        point(lat1, lon0),
+        point(lat1, lon1),
+        point(lat0, lon1),
+        base,
+      );
+    }
+  }
+  return mesh;
+}
+
 function buildCampingSun() {
   const sun = new MeshBuilder();
   const segments = 64;
@@ -8063,6 +8160,7 @@ void main() {
     float moonWaterGlitter = pow(0.5 + 0.5 * sin(riverLocal.x * 0.18 + riverLocal.y * 0.055 - uTime * 0.24), 14.0);
     color += vec3(0.13, 0.22, 0.42) * moonWaterReflection * (0.14 + moonWaterGlitter * 0.72);
   }
+  float campingSkyAlpha = 1.0;
   if (uCampingSkyPass > 0.5 && uCampingSkyPass < 1.5) {
     float horizon = smoothstep(0.12, 0.72, vColor.r);
     vec3 nightZenith = vec3(0.006, 0.012, 0.034);
@@ -8076,9 +8174,68 @@ void main() {
   } else if (uCampingSkyPass > 2.5 && uCampingSkyPass < 3.5) {
     vec3 nightCloud = vColor * vec3(0.34, 0.42, 0.68);
     color = mix(vColor, nightCloud, night);
-  } else if (uCampingSkyPass > 3.5) {
+  } else if (uCampingSkyPass > 3.5 && uCampingSkyPass < 4.5) {
     vec3 nightNebula = vColor * vec3(0.68, 0.75, 1.08);
     color = mix(vColor, nightNebula, night);
+  } else if (uCampingSkyPass > 4.5 && uCampingSkyPass < 5.5) {
+    // Parpadeo determinista por estrella: cada celda conserva su fase, velocidad
+    // e intensidad, evitando que el firmamento completo pulse al mismo tiempo.
+    vec3 direction = normalize(vLocalPosition);
+    vec2 starCell = floor(direction.xz * 230.0 + vec2(direction.y * 73.0, direction.y * 151.0));
+    float seed = hash(starCell + vec2(7.1, 31.7));
+    float variation = hash(starCell + vec2(41.3, 19.1));
+    float twinkle = smoothstep(0.56, 0.91, variation);
+    float frequency = mix(0.72, 2.55, hash(starCell + vec2(93.2, 57.7)));
+    float amplitude = mix(0.035, 0.16, hash(starCell + vec2(13.7, 81.4)));
+    float pulse = 0.5 + 0.5 * sin(uTime * frequency + seed * 6.2831853);
+    color = vColor * (1.0 + twinkle * (pulse - 0.5) * 2.0 * amplitude);
+  } else if (uCampingSkyPass > 5.5 && uCampingSkyPass < 6.5) {
+    // Nube galáctica procedural sobre una cinta esférica. Todos los campos
+    // dependen de la dirección 3D, no de UV rectangulares ni de tarjetas.
+    vec3 direction = normalize(vLocalPosition);
+    vec3 galacticPole = normalize(vec3(0.22, 0.62, 0.75));
+    float broad = valueNoise(vec2(
+      direction.x * 8.0 + direction.z * 3.7,
+      direction.y * 9.0 - direction.z * 2.6
+    ));
+    float medium = valueNoise(vec2(
+      direction.y * 24.0 + direction.x * 13.0,
+      direction.z * 21.0 - direction.x * 11.0
+    ));
+    float fine = valueNoise(vec2(
+      direction.z * 67.0 + direction.y * 29.0,
+      direction.x * 61.0 - direction.y * 17.0
+    ));
+    float filaments = valueNoise(vec2(
+      direction.x * 143.0 + direction.z * 57.0,
+      direction.y * 131.0 - direction.z * 43.0
+    ));
+    float dustNoise = valueNoise(vec2(
+      direction.y * 39.0 + direction.x * 19.0,
+      direction.z * 35.0 - direction.x * 23.0
+    ));
+    float warp = (broad - 0.5) * 0.105 + (medium - 0.5) * 0.034;
+    float distanceToBand = abs(dot(direction, galacticPole) + warp);
+    float bandWidth = 0.052 + broad * 0.035;
+    float bandMask = 1.0 - smoothstep(bandWidth, bandWidth + 0.145, distanceToBand);
+    float cloudDensity = clamp(broad * 0.34 + medium * 0.40 + fine * 0.26, 0.0, 1.0);
+    float cloudClumps = smoothstep(0.34, 0.73, cloudDensity);
+    float brightCore = 1.0 - smoothstep(0.008, 0.062, distanceToBand);
+    float darkDustLane = smoothstep(0.53, 0.78, dustNoise)
+      * (1.0 - smoothstep(0.045, 0.18, distanceToBand));
+    float fineWisps = smoothstep(0.40, 0.82, filaments);
+
+    vec3 coolCloud = mix(vec3(0.19, 0.25, 0.42), vec3(0.62, 0.69, 0.84), cloudClumps);
+    vec3 violetCloud = mix(vec3(0.19, 0.18, 0.31), vec3(0.43, 0.36, 0.55), broad);
+    vec3 galaxyColor = mix(coolCloud, violetCloud, 0.18 + 0.24 * (1.0 - medium));
+    galaxyColor = mix(galaxyColor, vec3(0.78, 0.81, 0.89), clamp(brightCore * 0.34 + fineWisps * 0.15, 0.0, 0.48));
+    galaxyColor = mix(galaxyColor, vec3(0.012, 0.018, 0.038), darkDustLane * 0.78);
+    color = galaxyColor * (0.84 + cloudClumps * 0.30 + brightCore * 0.12);
+    campingSkyAlpha = clamp(
+      bandMask * (0.045 + cloudClumps * 0.43 + fineWisps * 0.13 + brightCore * 0.12),
+      0.0,
+      0.66
+    );
   }
   vec3 highlights = max(color - vec3(0.52, 0.56, 0.62), vec3(0.0));
   color += highlights * 0.18;
@@ -8094,7 +8251,7 @@ void main() {
   float vignette = 1.0 - smoothstep(0.2, 0.94, length((uv - 0.5) * vec2(1.0, 0.82)));
   color *= mix(0.72, 1.0, vignette);
   color += vec3(0.003, 0.006, 0.014);
-  gl_FragColor = vec4(color, uOpacity);
+  gl_FragColor = vec4(color, uOpacity * campingSkyAlpha);
 }
 `;
 
@@ -10810,6 +10967,8 @@ export function Route40LowPolyOpening() {
     let campingStarsMesh: Mesh | null = null;
     let campingCloudsMesh: Mesh | null = null;
     let campingNebulaMesh: Mesh | null = null;
+    let campingMilkyWayDomeMesh: Mesh | null = null;
+    let campingSaturnMesh: Mesh | null = null;
     const campingTreeShadowData: Array<{x:number;z:number;height:number}> = [];
     let lastCampingShadowProgress = -1;
     let campingSunMesh: Mesh | null = null;
@@ -11631,6 +11790,8 @@ export function Route40LowPolyOpening() {
             campingStarsMesh=createMesh(gl,buildCampingStarfield());
             campingCloudsMesh=createMesh(gl,buildCampingSunsetClouds());
             campingNebulaMesh=createMesh(gl,buildCampingMilkyWayNebulae());
+            campingMilkyWayDomeMesh=createMesh(gl,buildCampingMilkyWayDome());
+            campingSaturnMesh=createMesh(gl,buildCampingSaturn());
             campingSunMesh=createMesh(gl,buildCampingSun());
             campingSunGlowMesh=createMesh(gl,buildCampingSunGlow());
             campingMoonGlowMesh=createMesh(gl,buildCampingMoonGlow());
@@ -13671,13 +13832,37 @@ export function Route40LowPolyOpening() {
         if (campingCloudsMesh && cloudOpacity > 0.002) {
           bindMesh(gl, program, campingCloudsMesh, viewProjection, view, skyAnchor, cloudOpacity, 0, 3);
         }
-        const nebulaOpacity = smooth(0.34, 0.84, campingNightProgress) * 0.36;
-        if (campingNebulaMesh && nebulaOpacity > 0.002) {
-          bindMesh(gl, program, campingNebulaMesh, viewProjection, view, skyAnchor, nebulaOpacity, 0, 4);
+        const keepOriginalMeteorSky = stageRef.current === "campingCinematic";
+        if (keepOriginalMeteorSky) {
+          // La secuencia del meteorito conserva exactamente sus dos capas originales.
+          const nebulaOpacity = smooth(0.34, 0.84, campingNightProgress) * 0.36;
+          if (campingNebulaMesh && nebulaOpacity > 0.002) {
+            bindMesh(gl, program, campingNebulaMesh, viewProjection, view, skyAnchor, nebulaOpacity, 0, 4);
+          }
+        } else {
+          const milkyWayOpacity = smooth(0.66, 0.91, campingNightProgress) * 0.90;
+          if (campingMilkyWayDomeMesh && milkyWayOpacity > 0.002) {
+            bindMesh(gl, program, campingMilkyWayDomeMesh, viewProjection, view, skyAnchor, milkyWayOpacity, 0, 6);
+          }
         }
         const starOpacity = smooth(0.26, 0.92, campingNightProgress);
         if (campingStarsMesh && starOpacity > 0.002) {
-          bindMesh(gl, program, campingStarsMesh, viewProjection, view, skyAnchor, starOpacity, 0, 2);
+          bindMesh(gl, program, campingStarsMesh, viewProjection, view, skyAnchor, starOpacity, 0, keepOriginalMeteorSky ? 2 : 5);
+        }
+        if (!keepOriginalMeteorSky && campingSaturnMesh) {
+          const saturnOpacity = smooth(0.82, 0.98, campingNightProgress);
+          if (saturnOpacity > 0.002) {
+            const saturnDirection = norm([0.42, 0.63, -0.65]);
+            const saturnPosition = add(eye, scale(saturnDirection, 466));
+            const saturnModel = multiply(
+              translation(saturnPosition[0], saturnPosition[1], saturnPosition[2]),
+              multiply(rotationAlignY(saturnDirection), rotationX(0.96)),
+            );
+            // El depth test permite que el planeta oculte la parte trasera de sus anillos.
+            gl.depthMask(true);
+            bindMesh(gl, program, campingSaturnMesh, viewProjection, view, saturnModel, saturnOpacity, 0, 2);
+            gl.depthMask(false);
+          }
         }
         // Desde la silla, el sol sigue la línea visual hacia la cumbre central del Piltriquitrón.
         // El desplazamiento vertical pasa de estar sobre la cresta a quedar detrás de ella.
@@ -15270,6 +15455,8 @@ export function Route40LowPolyOpening() {
       if (campingStarsMesh) gl.deleteBuffer(campingStarsMesh.buffer);
       if (campingCloudsMesh) gl.deleteBuffer(campingCloudsMesh.buffer);
       if (campingNebulaMesh) gl.deleteBuffer(campingNebulaMesh.buffer);
+      if (campingMilkyWayDomeMesh) gl.deleteBuffer(campingMilkyWayDomeMesh.buffer);
+      if (campingSaturnMesh) gl.deleteBuffer(campingSaturnMesh.buffer);
       if (campingSunMesh) gl.deleteBuffer(campingSunMesh.buffer);
       if (campingSunGlowMesh) gl.deleteBuffer(campingSunGlowMesh.buffer);
       if (campingMoonMesh) gl.deleteBuffer(campingMoonMesh.buffer);
