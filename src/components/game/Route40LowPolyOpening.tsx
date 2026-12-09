@@ -15246,8 +15246,8 @@ export function Route40LowPolyOpening() {
           campingAwakeningDiscoveryDialogueRef.current.style.opacity=String(discoveryDialogueOpacity);
         }
         const pickedAge=campingAwakeningBinocularsTakenAt>0?now-campingAwakeningBinocularsTakenAt:-1;
-        const finaleAge=alienShotSequenceFinaleAt>0?now-alienShotSequenceFinaleAt:-1;
-        const titleOpacity=(campingAwakeningRadioTaken?0:(finaleAge>=0?smooth(220,650,finaleAge):0))*(cinematicUiHidden?0:1);
+        // Esta continuación no debe aparecer al jugador: la progresión real sigue con la radio y la cabaña.
+        const titleOpacity=0;
         if(campingAwakeningContinueRef.current){campingAwakeningContinueRef.current.style.visibility=titleOpacity>.005?"visible":"hidden";campingAwakeningContinueRef.current.style.opacity=String(titleOpacity);}
         const pickupHintOpacity=(pickedAge>=0?smooth(120,360,pickedAge)*(1-smooth(3900,4550,pickedAge))*(campingAwakeningBinocularsEquipped?0:1):0)*(cinematicUiHidden?0:1);
         if(campingBinocularsPickupHintRef.current){
