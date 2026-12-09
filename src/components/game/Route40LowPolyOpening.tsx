@@ -1788,7 +1788,7 @@ function buildCampingSaturn() {
 function buildCampingSaturnOrbits() {
   const mesh=new MeshBuilder();
   const orbitSpecs=[
-    {radius:3.02,inclination:0.055,color:"#d1c3a6"},
+    {radius:3.02,inclination:-0.61,color:"#d1c3a6"},
     {radius:3.78,inclination:-0.12,color:"#aeb3bd"},
     {radius:4.62,inclination:0.19,color:"#c4b28d"},
     {radius:5.48,inclination:-0.24,color:"#a7b0bc"},
@@ -14052,7 +14052,7 @@ export function Route40LowPolyOpening() {
               bindMesh(gl,program,campingSaturnOrbitsMesh,viewProjection,view,saturnModel,saturnOpacity*0.48,0,2);
             }
             const moonOrbits=[
-              {radius:3.02,inclination:0.055,speed:0.000052,phase:0.45,size:0.125,spin:0.00021},
+              {radius:3.02,inclination:-0.61,speed:0.000052,phase:0.45,size:0.125,spin:0.00021},
               {radius:3.78,inclination:-0.12,speed:-0.000039,phase:2.18,size:0.16,spin:0.00016},
               {radius:4.62,inclination:0.19,speed:0.000028,phase:4.26,size:0.19,spin:0.00012},
               {radius:5.48,inclination:-0.24,speed:-0.000021,phase:5.35,size:0.145,spin:0.00009},
