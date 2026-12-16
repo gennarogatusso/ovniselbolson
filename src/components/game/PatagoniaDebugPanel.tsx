@@ -196,7 +196,7 @@ export function PatagoniaDebugPanel(props: Props) {
         </div>
 
         <footer className="border-t border-white/10 px-4 py-2.5 font-mono text-[9px] tracking-[.12em] text-white/35">
-          CTRL + SHIFT + F10 · ABRIR / CERRAR PANEL
+          F2 · ABRIR / CERRAR PANEL
         </footer>
       </aside>
     </div>
