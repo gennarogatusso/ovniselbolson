@@ -12579,7 +12579,7 @@ export function Route40LowPolyOpening() {
           campingAwakeningRadioTaken = true;
           campingAwakeningRadioTakenRef.current = true;
           const x = CAMPING_CABIN_ANCHOR.x;
-          const z = CAMPING_CABIN_FRONT_Z + 5.2 - 8.05;
+          const z = CAMPING_CABIN_FRONT_Z + 5.2;
           const crossDx = CAMPING_CROSS_LOOKOUT_ANCHOR.x - x;
           const crossDz = CAMPING_CROSS_LOOKOUT_ANCHOR.z - z;
           const yaw = Math.atan2(crossDx, -crossDz);
