@@ -12403,10 +12403,7 @@ export function Route40LowPolyOpening() {
           const z = tree.z + 1.8;
           setDebugPostMeteorSpawn(x, z, Math.atan2(tree.x - x, -(tree.z - z)), 0, at);
           setStage("campingAfterMeteor");
-          if (!startCampingForestGreyEncounter(at)) {
-            setDebugStatus({ kind: "error", message: "No se pudo iniciar el encuentro Grey desde su punto de referencia." });
-            return false;
-          }
+          startCampingForestGreyEncounter(at);
         } else if (scenarioId === "forest-awakening") {
           campingForestAwakeningStartedAt = at;
           campingForestAwakeningControlsLocked = true;
