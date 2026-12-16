@@ -12602,7 +12602,7 @@ export function Route40LowPolyOpening() {
           cabinAbductionCameraReady = false;
           cabinAbductionBeamSoundPlayed = false;
           cabinAbductionDepartureSoundPlayed = false;
-          cabinAbductionCrossDialogueVoicePlayed = cinematicAge >= 1000;
+          cabinCrossDialogueVoicePlayed = cinematicAge >= 1000;
           cabinAbductionPointerLockWasActive = false;
           cabinAbductionSniperYaw = Math.atan2(
             campingPlayerX - (CAMPING_CROSS_LOOKOUT_ANCHOR.x + 1.92),
