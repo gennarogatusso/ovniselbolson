@@ -11779,6 +11779,862 @@ export function Route40LowPolyOpening() {
 
     setFallback(false);
 
+
+    let debugPendingScenarioId: DebugScenarioId | null = null;
+    let debugPauseAfterLoad = false;
+    let debugCurrentScenarioId: DebugScenarioId = "road-start";
+    let debugPausedByPanel = false;
+
+    const stopDebugTransientAudio = () => {
+      try { campingBinocularZoomOscillator?.stop(); } catch {}
+      campingBinocularZoomOscillator = null;
+      try { surgeryJumpscareAudioSourceRef.current?.stop(); } catch {}
+      surgeryJumpscareAudioSourceRef.current = null;
+      try { surgeryJumpscareInterferenceAudioRef.current?.stop(); } catch {}
+      surgeryJumpscareInterferenceAudioRef.current = null;
+      stopAlienShotHorrorAmbience(0);
+      alienDimensionAmbienceStop?.(); alienDimensionAmbienceStop = null;
+      cabinAbductionHumStop?.(); cabinAbductionHumStop = null;
+      for (const media of [
+        cowVoiceAudioRef.current,
+        forestFootstepsAudioRef.current,
+        forestGreyAppearanceAudioRef.current,
+        surgeryAlienVoiceAudioRef.current,
+      ]) {
+        if (media) {
+          media.pause();
+          try { media.currentTime = 0; } catch {}
+        }
+      }
+      if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    };
+
+    const resetDebugTransientState = (at: number) => {
+      keys.clear();
+      resetMobileTouchControls();
+      stopDebugTransientAudio();
+      engineAudioRef.current?.stop();
+      engineAudioRef.current?.stopRadio();
+      engineAudioRef.current?.setCampingAmbienceDucked(false);
+      engineAudioRef.current?.setGreySignalInterference(0);
+      if (document.pointerLockElement) document.exitPointerLock();
+
+      if (objectiveTransitionTimeoutRef.current !== null) {
+        window.clearTimeout(objectiveTransitionTimeoutRef.current);
+        objectiveTransitionTimeoutRef.current = null;
+      }
+
+      started = true;
+      startedAt = at;
+      previousFrame = at;
+      driveElapsed = 0;
+      climbElapsed = 0;
+      travelled = 0;
+      driveSpeed = 4.15;
+      laneOffset = 2.15;
+      steeringAngle = 0;
+      steeringTarget = 0;
+      lookYaw = 0;
+      lookPitch = 0;
+      lookYawTarget = 0;
+      lookPitchTarget = 0;
+      crashStartedAt = 0;
+      signalEncounterStartedAt = 0;
+      signalAimStartedAt = 0;
+      escapeStartedAt = 0;
+      npcImpactAt = 0;
+      impactEffectsPlayed = false;
+      npcImpactX = 0;
+      npcImpactZ = THREAT_Z;
+
+      campingBirdClock = 0;
+      campingProgress = 48;
+      campingSceneStartedAt = at;
+      campingFadeStartedAt = 0;
+      campingExitStartedAt = 0;
+      campingExitFromX = 0;
+      campingExitToX = 0;
+      campingPlayerX = 0;
+      campingPlayerZ = -48;
+      campingPlayerStartX = 0;
+      campingPlayerStartZ = -48;
+      campingMaxExploreDistance = 0;
+      campingNightProgress = 0;
+      campingTrunkOpenedAt = 0;
+      campingTentAssemblyStartedAt = 0;
+      campingTentTaken = false;
+      campingTentCarried = false;
+      campingTentPlaced = false;
+      campingTentX = 0;
+      campingTentZ = 0;
+      campingToolboxTaken = false;
+      campingToolboxPlaced = false;
+      campingToolboxX = 0;
+      campingToolboxZ = 0;
+      campingWoodTaken = false;
+      campingCampfireLit = false;
+      campingCampfireX = 0;
+      campingCampfireZ = 0;
+      campingCampfireIgnitionStartedAt = 0;
+      campingCampfireSoundPlayed = false;
+      campingToolboxOpened = false;
+      campingFlashlightTaken = false;
+      campingMetalCaseTaken = false;
+      flashlightActivationStartedAt = 0;
+      campingChairPlaced = false;
+      campingChairX = 0;
+      campingChairZ = 0;
+      campingChairYaw = 0;
+      campingRestStartedAt = 0;
+      campingSunsetStartedAt = 0;
+      campingRestFinishedAt = 0;
+      campingRestStartEye = [0, 0, 0];
+      campingRestSeatEye = [0, 0, 0];
+      campingRestStartYaw = 0;
+      campingRestStartPitch = 0;
+      campingRestCameraYaw = 0;
+      campingRestTargetYaw = 0;
+      campingRestCaseOpened = false;
+      campingRestPrepStartedAt = 0;
+      campingPipePrepared = false;
+      campingSmokingCount = 0;
+      campingSmokeStartedAt = 0;
+      campingSmokeVariation = 0;
+      campingRestFinished = false;
+      campingBubbleSoundPlayed = false;
+      campingExhaleSoundPlayed = false;
+      campingCoughSoundPlayed = false;
+      campingMeteorSequenceStartedAt = 0;
+      campingMeteorEndingRef.current = false;
+      campingAfterMeteorStartedAt = 0;
+      campingAfterMeteorCameraStartEye = [0, 0, 0];
+      campingAfterMeteorCameraStartTarget = [0, 0, 0];
+
+      campingAlienSoundNextAt = 0;
+      campingMedicalBeepNextAt = 0;
+      campingCowVoiceTriggered = false;
+      campingCowVoicePlaysRemaining = 0;
+      campingCowVoiceStopAt = 0;
+      campingCowVoiceNextAt = 0;
+      campingFootstepsNextAt = 0;
+      campingFootstepsStopAt = 0;
+      campingFootstepsSampleStart = 0;
+      campingFootstepsPlaying = false;
+      campingFootstepsPanSide = 0;
+      campingFootstepsPanBack = 5.2;
+      campingCowWormsLastUpdatedAt = 0;
+
+      campingPortalTransitionStartedAt = 0;
+      campingPortalDimensionActive = false;
+      campingPortalFloorY = 0;
+      surgeryDimensionEnteredAt = 0;
+      surgeryJumpscareTurnStartedAt = 0;
+      surgeryJumpscareAttackStartedAt = 0;
+      surgeryJumpscareRecoveryStartedAt = 0;
+      surgeryJumpscareActive = false;
+      surgeryJumpscareFinished = false;
+      surgeryJumpscareAudioStartedAt = 0;
+      surgeryJumpscareSoundStarted = false;
+      surgeryJumpscareAppearancePlayed = false;
+      surgeryJumpscareRevealSoundPlayed = false;
+      surgeryAlienVoicePlayed = false;
+      setAlienJumpscareStartAt(0);
+
+      campingForestAwakeningStartedAt = 0;
+      campingForestAwakeningSceneReady = false;
+      campingForestAwakeningControlsLocked = false;
+      campingAwakeningDiscoveryObservedAt = 0;
+      campingAwakeningBinocularsTaken = false;
+      campingAwakeningBinocularsTakenAt = 0;
+      campingAwakeningRadioTaken = false;
+      campingAwakeningRadioTakenRef.current = false;
+      campingAwakeningBinocularsEquipped = false;
+      campingAwakeningBinocularsEquipBlend = 0;
+      campingAwakeningBinocularsZoom = 2;
+      campingAwakeningBinocularsZoomTarget = 2;
+      campingAwakeningSkyObservationMs = 0;
+      campingAwakeningUfoStartedAt = 0;
+      campingAwakeningUfoDiscovered = false;
+      campingAwakeningUfoFinished = false;
+      campingAwakeningUfoStart = [0, 0, 0];
+      campingAwakeningUfoTravel = [0, 0, 0];
+      campingAfterUfoDialogueStartedAt = 0;
+      campingAfterUfoPlayerX = 0;
+      campingAfterUfoPlayerZ = 0;
+      campingBirdFlockFledAt = 0;
+
+      alienShotSequenceStartedAt = 0;
+      alienShotSequenceShotAt = 0;
+      alienShotSequenceFinishedAt = 0;
+      alienShotSequenceFinaleAt = 0;
+      alienShotSequenceId += 1;
+      alienShotSequenceCompleted = false;
+      alienShotBinocularsStartedAt = 0;
+      alienShotRiflemanGoneAt = 0;
+      alienShotStandUpStartedAt = 0;
+      alienShotStandUpFromYaw = 0;
+      alienShotStandUpFromPitch = 0;
+      alienShotRiflemanSideX = 0;
+      alienShotRiflemanSideZ = 0;
+      alienShotApproachVoiceStarted = false;
+      alienShotApproachAudioStopped = false;
+      alienShotHorrorAmbienceStopStarted = false;
+      alienShotSequenceRef.current = {
+        active: false, id: alienShotSequenceId, phase: "walk", position: [0, 0, 0],
+        yaw: 0, scale: 1, shotAt: 0, bulletFrom: [0, 0, 0], bulletTo: [0, 0, 0],
+        riflemanVisible: false, riflemanPosition: [0, 0, 0], riflemanYaw: 0,
+        riflemanRunBlend: 0, riflemanAimBlend: 0, riflemanRunPhase: 0, riflemanOpacity: 0,
+      };
+      alienShotCameraStateRef.current = null;
+      sniperRadioIncomingPromptStartedAt = 0;
+      sniperRadioConversationStartedAt = 0;
+      sniperRadioConversationFinishedAt = 0;
+      sniperRadioDialogueLineIndex = -1;
+
+      campingForestGreyCinematicStartedAt = 0;
+      campingForestGreyCinematicFinished = false;
+      campingForestGreyStingerPlayed = false;
+      campingForestGreyStartYaw = 0;
+      campingForestGreyStartPitch = 0;
+
+      campingCabinDoorOpen = false;
+      campingCabinDoorBlend = 0;
+      campingBasementUnlocked = false;
+      campingBasementDoorOpen = false;
+      campingBasementDoorBlend = 0;
+      campingBasementEntered = false;
+      campingBasementPanelActive = false;
+      campingBasementPanelCodeBuffer = "";
+      activeCabinResearchPhoto = -1;
+      activeCabinNote = false;
+      cabinPhotoEverInspected = false;
+      cabinPowerCutStartedAt = 0;
+      cabinBulbSoundPlayed = false;
+      cabinExitedAfterPowerCutAt = 0;
+      cabinAbductionCinematicStartedAt = 0;
+      cabinAbductionCinematicFinished = false;
+      cabinCrossLookStartX = 0;
+      cabinCrossLookStartZ = 0;
+      cabinCrossLookStartYaw = 0;
+      cabinCrossLookStartPitch = 0;
+      cabinCrossDialogueVoicePlayed = false;
+      cabinAbductionCameraReady = false;
+      cabinAbductionBeamSoundPlayed = false;
+      cabinAbductionDepartureSoundPlayed = false;
+      setCabinAbductionActive(false);
+      cabinPhotoInspectRef.current = null;
+      cabinNoteInspectRef.current = false;
+      setCabinPhotoInspectIndex(null);
+      setCabinNoteOpen(false);
+      setBasementPanelOpen(false);
+      setBasementPanelCode("");
+      setBasementPanelMessage("INTRODUZCA EL CÓDIGO DE SEGURIDAD");
+      setBasementIsUnlocked(false);
+      setBasementDoorIsOpen(false);
+
+      activeCampingPrompt = "none";
+      setCampingPrompt("none");
+      revealCampingObjective("none");
+      setFlashlightHintVisible(false);
+      flashlightEnabledRef.current = false;
+      setFlashlightEnabled(false);
+      flashlightObjectiveRevealedRef.current = false;
+      setAwakeningSequenceActive(false);
+      setWantedStarsVisible(false);
+      setNitroHintDismissed(true);
+      setRadioHintDismissed(true);
+      setRadioTrackIndex(null);
+      setRadioPlaying(false);
+      campingAwakeningBinocularsEquipped = false;
+      campingAwakeningDiscoveryObservedAt = 0;
+
+      for (const element of [
+        campingPortalTransitionRef.current,
+        campingAwakeningFadeRef.current,
+        campingAwakeningDialogueRef.current,
+        campingAwakeningDiscoveryDialogueRef.current,
+        campingAwakeningContinueRef.current,
+        campingBinocularsOverlayRef.current,
+        campingBinocularsPickupHintRef.current,
+        sniperRadioIncomingPromptRef.current,
+        sniperRadioDialogueRef.current,
+        crossRifleFlashRef.current,
+        campingCabinDoorHintRef.current,
+        cabinResearchPhotoHintRef.current,
+        cabinNoteHintRef.current,
+        gameHudRef.current,
+        radioPanelRef.current,
+      ]) {
+        if (element) {
+          element.style.opacity = "0";
+          element.style.visibility = "hidden";
+        }
+      }
+    };
+
+    const setDebugPostMeteorSpawn = (x: number, z: number, yaw: number, pitch: number, at: number) => {
+      campingPlayerX = x;
+      campingPlayerZ = z;
+      campingPlayerStartX = x;
+      campingPlayerStartZ = z;
+      campingMaxExploreDistance = 0;
+      onFootYaw = yaw;
+      onFootPitch = pitch;
+      onFootMoving = false;
+      onFootRunBlend = 0;
+      onFootStepPhase = 0;
+      onFootCrouchBlend = 0;
+      onFootCameraLean = 0;
+      const floor = campingPortalDimensionActive ? campingPortalFloorY : campingPlayerWalkingHeight(x, z);
+      const eye: V3 = [campingOriginX + x, campingGroundY + floor + 1.58, campingOriginZ + z];
+      campingAfterMeteorStartedAt = at - 1600;
+      campingAfterMeteorCameraStartEye = eye;
+      campingAfterMeteorCameraStartTarget = [
+        eye[0] + Math.sin(yaw) * Math.cos(pitch) * 28,
+        eye[1] + Math.sin(pitch) * 28,
+        eye[2] - Math.cos(yaw) * Math.cos(pitch) * 28,
+      ];
+    };
+
+    const prepareDebugCampsite = (at: number) => {
+      let tentSpot: { x: number; z: number } | null = null;
+      for (let z = -48; z >= -224 && !tentSpot; z -= 8) {
+        for (let x = -72; x <= 72; x += 8) {
+          if (campingTentLocationIsValid(x, z, campingObstacles)) {
+            tentSpot = { x, z };
+            break;
+          }
+        }
+      }
+      if (!tentSpot) return false;
+      const toolboxSpot = campingToolboxSpotNearTent(tentSpot.x, tentSpot.z, campingObstacles);
+      if (!toolboxSpot) return false;
+      const fireSpot = campingCampfireSpotNearTent(tentSpot.x, tentSpot.z, toolboxSpot.x, toolboxSpot.z, campingObstacles);
+      if (!fireSpot) return false;
+      const chairSpot = campingChairSpotNearTent(tentSpot.x, tentSpot.z, campingObstacles);
+      campingTentTaken = true;
+      campingTentCarried = false;
+      campingTentPlaced = true;
+      campingTentX = tentSpot.x;
+      campingTentZ = tentSpot.z;
+      campingToolboxTaken = true;
+      campingToolboxPlaced = true;
+      campingToolboxX = toolboxSpot.x;
+      campingToolboxZ = toolboxSpot.z;
+      campingWoodTaken = true;
+      campingCampfireLit = true;
+      campingCampfireX = fireSpot.x;
+      campingCampfireZ = fireSpot.z;
+      campingToolboxOpened = true;
+      campingFlashlightTaken = true;
+      campingMetalCaseTaken = true;
+      campingChairPlaced = true;
+      campingChairX = chairSpot.x;
+      campingChairZ = chairSpot.z;
+      const riverViewTargetZ = campingRiverCenter(campingChairX) - 4.5;
+      campingChairYaw = Math.atan2(0, -(riverViewTargetZ - campingChairZ));
+      const chairGround = campingGroundY + campingGroundHeight(campingChairX, campingChairZ);
+      campingRestSeatEye = [campingOriginX + campingChairX, chairGround + 1.25, campingOriginZ + campingChairZ];
+      campingRestStartEye = [
+        campingOriginX + campingChairX + Math.sin(campingChairYaw) * 1.45,
+        chairGround + 1.58,
+        campingOriginZ + campingChairZ - Math.cos(campingChairYaw) * 1.45,
+      ];
+      campingRestStartYaw = campingChairYaw;
+      campingRestStartPitch = 0;
+      campingRestCameraYaw = campingChairYaw;
+      campingRestTargetYaw = campingChairYaw;
+      campingSunsetStartedAt = at - 180000;
+      campingNightProgress = 1;
+      campingRestFinishedAt = 0;
+      campingRestCaseOpened = false;
+      campingPipePrepared = false;
+      campingSmokingCount = 0;
+      campingRestFinished = false;
+      return true;
+    };
+
+    const applyDebugScenarioState = (scenarioId: DebugScenarioId, at: number) => {
+      const scenario = DEBUG_SCENARIOS.find((item) => item.id === scenarioId);
+      if (!scenario) {
+        setDebugStatus({ kind: "error", message: "El escenario seleccionado no está disponible en el catálogo actual." });
+        return false;
+      }
+      if (!campingApproachMesh && !["road-start", "road-climb", "signal-encounter", "signal-aim", "road-escape"].includes(scenarioId)) {
+        setDebugStatus({ kind: "error", message: "El mundo del camping todavía no terminó de inicializarse." });
+        return false;
+      }
+
+      resetDebugTransientState(at);
+      debugCurrentScenarioId = scenarioId;
+      setDebugCurrentScenarioLabel(scenario.label);
+      gameStartedRef.current = true;
+      setMenuVisible(false);
+      setPauseVisible(false);
+
+      if (scenarioId === "road-start" || scenarioId === "road-climb" || scenarioId === "signal-encounter" ||
+          scenarioId === "signal-aim" || scenarioId === "road-escape") {
+        setRadioHintDismissed(false);
+        setNitroHintDismissed(false);
+        if (scenarioId === "road-start") {
+          setStage("driving");
+          startCarRadio(0);
+        } else if (scenarioId === "road-climb") {
+          startedAt = at - 5200;
+          setStage("climbing");
+          startCarRadio(0);
+        } else if (scenarioId === "signal-encounter") {
+          signalEncounterStartedAt = at;
+          npcImpactX = roadCenter(THREAT_Z);
+          npcImpactZ = THREAT_Z;
+          setStage("signalEncounter");
+        } else if (scenarioId === "signal-aim") {
+          signalEncounterStartedAt = at - 3600;
+          signalAimStartedAt = at;
+          npcImpactX = roadCenter(THREAT_Z);
+          npcImpactZ = THREAT_Z;
+          setStage("signalAim");
+        } else {
+          escapeStartedAt = at;
+          npcImpactX = roadCenter(THREAT_Z);
+          npcImpactZ = THREAT_Z;
+          setStage("escape");
+        }
+      } else {
+        setRadioHintDismissed(true);
+        setNitroHintDismissed(true);
+        campingSceneStartedAt = at;
+        campingProgress = 48;
+        campingPlayerStartX = 0;
+        campingPlayerStartZ = -48;
+        setStage("campingAfterMeteor");
+        campingPortalPositionReady = true;
+
+        if (scenarioId === "camp-arrival") {
+          campingProgress = 0;
+          setStage("campingArrival");
+        } else if (scenarioId === "camp-parked") {
+          campingProgress = 48;
+          setStage("campingParked");
+        } else if (scenarioId === "camp-exploration") {
+          campingProgress = 48;
+          const carX = campingPathCenter(-campingProgress);
+          const playerX = carX + 2.35;
+          const playerZ = -campingProgress + 0.15;
+          setDebugPostMeteorSpawn(playerX, playerZ, 0, 0, at);
+          setStage("campingOnFoot");
+          revealCampingObjective("assembleTent");
+        } else if (scenarioId === "tent-assembly" || scenarioId === "camp-resting" ||
+                   scenarioId === "meteor-cinematic" || scenarioId === "meteor-impact") {
+          if (!prepareDebugCampsite(at)) {
+            setDebugStatus({ kind: "error", message: "No se encontró un claro válido para colocar los elementos del camping. No se modificó la geometría." });
+            return false;
+          }
+          campingProgress = 48;
+          setDebugPostMeteorSpawn(campingChairX + 1.5, campingChairZ + 1.5, campingChairYaw, 0, at);
+          if (scenarioId === "tent-assembly") {
+            campingTentPlaced = false;
+            campingTentCarried = true;
+            campingTentAssemblyStartedAt = at - 250;
+            campingPlayerX = campingTentX + 2.6;
+            campingPlayerZ = campingTentZ + 0.2;
+            setStage("campingAssembly");
+            revealCampingObjective("assembleTent");
+          } else if (scenarioId === "camp-resting") {
+            campingRestStartedAt = at;
+            campingRestFinished = false;
+            campingRestPrepStartedAt = 0;
+            setStage("campingResting");
+            revealCampingObjective("sitRest");
+          } else {
+            campingRestFinished = true;
+            campingRestFinishedAt = at;
+            campingSmokingCount = 4;
+            campingMeteorSequenceStartedAt = scenarioId === "meteor-impact"
+              ? at - CAMPING_METEOR_IMPACT_OFFSET_MS
+              : at;
+            campingMeteorEndingRef.current = false;
+            setStage("campingCinematic");
+            const audio = engineAudioRef.current;
+            if (audio) {
+              try { playCampingMeteorSequenceAudio(audio.context, audio.master); }
+              catch (error) { console.warn("No se pudo iniciar el audio de la cinemática en Debug Mode", error); }
+            }
+          }
+        } else if (scenarioId === "impact-zone") {
+          campingSunsetStartedAt = at - 180000;
+          campingRestFinished = true;
+          campingRestFinishedAt = at;
+          campingPortalDimensionActive = false;
+          campingForestAwakeningSceneReady = false;
+          const x = campingMeteorImpactLocalX + 8;
+          const z = campingMeteorImpactLocalZ + 13;
+          setDebugPostMeteorSpawn(x, z, Math.atan2(campingMeteorImpactLocalX - x, -(campingMeteorImpactLocalZ - z)), 0, at);
+          campingBirdFlockFledAt = at;
+          startCampingBirdFlockEscape(campingBirds, campingTreeShadowData, campingMeteorImpactLocalX, campingMeteorImpactLocalZ, campingChairX, campingChairZ, campingBirdClock);
+          setStage("campingAfterMeteor");
+          revealCampingObjective("exploreImpact");
+        } else if (scenarioId === "injured-alien") {
+          campingForestAwakeningSceneReady = false;
+          const x = campingAlienX + 4.2;
+          const z = campingAlienZ + 1.8;
+          setDebugPostMeteorSpawn(x, z, Math.atan2(campingAlienX - x, -(campingAlienZ - z)), 0, at);
+          setStage("campingAfterMeteor");
+          revealCampingObjective("exploreImpact");
+        } else if (scenarioId === "saucer-exterior") {
+          campingForestAwakeningSceneReady = false;
+          const x = campingAlienShipX + Math.cos(campingAlienShipYaw) * 8.5;
+          const z = campingAlienShipZ - Math.sin(campingAlienShipYaw) * 8.5;
+          setDebugPostMeteorSpawn(x, z, Math.atan2(campingAlienShipX - x, -(campingAlienShipZ - z)), 0, at);
+          setStage("campingAfterMeteor");
+          revealCampingObjective("exploreImpact");
+        } else if (scenarioId === "portal-entry") {
+          campingForestAwakeningSceneReady = false;
+          campingPortalDimensionActive = false;
+          campingPortalTransitionStartedAt = 0;
+          const nx = Math.sin(campingPortalYaw), nz = Math.cos(campingPortalYaw);
+          const x = campingPortalX + nx * 1.12;
+          const z = campingPortalZ + nz * 1.12;
+          setDebugPostMeteorSpawn(x, z, -campingPortalYaw, 0, at);
+          setStage("campingAfterMeteor");
+          revealCampingObjective("none");
+        } else if (scenarioId === "portal-room" || scenarioId === "portal-jumpscare") {
+          campingPortalDimensionActive = true;
+          campingPortalFloorY = campingWalkingHeight(0, 0);
+          campingPortalTransitionStartedAt = 0;
+          campingForestAwakeningSceneReady = false;
+          surgeryDimensionEnteredAt = scenarioId === "portal-jumpscare" ? at - 3000 : 0;
+          surgeryJumpscareFinished = scenarioId === "portal-room";
+          surgeryJumpscareActive = false;
+          surgeryJumpscareTurnStartedAt = 0;
+          surgeryJumpscareAttackStartedAt = 0;
+          surgeryJumpscareRecoveryStartedAt = 0;
+          surgeryJumpscarePlayerStartX = 0;
+          surgeryJumpscarePlayerStartZ = 0;
+          surgeryJumpscarePlayerStartYaw = 0;
+          const floorWorldY = campingGroundY + campingPortalFloorY;
+          campingAfterMeteorCameraStartEye = [campingOriginX, floorWorldY + 1.58, campingOriginZ];
+          campingAfterMeteorCameraStartTarget = [campingOriginX, floorWorldY + 1.58, campingOriginZ - 28];
+          campingMedicalBeepNextAt = at + 4200;
+          setDebugPostMeteorSpawn(0, 0, 0, 0, at);
+          setStage("campingAfterMeteor");
+          revealCampingObjective("none");
+        } else if (scenarioId === "forest-grey") {
+          campingForestAwakeningSceneReady = true;
+          campingForestAwakeningControlsLocked = false;
+          const tree = campingForestGreyTree;
+          if (!tree) {
+            setDebugStatus({ kind: "error", message: "El árbol del encuentro Grey no está disponible en esta generación del escenario." });
+            return false;
+          }
+          const x = tree.x - 3.2;
+          const z = tree.z + 1.8;
+          setDebugPostMeteorSpawn(x, z, Math.atan2(tree.x - x, -(tree.z - z)), 0, at);
+          setStage("campingAfterMeteor");
+          if (!startCampingForestGreyEncounter(at)) {
+            setDebugStatus({ kind: "error", message: "No se pudo iniciar el encuentro Grey desde su punto de referencia." });
+            return false;
+          }
+        } else if (scenarioId === "forest-awakening") {
+          campingForestAwakeningStartedAt = at;
+          campingForestAwakeningControlsLocked = true;
+          campingForestAwakeningSceneReady = false;
+          setDebugPostMeteorSpawn(campingAwakeningPlayerX, campingAwakeningPlayerZ, campingAwakeningLookYaw, 0, at);
+          setAwakeningSequenceActive(true);
+          setStage("campingAfterMeteor");
+          revealCampingObjective("none");
+        } else if (scenarioId === "corpse-discovery" || scenarioId === "binoculars") {
+          campingForestAwakeningStartedAt = at - 15400;
+          campingForestAwakeningControlsLocked = false;
+          campingForestAwakeningSceneReady = true;
+          campingAwakeningDiscoveryObservedAt = at - 5000;
+          campingAwakeningBinocularsTaken = false;
+          campingAwakeningRadioTaken = false;
+          campingAwakeningRadioTakenRef.current = false;
+          campingAwakeningBinocularsEquipped = false;
+          const x = scenarioId === "corpse-discovery"
+            ? campingAwakeningBodyX + 2.1
+            : campingAwakeningBinocularX + 1.0;
+          const z = scenarioId === "corpse-discovery"
+            ? campingAwakeningBodyZ + 1.5
+            : campingAwakeningBinocularZ + 1.0;
+          setDebugPostMeteorSpawn(x, z, Math.atan2(campingAwakeningBodyX - x, -(campingAwakeningBodyZ - z)), 0, at);
+          setStage("campingAfterMeteor");
+          revealCampingObjective("exploreImpact");
+        } else if (scenarioId === "triangular-ufo") {
+          campingForestAwakeningStartedAt = at - 15400;
+          campingForestAwakeningControlsLocked = false;
+          campingForestAwakeningSceneReady = true;
+          campingAwakeningDiscoveryObservedAt = at - 8000;
+          campingAwakeningBinocularsTaken = true;
+          campingAwakeningBinocularsTakenAt = at - 6000;
+          campingAwakeningBinocularsEquipped = true;
+          campingAwakeningBinocularsEquipBlend = 1;
+          campingAwakeningBinocularsZoom = 8;
+          campingAwakeningBinocularsZoomTarget = 8;
+          campingAwakeningUfoDiscovered = true;
+          campingAwakeningUfoFinished = false;
+          campingAwakeningUfoStartedAt = at - 250;
+          onFootPitch = 0.36;
+          const yaw = onFootYaw;
+          const pitch = onFootPitch;
+          const forwardX = Math.sin(yaw) * Math.cos(pitch);
+          const forwardY = Math.sin(pitch);
+          const forwardZ = -Math.cos(yaw) * Math.cos(pitch);
+          const rightX = Math.cos(yaw), rightZ = Math.sin(yaw);
+          const eyeX = campingOriginX + campingAwakeningPlayerX;
+          const eyeY = campingGroundY + campingWalkingHeight(campingAwakeningPlayerX, campingAwakeningPlayerZ) + 1.58;
+          const eyeZ = campingOriginZ + campingAwakeningPlayerZ;
+          campingAwakeningUfoStart = [eyeX + forwardX * 112 - rightX * 42, eyeY + forwardY * 112 + 13, eyeZ + forwardZ * 112 - rightZ * 42];
+          campingAwakeningUfoTravel = [rightX * 245 + forwardX * 30, 5, rightZ * 245 + forwardZ * 30];
+          setDebugPostMeteorSpawn(campingAwakeningPlayerX, campingAwakeningPlayerZ, yaw, pitch, at);
+          setStage("campingAfterMeteor");
+          revealCampingObjective("none");
+        } else if (scenarioId === "sniper-sequence") {
+          campingForestAwakeningStartedAt = at - 15400;
+          campingForestAwakeningControlsLocked = false;
+          campingForestAwakeningSceneReady = true;
+          campingAwakeningDiscoveryObservedAt = at - 10000;
+          campingAwakeningBinocularsTaken = true;
+          campingAwakeningRadioTaken = false;
+          campingAwakeningRadioTakenRef.current = false;
+          setDebugPostMeteorSpawn(campingAwakeningPlayerX, campingAwakeningPlayerZ, 0, 0, at);
+          campingAwakeningUfoDiscovered = true;
+          campingAwakeningUfoFinished = true;
+          campingAfterUfoDialogueStartedAt = at - 2200;
+          campingAfterUfoPlayerX = campingPlayerX - 5;
+          campingAfterUfoPlayerZ = campingPlayerZ;
+          alienShotSequenceStartedAt = at;
+          alienShotSequenceId += 1;
+          alienShotSequenceCompleted = false;
+          alienShotPlayerStartX = campingPlayerX;
+          alienShotPlayerStartZ = campingPlayerZ;
+          alienShotPlayerStartYaw = onFootYaw;
+          alienShotForwardX = 1;
+          alienShotForwardZ = 0;
+          alienShotAlienStartX = campingPlayerX - 9;
+          alienShotAlienStartZ = campingPlayerZ;
+          alienShotAlienEndX = campingPlayerX - 2.1;
+          alienShotAlienEndZ = campingPlayerZ;
+          alienShotSequenceShotAt = 0;
+          alienShotSequenceFinishedAt = 0;
+          alienShotSequenceFinaleAt = 0;
+          alienShotBinocularsStartedAt = 0;
+          alienShotRiflemanGoneAt = 0;
+          alienShotStandUpStartedAt = 0;
+          alienShotRiflemanSideX = 0;
+          alienShotRiflemanSideZ = 0;
+          alienShotApproachVoiceStarted = false;
+          alienShotApproachAudioStopped = false;
+          alienShotHorrorAmbienceStopStarted = false;
+          campingAwakeningBinocularsEquipped = false;
+          campingAwakeningBinocularsEquipBlend = 0;
+          setStage("campingAfterMeteor");
+          revealCampingObjective("none");
+          startAlienShotHorrorAmbience();
+        } else if (scenarioId === "radio-incoming" || scenarioId === "radio-conversation") {
+          campingForestAwakeningStartedAt = at - 15400;
+          campingForestAwakeningControlsLocked = false;
+          campingForestAwakeningSceneReady = true;
+          campingAwakeningDiscoveryObservedAt = at - 10000;
+          campingAwakeningRadioTaken = true;
+          campingAwakeningRadioTakenRef.current = true;
+          setDebugPostMeteorSpawn(campingAwakeningRadioX + 1.0, campingAwakeningRadioZ + 1.0, 0, 0, at);
+          alienShotSequenceCompleted = true;
+          if (scenarioId === "radio-incoming") {
+            sniperRadioIncomingPromptStartedAt = at;
+            setStage("campingAfterMeteor");
+          } else {
+            sniperRadioIncomingPromptStartedAt = at - 10000;
+            sniperRadioConversationStartedAt = at;
+            sniperRadioDialogueLineIndex = -1;
+            setStage("campingAfterMeteor");
+          }
+          revealCampingObjective("none");
+        } else if (scenarioId === "cabin-entrance" || scenarioId === "cabin-interior" || scenarioId === "cabin-note") {
+          campingForestAwakeningStartedAt = at - 15400;
+          campingForestAwakeningControlsLocked = false;
+          campingForestAwakeningSceneReady = true;
+          sniperRadioConversationFinishedAt = at - 20000;
+          campingAwakeningRadioTaken = true;
+          campingAwakeningRadioTakenRef.current = true;
+          let x = CAMPING_CABIN_ANCHOR.x;
+          let z = CAMPING_CABIN_FRONT_Z + 3.2;
+          let yaw = 0;
+          if (scenarioId === "cabin-interior") {
+            campingCabinDoorOpen = true;
+            campingCabinDoorBlend = 1;
+            z = CAMPING_CABIN_ANCHOR.z + 1.6;
+            yaw = 0;
+          } else if (scenarioId === "cabin-note") {
+            campingCabinDoorOpen = true;
+            campingCabinDoorBlend = 1;
+            x = CAMPING_CABIN_ANCHOR.x + 1.55;
+            z = CAMPING_CABIN_ANCHOR.z + 1.1;
+            yaw = Math.PI / 2;
+          }
+          setDebugPostMeteorSpawn(x, z, yaw, 0, at);
+          setStage("campingAfterMeteor");
+          revealCampingObjective("findCabin");
+        } else if (scenarioId === "abduction") {
+          campingForestAwakeningStartedAt = at - 15400;
+          campingForestAwakeningControlsLocked = false;
+          campingForestAwakeningSceneReady = true;
+          sniperRadioConversationFinishedAt = at - 20000;
+          cabinPhotoEverInspected = true;
+          cabinPowerCutStartedAt = at - 1500;
+          cabinBulbSoundPlayed = true;
+          const x = CAMPING_CABIN_ANCHOR.x;
+          const z = CAMPING_CABIN_FRONT_Z + 5.2;
+          setDebugPostMeteorSpawn(x, z, 0, 0, at);
+          cabinExitedAfterPowerCutAt = at;
+          cabinCrossLookStartX = campingPlayerX;
+          cabinCrossLookStartZ = campingPlayerZ;
+          cabinCrossLookStartYaw = onFootYaw;
+          cabinCrossLookStartPitch = onFootPitch;
+          cabinAbductionCinematicStartedAt = 0;
+          cabinAbductionCinematicFinished = false;
+          setStage("campingAfterMeteor");
+          revealCampingObjective("none");
+        } else if (scenarioId === "basement-panel" || scenarioId === "basement-corridor" || scenarioId === "basement-lab") {
+          campingForestAwakeningStartedAt = at - 15400;
+          campingForestAwakeningControlsLocked = false;
+          campingForestAwakeningSceneReady = true;
+          sniperRadioConversationFinishedAt = at - 20000;
+          campingBasementUnlocked = scenarioId !== "basement-panel";
+          setBasementIsUnlocked(campingBasementUnlocked);
+          if (scenarioId === "basement-panel") {
+            const x = campingBasementAnchor.x + 2.48;
+            const z = campingBasementAnchor.z + 0.62;
+            setDebugPostMeteorSpawn(x, z, -Math.PI / 2, 0, at);
+            campingBasementDoorOpen = false;
+            campingBasementDoorBlend = 0;
+            campingBasementEntered = false;
+            setBasementDoorIsOpen(false);
+          } else {
+            campingBasementDoorOpen = true;
+            campingBasementDoorBlend = 1;
+            campingBasementEntered = true;
+            setBasementDoorIsOpen(true);
+            setDebugPostMeteorSpawn(
+              campingBasementAnchor.x,
+              campingBasementAnchor.z - (scenarioId === "basement-lab" ? 44.5 : 15),
+              0,
+              0,
+              at,
+            );
+          }
+          setStage("campingAfterMeteor");
+          revealCampingObjective("none");
+        } else {
+          setDebugStatus({ kind: "error", message: "No hay un inicializador seguro para este escenario. Se conservó el estado anterior." });
+          return false;
+        }
+      }
+
+      campingPortalPositionReady = true;
+      keys.clear();
+      resetMobileTouchControls();
+      setDebugStatus({ kind: "success", message: `Escenario cargado: ${scenario.label}. Estado temporal de prueba; no se guarda en la partida.` });
+      return true;
+    };
+
+    const resumeDebugGame = () => {
+      if (!pausedRef.current || !debugPausedByPanel) return;
+      const pauseDuration = Math.max(0, performance.now() - pauseStartedAt);
+      const shift = (value: number) => value > 0 ? value + pauseDuration : value;
+      campingForestAwakeningStartedAt = shift(campingForestAwakeningStartedAt);
+      campingAwakeningDiscoveryObservedAt = shift(campingAwakeningDiscoveryObservedAt);
+      campingAwakeningBinocularsTakenAt = shift(campingAwakeningBinocularsTakenAt);
+      campingAwakeningUfoStartedAt = shift(campingAwakeningUfoStartedAt);
+      campingAfterUfoDialogueStartedAt = shift(campingAfterUfoDialogueStartedAt);
+      alienShotSequenceStartedAt = shift(alienShotSequenceStartedAt);
+      alienShotSequenceShotAt = shift(alienShotSequenceShotAt);
+      alienShotSequenceFinishedAt = shift(alienShotSequenceFinishedAt);
+      alienShotSequenceFinaleAt = shift(alienShotSequenceFinaleAt);
+      alienShotBinocularsStartedAt = shift(alienShotBinocularsStartedAt);
+      alienShotRiflemanGoneAt = shift(alienShotRiflemanGoneAt);
+      alienShotStandUpStartedAt = shift(alienShotStandUpStartedAt);
+      sniperRadioIncomingPromptStartedAt = shift(sniperRadioIncomingPromptStartedAt);
+      sniperRadioConversationStartedAt = shift(sniperRadioConversationStartedAt);
+      sniperRadioConversationFinishedAt = shift(sniperRadioConversationFinishedAt);
+      cabinPowerCutStartedAt = shift(cabinPowerCutStartedAt);
+      cabinExitedAfterPowerCutAt = shift(cabinExitedAfterPowerCutAt);
+      cabinAbductionCinematicStartedAt = shift(cabinAbductionCinematicStartedAt);
+      surgeryJumpscareAudioStartedAt = shift(surgeryJumpscareAudioStartedAt);
+      resumeGame();
+      debugPausedByPanel = false;
+      if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.resume();
+    };
+
+    debugCommandRef.current = (command) => {
+      if (command.type === "pause") {
+        if (!gameStartedRef.current || pausedRef.current) return;
+        pausedRef.current = true;
+        pauseStartedAt = performance.now();
+        debugPausedByPanel = true;
+        keys.clear();
+        resetMobileTouchControls();
+        if (document.pointerLockElement) document.exitPointerLock();
+        engineAudioRef.current?.pauseRadio();
+        const context = engineAudioRef.current?.context;
+        if (context && context.state === "running") void context.suspend().catch(() => {});
+        if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.pause();
+        return;
+      }
+      if (command.type === "resume") {
+        resumeDebugGame();
+        return;
+      }
+      if (command.type === "restart-run") {
+        window.location.reload();
+        return;
+      }
+
+      const scenarioId = command.type === "teleport" ? command.scenarioId : debugCurrentScenarioId;
+      if (!scenarioId) {
+        setDebugStatus({ kind: "error", message: "Elegí un escenario válido antes de teletransportar." });
+        return;
+      }
+      const at = performance.now();
+      gameStartedRef.current = true;
+      setMenuVisible(false);
+      if (!started) {
+        started = true;
+        startedAt = at;
+        previousFrame = at;
+      }
+
+      const needsCampingWorld = !["road-start", "road-climb", "signal-encounter", "signal-aim", "road-escape"].includes(scenarioId);
+      if (needsCampingWorld && !campingApproachMesh) {
+        debugPendingScenarioId = scenarioId;
+        debugPauseAfterLoad = true;
+        if (pausedRef.current) {
+          pausedRef.current = false;
+          pauseStartedAt = 0;
+        }
+        const arrivalZ = THREAT_Z - 2.35 - 138;
+        campingOriginX = roadCenter(arrivalZ);
+        campingOriginZ = arrivalZ;
+        campingGroundY = roadHeightAt(arrivalZ) - 0.18;
+        campingProgress = 0;
+        campingFadeStartedAt = at - 900;
+        engineAudioRef.current?.stop();
+        setStage("campingFade");
+        setDebugStatus({ kind: "info", message: "Preparando el escenario procedural del camping por primera vez..." });
+        return;
+      }
+
+      const loaded = applyDebugScenarioState(scenarioId, at);
+      if (!loaded) return;
+      if (debugPanelOpenRef.current && !pausedRef.current) {
+        pausedRef.current = true;
+        pauseStartedAt = at;
+        debugPausedByPanel = true;
+        const context = engineAudioRef.current?.context;
+        if (context && context.state === "running") void context.suspend().catch(() => {});
+      }
+    };
     const animate = (now: number) => {
       if (!active || !program || !worldMesh || !carMesh || !cockpitMesh || !steeringAssemblyMesh || !windshieldMesh) return;
       if (pausedRef.current) {
