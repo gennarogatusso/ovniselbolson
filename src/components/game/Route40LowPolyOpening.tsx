@@ -9560,8 +9560,8 @@ export function Route40LowPolyOpening() {
     | { type: "pause" | "resume" | "restart-run" }
     | { type: "teleport" | "restart-scene"; scenarioId?: DebugScenarioId }) => void) | null>(null);
   const debugModeEnabled = import.meta.env.DEV || (typeof window !== "undefined" &&
-    (window.location.hostname === "ovniselbolson.lovable.app" ||
-      window.location.hostname.endsWith(".lovable.app") ||
+    window.location.hostname.startsWith("preview--") &&
+    (window.location.hostname.endsWith(".lovable.app") ||
       window.location.hostname.endsWith(".lovableproject.com")) &&
     new URLSearchParams(window.location.search).get("patagonia_debug") === "1");
   useEffect(() => {
