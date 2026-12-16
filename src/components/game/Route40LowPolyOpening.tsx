@@ -13259,7 +13259,13 @@ export function Route40LowPolyOpening() {
             campingNightProgress=0;
             campingSceneStartedAt=now;
             driveSpeed=0;
-            if(chapterThreeTestRequested){
+            if(debugPendingScenarioId!==null){
+              const requestedDebugScenario=debugPendingScenarioId;
+              debugPendingScenarioId=null;
+              const loaded=applyDebugScenarioState(requestedDebugScenario,now);
+              if(!loaded)setDebugStatus({kind:"error",message:"No se pudo inicializar el escenario solicitado después de preparar el camping."});
+              debugPauseAfterLoad=true;
+            }else if(chapterThreeTestRequested){
               // Usa el mismo escenario generado y la misma transición de despertar de la historia normal.
               chapterThreeTestRequested=false;
               campingProgress=48;
@@ -16876,6 +16882,16 @@ export function Route40LowPolyOpening() {
         }
       }
 
+      if(debugPauseAfterLoad){
+        debugPauseAfterLoad=false;
+        if(debugPanelOpenRef.current){
+          pausedRef.current=true;
+          pauseStartedAt=now;
+          debugPausedByPanel=true;
+          const context=engineAudioRef.current?.context;
+          if(context&&context.state==="running")void context.suspend().catch(()=>{});
+        }
+      }
       frame = window.requestAnimationFrame(animate);
     };
 
@@ -16910,6 +16926,9 @@ export function Route40LowPolyOpening() {
       engineAudioRef.current = null;
       pausedRef.current = false;
       pauseResumeActionRef.current = null;
+      debugCommandRef.current = null;
+      debugPausedByPanel = false;
+      debugPendingScenarioId = null;
       nitroActivateRef.current = null;
       exitVehicleActionRef.current = null;
       openTrunkActionRef.current = null;
