@@ -12059,27 +12059,59 @@ export function Route40LowPolyOpening() {
       campingAwakeningDiscoveryObservedAt = 0;
 
       for (const element of [
+        titleRef.current,
+        npcDialogueRef.current,
+        locationRef.current,
+        openingThoughtRef.current,
+        driverDialogueRef.current,
+        campingArrivalThoughtRef.current,
+        campingAfterSmokeRef.current,
+        campingMeteorDialogueRef.current,
+        campingAfterMeteorDialogueRef.current,
+        timeJumpRef.current,
+        driverReactionRef.current,
+        campingFadeRef.current,
+        campingMeteorFlashRef.current,
+        campingMeteorFadeRef.current,
         campingPortalTransitionRef.current,
         campingAwakeningFadeRef.current,
         campingAwakeningDialogueRef.current,
+        cabinCrossDialogueRef.current,
         campingAwakeningDiscoveryDialogueRef.current,
         campingAwakeningContinueRef.current,
         campingBinocularsOverlayRef.current,
         campingBinocularsPickupHintRef.current,
+        mobileBinocularZoomControlsRef.current,
         sniperRadioIncomingPromptRef.current,
         sniperRadioDialogueRef.current,
         crossRifleFlashRef.current,
+        surgeryJumpscareLayerRef.current,
+        surgeryJumpscareVignetteRef.current,
+        alienShotDangerVignetteRef.current,
+        surgeryJumpscareFlashRef.current,
+        surgeryJumpscareCutRef.current,
+        surgeryJumpscareInterferenceRef.current,
         campingCabinDoorHintRef.current,
         cabinResearchPhotoHintRef.current,
         cabinNoteHintRef.current,
-        gameHudRef.current,
-        radioPanelRef.current,
       ]) {
         if (element) {
           element.style.opacity = "0";
           element.style.visibility = "hidden";
         }
       }
+      if (gameHudRef.current) {
+        gameHudRef.current.style.display = "";
+        gameHudRef.current.style.opacity = "0";
+        gameHudRef.current.style.visibility = "";
+      }
+      if (radioPanelRef.current) {
+        radioPanelRef.current.style.display = "";
+        radioPanelRef.current.style.opacity = "0";
+        radioPanelRef.current.style.visibility = "";
+        radioPanelRef.current.style.transform = "";
+      }
+      setCabinPhotoPan({ x: 0, y: 0 });
     };
 
     const setDebugPostMeteorSpawn = (x: number, z: number, yaw: number, pitch: number, at: number) => {
