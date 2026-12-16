@@ -15,6 +15,7 @@ export type DebugScenarioId =
   | "meteor-impact"
   | "impact-zone"
   | "injured-alien"
+  | "injured-alien-crawl"
   | "saucer-exterior"
   | "portal-entry"
   | "portal-room"
@@ -51,7 +52,8 @@ export const DEBUG_SCENARIOS: Array<{ id: DebugScenarioId; group: string; label:
   { id: "meteor-cinematic", group: "CAPÍTULO 1 · CAMPING", label: "Cinemática del meteorito", description: "Secuencia original desde su comienzo." },
   { id: "meteor-impact", group: "CAPÍTULO 1 · CAMPING", label: "Impacto del meteorito", description: "Salto al instante del impacto dentro de la cinemática original." },
   { id: "impact-zone", group: "CAPÍTULO 2 · ZONA DEL IMPACTO", label: "Zona del impacto", description: "Bosque posterior al impacto, antes del despertar." },
-  { id: "injured-alien", group: "CAPÍTULO 2 · ZONA DEL IMPACTO", label: "Alienígena herido", description: "Aparición del alien herido en la zona real del impacto." },
+  { id: "injured-alien", group: "CAPÍTULO 2 · ZONA DEL IMPACTO", label: "Alien herido / reposo", description: "Punto de observación fuera de la distancia de activación de la secuencia." },
+  { id: "injured-alien-crawl", group: "CAPÍTULO 2 · ZONA DEL IMPACTO", label: "Alien herido / iniciar desplazamiento", description: "Aparece dentro del rango real para disparar el Weak_Crawl y la secuencia original." },
   { id: "saucer-exterior", group: "CAPÍTULO 2 · ZONA DEL IMPACTO", label: "Nave estrellada / exterior", description: "Vista exterior y acceso al casco." },
   { id: "portal-entry", group: "CAPÍTULO 2 · ZONA DEL IMPACTO", label: "Transición del portal", description: "Fundido de entrada al espacio interior." },
   { id: "portal-room", group: "CAPÍTULO 2 · ZONA DEL IMPACTO", label: "Sala blanca / Greys", description: "Interior dimensional existente con mesa y dos Greys." },
@@ -75,7 +77,7 @@ export const DEBUG_SCENARIOS: Array<{ id: DebugScenarioId; group: string; label:
 
 export const DEBUG_PENDING_ITEMS = [
   { group: "CAPÍTULO 2 · ZONA DEL IMPACTO", label: "Interior independiente de la nave", reason: "No existe como escena separada; el portal dimensional está dentro del casco." },
-  { group: "CAPÍTULO 2 · ZONA DEL IMPACTO", label: "Animación de muerte aislada del alien herido", reason: "No tiene checkpoint independiente; la muerte se integra en la secuencia de disparo." },
+  { group: "CAPÍTULO 2 · ZONA DEL IMPACTO", label: "Alien herido · estados Dying / Dead aislados", reason: "El overlay 3D inicia Idle/Crawl por proximidad y avanza por sus propios eventos; no expone un setter para saltar directamente a Dying o Dead." },
   { group: "CAPÍTULO 5 · ABDUCCIÓN Y LABORATORIO", label: "Despertar posterior a la abducción", reason: "No hay una escena posterior independiente en el flujo actual." },
   { group: "CAPÍTULO 5 · ABDUCCIÓN Y LABORATORIO", label: "Portal adicional dentro del laboratorio", reason: "No se encontró un segundo portal implementado en la escena actual." },
 ];
