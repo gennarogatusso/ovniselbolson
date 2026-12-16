@@ -32,6 +32,10 @@ export type DebugScenarioId =
   | "cabin-interior"
   | "cabin-note"
   | "abduction"
+  | "abduction-cinematic"
+  | "abduction-beam"
+  | "abduction-lift"
+  | "abduction-departure"
   | "basement-panel"
   | "basement-corridor"
   | "basement-lab";
@@ -69,7 +73,11 @@ export const DEBUG_SCENARIOS: Array<{ id: DebugScenarioId; group: string; label:
   { id: "cabin-entrance", group: "CAPÍTULO 4 · LA CABAÑA", label: "Búsqueda / entrada a la cabaña", description: "Exterior de la cabaña con objetivo de búsqueda." },
   { id: "cabin-interior", group: "CAPÍTULO 4 · LA CABAÑA", label: "Interior / fotografías", description: "Interior real con fotografías inspeccionables." },
   { id: "cabin-note", group: "CAPÍTULO 4 · LA CABAÑA", label: "Nota / código 33", description: "Posición frente a la nota original." },
-  { id: "abduction", group: "CAPÍTULO 5 · ABDUCCIÓN Y LABORATORIO", label: "Abducción sobre la cruz", description: "Cinemática original del haz, elevación y salida del OVNI." },
+  { id: "abduction", group: "CAPÍTULO 5 · ABDUCCIÓN Y LABORATORIO", label: "Inicio / caminata hacia la cruz", description: "Después del corte de luz, el protagonista camina hacia la cruz." },
+  { id: "abduction-cinematic", group: "CAPÍTULO 5 · ABDUCCIÓN Y LABORATORIO", label: "Cinemática OVNI / inicio", description: "Primer instante de la cinemática original sobre la cruz." },
+  { id: "abduction-beam", group: "CAPÍTULO 5 · ABDUCCIÓN Y LABORATORIO", label: "Haz de luz activo", description: "Acceso directo al encendido del haz de luz." },
+  { id: "abduction-lift", group: "CAPÍTULO 5 · ABDUCCIÓN Y LABORATORIO", label: "Levantamiento del francotirador", description: "Acceso a la fase de elevación y rotación." },
+  { id: "abduction-departure", group: "CAPÍTULO 5 · ABDUCCIÓN Y LABORATORIO", label: "Desaparición del OVNI", description: "Acceso a la fase final de aceleración y salida hacia la derecha." },
   { id: "basement-panel", group: "CAPÍTULO 5 · ABDUCCIÓN Y LABORATORIO", label: "Panel de seguridad / código 33", description: "Panel real con la validación de código del juego." },
   { id: "basement-corridor", group: "CAPÍTULO 5 · ABDUCCIÓN Y LABORATORIO", label: "Escalera / pasillo", description: "Interior de la bajada subterránea." },
   { id: "basement-lab", group: "CAPÍTULO 5 · ABDUCCIÓN Y LABORATORIO", label: "Laboratorio secreto", description: "Sala final real del sótano." },
