@@ -11848,6 +11848,13 @@ export function Route40LowPolyOpening() {
       npcImpactZ = THREAT_Z;
 
       campingBirdClock = 0;
+      campingBirds = createCampingBirds(
+        campingObstacles,
+        campingTreeShadowData,
+        campingBirdClock,
+        { x: campingMeteorImpactLocalX, z: campingMeteorImpactLocalZ },
+      );
+      campingBirdFlockFledAt = 0;
       campingProgress = 48;
       campingSceneStartedAt = at;
       campingFadeStartedAt = 0;
@@ -11860,6 +11867,7 @@ export function Route40LowPolyOpening() {
       campingPlayerStartZ = -48;
       campingMaxExploreDistance = 0;
       campingNightProgress = 0;
+      campingFadeStartedAt = 0;
       campingTrunkOpenedAt = 0;
       campingTentAssemblyStartedAt = 0;
       campingTentTaken = false;
@@ -11906,6 +11914,8 @@ export function Route40LowPolyOpening() {
       campingCoughSoundPlayed = false;
       campingMeteorSequenceStartedAt = 0;
       campingMeteorEndingRef.current = false;
+      campingMeteorFlashRef.current && (campingMeteorFlashRef.current.style.opacity = "0");
+      campingMeteorFadeRef.current && (campingMeteorFadeRef.current.style.opacity = "0");
       campingAfterMeteorStartedAt = 0;
       campingAfterMeteorCameraStartEye = [0, 0, 0];
       campingAfterMeteorCameraStartTarget = [0, 0, 0];
@@ -12112,6 +12122,7 @@ export function Route40LowPolyOpening() {
       const fireSpot = campingCampfireSpotNearTent(tentSpot.x, tentSpot.z, toolboxSpot.x, toolboxSpot.z, campingObstacles);
       if (!fireSpot) return false;
       const chairSpot = campingChairSpotNearTent(tentSpot.x, tentSpot.z, campingObstacles);
+      if (!campingHasStableFooting(tentSpot.x, tentSpot.z, 1.18, 1.25, 0.16, 0.40)) return false;
       campingTentTaken = true;
       campingTentCarried = false;
       campingTentPlaced = true;
@@ -12166,6 +12177,12 @@ export function Route40LowPolyOpening() {
       }
 
       resetDebugTransientState(at);
+      if (debugPausedByPanel && pausedRef.current) {
+        pauseStartedAt = at;
+      } else if (pausedRef.current && !debugPausedByPanel) {
+        pausedRef.current = false;
+        pauseStartedAt = 0;
+      }
       debugCurrentScenarioId = scenarioId;
       setDebugCurrentScenarioLabel(scenario.label);
       gameStartedRef.current = true;
@@ -12518,7 +12535,7 @@ export function Route40LowPolyOpening() {
             setBasementDoorIsOpen(true);
             setDebugPostMeteorSpawn(
               campingBasementAnchor.x,
-              campingBasementAnchor.z - (scenarioId === "basement-lab" ? 44.5 : 15),
+              campingBasementAnchor.z - (scenarioId === "basement-lab" ? 37.5 : 15),
               0,
               0,
               at,
