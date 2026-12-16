@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { Route40Opening as CanvasFallback } from "./Route40Opening";
 import { AlienJumpscareOverlay, type AlienShotSequenceState, type AlienShotCameraState } from "./AlienJumpscareOverlay";
 import { CampingInjuredAlienOverlay, type InjuredAlienSceneFrame } from "./CampingInjuredAlienOverlay";
+import { PatagoniaDebugPanel, DEBUG_SCENARIOS, type DebugScenarioId, type DebugStatus } from "./PatagoniaDebugPanel";
 
 type MobileStick = { x: number; y: number };
 type TouchPointerRef = { current: number | null };
@@ -9550,6 +9551,58 @@ function playNpcImpactSequence(context: AudioContext, destination: AudioNode = c
 
 export function Route40LowPolyOpening() {
   const [initialMotionBlurPreferences] = useState(readMotionBlurPreferences);
+  const [debugPanelOpen, setDebugPanelOpen] = useState(false);
+  const [debugSelectedScenarioId, setDebugSelectedScenarioId] = useState<DebugScenarioId>("road-start");
+  const [debugCurrentScenarioLabel, setDebugCurrentScenarioLabel] = useState("MENÚ PRINCIPAL");
+  const [debugStatus, setDebugStatus] = useState<DebugStatus>({ kind: "idle", message: "Seleccioná un escenario y presioná TELETRANSPORTAR." });
+  const debugPanelOpenRef = useRef(false);
+  const debugCommandRef = useRef<((command:
+    | { type: "pause" | "resume" | "restart-run" }
+    | { type: "teleport" | "restart-scene"; scenarioId?: DebugScenarioId }) => void) | null>(null);
+  const debugModeEnabled = import.meta.env.DEV || (typeof window !== "undefined" &&
+    (window.location.hostname === "ovniselbolson.lovable.app" ||
+      window.location.hostname.endsWith(".lovable.app") ||
+      window.location.hostname.endsWith(".lovableproject.com")) &&
+    new URLSearchParams(window.location.search).get("patagonia_debug") === "1");
+  useEffect(() => {
+    if (!debugModeEnabled) return;
+    const onDebugKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey && event.shiftKey && event.code === "F10") {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        const nextOpen = !debugPanelOpenRef.current;
+        debugPanelOpenRef.current = nextOpen;
+        setDebugPanelOpen(nextOpen);
+        debugCommandRef.current?.({ type: nextOpen ? "pause" : "resume" });
+        return;
+      }
+      if (!debugPanelOpenRef.current) return;
+      const target = event.target as HTMLElement | null;
+      const nativeSelectNavigation = target?.tagName === "SELECT" &&
+        ["ArrowUp", "ArrowDown", "Home", "End", "Enter", " ", "Tab"].includes(event.key);
+      if (nativeSelectNavigation) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        debugPanelOpenRef.current = false;
+        setDebugPanelOpen(false);
+        debugCommandRef.current?.({ type: "resume" });
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+    };
+    window.addEventListener("keydown", onDebugKeyDown, true);
+    return () => window.removeEventListener("keydown", onDebugKeyDown, true);
+  }, [debugModeEnabled]);
+  const closeDebugPanel = () => {
+    debugPanelOpenRef.current = false;
+    setDebugPanelOpen(false);
+    debugCommandRef.current?.({ type: "resume" });
+  };
   const gameRootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const injuredAlienFrameRef = useRef<InjuredAlienSceneFrame>({
@@ -17496,6 +17549,19 @@ export function Route40LowPolyOpening() {
         <div className="pointer-events-none absolute bottom-3 right-4 z-40 font-mono text-[9px] tracking-[.2em] text-white/30">
           PATAGONIA UNKNOWN · PLAY / SP
         </div>
+      )}
+      {debugModeEnabled && (
+        <PatagoniaDebugPanel
+          open={debugPanelOpen}
+          selectedScenarioId={debugSelectedScenarioId}
+          currentScenarioLabel={debugCurrentScenarioLabel}
+          status={debugStatus}
+          onSelect={setDebugSelectedScenarioId}
+          onTeleport={() => debugCommandRef.current?.({ type: "teleport", scenarioId: debugSelectedScenarioId })}
+          onRestartScene={() => debugCommandRef.current?.({ type: "restart-scene" })}
+          onRestartRun={() => debugCommandRef.current?.({ type: "restart-run" })}
+          onClose={closeDebugPanel}
+        />
       )}
     </div>
   );
