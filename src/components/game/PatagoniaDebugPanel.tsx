@@ -9,7 +9,10 @@ export type DebugScenarioId =
   | "camp-arrival"
   | "camp-parked"
   | "camp-exploration"
+  | "tent-assembly"
+  | "camp-resting"
   | "meteor-cinematic"
+  | "meteor-impact"
   | "impact-zone"
   | "injured-alien"
   | "saucer-exterior"
@@ -43,7 +46,10 @@ export const DEBUG_SCENARIOS: Array<{ id: DebugScenarioId; group: string; label:
   { id: "camp-arrival", group: "CAPÍTULO 1 · CAMPING", label: "Llegada al camping", description: "Recorrido de llegada con el vehículo." },
   { id: "camp-parked", group: "CAPÍTULO 1 · CAMPING", label: "Vehículo estacionado", description: "Punto de salida del vehículo." },
   { id: "camp-exploration", group: "CAPÍTULO 1 · CAMPING", label: "Exploración / preparación", description: "Camping a pie, con interacción inicial del baúl." },
-  { id: "meteor-cinematic", group: "CAPÍTULO 1 · CAMPING", label: "Cinemática del meteorito", description: "Secuencia original desde el momento del impacto." },
+  { id: "tent-assembly", group: "CAPÍTULO 1 · CAMPING", label: "Armado de la carpa", description: "Animación original de armado en un claro válido del camping." },
+  { id: "camp-resting", group: "CAPÍTULO 1 · CAMPING", label: "Descanso junto al fuego", description: "Estado real de descanso con carpa, caja, fuego y silla colocados en el mapa." },
+  { id: "meteor-cinematic", group: "CAPÍTULO 1 · CAMPING", label: "Cinemática del meteorito", description: "Secuencia original desde su comienzo." },
+  { id: "meteor-impact", group: "CAPÍTULO 1 · CAMPING", label: "Impacto del meteorito", description: "Salto al instante del impacto dentro de la cinemática original." },
   { id: "impact-zone", group: "CAPÍTULO 2 · ZONA DEL IMPACTO", label: "Zona del impacto", description: "Bosque posterior al impacto, antes del despertar." },
   { id: "injured-alien", group: "CAPÍTULO 2 · ZONA DEL IMPACTO", label: "Alienígena herido", description: "Aparición del alien herido en la zona real del impacto." },
   { id: "saucer-exterior", group: "CAPÍTULO 2 · ZONA DEL IMPACTO", label: "Nave estrellada / exterior", description: "Vista exterior y acceso al casco." },
