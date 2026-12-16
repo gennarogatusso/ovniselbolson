@@ -12334,10 +12334,11 @@ export function Route40LowPolyOpening() {
           startCampingBirdFlockEscape(campingBirds, campingTreeShadowData, campingMeteorImpactLocalX, campingMeteorImpactLocalZ, campingChairX, campingChairZ, campingBirdClock);
           setStage("campingAfterMeteor");
           revealCampingObjective("exploreImpact");
-        } else if (scenarioId === "injured-alien") {
+        } else if (scenarioId === "injured-alien" || scenarioId === "injured-alien-crawl") {
           campingForestAwakeningSceneReady = false;
-          const x = campingAlienX + 4.2;
-          const z = campingAlienZ + 1.8;
+          const startsCrawl = scenarioId === "injured-alien-crawl";
+          const x = campingAlienX + (startsCrawl ? 2.0 : 4.2);
+          const z = campingAlienZ + (startsCrawl ? 1.3 : 1.8);
           setDebugPostMeteorSpawn(x, z, Math.atan2(campingAlienX - x, -(campingAlienZ - z)), 0, at);
           setStage("campingAfterMeteor");
           revealCampingObjective("exploreImpact");
