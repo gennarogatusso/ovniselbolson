@@ -9560,7 +9560,6 @@ export function Route40LowPolyOpening() {
     | { type: "pause" | "resume" | "restart-run" }
     | { type: "teleport" | "restart-scene"; scenarioId?: DebugScenarioId }) => void) | null>(null);
   const debugModeEnabled = import.meta.env.DEV || (typeof window !== "undefined" &&
-    window.location.hostname.startsWith("preview--") &&
     (window.location.hostname.endsWith(".lovable.app") ||
       window.location.hostname.endsWith(".lovableproject.com")) &&
     new URLSearchParams(window.location.search).get("patagonia_debug") === "1");
@@ -9572,7 +9571,7 @@ export function Route40LowPolyOpening() {
       setDebugPanelOpen(true);
     }
     const onDebugKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey && event.shiftKey && event.code === "F10") {
+      if (event.code === "F2") {
         event.preventDefault();
         event.stopPropagation();
         event.stopImmediatePropagation();
