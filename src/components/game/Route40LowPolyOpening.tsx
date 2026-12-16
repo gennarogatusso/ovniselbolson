@@ -12565,6 +12565,60 @@ export function Route40LowPolyOpening() {
           cabinAbductionCinematicFinished = false;
           setStage("campingAfterMeteor");
           revealCampingObjective("none");
+        } else if (
+          scenarioId === "abduction-cinematic" ||
+          scenarioId === "abduction-beam" ||
+          scenarioId === "abduction-lift" ||
+          scenarioId === "abduction-departure"
+        ) {
+          campingForestAwakeningStartedAt = at - 15400;
+          campingForestAwakeningControlsLocked = false;
+          campingForestAwakeningSceneReady = true;
+          sniperRadioConversationFinishedAt = at - 20000;
+          cabinPhotoEverInspected = true;
+          campingAwakeningRadioTaken = true;
+          campingAwakeningRadioTakenRef.current = true;
+          const x = CAMPING_CABIN_ANCHOR.x;
+          const z = CAMPING_CABIN_FRONT_Z + 5.2 - 8.05;
+          const crossDx = CAMPING_CROSS_LOOKOUT_ANCHOR.x - x;
+          const crossDz = CAMPING_CROSS_LOOKOUT_ANCHOR.z - z;
+          const yaw = Math.atan2(crossDx, -crossDz);
+          const crossDistance = Math.max(0.001, Math.hypot(crossDx, crossDz));
+          const playerGround = campingGroundY + campingWalkingHeight(x, z);
+          const crossFocusY = campingGroundY + campingGroundHeight(
+            CAMPING_CROSS_LOOKOUT_ANCHOR.x,
+            CAMPING_CROSS_LOOKOUT_ANCHOR.z,
+          ) + 4.25;
+          const pitch = Math.atan2(crossFocusY - (playerGround + 1.58), crossDistance);
+          setDebugPostMeteorSpawn(x, z, yaw, pitch, at);
+          setStage("campingAfterMeteor");
+          const cinematicAge =
+            scenarioId === "abduction-beam" ? 2200 :
+            scenarioId === "abduction-lift" ? 5500 :
+            scenarioId === "abduction-departure" ? 9300 : 0;
+          cabinExitedAfterPowerCutAt = 0;
+          cabinAbductionCinematicStartedAt = Math.max(1, at - cinematicAge);
+          cabinAbductionCinematicFinished = false;
+          cabinAbductionCameraReady = false;
+          cabinAbductionBeamSoundPlayed = false;
+          cabinAbductionDepartureSoundPlayed = false;
+          cabinAbductionCrossDialogueVoicePlayed = cinematicAge >= 1000;
+          cabinAbductionPointerLockWasActive = false;
+          cabinAbductionSniperYaw = Math.atan2(
+            campingPlayerX - (CAMPING_CROSS_LOOKOUT_ANCHOR.x + 1.92),
+            campingPlayerZ - (CAMPING_CROSS_LOOKOUT_ANCHOR.z + 0.12),
+          );
+          cabinAbductionHumStop = startCrossAbductionHum(
+            engineAudioRef.current?.context,
+            engineAudioRef.current?.master,
+          );
+          if (document.pointerLockElement === canvas) document.exitPointerLock();
+          setCabinAbductionActive(true);
+          if (gameHudRef.current) gameHudRef.current.style.visibility = "hidden";
+          if (radioPanelRef.current) radioPanelRef.current.style.visibility = "hidden";
+          if (scenarioId === "abduction-lift" || scenarioId === "abduction-departure") {
+            cabinAbductionBeamSoundPlayed = true;
+          }
         } else if (scenarioId === "basement-panel" || scenarioId === "basement-corridor" || scenarioId === "basement-lab") {
           campingForestAwakeningStartedAt = at - 15400;
           campingForestAwakeningControlsLocked = false;
