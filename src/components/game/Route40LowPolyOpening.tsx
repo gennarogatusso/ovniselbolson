@@ -9566,6 +9566,11 @@ export function Route40LowPolyOpening() {
     new URLSearchParams(window.location.search).get("patagonia_debug") === "1");
   useEffect(() => {
     if (!debugModeEnabled) return;
+    const debugRequestedByUrl = new URLSearchParams(window.location.search).get("patagonia_debug") === "1";
+    if (debugRequestedByUrl) {
+      debugPanelOpenRef.current = true;
+      setDebugPanelOpen(true);
+    }
     const onDebugKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey && event.shiftKey && event.code === "F10") {
         event.preventDefault();
@@ -12208,6 +12213,11 @@ export function Route40LowPolyOpening() {
         return false;
       }
 
+      try {
+        ensureEngineAudio();
+      } catch (error) {
+        console.warn("El audio no pudo inicializarse para la prueba de depuración", error);
+      }
       resetDebugTransientState(at);
       if (debugPausedByPanel && pausedRef.current) {
         pauseStartedAt = at;
@@ -12225,6 +12235,7 @@ export function Route40LowPolyOpening() {
           scenarioId === "signal-aim" || scenarioId === "road-escape") {
         setRadioHintDismissed(false);
         setNitroHintDismissed(false);
+        startEngineAudio();
         if (scenarioId === "road-start") {
           setStage("driving");
           startCarRadio(0);
@@ -12367,6 +12378,17 @@ export function Route40LowPolyOpening() {
           campingMedicalBeepNextAt = at + 4200;
           setDebugPostMeteorSpawn(0, 0, 0, 0, at);
           setStage("campingAfterMeteor");
+          const portalAudio = engineAudioRef.current;
+          if (portalAudio) {
+            portalAudio.stop();
+            portalAudio.stopRadio();
+            portalAudio.setRoadWind(0);
+            portalAudio.setCampingAmbience(false);
+            portalAudio.setCampingAmbienceDucked(false);
+            portalAudio.setCampingMusic(false);
+            portalAudio.setAfterMeteorMusic(false);
+            alienDimensionAmbienceStop = startAlienDimensionAmbience(portalAudio.context, portalAudio.master);
+          }
           revealCampingObjective("none");
         } else if (scenarioId === "forest-grey") {
           campingForestAwakeningSceneReady = true;
