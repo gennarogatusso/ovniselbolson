@@ -38,7 +38,7 @@ export type DebugScenarioId =
   | "abduction-departure"
   | "basement-panel"
   | "basement-corridor"
-  | "basement-lab";
+  | "basement-ladder";
 
 export type DebugStatus = { kind: "idle" | "success" | "error" | "info"; message: string };
 
@@ -73,21 +73,20 @@ export const DEBUG_SCENARIOS: Array<{ id: DebugScenarioId; group: string; label:
   { id: "cabin-entrance", group: "CAPÍTULO 4 · LA CABAÑA", label: "Búsqueda / entrada a la cabaña", description: "Exterior de la cabaña con objetivo de búsqueda." },
   { id: "cabin-interior", group: "CAPÍTULO 4 · LA CABAÑA", label: "Interior / fotografías", description: "Interior real con fotografías inspeccionables." },
   { id: "cabin-note", group: "CAPÍTULO 4 · LA CABAÑA", label: "Nota / código 33", description: "Posición frente a la nota original." },
-  { id: "abduction", group: "CAPÍTULO 5 · ABDUCCIÓN Y LABORATORIO", label: "Inicio / caminata hacia la cruz", description: "Después del corte de luz, el protagonista camina hacia la cruz." },
-  { id: "abduction-cinematic", group: "CAPÍTULO 5 · ABDUCCIÓN Y LABORATORIO", label: "Cinemática OVNI / inicio", description: "Primer instante de la cinemática original sobre la cruz." },
-  { id: "abduction-beam", group: "CAPÍTULO 5 · ABDUCCIÓN Y LABORATORIO", label: "Haz de luz activo", description: "Acceso directo al encendido del haz de luz." },
-  { id: "abduction-lift", group: "CAPÍTULO 5 · ABDUCCIÓN Y LABORATORIO", label: "Levantamiento del francotirador", description: "Acceso a la fase de elevación y rotación." },
-  { id: "abduction-departure", group: "CAPÍTULO 5 · ABDUCCIÓN Y LABORATORIO", label: "Desaparición del OVNI", description: "Acceso a la fase final de aceleración y salida hacia la derecha." },
-  { id: "basement-panel", group: "CAPÍTULO 5 · ABDUCCIÓN Y LABORATORIO", label: "Panel de seguridad / código 33", description: "Panel real con la validación de código del juego." },
-  { id: "basement-corridor", group: "CAPÍTULO 5 · ABDUCCIÓN Y LABORATORIO", label: "Escalera / pasillo", description: "Interior de la bajada subterránea." },
-  { id: "basement-lab", group: "CAPÍTULO 5 · ABDUCCIÓN Y LABORATORIO", label: "Laboratorio secreto", description: "Sala final real del sótano." },
+  { id: "abduction", group: "CAPÍTULO 5 · ABDUCCIÓN Y BUNKER", label: "Inicio / caminata hacia la cruz", description: "Después del corte de luz, el protagonista camina hacia la cruz." },
+  { id: "abduction-cinematic", group: "CAPÍTULO 5 · ABDUCCIÓN Y BUNKER", label: "Cinemática OVNI / inicio", description: "Primer instante de la cinemática original sobre la cruz." },
+  { id: "abduction-beam", group: "CAPÍTULO 5 · ABDUCCIÓN Y BUNKER", label: "Haz de luz activo", description: "Acceso directo al encendido del haz de luz." },
+  { id: "abduction-lift", group: "CAPÍTULO 5 · ABDUCCIÓN Y BUNKER", label: "Levantamiento del francotirador", description: "Acceso a la fase de elevación y rotación." },
+  { id: "abduction-departure", group: "CAPÍTULO 5 · ABDUCCIÓN Y BUNKER", label: "Desaparición del OVNI", description: "Acceso a la fase final de aceleración y salida hacia la derecha." },
+  { id: "basement-panel", group: "CAPÍTULO 5 · ABDUCCIÓN Y BUNKER", label: "Acceso al bunker / código 33", description: "Panel de acceso real con validación del código." },
+  { id: "basement-corridor", group: "CAPÍTULO 5 · ABDUCCIÓN Y BUNKER", label: "Pasillo descendente", description: "Tramo medio del corredor blanco subterráneo." },
+  { id: "basement-ladder", group: "CAPÍTULO 5 · ABDUCCIÓN Y BUNKER", label: "Escalera de mano / final", description: "Final del pasillo; la escalera marca el límite del contenido actual." },
 ];
 
 export const DEBUG_PENDING_ITEMS = [
   { group: "CAPÍTULO 2 · ZONA DEL IMPACTO", label: "Interior independiente de la nave", reason: "No existe como escena separada; el portal dimensional está dentro del casco." },
   { group: "CAPÍTULO 2 · ZONA DEL IMPACTO", label: "Alien herido · estados Dying / Dead aislados", reason: "El overlay 3D inicia Idle/Crawl por proximidad y avanza por sus propios eventos; no expone un setter para saltar directamente a Dying o Dead." },
-  { group: "CAPÍTULO 5 · ABDUCCIÓN Y LABORATORIO", label: "Despertar posterior a la abducción", reason: "No hay una escena posterior independiente en el flujo actual." },
-  { group: "CAPÍTULO 5 · ABDUCCIÓN Y LABORATORIO", label: "Portal adicional dentro del laboratorio", reason: "No se encontró un segundo portal implementado en la escena actual." },
+  { group: "CAPÍTULO 5 · ABDUCCIÓN Y BUNKER", label: "Despertar posterior a la abducción", reason: "No hay una escena posterior independiente en el flujo actual." },
 ];
 
 type Props = {
