@@ -5776,6 +5776,58 @@ function buildLabSecurityFuelCan(){
   return mesh;
 }
 
+
+function buildCampingBasementLockerDoor(){
+  const mesh=new MeshBuilder();
+  const steel=hex("#64757b"),light=hex("#a4b0b3"),dark=hex("#202c32"),inside=hex("#35444b"),amber=hex("#cf8d3c");
+  // Dos paños separados dejan una rendija horizontal angosta a la altura de los ojos.
+  mesh.box([0.045,.735,1.10],[.13,1.47,2.18],steel,dark);
+  mesh.box([0.045,2.765,1.10],[.13,2.27,2.18],steel,dark);
+  mesh.box([0.045,1.56,.045],[.14,.16,.09],light,dark);
+  mesh.box([0.045,1.56,2.155],[.14,.16,.09],light,dark);
+  mesh.box([0.115,1.56,1.10],[.035,.035,1.95],dark,inside);
+  mesh.box([0.13,1.95,1.86],[.08,.74,.12],dark,light);
+  mesh.box([0.18,1.95,1.86],[.05,.32,.045],amber,dark);
+  mesh.box([0.12,3.82,1.10],[.16,.13,2.22],light,dark);
+  mesh.box([0.12,.075,1.10],[.16,.13,2.22],light,dark);
+  for(let vent=0;vent<5;vent++)mesh.box([0.118,3.34+vent*.075,.76],[.035,.028,.72],dark,inside);
+  mesh.box([0.125,2.48,.34],[.035,.09,.42],light,dark);
+  mesh.box([0.145,2.48,.34],[.025,.045,.26],amber,dark);
+  return mesh;
+}
+function buildLabSecurityCabinFire(){
+  const mesh=new MeshBuilder();
+  const outer=hex("#d74616"),orange=hex("#ff7620"),yellow=hex("#ffc75b"),deep=hex("#8e2014");
+  const tongues=[
+    [-3.55,-2.65,1.85],[-2.4,-3.48,2.05],[-.75,-3.55,2.75],[1.05,-3.48,2.20],
+    [2.75,-3.0,2.55],[3.55,-1.65,2.0],[3.60,.25,1.75],[3.45,2.45,2.3],
+    [2.05,3.50,1.95],[.10,3.62,2.45],[-1.85,3.48,2.1],[-3.50,2.3,2.65],
+    [-3.62,.15,1.95],[-3.48,-1.45,2.1],[-.2,-1.9,3.5],[2.2,1.8,3.0],
+  ];
+  for(let i=0;i<tongues.length;i++){
+    const [x,z,height]=tongues[i]!,sway=Math.sin(i*2.1)*.14;
+    appendLabSecurityOrganicTube(mesh,[[x,0.04,z],[x+sway*.3,height*.22,z+Math.cos(i)*.06],[x+sway,height*.61,z+Math.sin(i*1.7)*.12],[x-sway*.4,height,z+Math.cos(i*.8)*.16]],
+      [[.24,.21],[.30,.25],[.17,.15],[.008,.012]],i%4===0?deep:outer,8);
+    appendLabSecurityOrganicTube(mesh,[[x,0.10,z+.04],[x+sway*.2,height*.20,z+.10],[x+sway*.7,height*.48,z+.08],[x-sway*.2,height*.72,z+.13]],
+      [[.15,.14],[.18,.16],[.09,.09],[.004,.008]],orange,8);
+    if(i%3!==0)appendLabSecurityOrganicTube(mesh,[[x,0.15,z+.075],[x+sway*.15,height*.18,z+.12],[x+sway*.45,height*.39,z+.13],[x-sway*.1,height*.56,z+.12]],
+      [[.075,.08],[.09,.09],[.045,.05],[.003,.004]],yellow,7);
+  }
+  return mesh;
+}
+function buildLabSecurityCabinSmoke(){
+  const mesh=new MeshBuilder(),smokeDark=hex("#25292b"),smokeMid=hex("#3e4243"),smokeLight=hex("#56595a");
+  const plumes=[[-2.0,-1.5,1.2,8.4],[-.1,-2.2,1.5,10.4],[1.75,-1.2,1.1,7.7],[2.3,1.45,1.0,8.9],[-1.2,1.75,1.3,9.4]];
+  for(let i=0;i<plumes.length;i++){
+    const [baseX,baseZ,drift,height]=plumes[i]!,wave=Math.sin(i*2.3)*.55;
+    appendLabSecurityOrganicTube(mesh,[[baseX,2.15,baseZ],[baseX+wave*.18,3.4,baseZ-.12],[baseX+wave*.52,5.1,baseZ+drift*.16],[baseX+wave+drift*.22,6.9,baseZ+drift*.34],[baseX+wave+drift*.34,height,baseZ+drift*.52]],
+      [[.30,.28],[.43,.39],[.60,.52],[.77,.66],[.88,.78]],smokeDark,10);
+    appendLabSecurityOrganicTube(mesh,[[baseX+.08,2.3,baseZ+.04],[baseX+wave*.25,3.55,baseZ+.03],[baseX+wave*.62,5.0,baseZ+drift*.20],[baseX+wave+drift*.25,6.6,baseZ+drift*.37],[baseX+wave+drift*.31,height-.35,baseZ+drift*.58]],
+      [[.22,.21],[.32,.30],[.45,.40],[.58,.49],[.66,.56]],i%2===0?smokeMid:smokeLight,9);
+  }
+  return mesh;
+}
+
 function buildCampingCabin() {
   const mesh=new MeshBuilder();
   const cx=CAMPING_CABIN_ANCHOR.x,cz=CAMPING_CABIN_ANCHOR.z;
@@ -6371,24 +6423,26 @@ function buildCampingBasementInterior() {
   // Seis marcos ampliados en las paredes del recinto principal.
   for(const z of [-62.0,-73.0,-84.0])emptySideFrame(-15.35,-10.4,z,2.86,1.92,1);
   for(const z of [-64.0,-79.0])emptySideFrame(15.35,-10.5,z,2.96,2.00,-1);
-  // Televisor grande montado en la pared posterior del laboratorio.
-  // La imagen se dibuja en la pantalla 3D con una textura WebGL.
-  const tvCenterY=-11.35,tvBodyZ=-94.76;
-  mesh.box([0,tvCenterY,tvBodyZ],[6.28,3.62,0.40],steelDark,steel);
-  mesh.box([0,tvCenterY,-94.515],[5.92,3.34,0.09],steel,steelDark);
-  mesh.box([0,tvCenterY,-94.463],[5.58,3.13,0.025],dark,steelDark);
-  mesh.box([0,-9.73,-94.475],[5.70,0.13,0.095],steelLight,steelDark);
-  mesh.box([0,-12.97,-94.475],[5.70,0.13,0.095],steelLight,steelDark);
+    // Televisor principal de pared lateral, claramente visible desde el área de trabajo.
+  // La pantalla 3D recibe el video bolson incidente.mp4 mediante la textura WebGL existente.
+  const tvCenterY=-11.0,tvCenterZ=-71.25;
+  mesh.box([15.04,tvCenterY,tvCenterZ],[0.62,4.92,8.38],steelDark,steel);
+  mesh.box([14.70,tvCenterY,tvCenterZ],[0.12,4.62,8.08],steel,steelDark);
+  mesh.box([14.625,tvCenterY,tvCenterZ],[0.045,4.34,7.80],dark,steelDark);
+  mesh.box([14.60,-8.69,tvCenterZ],[0.09,0.18,7.92],steelLight,steelDark);
+  mesh.box([14.60,-13.31,tvCenterZ],[0.09,0.18,7.92],steelLight,steelDark);
   for(const side of [-1,1]){
-    mesh.box([side*2.82,tvCenterY,-94.475],[0.13,3.16,0.095],steelLight,steelDark);
-    mesh.box([side*1.78,tvCenterY,-94.91],[0.24,1.18,0.13],steel,steelDark);
-    mesh.box([side*1.78,tvCenterY,-94.79],[0.13,0.88,0.14],steelLight,steelDark);
-    for(let slot=0;slot<8;slot++)mesh.box([side*2.91,-12.77+slot*0.105,-94.405],[0.045,0.052,0.028],dark);
+    mesh.box([14.60,tvCenterY,tvCenterZ+side*3.97],[0.09,4.48,0.16],steelLight,steelDark);
+    mesh.box([14.86,tvCenterY,tvCenterZ+side*4.12],[0.32,3.9,0.13],steel,steelDark);
+    for(let slot=0;slot<10;slot++)mesh.box([14.58,-12.72+slot*0.10,tvCenterZ+side*3.91],[0.03,0.052,0.045],dark);
   }
-  mesh.box([0,-13.18,-94.78],[1.05,0.12,0.16],steelDark,steelLight);
-  mesh.sphere(2.56,-13.04,-94.405,0.045,green,8,5);
-  mesh.beam([0,-13.20,-94.72],[0,-13.62,-94.78],0.045,dark);
-  mesh.beam([0,-13.62,-94.78],[0,-14.10,-94.78],0.035,dark);
+  mesh.box([14.56,-13.48,tvCenterZ],[0.13,0.12,1.12],steelDark,steelLight);
+  mesh.sphere(14.49,-13.50,tvCenterZ+3.65,0.052,green,8,5);
+  mesh.box([14.58,-8.50,tvCenterZ],[0.06,0.20,5.4],steelDark,steelLight);
+  mesh.beam([14.82,-13.55,tvCenterZ-2.5],[14.82,-13.83,tvCenterZ-2.5],0.045,dark);
+  mesh.beam([14.82,-13.83,tvCenterZ-2.5],[14.82,-14.15,tvCenterZ-2.5],0.035,dark);
+  mesh.box([14.57,-8.32,tvCenterZ],[0.08,0.34,5.3],steelDark,steelLight);
+  mesh.box([14.515,-8.32,tvCenterZ],[0.025,0.09,3.9],cyan,steelDark);
 
   // Cartel de advertencia industrial.
   mesh.box([0,-8.9,-94.88],[5.0,0.56,0.18],dark,steelLight);
@@ -6617,6 +6671,33 @@ function buildCampingBasementInterior() {
   mesh.box([13.0,-14.5,-87.0],[1.4,1.75,1.2],steelDark,steel);
   mesh.box([13.0,-13.45,-86.35],[0.9,0.35,0.08],screen,cyan);
 
+  // Casillero alto de seguridad, fijado a la pared lateral izquierda al fondo del laboratorio.
+  const lockerX=CAMPING_BASEMENT_LOCKER_LOCAL.x,lockerZ=CAMPING_BASEMENT_LOCKER_LOCAL.z;
+  const lockerSteel=hex("#53636a"),lockerLight=hex("#8c9a9f"),lockerDark=hex("#111a1f");
+  const lockerInside=hex("#071015"),lockerWarning=hex("#b43c31");
+  mesh.box([lockerX,-13.50,lockerZ],[1.34,4.02,2.30],lockerDark,steelDark);
+  mesh.box([lockerX-0.61,-13.50,lockerZ],[0.10,3.88,2.18],lockerInside,steelDark);
+  for(const side of [-1,1]){
+    mesh.box([lockerX,-13.50,lockerZ+side*1.08],[1.30,3.92,0.10],lockerSteel,steelDark);
+    mesh.box([CAMPING_BASEMENT_LOCKER_FRONT_X,-13.50,lockerZ+side*1.12],[0.12,3.96,0.12],lockerLight,steelDark);
+    for(let vent=0;vent<7;vent++)mesh.box([CAMPING_BASEMENT_LOCKER_FRONT_X-0.075,-11.48-vent*0.09,lockerZ+side*0.78],[0.035,0.035,0.38],lockerDark);
+  }
+  mesh.box([lockerX,-11.54,lockerZ],[1.36,0.12,2.34],lockerLight,steelDark);
+  mesh.box([lockerX,-15.43,lockerZ],[1.36,0.12,2.34],lockerSteel,steelDark);
+  mesh.beam([lockerX-0.52,-9.88,lockerZ-0.72],[lockerX-0.52,-9.88,lockerZ+0.72],0.075,lockerLight);
+  for(let hook=0;hook<3;hook++){
+    const z=lockerZ-0.55+hook*0.55;
+    mesh.beam([lockerX-0.52,-9.90,z],[lockerX-0.36,-10.12,z],0.045,lockerLight);
+  }
+  mesh.box([CAMPING_BASEMENT_LOCKER_FRONT_X-0.08,-13.40,lockerZ],[0.045,1.15,0.96],steelDark,lockerLight);
+  mesh.box([CAMPING_BASEMENT_LOCKER_FRONT_X-0.05,-13.40,lockerZ],[0.025,0.86,0.70],lockerWarning,lockerDark);
+  mesh.box([CAMPING_BASEMENT_LOCKER_FRONT_X-0.025,-12.78,lockerZ],[0.035,0.12,1.1],lockerLight,lockerDark);
+  mesh.box([CAMPING_BASEMENT_LOCKER_FRONT_X-0.025,-14.02,lockerZ],[0.035,0.12,1.1],lockerLight,lockerDark);
+  mesh.box([CAMPING_BASEMENT_LOCKER_FRONT_X-0.02,-12.15,lockerZ],[0.035,0.44,1.12],lockerDark,lockerLight);
+  mesh.box([CAMPING_BASEMENT_LOCKER_FRONT_X-0.005,-12.15,lockerZ],[0.02,0.20,0.72],cyan,lockerDark);
+  mesh.box([CAMPING_BASEMENT_LOCKER_FRONT_X-0.02,-12.16,lockerZ+0.82],[0.08,0.54,0.16],lockerLight,steelDark);
+  mesh.box([CAMPING_BASEMENT_LOCKER_FRONT_X-0.11,-12.16,lockerZ+0.82],[0.12,0.25,0.075],amber,lockerDark);
+
   // Portapapeles metálico con una nota de investigación, instalado junto a la celda.
   const noteX=CAMPING_BASEMENT_NOTE_LOCAL.x,noteY=-10.62,noteZ=CAMPING_BASEMENT_NOTE_LOCAL.z;
   mesh.box([noteX,noteY,noteZ],[0.16,1.22,0.94],steelDark,steelLight);
@@ -6759,6 +6840,11 @@ const CAMPING_BASEMENT_FAN_LOCAL={x:-10.55,z:-75.38};
 const CAMPING_BASEMENT_POTATO_LOCAL={x:-8.12,z:-63.62};
 const CAMPING_BASEMENT_MANAOS_LOCAL={x:-7.27,z:-63.62};
 const CAMPING_BASEMENT_TV_REMOTE_LOCAL={x:2.30,z:-67.72};
+const CAMPING_BASEMENT_LOCKER_LOCAL={x:-14.25,z:-90.40};
+const CAMPING_BASEMENT_LOCKER_FRONT_X=CAMPING_BASEMENT_LOCKER_LOCAL.x+0.70;
+const CAMPING_BASEMENT_LOCKER_APPROACH_X=CAMPING_BASEMENT_LOCKER_FRONT_X+1.22;
+const CAMPING_BASEMENT_LOCKER_INSIDE_X=CAMPING_BASEMENT_LOCKER_FRONT_X-0.39;
+const CAMPING_BASEMENT_LOCKER_WIDTH=2.20;
 const CAMPING_BASEMENT_LAB_COLLIDERS=[
   {x:-9.1,z:-64.0,halfX:2.38,halfZ:1.02},
   {x:-9.1,z:-75.5,halfX:2.38,halfZ:1.02},
@@ -6777,6 +6863,7 @@ const CAMPING_BASEMENT_LAB_COLLIDERS=[
   {x:CAMPING_BASEMENT_COMPUTER_LOCAL.x,z:CAMPING_BASEMENT_COMPUTER_LOCAL.z+1.98,halfX:0.78,halfZ:0.62},
   {x:0,z:-90.0,halfX:2.25,halfZ:1.45},
   {x:-12.2,z:-85.0,halfX:1.48,halfZ:0.85},
+  {x:CAMPING_BASEMENT_LOCKER_LOCAL.x,z:CAMPING_BASEMENT_LOCKER_LOCAL.z,halfX:0.76,halfZ:1.18},
 ] as const;
 const CAMPING_BASEMENT_GENERATOR_LOCAL_Z=-90.0;
 const CAMPING_BASEMENT_PICTURE_FRAMES=[
@@ -13089,12 +13176,12 @@ export function Route40LowPolyOpening() {
           if(!bunkerTvScreenBuffer)throw new Error("No se pudo crear la geometría de pantalla de TV");
           gl.bindBuffer(gl.ARRAY_BUFFER,bunkerTvScreenBuffer);
           gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([
-            -2.71,-12.875,-94.425,0,0,
-             2.71,-12.875,-94.425,1,0,
-            -2.71, -9.825,-94.425,0,1,
-             2.71,-12.875,-94.425,1,0,
-             2.71, -9.825,-94.425,1,1,
-            -2.71, -9.825,-94.425,0,1,
+            14.62,-13.105,-75.00,0,0,
+            14.62,-13.105,-67.50,1,0,
+            14.62, -8.895,-75.00,0,1,
+            14.62,-13.105,-67.50,1,0,
+            14.62, -8.895,-67.50,1,1,
+            14.62, -8.895,-75.00,0,1,
           ]),gl.STATIC_DRAW);
           bunkerTvTexture=gl.createTexture();
           if(!bunkerTvTexture)throw new Error("No se pudo crear la textura de video");
@@ -17120,7 +17207,7 @@ export function Route40LowPolyOpening() {
             gl.bindTexture(gl.TEXTURE_2D,bunkerTvTexture);
             gl.uniform1i(bunkerTvSamplerLocation,0);
             gl.uniform2f(bunkerTvVideoSizeLocation,bunkerTvVideo.videoWidth||16,bunkerTvVideo.videoHeight||9);
-            gl.uniform2f(bunkerTvScreenSizeLocation,5.42,3.05);
+            gl.uniform2f(bunkerTvScreenSizeLocation,7.50,4.21);
             gl.drawArrays(gl.TRIANGLES,0,6);
             gl.useProgram(program);
           }
