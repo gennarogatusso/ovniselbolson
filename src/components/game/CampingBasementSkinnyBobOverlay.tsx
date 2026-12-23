@@ -396,6 +396,9 @@ export function CampingBasementSkinnyBobOverlay({ frameRef }: Props) {
         watchingPlayer = false;
         resumeAfter = timestamp + randomBetween(1600, 2900);
         nextFarBehaviorAt = resumeAfter + randomBetween(9000, 15000);
+        if (currentBehavior === "standing") {
+          standHoldUntil = resumeAfter + randomBetween(1800, 3200);
+        }
         idleYawTarget = 0;
         nextIdleLookAt = timestamp + randomBetween(4500, 8500);
       }
@@ -456,7 +459,7 @@ export function CampingBasementSkinnyBobOverlay({ frameRef }: Props) {
         headYaw += (targetLocalYaw - headYaw) * (1 - Math.exp(-Math.max(dt, 1 / 60) * 3.2));
         headPitch += (targetPitch - headPitch) * (1 - Math.exp(-Math.max(dt, 1 / 60) * 2.8));
 
-        const animationFrozen = !currentAction || currentAction.paused;
+        const animationFrozen = dt === 0 || !currentAction || currentAction.paused;
         for (const entry of lookBones) {
           const previous = previousHeadOffsets.get(entry.bone);
           if (animationFrozen && previous) {
