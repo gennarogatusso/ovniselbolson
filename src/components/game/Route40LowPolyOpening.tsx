@@ -16190,7 +16190,7 @@ export function Route40LowPolyOpening() {
         const right=norm(cross(forward,[0,1,0]));
         const up=norm(cross(right,forward));
         const heldBase=add(add(add(eye,scale(forward,.58)),scale(right,.18)),scale(up,-.48));
-        const labelCenter=add(add(heldBase,scale(up,.36)),scale(forward,-.145));
+        const labelCenter=add(add(heldBase,scale(up,.205)),scale(forward,-.145));
         const labelCorners:CabinProjectedQuad=[
           add(add(labelCenter,scale(right,-.105)),scale(up,.11)),
           add(add(labelCenter,scale(right,.105)),scale(up,.11)),
@@ -16200,7 +16200,7 @@ export function Route40LowPolyOpening() {
         projectCabinWallElement(bunkerManaosTransferElementRef.current,viewProjection,labViewport,labRootBounds,labelCorners,112,78);
       }else{
         projectBunkerFrontPanel(bunkerManaosTransferElementRef.current,
-          {x:CAMPING_BASEMENT_MANAOS_LOCAL.x,y:-13.515,z:CAMPING_BASEMENT_MANAOS_LOCAL.z+0.151},.205,.235,112,78);
+          {x:CAMPING_BASEMENT_MANAOS_LOCAL.x,y:-13.675,z:CAMPING_BASEMENT_MANAOS_LOCAL.z+0.151},.205,.235,112,78);
       }
 
       const injuredAlienFrame = injuredAlienFrameRef.current;
