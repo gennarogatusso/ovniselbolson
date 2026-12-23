@@ -20482,7 +20482,7 @@ export function Route40LowPolyOpening() {
           onClick={openDebugPanel}
           aria-label="Abrir herramientas de prueba de PATAGONIA UNKNOWN"
           aria-keyshortcuts="F2"
-          className="pointer-events-auto absolute left-3 top-3 z-[490] flex min-h-11 touch-manipulation items-center gap-2 border border-red-300/55 bg-[#090d12]/95 px-3 py-2 font-mono text-[10px] font-black tracking-[.13em] text-red-100 shadow-[0_6px_24px_rgba(0,0,0,.62)] backdrop-blur-md transition hover:border-red-200 hover:bg-[#261014] active:scale-95"
+          className="pointer-events-auto absolute right-3 top-3 z-[490] flex min-h-11 touch-manipulation items-center gap-2 border border-red-300/55 bg-[#090d12]/95 px-3 py-2 font-mono text-[10px] font-black tracking-[.13em] text-red-100 shadow-[0_6px_24px_rgba(0,0,0,.62)] backdrop-blur-md transition hover:border-red-200 hover:bg-[#261014] active:scale-95"
         >
           <span className="h-2 w-2 rounded-full bg-red-400 shadow-[0_0_9px_rgba(248,70,70,.85)]" />
           MODO PRUEBA
