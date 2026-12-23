@@ -14131,6 +14131,12 @@ export function Route40LowPolyOpening() {
         const audio=engineAudioRef.current;
         if(audio){audio.setCampingAmbience(true);audio.setAfterMeteorMusic(false);audio.setCampingMusic(false);}
       }
+      // Recuperación extra si alguna ruta de inicio dejó el bloqueo activo sin timestamp.
+      if(campingForestAwakeningControlsLocked&&campingForestAwakeningStartedAt<=0&&
+        campingAfterMeteorStartedAt>0&&now-campingAfterMeteorStartedAt>=20000){
+        campingForestAwakeningControlsLocked=false;
+        setAwakeningSequenceActive(false);
+      }
       if(campingAwakeningAge>=15400&&campingForestAwakeningControlsLocked){
         campingForestAwakeningControlsLocked=false;
         setAwakeningSequenceActive(false);
