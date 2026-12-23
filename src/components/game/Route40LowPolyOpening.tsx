@@ -12893,6 +12893,15 @@ export function Route40LowPolyOpening() {
     let campingCabinTrailMesh: Mesh | null = null;
     let campingCabinMesh: Mesh | null = null;
     let campingCabinDoorMesh: Mesh | null = null;
+    let labSecurityIntruderBodyMesh:Mesh|null=null;
+    let labSecurityIntruderHeadMesh:Mesh|null=null;
+    let labSecurityFuelCanMesh:Mesh|null=null;
+    let labSecurityCameraFramebuffer:WebGLFramebuffer|null=null;
+    let labSecurityCameraTexture:WebGLTexture|null=null;
+    let labSecurityCameraDepth:WebGLRenderbuffer|null=null;
+    const labSecurityCameraWidth=480,labSecurityCameraHeight=270;
+    const labSecurityCameraPixels=new Uint8Array(labSecurityCameraWidth*labSecurityCameraHeight*4);
+    let labSecurityCameraImageData:ImageData|null=null;
     let campingBasementEntranceMesh:Mesh|null=null,campingBasementKeypadMesh:Mesh|null=null;
     let campingBasementDoorLeftMesh:Mesh|null=null,campingBasementDoorRightMesh:Mesh|null=null;
     let campingBasementInteriorMesh:Mesh|null=null,campingBasementGeneratorOnlineMesh:Mesh|null=null,campingBasementGeneratorStandbyMesh:Mesh|null=null,campingBasementLadderHandsMesh:Mesh|null=null;
@@ -13071,7 +13080,44 @@ export function Route40LowPolyOpening() {
         bunkerTvScreenBuffer=null;bunkerTvTexture=null;bunkerTvProgram=null;
         gl.useProgram(program);
       }
+
       motionBlurPipeline = mobileRenderTarget ? null : createMotionBlurPipeline(gl);
+      try{
+        labSecurityCameraFramebuffer=gl.createFramebuffer();
+        labSecurityCameraTexture=gl.createTexture();
+        labSecurityCameraDepth=gl.createRenderbuffer();
+        if(!labSecurityCameraFramebuffer||!labSecurityCameraTexture||!labSecurityCameraDepth)throw new Error("No se pudieron reservar los recursos de la cámara exterior");
+        gl.bindTexture(gl.TEXTURE_2D,labSecurityCameraTexture);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,labSecurityCameraWidth,labSecurityCameraHeight,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+        gl.bindRenderbuffer(gl.RENDERBUFFER,labSecurityCameraDepth);
+        gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,labSecurityCameraWidth,labSecurityCameraHeight);
+        gl.bindFramebuffer(gl.FRAMEBUFFER,labSecurityCameraFramebuffer);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,labSecurityCameraTexture,0);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,labSecurityCameraDepth);
+        if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error("El monitor exterior no pudo completar su framebuffer");
+        gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,null);gl.bindRenderbuffer(gl.RENDERBUFFER,null);
+      }catch(securityCameraSetupError){
+        console.warn("No se pudo preparar la cámara exterior; el resto del búnker se conserva",securityCameraSetupError);
+        if(labSecurityCameraFramebuffer)gl.deleteFramebuffer(labSecurityCameraFramebuffer);
+        if(labSecurityCameraTexture)gl.deleteTexture(labSecurityCameraTexture);
+        if(labSecurityCameraDepth)gl.deleteRenderbuffer(labSecurityCameraDepth);
+        labSecurityCameraFramebuffer=null;labSecurityCameraTexture=null;labSecurityCameraDepth=null;
+      }
+      try{
+        labSecurityIntruderBodyMesh=createMesh(gl,buildLabSecurityIntruderBody());
+        labSecurityIntruderHeadMesh=createMesh(gl,buildLabSecurityIntruderHead());
+        labSecurityFuelCanMesh=createMesh(gl,buildLabSecurityFuelCan());
+      }catch(securityIntruderSetupError){
+        console.warn("No se pudo preparar el modelo temporal del intruso",securityIntruderSetupError);
+        if(labSecurityIntruderBodyMesh)gl.deleteBuffer(labSecurityIntruderBodyMesh.buffer);
+        if(labSecurityIntruderHeadMesh)gl.deleteBuffer(labSecurityIntruderHeadMesh.buffer);
+        if(labSecurityFuelCanMesh)gl.deleteBuffer(labSecurityFuelCanMesh.buffer);
+        labSecurityIntruderBodyMesh=null;labSecurityIntruderHeadMesh=null;labSecurityFuelCanMesh=null;
+      }
       setMotionBlurAvailable(!mobileRenderTarget && motionBlurPipeline !== null);
 
       worldMesh = createMesh(gl, buildWorld());
@@ -13241,6 +13287,8 @@ export function Route40LowPolyOpening() {
     const bunkerSectorBPositionLocation=gl.getUniformLocation(program,"uBunkerSectorBLightPosition");
     const bunkerSectorBStrengthLocation=gl.getUniformLocation(program,"uBunkerSectorBLightStrength");
     const bunkerIndicatorMaterialLocation=gl.getUniformLocation(program,"uBunkerIndicatorMaterial");
+    const bunkerBlackoutLocation=gl.getUniformLocation(program,"uBunkerBlackout");
+    const securityBurnMaterialLocation=gl.getUniformLocation(program,"uSecurityBurnMaterial");
     const saturnGlowMaterialLocation=gl.getUniformLocation(program,"uSaturnGlowMaterial");
     const flashlightPositionLocation = gl.getUniformLocation(program, "uFlashlightPosition");
     const flashlightDirectionLocation = gl.getUniformLocation(program, "uFlashlightDirection");
