@@ -18733,6 +18733,32 @@ export function Route40LowPolyOpening() {
         }
         gl.uniform1f(securityBurnMaterialLocation,0);
         if(campingMeteorScorchedTreesMesh)bindMesh(gl,program,campingMeteorScorchedTreesMesh,securityViewProjection,securityView,exteriorModel,.94);
+        if(labSecurityCabinFireMesh||labSecurityCabinSmokeMesh){
+          const fireOrigin=translation(
+            campingOriginX+CAMPING_CABIN_ANCHOR.x,
+            campingGroundY+cabinGround,
+            campingOriginZ+CAMPING_CABIN_ANCHOR.z,
+          );
+          const flamePulse=.92+.08*Math.sin(now*.018)+.045*Math.sin(now*.039+1.2);
+          if(labSecurityCabinSmokeMesh){
+            const smokeModel=multiply(
+              fireOrigin,
+              multiply(rotationY(Math.sin(now*.0014)*.04),scaling(1,.94+.05*Math.sin(now*.0021),1)),
+            );
+            gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+            bindMesh(gl,program,labSecurityCabinSmokeMesh,securityViewProjection,securityView,smokeModel,.58);
+            gl.depthMask(true);gl.disable(gl.BLEND);
+          }
+          if(labSecurityCabinFireMesh){
+            const fireModel=multiply(
+              fireOrigin,
+              multiply(rotationY(Math.sin(now*.009)*.025),scaling(1,flamePulse,1)),
+            );
+            gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+            bindMesh(gl,program,labSecurityCabinFireMesh,securityViewProjection,securityView,fireModel,.96);
+            gl.depthMask(true);gl.disable(gl.BLEND);
+          }
+        }
         if(cameraAge>=5150){
           const intruderX=CAMPING_CABIN_ANCHOR.x+3.15,intruderZ=CAMPING_CABIN_FRONT_Z+4.75;
           const intruderGround=campingGroundHeight(intruderX,intruderZ);
