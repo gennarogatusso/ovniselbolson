@@ -11507,6 +11507,13 @@ export function Route40LowPolyOpening() {
     let campingBasementAnchor:{x:number;z:number}={x:CAMPING_CABIN_ANCHOR.x,z:CAMPING_CABIN_ANCHOR.z-CAMPING_CABIN_HALF_DEPTH-8};
     let campingBasementBaseGround=0,campingBasementUnlocked=false,campingBasementDoorOpen=false,campingBasementDoorBlend=0;
     let campingBasementEntered=false,campingBasementPanelActive=false,campingBasementPanelCodeBuffer="";
+    let campingBasementLockerStage:"idle"|"entering"|"hidden"|"exiting"="idle";
+    let campingBasementLockerStartedAt=0,campingBasementLockerPlayerSnapped=false;
+    let campingBasementLockerReturnX=0,campingBasementLockerReturnZ=0;
+    let campingBasementLockerReturnYaw=0,campingBasementLockerReturnPitch=0;
+    let campingBasementLockerReturnEye:V3=[0,0,0];
+    let campingBasementLockerEntryEye:V3=[0,0,0];
+    let campingBasementLockerPointerLockWasActive=false;
     let bunkerInterferenceNextAt=0,bunkerInterferenceStartedAt=0,bunkerInterferenceDuration=0,bunkerInterferenceLastFlickerAt=0;
     let campingBasementLadderActive=false,campingBasementLadderProgress=0;
     let campingBasementGeneratorActivationStartedAt=0,campingBasementGeneratorPoweredAt=0,campingBasementGeneratorLastUiAt=0;
@@ -11623,6 +11630,38 @@ export function Route40LowPolyOpening() {
       const targetZ=campingBasementAnchor.z+CAMPING_BASEMENT_COMPUTER_LOCAL.z+1.35;
       return campingBasementEntered&&campingBasementDepthAt(campingPlayerZ)>=55&&
         Math.hypot(campingPlayerX-targetX,campingPlayerZ-targetZ)<=3.15;
+    };
+    const isNearCampingBasementLocker=()=>{
+      if(campingBasementLockerStage==="hidden")return true;
+      if(campingBasementLockerStage!=="idle"||!campingBasementEntered||stageRef.current!=="campingAfterMeteor"||
+        campingPortalDimensionActive||campingBasementDepthAt(campingPlayerZ)<55)return false;
+      const targetX=campingBasementAnchor.x+CAMPING_BASEMENT_LOCKER_APPROACH_X;
+      const targetZ=campingBasementAnchor.z+CAMPING_BASEMENT_LOCKER_LOCAL.z;
+      return Math.hypot(campingPlayerX-targetX,campingPlayerZ-targetZ)<=2.15;
+    };
+    const startCampingBasementLockerAction=()=>{
+      if(pausedRef.current||stageRef.current!=="campingAfterMeteor"||campingPortalDimensionActive||
+        labSecuritySequenceRef.current!=="idle")return;
+      if(campingBasementLockerStage==="hidden"){
+        campingBasementLockerStage="exiting";campingBasementLockerStartedAt=performance.now();
+        campingBasementLockerPlayerSnapped=false;
+        campingBasementLockerEntryEye=[skinnyBobFrameStateRef.current.eye[0],skinnyBobFrameStateRef.current.eye[1],skinnyBobFrameStateRef.current.eye[2]];
+        keys.clear();resetMobileTouchControls();onFootMoving=false;
+        return;
+      }
+      if(campingBasementLockerStage!=="idle"||!isNearCampingBasementLocker())return;
+      campingBasementLockerReturnX=campingPlayerX;campingBasementLockerReturnZ=campingPlayerZ;
+      campingBasementLockerReturnYaw=onFootYaw;campingBasementLockerReturnPitch=onFootPitch;
+      campingBasementLockerReturnEye=[skinnyBobFrameStateRef.current.eye[0],skinnyBobFrameStateRef.current.eye[1],skinnyBobFrameStateRef.current.eye[2]];
+      campingBasementLockerEntryEye=[campingOriginX+campingPlayerX,
+        campingGroundY+campingBasementFloorAt(campingPlayerZ)+1.58,
+        campingOriginZ+campingPlayerZ];
+      campingBasementLockerStage="entering";campingBasementLockerStartedAt=performance.now();
+      campingBasementLockerPlayerSnapped=false;
+      campingBasementLockerPointerLockWasActive=document.pointerLockElement===canvas;
+      if(campingBasementLockerPointerLockWasActive)document.exitPointerLock();
+      keys.clear();resetMobileTouchControls();onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;
+      if(bunkerActionHintRef.current)bunkerActionHintRef.current.style.display="none";
     };
     const isNearCampingBasementTvRemote=()=>{
       const targetX=campingBasementAnchor.x+CAMPING_BASEMENT_TV_REMOTE_LOCAL.x;
