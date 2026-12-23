@@ -20164,9 +20164,9 @@ export function Route40LowPolyOpening() {
                 <span className="h-2.5 w-2.5 rounded-full bg-[#a2d4cb] shadow-[0_0_9px_rgba(162,212,203,.75)]" />
                 <span className="font-mono text-[10px] font-bold tracking-[.19em] text-[#d4e0e1] sm:text-xs">PUESTO DE TRABAJO · LABORATORIO SUBTERRÁNEO</span>
               </div>
-              <button type="button" onClick={()=>labComputerCloseActionRef.current?.()}
+              {labSecurityStage==="idle"&&<button type="button" onClick={()=>labComputerCloseActionRef.current?.()}
                 className="flex h-8 w-8 items-center justify-center border border-white/20 bg-[#263943] font-mono text-lg text-white hover:bg-[#8b332e]"
-                aria-label="Cerrar computadora">×</button>
+                aria-label="Cerrar computadora">×</button>}
             </div>
             {labComputerView==="desktop"?(
               <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-hidden bg-[#15212b]"
@@ -20286,13 +20286,29 @@ export function Route40LowPolyOpening() {
               <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto bg-[#0d1720] p-5 text-center">
                 <video
                   ref={labComputerAutopsyVideoRef}
+                  onEnded={()=>labSecurityAlertTriggerRef.current?.()}
                   src="/imagens/alienautopsy.mp4"
                   playsInline
                   preload="auto"
-                  controls={labComputerFolderUnlocked}
+                  controls={labComputerFolderUnlocked&&labSecurityStage==="idle"}
                   className="absolute inset-0 z-0 h-full w-full bg-black object-contain"
                   style={{opacity:labComputerFolderUnlocked?1:0,visibility:labComputerFolderUnlocked?"visible":"hidden"}}
+
                 />
+                {labSecurityStage==="alert"&&(
+                  <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#030507]/92 p-3">
+                    <div className="w-full max-w-xl border-2 border-red-500/80 bg-[linear-gradient(150deg,#25070a,#090d12_58%,#180407)] px-5 py-7 text-center shadow-[0_0_42px_rgba(220,25,35,.32),inset_0_0_28px_rgba(180,20,30,.10)]">
+                      <div className="mx-auto mb-4 grid h-12 w-12 animate-pulse place-items-center rounded-full border border-red-400/70 text-3xl text-red-300">!</div>
+                      <p className="font-mono text-[11px] font-black tracking-[.28em] text-red-300 sm:text-sm">ALERTA DE SEGURIDAD:</p>
+                      <p className="mt-3 font-mono text-xl font-black tracking-[.12em] text-white sm:text-3xl">MOVIMIENTO DETECTADO</p>
+                      <div className="mx-auto mt-5 h-px w-4/5 bg-red-500/50"/>
+                      <button type="button" onClick={()=>labSecurityOpenCameraActionRef.current?.()}
+                        className="pointer-events-auto mt-5 min-h-12 w-full border border-red-300/60 bg-red-950/70 px-4 py-3 font-mono text-[10px] font-black tracking-[.13em] text-red-100 shadow-[0_0_18px_rgba(220,20,35,.18)] transition hover:bg-red-900/90 active:scale-[.99] sm:text-xs">
+                        [E] VISUALIZAR CÁMARA DE SEGURIDAD
+                      </button>
+                    </div>
+                  </div>
+                )}
                 {labComputerFolderUnlocked?(
                   <p className="pointer-events-none absolute left-4 top-4 z-10 border border-red-200/30 bg-[#05090d]/80 px-3 py-2 font-mono text-[9px] font-black tracking-[.16em] text-red-100 shadow-lg">REGISTRO CONFIDENCIAL · ALIEN AUTOPSY</p>
                 ):(
@@ -20360,6 +20376,53 @@ export function Route40LowPolyOpening() {
         </div>
       )}
 
+
+      {(labSecurityStage==="camera"||labSecurityStage==="lost")&&(
+        <div className="absolute inset-0 z-[720] flex items-center justify-center bg-[#030609]/96 p-3 font-mono text-slate-100 sm:p-7"
+          onPointerDown={event=>event.stopPropagation()} onTouchStart={event=>event.stopPropagation()}>
+          <div className="w-full max-w-[1120px] border border-[#75838b]/60 bg-[#0b1218] p-2 shadow-[0_18px_90px_rgba(0,0,0,.88)] sm:p-4">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#52616b]/50 pb-2 text-[9px] tracking-[.16em] text-[#a9b8c0] sm:text-[11px]">
+              <span className="font-black text-[#d8e0e4]">PATAGONIA · PERÍMETRO EXTERIOR</span>
+              <span className="flex items-center gap-2 text-red-300"><i className="h-2 w-2 rounded-full bg-red-500 shadow-[0_0_8px_rgba(248,60,60,.9)]"/> CCTV / REC</span>
+            </div>
+            <div ref={labSecurityCameraScreenRef} className="relative overflow-hidden border border-[#788890]/55 bg-black shadow-[inset_0_0_35px_rgba(0,0,0,.85)]" style={{aspectRatio:"16 / 9"}}>
+              <canvas ref={labSecurityCameraFeedRef} width={480} height={270} className="absolute inset-0 h-full w-full object-cover"/>
+              <div className="pointer-events-none absolute inset-0 opacity-35" style={{backgroundImage:"repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0px,rgba(0,0,0,.35) 1px,transparent 2px,transparent 4px),linear-gradient(90deg,rgba(20,40,50,.12),transparent 38%,rgba(10,15,22,.18))"}}/>
+              <div ref={labSecurityNoiseLayerRef} className="pointer-events-none absolute inset-0 opacity-[.16] mix-blend-screen" style={{backgroundImage:"repeating-linear-gradient(0deg,transparent 0px,rgba(210,225,235,.18) 1px,transparent 2px,transparent 7px),repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0px,transparent 2px,transparent 5px)"}}/>
+              <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-1 text-[8px] text-white/70 drop-shadow-[0_1px_2px_#000] sm:left-5 sm:top-4 sm:text-[10px]">
+                <span>CAM 01 - EXTERIOR</span><span>23-12-2026 · 03:17:08</span>
+              </div>
+              <div className="pointer-events-none absolute right-3 top-3 flex items-center gap-2 text-[8px] text-emerald-200 drop-shadow-[0_1px_2px_#000] sm:right-5 sm:top-4 sm:text-[10px]">
+                <i className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_7px_rgba(110,255,190,.9)]"/> SIGNAL
+              </div>
+              {labSecurityStage==="lost"&&(
+                <div className="absolute inset-0 flex items-center justify-center bg-black/90">
+                  <div className="border border-red-500/60 bg-black/70 px-6 py-5 text-center shadow-[0_0_35px_rgba(180,0,0,.28)]">
+                    <p className="text-xl font-black tracking-[.18em] text-red-400 sm:text-3xl">SEÑAL PERDIDA</p>
+                    <p className="mt-3 text-[8px] tracking-[.2em] text-red-200/50">CAM 01 · CONEXIÓN INTERRUMPIDA</p>
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#52616b]/45 pt-2 text-[8px] tracking-[.16em] text-[#8e9da5] sm:text-[10px]">
+              <span>UNIT 04 · INSTALACIÓN SUBTERRÁNEA</span><span>ANALÓGICO / 480 × 270</span><span className="text-red-300">NO SIGNAL OVERRIDE</span>
+            </div>
+          </div>
+        </div>
+      )}
+      {(labSecurityStage==="blackout"||labSecurityStage==="continued")&&(
+        <div className="absolute inset-0 z-[760] flex items-center justify-center bg-black">
+          {labSecurityStage==="continued"&&(
+            <>
+              <style>{'@keyframes labSecurityContinueReveal{0%{opacity:0;filter:blur(6px)}100%{opacity:1;filter:blur(0)}}'}</style>
+              <p className="font-serif text-3xl font-normal tracking-[.23em] text-[#d8d8d8] sm:text-5xl"
+                style={{animation:"labSecurityContinueReveal 2.8s ease both",textShadow:"0 0 18px rgba(210,215,220,.12)"}}>
+                CONTINUARÁ...
+              </p>
+            </>
+          )}
+        </div>
+      )}
       <div ref={campingMeteorFlashRef} className="pointer-events-none absolute inset-0 z-40" style={{opacity:0,background:"radial-gradient(circle at 63% 55%, rgba(255,250,224,.98), rgba(255,151,72,.62) 28%, rgba(255,102,38,.14) 58%, transparent 78%)"}} />
       <div ref={campingMeteorFadeRef} className="pointer-events-none absolute inset-0 z-40 bg-[#020407]" style={{opacity:0}} />
       <div
