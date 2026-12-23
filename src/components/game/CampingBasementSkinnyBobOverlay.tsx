@@ -373,7 +373,7 @@ export function CampingBasementSkinnyBobOverlay({ frameRef, onWallImpact }: Prop
 
     const startWallHeadbang = (timestamp: number) => {
       actorLocalX = CELL_X;
-      actorLocalZ = CELL_Z - CELL_HALF_DEPTH + 0.61;
+      actorLocalZ = CELL_Z - CELL_HALF_DEPTH + 0.72;
       idleYawTarget = Math.PI;
       currentBehavior = "headbang";
       startClip(HEADBANG_CLIP, false, 1);
@@ -383,7 +383,7 @@ export function CampingBasementSkinnyBobOverlay({ frameRef, onWallImpact }: Prop
 
     const beginHeadbang = (timestamp: number) => {
       if (!availableClips.has(HEADBANG_CLIP)) return false;
-      const targetZ = CELL_Z - CELL_HALF_DEPTH + 0.61;
+      const targetZ = CELL_Z - CELL_HALF_DEPTH + 0.72;
       const distance = Math.hypot(actorLocalX - CELL_X, actorLocalZ - targetZ);
       if (distance < 0.16) {
         startWallHeadbang(timestamp);
