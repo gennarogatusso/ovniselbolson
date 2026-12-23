@@ -11602,7 +11602,6 @@ export function Route40LowPolyOpening() {
       }
       if(keys.has("control")&&["w","a","s","d","r","e"].includes(key))event.preventDefault();
       if (key === "e" && !event.repeat) {
-        if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&isNearCampingBasementGenerator()      if (key === "e" && !event.repeat) {
         if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&isNearCampingLabComputer()){
           event.preventDefault();event.stopPropagation();openCampingLabComputer();return;
         }
