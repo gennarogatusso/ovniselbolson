@@ -16589,13 +16589,13 @@ export function Route40LowPolyOpening() {
         }
         gl.depthMask(true); gl.disable(gl.BLEND);
       }
-      if(campingPortalDimensionActive&&alienDimensionFloorMesh&&alienSurgeryTableMesh&&alienSurgeryPatientMesh&&alienSurgeryGreyMesh&&alienSurgeryArmsMesh){
       if(campingBasementLadderActive&&campingBasementLadderHandsMesh){
         const cameraForward=norm(sub(target,eye));const cameraRight=norm(cross(cameraForward,[0,1,0]));
-        const handsPosition:V3=[eye[0]+cameraRight[0]*0.02,eye[1]-0.12+Math.sin(now*.0052)*0.018,eye[2]+cameraForward[2]*0.82];
+        const handsPosition:V3=[eye[0]+cameraRight[0]*0.02+cameraForward[0]*0.82,eye[1]-0.12+Math.sin(now*.0052)*0.018,eye[2]+cameraForward[2]*0.82];
         const handsModel=multiply(translation(handsPosition[0],handsPosition[1],handsPosition[2]),rotationY(-onFootYaw));
         gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);bindMesh(gl,program,campingBasementLadderHandsMesh,viewProjection,view,handsModel,0.98);gl.depthMask(true);gl.disable(gl.BLEND);
       }
+      if(campingPortalDimensionActive&&alienDimensionFloorMesh&&alienSurgeryTableMesh&&alienSurgeryPatientMesh&&alienSurgeryGreyMesh&&alienSurgeryArmsMesh){
         const floorOrigin=translation(campingOriginX,campingGroundY+campingPortalFloorY,campingOriginZ);
         gl.disable(gl.BLEND);gl.depthMask(true);
         bindMesh(gl,program,alienDimensionFloorMesh,viewProjection,view,floorOrigin);
