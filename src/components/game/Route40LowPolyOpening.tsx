@@ -6351,6 +6351,16 @@ function buildCampingBasementInterior() {
 }
 
 function buildCampingBasementGeneratorOnline() {
+function buildCampingBasementGeneratorStandby() {
+  const mesh=new MeshBuilder();
+  const alarmRed=hex("#ff5145"),statusGreen=hex("#7cff9b"),edgeCyan=hex("#6eeaff");
+  const z=-88.51;
+  mesh.sphere(-1.45,-10.55,z,0.22,alarmRed,12,8);
+  mesh.sphere(1.45,-12.25,z,0.22,statusGreen,12,8);
+  mesh.box([0,-11.38,z+0.015],[2.05,0.045,0.045],edgeCyan);
+  return mesh;
+}
+
   const mesh=new MeshBuilder();
   const green=hex("#a8ffad"),cyan=hex("#8ceeff"),white=hex("#effff4");
   const z=-90.0;
@@ -8388,6 +8398,7 @@ uniform vec3 uBunkerSectorALightPosition;
 uniform float uBunkerSectorALightStrength;
 uniform vec3 uBunkerSectorBLightPosition;
 uniform float uBunkerSectorBLightStrength;
+uniform float uBunkerIndicatorMaterial;
 varying vec3 vColor;
 varying vec3 vNormal;
 varying float vDepth;
@@ -8531,6 +8542,7 @@ void main() {
   vec3 daylightTone = mix(vec3(1.08, 0.95, 0.86), vec3(1.14, 0.84, 0.67), goldenHour * 0.72);
   vec3 moonlightTone = vec3(0.77, 0.86, 1.08);
   vec3 color = surfaceColor * light * mix(daylightTone, moonlightTone, night);
+  color += surfaceColor * uBunkerIndicatorMaterial * 2.35;
   color += surfaceColor * vec3(1.0, 0.38, 0.13) * diffuse * goldenHour * 0.045;
   color += vec3(1.0, 0.78, 0.52) * headlight * 0.30;
   color += vec3(1.0, 0.91, 0.73) * flashlightLight * 0.075;
@@ -10649,8 +10661,17 @@ export function Route40LowPolyOpening() {
       campingBasementGeneratorActivationStartedAt=performance.now();campingBasementGeneratorLastUiAt=0;
       keys.delete("w");keys.delete("a");keys.delete("s");keys.delete("d");return true;
     };
+    const completeCampingBasementGenerator=()=>{
+      if(campingBasementGeneratorPoweredAt>0)return;
+      campingBasementGeneratorPoweredAt=performance.now();campingBasementGeneratorActivationStartedAt=0;campingBasementGeneratorLastUiAt=0;
+      if(bunkerGeneratorProgressPanelRef.current)bunkerGeneratorProgressPanelRef.current.style.display="none";
+      if(bunkerGeneratorProgressFillRef.current)bunkerGeneratorProgressFillRef.current.style.width="100%";
+      if(bunkerGeneratorProgressTextRef.current)bunkerGeneratorProgressTextRef.current.textContent="100%";
+      if(campingObjectiveRef.current==="powerGenerator")completeCampingObjective("none");
+    };
     const cancelCampingBasementGeneratorHold=()=>{
       if(campingBasementGeneratorActivationStartedAt<=0||campingBasementGeneratorPoweredAt>0)return;
+      if(performance.now()-campingBasementGeneratorActivationStartedAt>=3000){completeCampingBasementGenerator();return;}
       campingBasementGeneratorActivationStartedAt=0;campingBasementGeneratorLastUiAt=0;
       if(bunkerGeneratorProgressPanelRef.current)bunkerGeneratorProgressPanelRef.current.style.display="none";
       if(bunkerGeneratorProgressFillRef.current)bunkerGeneratorProgressFillRef.current.style.width="0%";
@@ -11216,6 +11237,7 @@ export function Route40LowPolyOpening() {
     pauseResumeActionRef.current = resumeGame;
     const pauseGame = () => {
       if (pausedRef.current || stageRef.current === "crashed" || stageRef.current === "finished" || stageRef.current === "campingCinematic" || campingForestAwakeningControlsLocked || (campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)) return;
+      cancelCampingBasementGeneratorHold();
       pausedRef.current = true;
       pauseStartedAt = performance.now();
       keys.clear();
@@ -11812,7 +11834,7 @@ export function Route40LowPolyOpening() {
     let campingCabinDoorMesh: Mesh | null = null;
     let campingBasementEntranceMesh:Mesh|null=null,campingBasementKeypadMesh:Mesh|null=null;
     let campingBasementDoorLeftMesh:Mesh|null=null,campingBasementDoorRightMesh:Mesh|null=null;
-    let campingBasementInteriorMesh:Mesh|null=null,campingBasementGeneratorOnlineMesh:Mesh|null=null,campingBasementLadderHandsMesh:Mesh|null=null;
+    let campingBasementInteriorMesh:Mesh|null=null,campingBasementGeneratorOnlineMesh:Mesh|null=null,campingBasementGeneratorStandbyMesh:Mesh|null=null,campingBasementLadderHandsMesh:Mesh|null=null;
     let campingTreeCanopyMesh: Mesh | null = null;
     let campingWildflowersMesh: Mesh | null = null;
     let campingTreeShadowMesh: Mesh | null = null;
@@ -12098,6 +12120,7 @@ export function Route40LowPolyOpening() {
     const bunkerSectorAStrengthLocation=gl.getUniformLocation(program,"uBunkerSectorALightStrength");
     const bunkerSectorBPositionLocation=gl.getUniformLocation(program,"uBunkerSectorBLightPosition");
     const bunkerSectorBStrengthLocation=gl.getUniformLocation(program,"uBunkerSectorBLightStrength");
+    const bunkerIndicatorMaterialLocation=gl.getUniformLocation(program,"uBunkerIndicatorMaterial");
     const flashlightPositionLocation = gl.getUniformLocation(program, "uFlashlightPosition");
     const flashlightDirectionLocation = gl.getUniformLocation(program, "uFlashlightDirection");
     const flashlightStrengthLocation = gl.getUniformLocation(program, "uFlashlightStrength");
@@ -13295,6 +13318,7 @@ export function Route40LowPolyOpening() {
               campingBasementDoorRightMesh=createMesh(gl,buildCampingBasementDoorLeaf());
               campingBasementInteriorMesh=createMesh(gl,buildCampingBasementInterior());
               campingBasementGeneratorOnlineMesh=createMesh(gl,buildCampingBasementGeneratorOnline());
+              campingBasementGeneratorStandbyMesh=createMesh(gl,buildCampingBasementGeneratorStandby());
               campingBasementLadderHandsMesh=createMesh(gl,buildCampingBasementLadderHands());
               campingBasementLadderActive=false;campingBasementLadderProgress=0;
               campingBasementGeneratorActivationStartedAt=0;campingBasementGeneratorPoweredAt=0;
@@ -13304,7 +13328,7 @@ export function Route40LowPolyOpening() {
               console.warn("No se pudo preparar la instalación subterránea; se conserva el resto de la escena",basementMeshError);
               campingBasementEntranceMesh=null;campingBasementKeypadMesh=null;
               campingBasementDoorLeftMesh=null;campingBasementDoorRightMesh=null;campingBasementInteriorMesh=null;
-              campingBasementGeneratorOnlineMesh=null;campingBasementLadderHandsMesh=null;
+              campingBasementGeneratorOnlineMesh=null;campingBasementGeneratorStandbyMesh=null;campingBasementLadderHandsMesh=null;
             }
             try{
               campingCabinTrailMesh=createMesh(gl,buildCampingCabinTrail());
@@ -13889,13 +13913,7 @@ export function Route40LowPolyOpening() {
           const holdProgress=clamp((now-campingBasementGeneratorActivationStartedAt)/3000,0,1);
           if(bunkerGeneratorProgressPanelRef.current)bunkerGeneratorProgressPanelRef.current.style.display="flex";
           if(now-campingBasementGeneratorLastUiAt>=25||holdProgress>=1){campingBasementGeneratorLastUiAt=now;if(bunkerGeneratorProgressFillRef.current)bunkerGeneratorProgressFillRef.current.style.width=`${(holdProgress*100).toFixed(1)}%`;if(bunkerGeneratorProgressTextRef.current)bunkerGeneratorProgressTextRef.current.textContent=`${Math.round(holdProgress*100)}%`;}
-          if(holdProgress>=1){
-            campingBasementGeneratorPoweredAt=now;campingBasementGeneratorActivationStartedAt=0;campingBasementGeneratorLastUiAt=0;
-            if(bunkerGeneratorProgressPanelRef.current)bunkerGeneratorProgressPanelRef.current.style.display="none";
-            if(bunkerGeneratorProgressFillRef.current)bunkerGeneratorProgressFillRef.current.style.width="100%";
-            if(bunkerGeneratorProgressTextRef.current)bunkerGeneratorProgressTextRef.current.textContent="100%";
-            if(campingObjectiveRef.current==="powerGenerator")completeCampingObjective("none");
-          }
+          if(holdProgress>=1)completeCampingBasementGenerator();
         }
         campingCabinDoorBlend=mix(campingCabinDoorBlend,campingCabinDoorOpen?1:0,1-Math.exp(-Math.min(dt,0.05)*7.5));
         const basementDepth=campingBasementDepthAt(campingPlayerZ);
@@ -15606,6 +15624,13 @@ export function Route40LowPolyOpening() {
           if(campingBasementEntranceMesh)bindMesh(gl,program,campingBasementEntranceMesh,viewProjection,view,basementOrigin);
           if(campingBasementKeypadMesh)bindMesh(gl,program,campingBasementKeypadMesh,viewProjection,view,basementOrigin);
           if(campingBasementInteriorMesh)bindMesh(gl,program,campingBasementInteriorMesh,viewProjection,view,basementOrigin);
+          if(campingBasementGeneratorStandbyMesh&&bunkerInteriorActive){
+            gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+            gl.uniform1f(bunkerIndicatorMaterialLocation,1.0);
+            bindMesh(gl,program,campingBasementGeneratorStandbyMesh,viewProjection,view,basementOrigin,0.90);
+            gl.uniform1f(bunkerIndicatorMaterialLocation,0.0);
+            gl.depthMask(true);gl.disable(gl.BLEND);
+          }
           if(campingBasementGeneratorOnlineMesh&&bunkerPowerBlend>0){
             const generatorLightModel=translation(campingOriginX+campingBasementAnchor.x,campingGroundY+campingBasementBaseGround,campingOriginZ+campingBasementAnchor.z);
             gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
@@ -17673,6 +17698,7 @@ export function Route40LowPolyOpening() {
       if (campingRestHandsMesh) gl.deleteBuffer(campingRestHandsMesh.buffer);
       if(campingBasementInteriorMesh)gl.deleteBuffer(campingBasementInteriorMesh.buffer);
       if(campingBasementGeneratorOnlineMesh)gl.deleteBuffer(campingBasementGeneratorOnlineMesh.buffer);
+      if(campingBasementGeneratorStandbyMesh)gl.deleteBuffer(campingBasementGeneratorStandbyMesh.buffer);
       if(campingBasementLadderHandsMesh)gl.deleteBuffer(campingBasementLadderHandsMesh.buffer);
       if (campingRestCaseContentsMesh) gl.deleteBuffer(campingRestCaseContentsMesh.buffer);
       if (campingRestPinchHandMesh) gl.deleteBuffer(campingRestPinchHandMesh.buffer);
