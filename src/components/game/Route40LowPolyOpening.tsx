@@ -14684,7 +14684,7 @@ export function Route40LowPolyOpening() {
           campingBasementEntered=true;campingBasementDoorOpen=false;setBasementDoorIsOpen(false);
           if(campingObjectiveRef.current==="enterBunker")completeCampingObjective("none");
         }
-        if(basementDepth< -1.5){campingBasementEntered=false;stopBunkerMusic();}
+        if(campingBasementEntered&&basementDepth< -1.5){campingBasementEntered=false;stopBunkerMusic();}
         campingBasementDoorBlend=mix(campingBasementDoorBlend,campingBasementDoorOpen?1:0,1-Math.exp(-Math.min(dt,0.05)*2.05));
         // Bloqueos de movimiento con límite de tiempo: una cinemática que falle no puede congelar
         // para siempre la exploración. Los tiempos superan la duración normal de cada secuencia.
