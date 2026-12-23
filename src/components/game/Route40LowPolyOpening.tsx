@@ -18824,9 +18824,11 @@ export function Route40LowPolyOpening() {
               fireOrigin,
               multiply(rotationY(Math.sin(now*.009)*.025),scaling(1,flamePulse,1)),
             );
+            gl.uniform1f(bunkerIndicatorMaterialLocation,.88);
             gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
             bindMesh(gl,program,labSecurityCabinFireMesh,securityViewProjection,securityView,fireModel,.96);
             gl.depthMask(true);gl.disable(gl.BLEND);
+            gl.uniform1f(bunkerIndicatorMaterialLocation,0);
           }
         }
         if(cameraAge>=5150){
