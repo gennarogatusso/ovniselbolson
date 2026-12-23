@@ -6299,23 +6299,41 @@ function buildCampingBasementInterior() {
   const screen=hex("#122b32"),screenGlow=hex("#69c7d6"),white=hex("#c5d0d2");
   const suit=hex("#b7b3a0"),suitLight=hex("#d3cfb8"),visor=hex("#17282f");
   const green=hex("#263e31"),red=hex("#b72d25"),dark=hex("#071015");
+  // Convierte cualquier paño cuadrilateral en una pieza cerrada: cara interior, cara exterior
+  // desplazada y cuatro cantos. Así los muros y losas no quedan como planos sin espesor.
+  const solidQuad=(a:V3,b:V3,c:V3,d:V3,offset:V3,face:V3,edge:V3,back:V3=face)=>{
+    const shift=(point:V3):V3=>[point[0]+offset[0],point[1]+offset[1],point[2]+offset[2]];
+    const aa=shift(a),bb=shift(b),cc=shift(c),dd=shift(d);
+    mesh.quad(a,b,c,d,face);
+    mesh.quad(aa,dd,cc,bb,back);
+    mesh.quad(a,aa,bb,b,edge);
+    mesh.quad(b,bb,cc,c,edge);
+    mesh.quad(c,cc,dd,d,edge);
+    mesh.quad(d,dd,aa,a,edge);
+  };
 
   // Se conserva la rampa de acceso original y su desembarco.
   const groundAt=(depth:number)=>-Math.min(depth/18,1)*4.35;
   for(let i=0;i<12;i++){
-    const d0=i*1.5,d1=(i+1)*1.5,z0=-d0,z1=-d1;
-    const y0=groundAt(d0),y1=groundAt(d1);
-    mesh.quad([-2.22,y0,z0],[2.22,y0,z0],[2.22,y1,z1],[-2.22,y1,z1],floor);
-    mesh.quad([-2.22,y0,z0],[-2.22,y0+3.62,z0],[-2.22,y1+3.62,z1],[-2.22,y1,z1],wallLight);
-    mesh.quad([2.22,y0,z0],[2.22,y1,z1],[2.22,y1+3.62,z1],[2.22,y0+3.62,z0],wall);
-    mesh.quad([-2.22,y0+3.62,z0],[2.22,y0+3.62,z0],[2.22,y1+3.62,z1],[-2.22,y1+3.62,z1],wallDark);
-    mesh.box([0,groundAt((d0+d1)*0.5)+0.075,-(d0+d1)*0.5],[4.30,0.13,0.64],i%2===0?floorLight:floor,steelDark);
-    if(i%3===1)mesh.box([0,groundAt((d0+d1)*0.5)+3.35,-(d0+d1)*0.5],[1.18,0.075,0.20],amber,steelDark);
+    const d0=i*1.5,d1=(i+1)*1.5;
+    const middleDepth=(d0+d1)*0.5;
+    const middleZ=-middleDepth;
+    mesh.box([0,groundAt(middleDepth)+0.075,middleZ],[4.30,0.13,0.64],i%2===0?floorLight:floor,steelDark);
+    if(i%3===1)mesh.box([0,groundAt(middleDepth)+3.35,middleZ],[1.18,0.075,0.20],amber,steelDark);
   }
+  const rampTopY=groundAt(0),rampBottomY=groundAt(18);
+  solidQuad([-2.28,rampTopY,0],[2.28,rampTopY,0],[2.28,rampBottomY,-18],[-2.28,rampBottomY,-18],
+    [0,-0.28,0],floor,steelDark,concrete);
+  solidQuad([-2.22,rampTopY,0],[-2.22,rampBottomY,-18],[-2.22,rampBottomY+3.62,-18],[-2.22,rampTopY+3.62,0],
+    [-0.28,0,0],wallLight,wallDark,wall);
+  solidQuad([2.22,rampTopY,0],[2.22,rampBottomY,-18],[2.22,rampBottomY+3.62,-18],[2.22,rampTopY+3.62,0],
+    [0.28,0,0],wall,wallDark,wallLight);
+  solidQuad([-2.28,rampTopY+3.62,0],[2.28,rampTopY+3.62,0],[2.28,rampBottomY+3.62,-18],[-2.28,rampBottomY+3.62,-18],
+    [0,0.26,0],wallDark,steelDark,wallDark);
 
   // Pasillo de acceso intermedio.
-  const hallCenter=-25.55,hallLength=14.9;
-  mesh.box([0,-4.42,hallCenter],[4.44,0.20,hallLength],floor,floorLight);
+  const hallCenter=-25.55,hallLength=15.7;
+  mesh.box([0,-4.48,hallCenter],[4.44,0.26,hallLength],floor,floorLight);
   mesh.box([-2.22,-2.58,hallCenter],[0.22,3.72,hallLength],wallLight,steelDark);
   mesh.box([2.22,-2.58,hallCenter],[0.22,3.72,hallLength],wall,steelDark);
   mesh.box([0,-0.68,hallCenter],[4.44,0.20,hallLength],wallDark,steelDark);
@@ -6333,19 +6351,26 @@ function buildCampingBasementInterior() {
   // Caja de escalera con una bajada larga, oscura y reforzada.
   const topY=-4.30,bottomY=-15.42,topZ=-33.05,bottomZ=-50.50;
   for(const side of [-1,1]){
-    mesh.quad([side*2.18,topY+0.2,topZ],[side*2.18,bottomY+0.2,bottomZ],
-      [side*2.18,bottomY+3.0,bottomZ],[side*2.18,topY+3.0,topZ],side<0?wallDark:wallLight);
+    solidQuad([side*2.18,topY+0.2,topZ],[side*2.18,bottomY+0.2,bottomZ],
+      [side*2.18,bottomY+3.0,bottomZ],[side*2.18,topY+3.0,topZ],
+      [side*0.30,0,0],side<0?wallDark:wallLight,steelDark,wall);
     mesh.beam([side*0.84,topY+0.30,topZ+0.25],[side*0.84,bottomY+0.30,bottomZ-0.2],0.095,steelLight);
     mesh.beam([side*1.76,topY+0.15,topZ+0.15],[side*1.76,bottomY+0.15,bottomZ-0.15],0.045,steelDark);
     mesh.beam([side*1.64,topY+0.45,topZ],[side*1.64,bottomY+0.45,bottomZ],0.035,cyan);
   }
-  mesh.quad([-2.18,topY+3.0,topZ],[2.18,topY+3.0,topZ],[2.18,bottomY+3.0,bottomZ],[-2.18,bottomY+3.0,bottomZ],wallDark);
-  // Piso continuo y opaco bajo los peldaños: tapa la vista del terreno y del cielo
-  // desde cualquier punto de la bajada, sin modificar la altura ni el recorrido del jugador.
-  mesh.quad(
-    [-2.14,-4.36,topZ],[2.14,-4.36,topZ],
-    [2.14,-15.52,bottomZ],[-2.14,-15.52,bottomZ],floor,
+  solidQuad([-2.28,topY+3.0,topZ],[2.28,topY+3.0,topZ],[2.28,bottomY+3.0,bottomZ],[-2.28,bottomY+3.0,bottomZ],
+    [0,0.28,0],wallDark,steelDark,wallDark);
+  // Losa estructural cerrada bajo la escalera: cara superior, intradós y cantos laterales.
+  solidQuad(
+    [-2.24,-4.36,topZ],[2.24,-4.36,topZ],
+    [2.24,-15.52,bottomZ],[-2.24,-15.52,bottomZ],
+    [0,-0.32,0],floor,steelDark,concrete,
   );
+  // Dinteles que unen el gálibo inclinado con los techos horizontales de ambos descansos.
+  const upperStairCeiling=topY+3.0,hallCeilingUnderside=-0.78;
+  mesh.box([0,(upperStairCeiling+hallCeilingUnderside)*0.5,topZ],[4.44,hallCeilingUnderside-upperStairCeiling,0.30],wallDark,steelDark);
+  const lowerStairCeiling=bottomY+3.0,connectorCeilingUnderside=-7.88;
+  mesh.box([0,(lowerStairCeiling+connectorCeilingUnderside)*0.5,bottomZ],[4.44,connectorCeilingUnderside-lowerStairCeiling,0.32],wallDark,steelDark);
   for(let i=0;i<=28;i++){
     const t=i/28,y=mix(topY+0.34,bottomY+0.34,t),z=mix(topZ+0.20,bottomZ-0.18,t);
     mesh.beam([-0.84,y,z],[0.84,y,z],0.065,i%4===0?steelLight:steel);
@@ -6359,7 +6384,7 @@ function buildCampingBasementInterior() {
     mesh.beam([side*1.61,-5.0,-33.8],[side*1.61,-14.9,-49.9],0.025,cyan);
   }
   // Descanso inferior y conexión con la instalación.
-  const connectorCenter=-52.7,connectorLength=4.5;
+  const connectorCenter=-52.7,connectorLength=5.7;
   mesh.box([0,-15.58,connectorCenter],[4.44,0.24,connectorLength],floor,floorLight);
   mesh.box([-2.22,-11.72,connectorCenter],[0.22,7.65,connectorLength],wallLight,steelDark);
   mesh.box([2.22,-11.72,connectorCenter],[0.22,7.65,connectorLength],wall,steelDark);
@@ -8965,10 +8990,10 @@ void main() {
     float basementLateral=abs(vWorldPosition.x-uBasementTerrainCutout.x);
     // La boca superficial coincide con la plataforma de hormigón de la entrada.
     bool insideEntrance=basementDepth>-2.5&&basementDepth<=1.8&&basementLateral<uBasementTerrainCutout.z;
-    // El resto de la rampa, pasillo y escalera se limita al ancho interior real (4.44 m).
-    // Así el recorte nunca deja una franja de terreno o cielo visible por fuera de sus paredes.
-    bool insideShaft=basementDepth>1.8&&basementDepth<55.5&&basementLateral<2.12;
-    // El recinto se recorta por dentro de sus paredes laterales y sin pasar el muro trasero.
+    // El recorte pasa por fuera de la cara exterior de los muros sólidos de la rampa y escalera,
+    // evitando franjas de terreno visibles en las juntas y laterales.
+    bool insideShaft=basementDepth>1.8&&basementDepth<55.5&&basementLateral<2.76;
+    // El recinto se recorta ligeramente por fuera de la cara exterior de sus paredes perimetrales.
     bool insideRoom=basementDepth>=55.5&&basementDepth<95.35&&basementLateral<uBasementTerrainCutout.w;
     if(insideEntrance||insideShaft||insideRoom)discard;
   }
@@ -10577,6 +10602,144 @@ function playLabSecurityPowerCut(context:AudioContext|undefined,destination:Audi
   }catch(error){console.warn("No se pudo reproducir el corte eléctrico de seguridad",error);}
 }
 
+type ManagedAudioFadeState = {
+  frame: number | null;
+  startedAt: number;
+  from: number;
+  to: number;
+  duration: number;
+  stopAtEnd: boolean;
+};
+type ManagedAudioFadeRef = { current: ManagedAudioFadeState | null };
+type ManagedAudioTrackRef = { current: HTMLAudioElement | null };
+
+const AWAKENING_MUSIC_GAIN = 0.28;
+const BUNKER_CODE_MUSIC_GAIN = 0.24;
+const BUNKER_SECRET_MUSIC_GAIN = 0.30;
+
+function fadeManagedAudio(
+  track: HTMLAudioElement,
+  fadeRef: ManagedAudioFadeRef,
+  targetVolume: number,
+  durationMs: number,
+  stopAtEnd = false,
+) {
+  const previous = fadeRef.current;
+  if (previous?.frame !== null && previous?.frame !== undefined) {
+    window.cancelAnimationFrame(previous.frame);
+  }
+  const state: ManagedAudioFadeState = {
+    frame: null,
+    startedAt: performance.now(),
+    from: clamp(track.volume, 0, 1),
+    to: clamp(targetVolume, 0, 1),
+    duration: Math.max(1, durationMs),
+    stopAtEnd,
+  };
+  fadeRef.current = state;
+  const animate = (timestamp: number) => {
+    if (fadeRef.current !== state) return;
+    const progress = clamp((timestamp - state.startedAt) / state.duration, 0, 1);
+    const eased = progress * progress * (3 - 2 * progress);
+    track.volume = clamp(state.from + (state.to - state.from) * eased, 0, 1);
+    if (progress >= 1) {
+      track.volume = state.to;
+      state.frame = null;
+      fadeRef.current = null;
+      if (state.stopAtEnd) {
+        track.pause();
+        try { track.currentTime = 0; } catch { /* El recurso puede no estar listo todavía. */ }
+        track.volume = 0;
+      }
+      return;
+    }
+    state.frame = window.requestAnimationFrame(animate);
+  };
+  state.frame = window.requestAnimationFrame(animate);
+}
+
+function setManagedAudioTargetVolume(
+  track: HTMLAudioElement | null,
+  fadeRef: ManagedAudioFadeRef,
+  targetVolume: number,
+) {
+  if (!track) return;
+  const target = clamp(targetVolume, 0, 1);
+  if (fadeRef.current) {
+    if (!fadeRef.current.stopAtEnd) fadeRef.current.to = target;
+    return;
+  }
+  track.volume = target;
+}
+
+function stopManagedAudioImmediately(track: HTMLAudioElement | null, fadeRef: ManagedAudioFadeRef) {
+  const state = fadeRef.current;
+  if (state?.frame !== null && state?.frame !== undefined) window.cancelAnimationFrame(state.frame);
+  fadeRef.current = null;
+  if (!track) return;
+  track.pause();
+  try { track.currentTime = 0; } catch { /* El recurso puede no estar listo todavía. */ }
+  track.volume = 0;
+}
+
+function startManagedMusic(
+  trackRef: ManagedAudioTrackRef,
+  fadeRef: ManagedAudioFadeRef,
+  source: string,
+  targetVolume: number,
+  fadeInMs: number,
+  errorLabel: string,
+) {
+  try {
+    let track = trackRef.current;
+    if (!track) {
+      track = new Audio(source);
+      track.preload = "auto";
+      trackRef.current = track;
+    }
+    track.loop = true;
+    if (track.paused) {
+      const state = fadeRef.current;
+      if (state?.frame !== null && state?.frame !== undefined) window.cancelAnimationFrame(state.frame);
+      fadeRef.current = null;
+      track.volume = 0;
+      try { track.currentTime = 0; } catch { /* Se reinicia al terminar de cargar. */ }
+      void track.play().then(() => {
+        if (trackRef.current !== track || track.paused) return;
+        fadeManagedAudio(track, fadeRef, targetVolume, fadeInMs, false);
+      }).catch(error => {
+        track.volume = 0;
+        console.warn(errorLabel, error);
+      });
+    } else {
+      // Si el jugador vuelve a entrar durante un fade-out, la pista recupera volumen
+      // desde el nivel actual sin reiniciarse ni producir un salto.
+      fadeManagedAudio(track, fadeRef, targetVolume, fadeInMs, false);
+    }
+  } catch (error) {
+    console.warn(errorLabel, error);
+  }
+}
+
+function stopManagedMusic(
+  trackRef: ManagedAudioTrackRef,
+  fadeRef: ManagedAudioFadeRef,
+  immediate = false,
+  fadeOutMs = 1850,
+) {
+  const track = trackRef.current;
+  if (!track) return;
+  if (immediate) {
+    stopManagedAudioImmediately(track, fadeRef);
+    return;
+  }
+  if (track.paused) {
+    stopManagedAudioImmediately(track, fadeRef);
+    return;
+  }
+  fadeManagedAudio(track, fadeRef, 0, fadeOutMs, true);
+}
+
 export function Route40LowPolyOpening() {
   const [initialMotionBlurPreferences] = useState(readMotionBlurPreferences);
   const [debugPanelOpen, setDebugPanelOpen] = useState(false);
@@ -10914,160 +11077,54 @@ export function Route40LowPolyOpening() {
   const radioBarsRef = useRef<HTMLDivElement | null>(null);
   const gameStartedRef = useRef(false);
   const gameVolumeRef = useRef(1);
-  const bunkerMusicFadeFrameRef=useRef<number|null>(null);
-  const bunkerMusicFadeStartedAtRef=useRef<number|null>(null);
-  const bunkerMusicTargetVolumeRef=useRef(1);
-  const updateBunkerMusicVolume=(value:number)=>{
-    bunkerMusicTargetVolumeRef.current=clamp(value,0,1);
-    const track=bunkerMusicAudioRef.current;
-    if(track&&bunkerMusicFadeStartedAtRef.current===null)track.volume=bunkerMusicTargetVolumeRef.current;
-  };
-  const startBunkerMusic=()=>{
-    try{
-      let track=bunkerMusicAudioRef.current;
-      if(!track){
-        track=new Audio("/imagens/bunker%20song.mp3");
-        bunkerMusicAudioRef.current=track;
-      }
-      track.loop=true;
-      if(!track.paused)return;
-      const target=clamp(gameVolumeRef.current,0,1);
-      const fadeFrom=Math.min(0.04,target);
-      bunkerMusicTargetVolumeRef.current=target;
-      track.volume=fadeFrom;
-      track.currentTime=0;
-      const startedAt=performance.now();
-      bunkerMusicFadeStartedAtRef.current=startedAt;
-      void track.play().then(()=>{
-        if(bunkerMusicAudioRef.current!==track||track.paused)return;
-        const fade=(timestamp:number)=>{
-          if(bunkerMusicAudioRef.current!==track||track.paused){
-            bunkerMusicFadeFrameRef.current=null;
-            bunkerMusicFadeStartedAtRef.current=null;
-            return;
-          }
-          const progress=clamp((timestamp-startedAt)/20000,0,1);
-          const eased=progress*progress*(3-2*progress);
-          const targetVolume=clamp(bunkerMusicTargetVolumeRef.current,0,1);
-          track.volume=fadeFrom+(targetVolume-fadeFrom)*eased;
-          if(progress>=1){
-            track.volume=targetVolume;
-            bunkerMusicFadeFrameRef.current=null;
-            bunkerMusicFadeStartedAtRef.current=null;
-            return;
-          }
-          bunkerMusicFadeFrameRef.current=window.requestAnimationFrame(fade);
-        };
-        bunkerMusicFadeFrameRef.current=window.requestAnimationFrame(fade);
-      }).catch(error=>{
-        bunkerMusicFadeStartedAtRef.current=null;
-        bunkerMusicFadeFrameRef.current=null;
-        console.warn("No se pudo reproducir bunker song.mp3",error);
-      });
-    }catch(error){bunkerMusicFadeStartedAtRef.current=null;console.warn("No se pudo preparar la música del búnker",error);}
-  };
-  const stopBunkerMusic=()=>{
-    if(bunkerMusicFadeFrameRef.current!==null){
-      window.cancelAnimationFrame(bunkerMusicFadeFrameRef.current);
-      bunkerMusicFadeFrameRef.current=null;
-    }
-    bunkerMusicFadeStartedAtRef.current=null;
-    const track=bunkerMusicAudioRef.current;
-    if(!track)return;
-    track.pause();
-    track.currentTime=0;
-  };
-  const keysRef = useRef<Set<string>>(new Set());
-  const mobileWalkStickRef = useRef<MobileStick>({ x: 0, y: 0 });
-  const mobileDriveStickRef = useRef<MobileStick>({ x: 0, y: 0 });
-  const mobileWalkPointerRef = useRef<number | null>(null);
-  const mobileDrivePointerRef = useRef<number | null>(null);
-  const mobileRunPointerRef = useRef<number | null>(null);
-  const mobileCrouchPointerRef = useRef<number | null>(null);
-  const mobileThrottlePointerRef = useRef<number | null>(null);
-  const mobileBrakePointerRef = useRef<number | null>(null);
-  const mobileRunRef = useRef(false);
-  const mobileCrouchRef = useRef(false);
-  const mobileDriveThrottleRef = useRef(false);
-  const mobileDriveBrakeRef = useRef(false);
-  const [walkStickVisual, setWalkStickVisual] = useState<MobileStick>({ x: 0, y: 0 });
-  const [driveStickVisual, setDriveStickVisual] = useState<MobileStick>({ x: 0, y: 0 });
-  const [mobileRunActive, setMobileRunActive] = useState(false);
-  const [mobileCrouchActive, setMobileCrouchActive] = useState(false);
-  const [mobileThrottleActive, setMobileThrottleActive] = useState(false);
-  const [mobileBrakeActive, setMobileBrakeActive] = useState(false);
-  const [supportsTouchControls, setSupportsTouchControls] = useState(false);
-  useEffect(() => {
-    setSupportsTouchControls(
-      navigator.maxTouchPoints > 0 && window.matchMedia("(pointer: coarse)").matches,
-    );
-  }, []);
-  const resetMobileTouchControls = () => {
-    mobileWalkPointerRef.current = null; mobileDrivePointerRef.current = null;
-    mobileRunPointerRef.current = null; mobileCrouchPointerRef.current = null;
-    mobileThrottlePointerRef.current = null; mobileBrakePointerRef.current = null;
-    mobileWalkStickRef.current = { x: 0, y: 0 }; mobileDriveStickRef.current = { x: 0, y: 0 };
-    mobileRunRef.current = false; mobileCrouchRef.current = false;
-    mobileDriveThrottleRef.current = false; mobileDriveBrakeRef.current = false;
-    setWalkStickVisual({ x: 0, y: 0 }); setDriveStickVisual({ x: 0, y: 0 });
-    setMobileRunActive(false); setMobileCrouchActive(false);
-    setMobileThrottleActive(false); setMobileBrakeActive(false);
-  };
-  const stageRef = useRef<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed">("driving");
-  const engineAudioRef = useRef<EngineAudio | null>(null);
   const bunkerMusicAudioRef = useRef<HTMLAudioElement|null>(null);
   const awakeningMusicAudioRef = useRef<HTMLAudioElement|null>(null);
   const bunkerCodeMusicAudioRef = useRef<HTMLAudioElement|null>(null);
   const bunkerSecretSongUnlockedRef = useRef(false);
-  const updateAwakeningMusicVolume=(value:number)=>{
-    const track=awakeningMusicAudioRef.current;
-    if(track)track.volume=clamp(value,0,1);
+  const bunkerMusicFadeRef = useRef<ManagedAudioFadeState|null>(null);
+  const awakeningMusicFadeRef = useRef<ManagedAudioFadeState|null>(null);
+  const bunkerCodeMusicFadeRef = useRef<ManagedAudioFadeState|null>(null);
+  const bunkerMusicTargetVolumeRef = useRef(BUNKER_SECRET_MUSIC_GAIN);
+  const awakeningMusicTargetVolumeRef = useRef(AWAKENING_MUSIC_GAIN);
+  const bunkerCodeMusicTargetVolumeRef = useRef(BUNKER_CODE_MUSIC_GAIN);
+  const updateBunkerMusicVolume = (value:number) => {
+    bunkerMusicTargetVolumeRef.current = clamp(value,0,1) * BUNKER_SECRET_MUSIC_GAIN;
+    setManagedAudioTargetVolume(bunkerMusicAudioRef.current,bunkerMusicFadeRef,bunkerMusicTargetVolumeRef.current);
   };
-  const updateBunkerCodeMusicVolume=(value:number)=>{
-    const track=bunkerCodeMusicAudioRef.current;
-    if(track)track.volume=clamp(value,0,1);
+  const updateAwakeningMusicVolume = (value:number) => {
+    awakeningMusicTargetVolumeRef.current = clamp(value,0,1) * AWAKENING_MUSIC_GAIN;
+    setManagedAudioTargetVolume(awakeningMusicAudioRef.current,awakeningMusicFadeRef,awakeningMusicTargetVolumeRef.current);
   };
-  const startAwakeningMusic=()=>{
-    try{
-      let track=awakeningMusicAudioRef.current;
-      if(!track){
-        track=new Audio("/imagens/ambiente%20musica%20despertar.mp3");
-        track.preload="auto";
-        awakeningMusicAudioRef.current=track;
-      }
-      track.loop=true;
-      track.volume=clamp(gameVolumeRef.current,0,1);
-      if(!track.paused)return;
-      try{track.currentTime=0;}catch{}
-      void track.play().catch(error=>console.warn("No se pudo reproducir ambiente musica despertar.mp3",error));
-    }catch(error){console.warn("No se pudo preparar la música del despertar",error);}
+  const updateBunkerCodeMusicVolume = (value:number) => {
+    bunkerCodeMusicTargetVolumeRef.current = clamp(value,0,1) * BUNKER_CODE_MUSIC_GAIN;
+    setManagedAudioTargetVolume(bunkerCodeMusicAudioRef.current,bunkerCodeMusicFadeRef,bunkerCodeMusicTargetVolumeRef.current);
   };
-  const stopAwakeningMusic=()=>{
-    const track=awakeningMusicAudioRef.current;
-    if(!track)return;
-    track.pause();
-    try{track.currentTime=0;}catch{}
+  const startBunkerMusic = () => {
+    bunkerMusicTargetVolumeRef.current = clamp(gameVolumeRef.current,0,1) * BUNKER_SECRET_MUSIC_GAIN;
+    startManagedMusic(bunkerMusicAudioRef,bunkerMusicFadeRef,
+      "/imagens/bunker%20song.mp3",bunkerMusicTargetVolumeRef.current,2450,
+      "No se pudo reproducir bunker song.mp3");
   };
-  const startBunkerCodeMusic=()=>{
-    try{
-      let track=bunkerCodeMusicAudioRef.current;
-      if(!track){
-        track=new Audio("/imagens/codigo%20bunker.mp3");
-        track.preload="auto";
-        bunkerCodeMusicAudioRef.current=track;
-      }
-      track.loop=true;
-      track.volume=clamp(gameVolumeRef.current,0,1);
-      if(!track.paused)return;
-      try{track.currentTime=0;}catch{}
-      void track.play().catch(error=>console.warn("No se pudo reproducir codigo bunker.mp3",error));
-    }catch(error){console.warn("No se pudo preparar la música de acceso al búnker",error);}
+  const stopBunkerMusic = (immediate=false) => {
+    stopManagedMusic(bunkerMusicAudioRef,bunkerMusicFadeRef,immediate,1750);
   };
-  const stopBunkerCodeMusic=()=>{
-    const track=bunkerCodeMusicAudioRef.current;
-    if(!track)return;
-    track.pause();
-    try{track.currentTime=0;}catch{}
+  const startAwakeningMusic = () => {
+    awakeningMusicTargetVolumeRef.current = clamp(gameVolumeRef.current,0,1) * AWAKENING_MUSIC_GAIN;
+    startManagedMusic(awakeningMusicAudioRef,awakeningMusicFadeRef,
+      "/imagens/ambiente%20musica%20despertar.mp3",awakeningMusicTargetVolumeRef.current,2300,
+      "No se pudo reproducir ambiente musica despertar.mp3");
+  };
+  const stopAwakeningMusic = (immediate=false) => {
+    stopManagedMusic(awakeningMusicAudioRef,awakeningMusicFadeRef,immediate,1900);
+  };
+  const startBunkerCodeMusic = () => {
+    bunkerCodeMusicTargetVolumeRef.current = clamp(gameVolumeRef.current,0,1) * BUNKER_CODE_MUSIC_GAIN;
+    startManagedMusic(bunkerCodeMusicAudioRef,bunkerCodeMusicFadeRef,
+      "/imagens/codigo%20bunker.mp3",bunkerCodeMusicTargetVolumeRef.current,2050,
+      "No se pudo reproducir codigo bunker.mp3");
+  };
+  const stopBunkerCodeMusic = (immediate=false) => {
+    stopManagedMusic(bunkerCodeMusicAudioRef,bunkerCodeMusicFadeRef,immediate,2000);
   };
   const cowVoiceAudioRef = useRef<HTMLAudioElement | null>(null);
   const cowVoicePannerRef = useRef<PannerNode | null>(null);
@@ -13293,12 +13350,12 @@ export function Route40LowPolyOpening() {
           if(!bunkerTvScreenBuffer)throw new Error("No se pudo crear la geometría de pantalla de TV");
           gl.bindBuffer(gl.ARRAY_BUFFER,bunkerTvScreenBuffer);
           gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([
-            14.62,-13.105,-75.00,0,0,
-            14.62,-13.105,-67.50,1,0,
-            14.62, -8.895,-75.00,0,1,
-            14.62,-13.105,-67.50,1,0,
-            14.62, -8.895,-67.50,1,1,
-            14.62, -8.895,-75.00,0,1,
+            14.575,-13.105,-75.00,0,0,
+            14.575,-13.105,-67.50,1,0,
+            14.575, -8.895,-75.00,0,1,
+            14.575,-13.105,-67.50,1,0,
+            14.575, -8.895,-67.50,1,1,
+            14.575, -8.895,-75.00,0,1,
           ]),gl.STATIC_DRAW);
           bunkerTvTexture=gl.createTexture();
           if(!bunkerTvTexture)throw new Error("No se pudo crear la textura de video");
@@ -17298,7 +17355,7 @@ export function Route40LowPolyOpening() {
           const campingModel=translation(campingOriginX,campingGroundY,campingOriginZ);
           // Se descartan solo fragmentos de terreno etiquetados debajo del bunker; terreno exterior y colisiones no cambian.
           const showBasementCutout=stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&!campingPortalDimensionActive;
-          gl.uniform4f(basementTerrainCutoutLocation,showBasementCutout?bunkerWorldOriginX:0,showBasementCutout?bunkerWorldOriginZ:0,showBasementCutout?2.95:0,showBasementCutout?15.60:0);
+          gl.uniform4f(basementTerrainCutoutLocation,showBasementCutout?bunkerWorldOriginX:0,showBasementCutout?bunkerWorldOriginZ:0,showBasementCutout?2.95:0,showBasementCutout?15.96:0);
           gl.disable(gl.BLEND);
           gl.depthMask(true);
           bindMesh(gl,program,campingApproachMesh,viewProjection,view,campingModel);
@@ -19597,11 +19654,11 @@ export function Route40LowPolyOpening() {
       engineAudioRef.current?.stopBunkerFan();
       engineAudioRef.current?.setCampingAmbienceDucked(false);
       alienDimensionAmbienceStop?.();alienDimensionAmbienceStop=null;
-      stopAwakeningMusic();
+      stopAwakeningMusic(true);
       if(awakeningMusicAudioRef.current){awakeningMusicAudioRef.current.removeAttribute("src");awakeningMusicAudioRef.current.load();awakeningMusicAudioRef.current=null;}
-      stopBunkerCodeMusic();
+      stopBunkerCodeMusic(true);
       if(bunkerCodeMusicAudioRef.current){bunkerCodeMusicAudioRef.current.removeAttribute("src");bunkerCodeMusicAudioRef.current.load();bunkerCodeMusicAudioRef.current=null;}
-      stopBunkerMusic();
+      stopBunkerMusic(true);
       if(bunkerMusicAudioRef.current){bunkerMusicAudioRef.current.pause();bunkerMusicAudioRef.current.removeAttribute("src");bunkerMusicAudioRef.current.load();bunkerMusicAudioRef.current=null;}
       bunkerTvVideo.pause();
       bunkerTvVideo.removeEventListener("ended",onBunkerTvVideoEnded);
