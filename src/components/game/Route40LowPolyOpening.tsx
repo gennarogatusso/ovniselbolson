@@ -20429,14 +20429,12 @@ export function Route40LowPolyOpening() {
         <div className="absolute inset-0 z-[760] flex items-center justify-center bg-black"
           style={{backgroundColor:labSecurityStage==="continued"?"#000":"transparent",
             animation:labSecurityStage==="blackout"?"labSecurityBlackoutCover 1.25s ease-out forwards":"none"}}>
+          <style>{'@keyframes labSecurityBlackoutCover{0%{background-color:rgba(0,0,0,0)}45%{background-color:rgba(0,0,0,.28)}100%{background-color:#000}}@keyframes labSecurityContinueReveal{0%{opacity:0;filter:blur(6px)}100%{opacity:1;filter:blur(0)}}'}</style>
           {labSecurityStage==="continued"&&(
-            <>
-              <style>{'@keyframes labSecurityBlackoutCover{0%{background-color:rgba(0,0,0,0)}45%{background-color:rgba(0,0,0,.28)}100%{background-color:#000}}@keyframes labSecurityContinueReveal{0%{opacity:0;filter:blur(6px)}100%{opacity:1;filter:blur(0)}}'}</style>
-              <p className="font-serif text-3xl font-normal tracking-[.23em] text-[#d8d8d8] sm:text-5xl"
-                style={{animation:"labSecurityContinueReveal 2.8s ease both",textShadow:"0 0 18px rgba(210,215,220,.12)"}}>
-                CONTINUARÁ...
-              </p>
-            </>
+            <p className="font-serif text-3xl font-normal tracking-[.23em] text-[#d8d8d8] sm:text-5xl"
+              style={{animation:"labSecurityContinueReveal 2.8s ease both",textShadow:"0 0 18px rgba(210,215,220,.12)"}}>
+              CONTINUARÁ...
+            </p>
           )}
         </div>
       )}
