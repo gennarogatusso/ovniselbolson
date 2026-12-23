@@ -6350,7 +6350,6 @@ function buildCampingBasementInterior() {
   return mesh;
 }
 
-function buildCampingBasementGeneratorOnline() {
 function buildCampingBasementGeneratorStandby() {
   const mesh=new MeshBuilder();
   const alarmRed=hex("#ff5145"),statusGreen=hex("#7cff9b"),edgeCyan=hex("#6eeaff");
@@ -6361,6 +6360,7 @@ function buildCampingBasementGeneratorStandby() {
   return mesh;
 }
 
+function buildCampingBasementGeneratorOnline() {
   const mesh=new MeshBuilder();
   const green=hex("#a8ffad"),cyan=hex("#8ceeff"),white=hex("#effff4");
   const z=-90.0;
