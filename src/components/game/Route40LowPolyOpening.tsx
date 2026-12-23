@@ -11645,7 +11645,6 @@ export function Route40LowPolyOpening() {
       if(campingBasementLockerStage==="hidden"){
         campingBasementLockerStage="exiting";campingBasementLockerStartedAt=performance.now();
         campingBasementLockerPlayerSnapped=false;
-        campingBasementLockerEntryEye=[skinnyBobFrameStateRef.current.eye[0],skinnyBobFrameStateRef.current.eye[1],skinnyBobFrameStateRef.current.eye[2]];
         keys.clear();resetMobileTouchControls();onFootMoving=false;
         return;
       }
@@ -11653,9 +11652,11 @@ export function Route40LowPolyOpening() {
       campingBasementLockerReturnX=campingPlayerX;campingBasementLockerReturnZ=campingPlayerZ;
       campingBasementLockerReturnYaw=onFootYaw;campingBasementLockerReturnPitch=onFootPitch;
       campingBasementLockerReturnEye=[skinnyBobFrameStateRef.current.eye[0],skinnyBobFrameStateRef.current.eye[1],skinnyBobFrameStateRef.current.eye[2]];
-      campingBasementLockerEntryEye=[campingOriginX+campingPlayerX,
-        campingGroundY+campingBasementFloorAt(campingPlayerZ)+1.58,
-        campingOriginZ+campingPlayerZ];
+      campingBasementLockerEntryEye=[
+        campingOriginX+campingBasementAnchor.x+CAMPING_BASEMENT_LOCKER_INSIDE_X,
+        campingGroundY+campingBasementBaseGround-15.58+1.64,
+        campingOriginZ+campingBasementAnchor.z+CAMPING_BASEMENT_LOCKER_LOCAL.z,
+      ];
       campingBasementLockerStage="entering";campingBasementLockerStartedAt=performance.now();
       campingBasementLockerPlayerSnapped=false;
       campingBasementLockerPointerLockWasActive=document.pointerLockElement===canvas;
@@ -12547,6 +12548,14 @@ export function Route40LowPolyOpening() {
       if(securityStage==="camera"||securityStage==="lost"||securityStage==="blackout"||securityStage==="continued"){
         event.preventDefault();event.stopPropagation();return;
       }
+      if(campingBasementLockerStage==="hidden"){
+        event.preventDefault();event.stopPropagation();
+        if((key==="e"||key==="escape")&&!event.repeat)startCampingBasementLockerAction();
+        return;
+      }
+      if(campingBasementLockerStage==="entering"||campingBasementLockerStage==="exiting"){
+        event.preventDefault();event.stopPropagation();return;
+      }
       if(campingBasementPanelActive){      if(labComputerOpenRef.current){
         if(key==="escape"&&!event.repeat){event.preventDefault();labComputerCloseActionRef.current?.();}
         return;
@@ -12652,6 +12661,9 @@ export function Route40LowPolyOpening() {
       }
       if(keys.has("control")&&["w","a","s","d","r","e"].includes(key))event.preventDefault();
       if (key === "e" && !event.repeat) {
+        if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&isNearCampingBasementLocker()){
+          event.preventDefault();event.stopPropagation();startCampingBasementLockerAction();return;
+        }
         if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&isNearCampingBasementNote()){
           event.preventDefault();event.stopPropagation();openCampingBasementNote();return;
         }
@@ -12927,6 +12939,11 @@ export function Route40LowPolyOpening() {
     };
     const performMobileInteraction = () => {
       if (!gameStartedRef.current || pausedRef.current) return;
+      if(campingBasementLockerStage==="hidden"){startCampingBasementLockerAction();return;}
+      if(campingBasementLockerStage!=="idle")return;
+      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&isNearCampingBasementLocker()){
+        startCampingBasementLockerAction();return;
+      }
       if(bunkerNoteInspectRef.current){closeCampingBasementNote();return;}
       if(bunkerConsumableActionRef.current)return;
       if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive){
@@ -14481,6 +14498,31 @@ export function Route40LowPolyOpening() {
       const frameDurationMs = previousFrame > 0 ? Math.max(0,now-previousFrame) : 16.67;
       const dt = clamp(frameDurationMs / 1000, 0, 0.05);
       previousFrame = now;
+      if(campingBasementLockerStage==="entering"){
+        const lockerAge=now-campingBasementLockerStartedAt;
+        if(lockerAge>=720&&!campingBasementLockerPlayerSnapped){
+          campingBasementLockerPlayerSnapped=true;
+          campingPlayerX=campingBasementAnchor.x+CAMPING_BASEMENT_LOCKER_INSIDE_X;
+          campingPlayerZ=campingBasementAnchor.z+CAMPING_BASEMENT_LOCKER_LOCAL.z;
+          onFootYaw=Math.PI/2;onFootPitch=0;
+          onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+        }
+        if(lockerAge>=1240)campingBasementLockerStage="hidden";
+      }else if(campingBasementLockerStage==="exiting"){
+        const lockerAge=now-campingBasementLockerStartedAt;
+        if(lockerAge>=900&&!campingBasementLockerPlayerSnapped){
+          campingBasementLockerPlayerSnapped=true;
+          campingPlayerX=campingBasementLockerReturnX;campingPlayerZ=campingBasementLockerReturnZ;
+          onFootYaw=campingBasementLockerReturnYaw;onFootPitch=campingBasementLockerReturnPitch;
+          onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+        }
+        if(lockerAge>=1480){campingBasementLockerStage="idle";keys.clear();}
+      }
+      if(campingBasementLockerStage!=="idle"){
+        keys.clear();mobileWalkStickRef.current={x:0,y:0};
+        mobileRunRef.current=false;mobileCrouchRef.current=false;
+        onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;
+      }
       if(labSecuritySequenceRef.current==="camera"&&now-labSecurityCameraStartedAtRef.current>=14400){
         labSecuritySequenceRef.current="lost";labSecuritySignalLostAtRef.current=now;
         setLabSecurityStage("lost");
@@ -16802,6 +16844,34 @@ export function Route40LowPolyOpening() {
         }
       }
 
+      if(campingBasementLockerStage!=="idle"){
+        const lockerAge=now-campingBasementLockerStartedAt;
+        const lockerBlend=campingBasementLockerStage==="entering"
+          ?smooth(260,930,lockerAge)
+          :campingBasementLockerStage==="exiting"
+            ?smooth(300,930,lockerAge):1;
+        const insideEye=campingBasementLockerEntryEye,leaving=campingBasementLockerStage==="exiting";
+        if(leaving){
+          eye=[
+            mix(insideEye[0],campingBasementLockerReturnEye[0],lockerBlend),
+            mix(insideEye[1],campingBasementLockerReturnEye[1],lockerBlend),
+            mix(insideEye[2],campingBasementLockerReturnEye[2],lockerBlend),
+          ];
+          onFootYaw=mix(Math.PI/2,campingBasementLockerReturnYaw,lockerBlend);
+          onFootPitch=mix(0,campingBasementLockerReturnPitch,lockerBlend);
+        }else{
+          eye=[
+            mix(campingBasementLockerReturnEye[0],insideEye[0],lockerBlend),
+            mix(campingBasementLockerReturnEye[1],insideEye[1],lockerBlend),
+            mix(campingBasementLockerReturnEye[2],insideEye[2],lockerBlend),
+          ];
+          onFootYaw=mix(campingBasementLockerReturnYaw,Math.PI/2,lockerBlend);
+          onFootPitch=mix(campingBasementLockerReturnPitch,0,lockerBlend);
+        }
+        const pitchCos=Math.cos(onFootPitch);
+        target=[eye[0]+Math.sin(onFootYaw)*pitchCos*26,eye[1]+Math.sin(onFootPitch)*26,eye[2]-Math.cos(onFootYaw)*pitchCos*26];
+        fov=mix(70*Math.PI/180,57*Math.PI/180,lockerBlend);
+      }
       const projection = perspective(fov, width / height, 0.1, 520);
       const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
       const cameraLean=onFootMoving?onFootCameraLean:0;
@@ -19305,14 +19375,17 @@ export function Route40LowPolyOpening() {
       const nearBunkerGenerator=isNearCampingBasementGenerator()&&campingBasementGeneratorPoweredAt<=0;
       const nearLabComputer=isNearCampingLabComputer();
       const nearBunkerTvRemote=isNearCampingBasementTvRemote();
+      const nearBunkerLocker=isNearCampingBasementLocker();
       const nearBunkerNote=isNearCampingBasementNote();
       const nearBunkerPotato=isNearCampingBasementPotato();
       const nearBunkerManaos=isNearCampingBasementManaos();
       const bunkerActionVisible=stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&!pausedRef.current&&!cabinAbductionInProgress&&!campingBasementLadderActive&&!bunkerConsumableActionRef.current&&
-        ((nearLadderTop||nearLadderBottom)||nearBunkerGenerator||nearLabComputer||nearBunkerTvRemote||nearBunkerNote||nearBunkerPotato||nearBunkerManaos);
+        ((nearLadderTop||nearLadderBottom)||nearBunkerGenerator||nearLabComputer||nearBunkerTvRemote||nearBunkerLocker||nearBunkerNote||nearBunkerPotato||nearBunkerManaos);
       if(bunkerActionHintRef.current){
         bunkerActionHintRef.current.style.display=bunkerActionVisible?"flex":"none";
         if(bunkerActionHintTextRef.current)bunkerActionHintTextRef.current.textContent=
+          campingBasementLockerStage==="hidden"?"Presiona E para salir":
+          nearBunkerLocker?"Presiona E para esconderte":
           nearBunkerTvRemote?"Encender TV":
           nearBunkerNote?"E para leer nota":
           nearBunkerPotato?"E — Comer papas":
@@ -19340,13 +19413,15 @@ export function Route40LowPolyOpening() {
             : "Presiona E para entrar.";
       }
       const mobileCanInteract = stageRef.current==="campingAfterMeteor" && !pausedRef.current &&
-        (!cabinAbductionCinematicFinished||basementPanelNearby||nearLabComputer||nearBunkerTvRemote||nearBunkerNote||nearBunkerPotato||nearBunkerManaos) && !cabinAbductionInProgress &&
+        (!cabinAbductionCinematicFinished||basementPanelNearby||nearLabComputer||nearBunkerTvRemote||nearBunkerLocker||nearBunkerNote||nearBunkerPotato||nearBunkerManaos) && !cabinAbductionInProgress &&
         cabinPhotoInspectRef.current===null && cabinNoteInspectRef.current===false && !bunkerNoteInspectRef.current && !bunkerConsumableActionRef.current &&
-        (activeCabinNote || activeCabinResearchPhoto>=0 || cabinDoorPromptVisible || nearLabComputer||nearBunkerTvRemote||nearBunkerNote||nearBunkerPotato||nearBunkerManaos ||
+        (activeCabinNote || activeCabinResearchPhoto>=0 || cabinDoorPromptVisible || nearLabComputer||nearBunkerTvRemote||nearBunkerLocker||nearBunkerNote||nearBunkerPotato||nearBunkerManaos ||
           activeCampingPrompt==="takeBinoculars" || activeCampingPrompt==="takeRadio");
       if(mobileInteractButtonRef.current){
         let mobileLabel="INTERACTUAR";
-        if(nearBunkerTvRemote)mobileLabel="Encender TV";
+        if(campingBasementLockerStage==="hidden")mobileLabel="Presiona E para salir";
+        else if(nearBunkerLocker)mobileLabel="Presiona E para esconderte";
+        else if(nearBunkerTvRemote)mobileLabel="Encender TV";
         else if(nearBunkerNote)mobileLabel="LEER NOTA";
         else if(nearBunkerPotato)mobileLabel="COMER PAPAS";
         else if(nearBunkerManaos)mobileLabel="BEBER MANAOS";
