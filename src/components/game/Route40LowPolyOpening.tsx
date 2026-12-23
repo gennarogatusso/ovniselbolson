@@ -12956,13 +12956,15 @@ export function Route40LowPolyOpening() {
           if (scenarioId === "abduction-lift" || scenarioId === "abduction-departure") {
             cabinAbductionBeamSoundPlayed = true;
           }
-        } else if (scenarioId === "basement-panel" || scenarioId === "basement-corridor" || scenarioId === "basement-ladder") {
+        } else if (scenarioId === "basement-panel" || scenarioId === "basement-corridor" || scenarioId === "basement-ladder" || scenarioId === "basement-generator") {
           campingForestAwakeningStartedAt = at - 15400;
           campingForestAwakeningControlsLocked = false;
           campingForestAwakeningSceneReady = true;
           sniperRadioConversationFinishedAt = at - 20000;
           cabinAbductionCinematicStartedAt=0;
           cabinAbductionCinematicFinished=true;
+          campingBasementLadderActive=false;campingBasementLadderProgress=0;
+          campingBasementGeneratorActivationStartedAt=0;campingBasementGeneratorPoweredAt=0;campingBasementGeneratorLastUiAt=0;
           campingBasementUnlocked = scenarioId !== "basement-panel";
           setBasementIsUnlocked(campingBasementUnlocked);
           if (scenarioId === "basement-panel") {
@@ -12980,14 +12982,14 @@ export function Route40LowPolyOpening() {
             setBasementDoorIsOpen(true);
             setDebugPostMeteorSpawn(
               campingBasementAnchor.x,
-              campingBasementAnchor.z - (scenarioId === "basement-ladder" ? 31.5 : 15),
+              campingBasementAnchor.z - (scenarioId === "basement-ladder" ? 31.5 : scenarioId === "basement-generator" ? 86.7 : scenarioId === "basement-corridor" ? 25.0 : 15),
               0,
               0,
               at,
             );
           }
           setStage("campingAfterMeteor");
-          revealCampingObjective(scenarioId === "basement-panel" ? "enterBunker" : "none");
+          revealCampingObjective(scenarioId === "basement-panel" ? "enterBunker" : scenarioId === "basement-generator" ? "powerGenerator" : "none");
         } else {
           setDebugStatus({ kind: "error", message: "No hay un inicializador seguro para este escenario. Se conservó el estado anterior." });
           return false;
