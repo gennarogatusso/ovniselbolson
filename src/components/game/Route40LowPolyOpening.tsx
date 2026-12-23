@@ -10948,6 +10948,7 @@ export function Route40LowPolyOpening() {
     };
     const beginCampingBasementGeneratorHold=()=>{
       if(campingBasementGeneratorPoweredAt>0||campingBasementGeneratorActivationStartedAt>0||!isNearCampingBasementGenerator())return false;
+      try{ensureEngineAudio();}catch(error){console.warn("No se pudo habilitar el audio del generador",error);}
       campingBasementGeneratorActivationStartedAt=performance.now();campingBasementGeneratorLastUiAt=0;
       keys.delete("w");keys.delete("a");keys.delete("s");keys.delete("d");return true;
     };
