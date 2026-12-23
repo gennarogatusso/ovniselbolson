@@ -6684,10 +6684,10 @@ function buildCampingBasementInterior() {
   }
   mesh.box([lockerX,-11.54,lockerZ],[1.36,0.12,2.34],lockerLight,steelDark);
   mesh.box([lockerX,-15.43,lockerZ],[1.36,0.12,2.34],lockerSteel,steelDark);
-  mesh.beam([lockerX-0.52,-9.88,lockerZ-0.72],[lockerX-0.52,-9.88,lockerZ+0.72],0.075,lockerLight);
+  mesh.beam([lockerX-0.52,-11.78,lockerZ-0.72],[lockerX-0.52,-11.78,lockerZ+0.72],0.075,lockerLight);
   for(let hook=0;hook<3;hook++){
     const z=lockerZ-0.55+hook*0.55;
-    mesh.beam([lockerX-0.52,-9.90,z],[lockerX-0.36,-10.12,z],0.045,lockerLight);
+    mesh.beam([lockerX-0.52,-11.80,z],[lockerX-0.36,-12.02,z],0.045,lockerLight);
   }
   mesh.box([CAMPING_BASEMENT_LOCKER_FRONT_X-0.08,-13.40,lockerZ],[0.045,1.15,0.96],steelDark,lockerLight);
   mesh.box([CAMPING_BASEMENT_LOCKER_FRONT_X-0.05,-13.40,lockerZ],[0.025,0.86,0.70],lockerWarning,lockerDark);
@@ -12828,6 +12828,7 @@ export function Route40LowPolyOpening() {
     };
     const onPointerLockError = () => { pointerLockFallback = true; };
     const onPointerDown = (event: PointerEvent) => {
+      if(campingBasementLockerStage!=="idle"){event.preventDefault();return;}
       if((cabinExitedAfterPowerCutAt>0&&!cabinAbductionCinematicFinished)||
         (cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished)){event.preventDefault();return;}
       if(campingForestAwakeningControlsLocked){event.preventDefault();return;}
@@ -12858,6 +12859,7 @@ export function Route40LowPolyOpening() {
       }
     };
     const onPointerMove = (event: PointerEvent) => {
+      if(campingBasementLockerStage!=="idle")return;
       if((cabinExitedAfterPowerCutAt>0&&!cabinAbductionCinematicFinished)||
         (cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished))return;
       if(cabinPhotoInspectRef.current!==null||cabinNoteInspectRef.current||
@@ -17301,7 +17303,7 @@ export function Route40LowPolyOpening() {
               lockerDoorBlend=smooth(70,360,lockerAge)*(1-smooth(970,1260,lockerAge));
             }
             const hingeX=campingOriginX+campingBasementAnchor.x+CAMPING_BASEMENT_LOCKER_FRONT_X;
-            const hingeY=campingGroundY+campingBasementBaseGround;
+            const hingeY=campingGroundY+campingBasementBaseGround-15.58;
             const hingeZ=campingOriginZ+campingBasementAnchor.z+CAMPING_BASEMENT_LOCKER_LOCAL.z-CAMPING_BASEMENT_LOCKER_WIDTH*0.5;
             const doorModel=multiply(translation(hingeX,hingeY,hingeZ),rotationY(lockerDoorBlend*1.40));
             bindMesh(gl,program,campingBasementLockerDoorMesh,viewProjection,view,doorModel);
