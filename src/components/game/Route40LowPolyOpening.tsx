@@ -6203,17 +6203,32 @@ function buildCampingBasementInterior() {
     }
   }
 
-  // Marcos vacíos en las paredes: preparados para futuras fotografías.
-  const emptyFrame=(x:number,y:number,z:number,w:number,h:number,side:number)=>{
-    mesh.box([x,y,z],[w,h,0.12],wallLight,steelDark);
-    mesh.box([x,y+h*0.5-0.07,z+side*0.085],[w+0.16,0.14,0.16],steelLight,steelDark);
-    mesh.box([x,y-h*0.5+0.07,z+side*0.085],[w+0.16,0.14,0.16],steelLight,steelDark);
-    mesh.box([x-w*0.5+0.07,y,z+side*0.085],[0.14,h,0.16],steel,steelDark);
-    mesh.box([x+w*0.5-0.07,y,z+side*0.085],[0.14,h,0.16],steel,steelDark);
+  // Marcos 3D orientados sobre las paredes laterales y posterior.
+  const emptySideFrame=(x:number,y:number,z:number,w:number,h:number,normal:number)=>{
+    const faceX=x+normal*0.08,frontX=x+normal*0.17;
+    mesh.box([faceX,y,z],[0.10,h,w],wallLight,steelDark);
+    mesh.box([frontX,y+h*0.5-0.07,z],[0.16,0.14,w+0.16],steelLight,steelDark);
+    mesh.box([frontX,y-h*0.5+0.07,z],[0.16,0.14,w+0.16],steelLight,steelDark);
+    mesh.box([frontX,y,z-w*0.5+0.07],[0.16,h,0.14],steel,steelDark);
+    mesh.box([frontX,y,z+w*0.5-0.07],[0.16,h,0.14],steel,steelDark);
   };
-  for(const z of [-62.0,-73.0,-84.0])emptyFrame(-15.05,-10.4,z,2.35,1.55,-1);
-  for(const z of [-64.0,-79.0])emptyFrame(15.05,-10.5,z,2.5,1.65,1);
-  emptyFrame(0,-10.0,-94.88,4.0,2.0,1);
+  const emptyBackFrame=(x:number,y:number,z:number,w:number,h:number,normal:number)=>{
+    const faceZ=z+normal*0.08,frontZ=z+normal*0.17;
+    mesh.box([x,y,faceZ],[w,h,0.10],wallLight,steelDark);
+    mesh.box([x,y+h*0.5-0.07,frontZ],[w+0.16,0.14,0.16],steelLight,steelDark);
+    mesh.box([x,y-h*0.5+0.07,frontZ],[w+0.16,0.14,0.16],steelLight,steelDark);
+    mesh.box([x-w*0.5+0.07,y,frontZ],[0.14,h,0.16],steel,steelDark);
+    mesh.box([x+w*0.5-0.07,y,frontZ],[0.14,h,0.16],steel,steelDark);
+  };
+  // Cuatro marcos en el pasillo y el descanso de la escalera.
+  emptySideFrame(-2.22,-2.34,-22.4,1.25,1.05,1);
+  emptySideFrame(2.22,-2.34,-29.5,1.25,1.05,-1);
+  emptySideFrame(-2.22,-11.50,-52.7,1.48,1.28,1);
+  emptySideFrame(2.22,-11.50,-52.7,1.48,1.28,-1);
+  // Seis marcos en las paredes del recinto principal.
+  for(const z of [-62.0,-73.0,-84.0])emptySideFrame(-15.35,-10.4,z,2.35,1.55,1);
+  for(const z of [-64.0,-79.0])emptySideFrame(15.35,-10.5,z,2.5,1.65,-1);
+  emptyBackFrame(0,-10.0,-95.15,4.0,2.0,1);
 
   // Cartel de advertencia industrial.
   mesh.box([0,-8.9,-94.88],[5.0,0.56,0.18],dark,steelLight);
@@ -6237,6 +6252,30 @@ function buildCampingBasementInterior() {
   workbench(-9.1,-75.5,4.4);
   workbench(1.0,-68.0,4.0);
   workbench(-2.3,-80.0,3.5);
+  // Puesto de computadora sobre mesa: monitor, base, teclado, mouse y torre.
+  const computerX=CAMPING_BASEMENT_COMPUTER_LOCAL.x,computerZ=CAMPING_BASEMENT_COMPUTER_LOCAL.z;
+  mesh.box([computerX,-14.05,computerZ],[3.45,0.22,1.72],steel,steelDark);
+  mesh.box([computerX,-13.91,computerZ],[3.28,0.055,1.55],wallLight,steelLight);
+  for(const side of [-1,1]){
+    for(const depthSide of [-1,1]){
+      mesh.beam([computerX+side*1.35,-14.16,computerZ+depthSide*0.62],
+        [computerX+side*1.35,-15.47,computerZ+depthSide*0.62],0.085,steelDark);
+    }
+  }
+  mesh.box([computerX,-13.18,computerZ-0.48],[1.92,1.42,0.16],dark,steelLight);
+  mesh.box([computerX,-13.16,computerZ-0.385],[1.68,1.15,0.035],screen,cyan);
+  mesh.box([computerX,-12.63,computerZ-0.36],[1.18,0.035,0.025],screenGlow);
+  for(let row=0;row<4;row++){
+    mesh.box([computerX-0.42,-12.82-row*0.13,computerZ-0.357],
+      [0.34+(row%2)*0.38,0.025,0.018],row===0?amber:screenGlow);
+  }
+  mesh.beam([computerX,-13.89,computerZ-0.48],[computerX,-13.82,computerZ-0.48],0.13,steelLight);
+  mesh.box([computerX,-13.86,computerZ-0.36],[1.82,0.07,0.48],steel,steelLight);
+  mesh.box([computerX+0.98,-13.85,computerZ-0.02],[0.38,0.075,0.38],steelDark,steelLight);
+  mesh.box([computerX+1.40,-14.42,computerZ-0.20],[0.55,1.00,0.62],steelDark,steelLight);
+  mesh.box([computerX+1.40,-14.05,computerZ+0.125],[0.24,0.035,0.035],cyan);
+  mesh.sphere(computerX+1.40,-14.52,computerZ+0.125,0.055,green,8,5);
+
 
   // Recipientes y artefactos extraños; nada de esto bloquea los pasillos centrales.
   mesh.box([-9.1,-13.58,-64.0],[0.88,0.18,0.66],dark,steelLight);
@@ -6279,26 +6318,57 @@ function buildCampingBasementInterior() {
   };
   hangingSuit(-12.0,-68.0);hangingSuit(12.3,-61.8);
 
-  // Celda de contención vacía, con rejas y marco reforzado.
+  // Celda de detención vacía: perímetro tridimensional de barras y puerta reconocible.
   const cellX=10.6,cellZ=-78.0,cellHalfW=3.2,cellHalfD=4.4;
+  const cellBottom=-15.45,cellTop=-7.55,cellFrontZ=cellZ+cellHalfD,cellBackZ=cellZ-cellHalfD;
+  const cellSteel=hex("#9aa6aa"),cellDark=hex("#26343a"),cellWarning=hex("#bd4b35");
   for(const side of [-1,1]){
     const x=cellX+side*cellHalfW;
-    mesh.box([x,-11.48,cellZ],[0.16,8.0,cellHalfD*2],steelDark,steelLight);
-    for(let i=0;i<=9;i++){
-      const z=cellZ-cellHalfD+i*(cellHalfD*2/9);
-      mesh.beam([x,-15.45,z],[x,-7.55,z],0.038,steelLight);
+    mesh.beam([x,cellBottom,cellBackZ],[x,cellTop,cellBackZ],0.14,steelLight);
+    mesh.beam([x,cellBottom,cellFrontZ],[x,cellTop,cellFrontZ],0.14,steelLight);
+    for(let i=0;i<=12;i++){
+      const z=cellBackZ+i*(cellHalfD*2/12);
+      mesh.beam([x,cellBottom+0.10,z],[x,cellTop-0.10,z],0.052,cellSteel);
+    }
+    for(const y of [cellBottom+0.16,-13.05,-10.55,cellTop-0.16]){
+      mesh.beam([x,y,cellBackZ],[x,y,cellFrontZ],0.11,steel);
     }
   }
-  for(const z of [cellZ-cellHalfD,cellZ+cellHalfD]){
-    mesh.box([cellX,-11.48,z],[cellHalfW*2,8.0,0.16],steelDark,steelLight);
-    for(let i=0;i<=8;i++){
-      const x=cellX-cellHalfW+i*(cellHalfW*2/8);
-      mesh.beam([x,-15.45,z],[x,-7.55,z],0.038,steelLight);
-    }
+  mesh.beam([cellX-cellHalfW,cellBottom,cellBackZ],[cellX+cellHalfW,cellBottom,cellBackZ],0.15,steelLight);
+  mesh.beam([cellX-cellHalfW,cellTop,cellBackZ],[cellX+cellHalfW,cellTop,cellBackZ],0.15,steelLight);
+  for(let i=0;i<=12;i++){
+    const x=cellX-cellHalfW+i*(cellHalfW*2/12);
+    mesh.beam([x,cellBottom+0.10,cellBackZ],[x,cellTop-0.10,cellBackZ],0.052,cellSteel);
   }
-  for(const side of [-1,1])mesh.beam([cellX+side*cellHalfW,-7.50,cellZ-cellHalfD],[cellX+side*cellHalfW,-7.50,cellZ+cellHalfD],0.09,amber);
+  for(const y of [-13.05,-10.55])mesh.beam([cellX-cellHalfW,y,cellBackZ],[cellX+cellHalfW,y,cellBackZ],0.11,steel);
+  const cellDoorHalf=1.16,doorZ=cellFrontZ+0.10;
+  mesh.beam([cellX-cellHalfW,cellBottom,cellFrontZ],[cellX+cellHalfW,cellBottom,cellFrontZ],0.15,steelLight);
+  mesh.beam([cellX-cellHalfW,cellTop,cellFrontZ],[cellX+cellHalfW,cellTop,cellFrontZ],0.15,steelLight);
+  for(let i=0;i<=7;i++){
+    const leftX=cellX-cellHalfW+(i/7)*(cellHalfW-cellDoorHalf);
+    const rightX=cellX+cellDoorHalf+(i/7)*(cellHalfW-cellDoorHalf);
+    mesh.beam([leftX,cellBottom+0.10,cellFrontZ],[leftX,cellTop-0.10,cellFrontZ],0.052,cellSteel);
+    mesh.beam([rightX,cellBottom+0.10,cellFrontZ],[rightX,cellTop-0.10,cellFrontZ],0.052,cellSteel);
+  }
+  for(const side of [-1,1]){
+    const x=cellX+side*cellDoorHalf;
+    mesh.beam([x,cellBottom+0.08,doorZ],[x,cellTop-0.08,doorZ],0.13,steelLight);
+    mesh.beam([x,cellBottom+0.08,doorZ],[x,cellTop-0.08,doorZ],0.075,cellDark);
+    for(const y of [-14.4,-8.8])mesh.box([x,y,doorZ-0.03],[0.16,0.34,0.22],steelDark,steelLight);
+  }
+  mesh.beam([cellX-cellDoorHalf,cellTop-0.08,doorZ],[cellX+cellDoorHalf,cellTop-0.08,doorZ],0.13,steelLight);
+  mesh.beam([cellX-cellDoorHalf,cellBottom+0.08,doorZ],[cellX+cellDoorHalf,cellBottom+0.08,doorZ],0.13,steelLight);
+  for(let i=0;i<=7;i++){
+    const x=cellX-cellDoorHalf+0.18+i*((cellDoorHalf*2-0.36)/7);
+    mesh.beam([x,cellBottom+0.18,doorZ],[x,cellTop-0.18,doorZ],0.055,cellSteel);
+  }
+  for(const y of [-13.05,-10.55])mesh.beam([cellX-cellDoorHalf,y,doorZ],[cellX+cellDoorHalf,y,doorZ],0.09,steel);
+  mesh.box([cellX+cellDoorHalf-0.19,-11.2,doorZ+0.055],[0.26,0.70,0.16],cellDark,steelLight);
+  mesh.box([cellX+cellDoorHalf-0.19,-11.2,doorZ+0.15],[0.10,0.34,0.035],amber);
   mesh.box([cellX,-15.45,cellZ],[cellHalfW*2,0.12,cellHalfD*2],floorLight,steelDark);
   mesh.box([cellX,-7.48,cellZ],[cellHalfW*2,0.12,cellHalfD*2],steelDark,steelLight);
+  mesh.box([cellX,cellTop+0.16,cellFrontZ-0.55],[1.42,0.12,0.34],cellWarning,steelDark);
+  for(const side of [-1,1])mesh.sphere(cellX+side*0.54,cellTop+0.25,cellFrontZ-0.55,0.13,hex("#ff654e"),10,6);
 
   // Generador al fondo: sus indicadores rojos/verdes permanecen visibles en penumbra.
   const generatorZ=-90.0;
@@ -6393,11 +6463,31 @@ const CAMPING_BASEMENT_LAB_COLLIDERS=[
   {x:-9.1,z:-75.5,halfX:2.38,halfZ:1.02},
   {x:1.0,z:-68.0,halfX:2.18,halfZ:1.02},
   {x:-2.3,z:-80.0,halfX:1.95,halfZ:1.02},
-  {x:10.6,z:-78.0,halfX:3.38,halfZ:4.62},
+  // Celda: colisiones finas alineadas con las barras del perímetro y su puerta.
+  {x:7.4,z:-78.0,halfX:0.09,halfZ:4.44},
+  {x:13.8,z:-78.0,halfX:0.09,halfZ:4.44},
+  {x:10.6,z:-82.4,halfX:3.24,halfZ:0.09},
+  {x:10.6,z:-73.5,halfX:1.22,halfZ:0.09},
+  // La mesa y la computadora bloquean solo el volumen del mobiliario visible.
+  {x:CAMPING_BASEMENT_COMPUTER_LOCAL.x,z:CAMPING_BASEMENT_COMPUTER_LOCAL.z,halfX:1.80,halfZ:0.96},
   {x:0,z:-90.0,halfX:2.25,halfZ:1.45},
   {x:-12.2,z:-85.0,halfX:1.48,halfZ:0.85},
 ] as const;
 const CAMPING_BASEMENT_GENERATOR_LOCAL_Z=-90.0;
+const CAMPING_BASEMENT_COMPUTER_LOCAL={x:5.6,z:-62.5};
+const CAMPING_BASEMENT_PICTURE_FRAMES=[
+  {src:"/imagens/cuadro1.jpg",axis:"x",x:-2.22,y:-2.34,z:-22.4,width:1.25,height:1.05,normal:1},
+  {src:"/imagens/cuadro2.png",axis:"x",x:2.22,y:-2.34,z:-29.5,width:1.25,height:1.05,normal:-1},
+  {src:"/imagens/cuadro3.png",axis:"x",x:-2.22,y:-11.50,z:-52.7,width:1.48,height:1.28,normal:1},
+  {src:"/imagens/cuadro4.png",axis:"x",x:2.22,y:-11.50,z:-52.7,width:1.48,height:1.28,normal:-1},
+  {src:"/imagens/cuadro5.jpg",axis:"x",x:-15.35,y:-10.4,z:-62.0,width:2.35,height:1.55,normal:1},
+  {src:"/imagens/cuadro6.jpg",axis:"x",x:-15.35,y:-10.4,z:-73.0,width:2.35,height:1.55,normal:1},
+  {src:"/imagens/cuadro7.jpg",axis:"x",x:-15.35,y:-10.4,z:-84.0,width:2.35,height:1.55,normal:1},
+  {src:"/imagens/cuadro8.png",axis:"x",x:15.35,y:-10.5,z:-64.0,width:2.5,height:1.65,normal:-1},
+  {src:"/imagens/cuadro9.png",axis:"x",x:15.35,y:-10.5,z:-79.0,width:2.5,height:1.65,normal:-1},
+  {src:"/imagens/cuadro10.png",axis:"z",x:0,y:-10.0,z:-95.15,width:4.0,height:2.0,normal:1},
+] as const;
+
 
 function findCampingBasementAnchor(obstacles:CampingObstacle[]) {
   let best={x:CAMPING_CABIN_ANCHOR.x,z:CAMPING_CABIN_ANCHOR.z-CAMPING_CABIN_HALF_DEPTH-8};
