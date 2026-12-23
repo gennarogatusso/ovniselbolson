@@ -6285,7 +6285,24 @@ function buildCampingBasementInterior() {
   // Seis marcos ampliados en las paredes del recinto principal.
   for(const z of [-62.0,-73.0,-84.0])emptySideFrame(-15.35,-10.4,z,2.86,1.92,1);
   for(const z of [-64.0,-79.0])emptySideFrame(15.35,-10.5,z,2.96,2.00,-1);
-  emptyBackFrame(0,-10.0,-95.15,4.85,2.48,1);
+  // Televisor grande montado en la pared posterior del laboratorio.
+  // La imagen se dibuja en la pantalla 3D con una textura WebGL.
+  const tvCenterY=-11.35,tvBodyZ=-94.76;
+  mesh.box([0,tvCenterY,tvBodyZ],[6.28,3.62,0.40],steelDark,steel);
+  mesh.box([0,tvCenterY,-94.515],[5.92,3.34,0.09],steel,steelDark);
+  mesh.box([0,tvCenterY,-94.463],[5.58,3.13,0.025],dark,steelDark);
+  mesh.box([0,-9.73,-94.475],[5.70,0.13,0.095],steelLight,steelDark);
+  mesh.box([0,-12.97,-94.475],[5.70,0.13,0.095],steelLight,steelDark);
+  for(const side of [-1,1]){
+    mesh.box([side*2.82,tvCenterY,-94.475],[0.13,3.16,0.095],steelLight,steelDark);
+    mesh.box([side*1.78,tvCenterY,-94.91],[0.24,1.18,0.13],steel,steelDark);
+    mesh.box([side*1.78,tvCenterY,-94.79],[0.13,0.88,0.14],steelLight,steelDark);
+    for(let slot=0;slot<8;slot++)mesh.box([side*2.91,-12.77+slot*0.105,-94.405],[0.045,0.052,0.028],dark);
+  }
+  mesh.box([0,-13.18,-94.78],[1.05,0.12,0.16],steelDark,steelLight);
+  mesh.sphere(2.56,-13.04,-94.405,0.045,green,8,5);
+  mesh.beam([0,-13.20,-94.72],[0,-13.62,-94.78],0.045,dark);
+  mesh.beam([0,-13.62,-94.78],[0,-14.10,-94.78],0.035,dark);
 
   // Cartel de advertencia industrial.
   mesh.box([0,-8.9,-94.88],[5.0,0.56,0.18],dark,steelLight);
@@ -6309,6 +6326,17 @@ function buildCampingBasementInterior() {
   workbench(-9.1,-75.5,4.4);
   workbench(1.0,-68.0,4.0);
   workbench(-2.3,-80.0,3.5);
+  // Control remoto visible y apoyado sobre la mesa de trabajo junto a la entrada.
+  const remoteX=CAMPING_BASEMENT_TV_REMOTE_LOCAL.x,remoteZ=CAMPING_BASEMENT_TV_REMOTE_LOCAL.z;
+  mesh.box([remoteX,-13.835,remoteZ],[0.25,0.075,0.66],hex("#11191f"),steelLight);
+  mesh.box([remoteX,-13.791,remoteZ-0.255],[0.145,0.018,0.105],red,steelDark);
+  mesh.box([remoteX,-13.791,remoteZ-0.105],[0.145,0.018,0.095],steelLight,steelDark);
+  for(let row=0;row<3;row++)for(let col=0;col<2;col++){
+    mesh.box([remoteX-0.052+col*0.104,-13.791,remoteZ+0.045+row*0.105],
+      [0.065,0.018,0.064],(row+col)%2===0?steelLight:cyan,steelDark);
+  }
+  mesh.box([remoteX,-13.791,remoteZ+0.285],[0.145,0.018,0.075],amber,steelDark);
+
   // Puesto principal de informática: escritorio industrial, monitor de alta gama,
   // periféricos alineados para uso real y torre gamer con panel de vidrio.
   const computerX=CAMPING_BASEMENT_COMPUTER_LOCAL.x,computerZ=CAMPING_BASEMENT_COMPUTER_LOCAL.z;
@@ -6644,6 +6672,7 @@ const CAMPING_BASEMENT_NOTE_LOCAL={x:15.04,z:-71.35};
 const CAMPING_BASEMENT_FAN_LOCAL={x:-10.55,z:-75.38};
 const CAMPING_BASEMENT_POTATO_LOCAL={x:-8.12,z:-63.62};
 const CAMPING_BASEMENT_MANAOS_LOCAL={x:-7.27,z:-63.62};
+const CAMPING_BASEMENT_TV_REMOTE_LOCAL={x:2.30,z:-67.72};
 const CAMPING_BASEMENT_LAB_COLLIDERS=[
   {x:-9.1,z:-64.0,halfX:2.38,halfZ:1.02},
   {x:-9.1,z:-75.5,halfX:2.38,halfZ:1.02},
@@ -8221,6 +8250,47 @@ function makeShader(gl: WebGLRenderingContext, type: number, source: string) {
   return shader;
 }
 
+
+const BUNKER_TV_VERTEX_SHADER = `
+attribute vec3 aPosition;
+attribute vec2 aUv;
+uniform mat4 uViewProjection;
+uniform mat4 uModel;
+varying vec2 vUv;
+void main() {
+  vUv = aUv;
+  gl_Position = uViewProjection * uModel * vec4(aPosition, 1.0);
+}
+`;
+
+const BUNKER_TV_FRAGMENT_SHADER = `
+precision mediump float;
+uniform sampler2D uVideoTexture;
+uniform vec2 uVideoSize;
+uniform vec2 uScreenSize;
+varying vec2 vUv;
+void main() {
+  float videoAspect = uVideoSize.x / max(1.0, uVideoSize.y);
+  float screenAspect = uScreenSize.x / max(1.0, uScreenSize.y);
+  vec2 uv = vUv;
+  if (videoAspect > screenAspect) {
+    float contentHeight = screenAspect / videoAspect;
+    if (abs(vUv.y - 0.5) > contentHeight * 0.5) {
+      gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+      return;
+    }
+    uv.y = (vUv.y - (0.5 - contentHeight * 0.5)) / contentHeight;
+  } else {
+    float contentWidth = videoAspect / screenAspect;
+    if (abs(vUv.x - 0.5) > contentWidth * 0.5) {
+      gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+      return;
+    }
+    uv.x = (vUv.x - (0.5 - contentWidth * 0.5)) / contentWidth;
+  }
+  gl_FragColor = vec4(texture2D(uVideoTexture, clamp(uv, 0.0, 1.0)).rgb, 1.0);
+}
+`;
 
 type MotionBlurPipeline = {
   framebuffer: WebGLFramebuffer;
@@ -10423,6 +10493,7 @@ export function Route40LowPolyOpening() {
   const [labComputerFolderUnlocked,setLabComputerFolderUnlocked]=useState(false);
   const [labComputerAutopsyWarning,setLabComputerAutopsyWarning]=useState(false);
   const labComputerAutopsyVideoRef=useRef<HTMLVideoElement|null>(null);
+  const bunkerTvVideoRef=useRef<HTMLVideoElement|null>(null);
   const labComputerAutopsyWarningTimerRef=useRef<number|null>(null);
 
   const cabinResearchPhraseElementsRef = useRef<Array<HTMLDivElement | null>>([]);
@@ -10596,6 +10667,14 @@ export function Route40LowPolyOpening() {
   const radioBarsRef = useRef<HTMLDivElement | null>(null);
   const gameStartedRef = useRef(false);
   const gameVolumeRef = useRef(1);
+  const bunkerMusicFadeFrameRef=useRef<number|null>(null);
+  const bunkerMusicFadeStartedAtRef=useRef<number|null>(null);
+  const bunkerMusicTargetVolumeRef=useRef(1);
+  const updateBunkerMusicVolume=(value:number)=>{
+    bunkerMusicTargetVolumeRef.current=clamp(value,0,1);
+    const track=bunkerMusicAudioRef.current;
+    if(track&&bunkerMusicFadeStartedAtRef.current===null)track.volume=bunkerMusicTargetVolumeRef.current;
+  };
   const startBunkerMusic=()=>{
     try{
       let track=bunkerMusicAudioRef.current;
@@ -10604,15 +10683,50 @@ export function Route40LowPolyOpening() {
         bunkerMusicAudioRef.current=track;
       }
       track.loop=true;
-      track.volume=clamp(gameVolumeRef.current,0,1);
       if(!track.paused)return;
+      const target=clamp(gameVolumeRef.current,0,1);
+      const fadeFrom=Math.min(0.04,target);
+      bunkerMusicTargetVolumeRef.current=target;
+      track.volume=fadeFrom;
       track.currentTime=0;
-      void track.play().catch(error=>console.warn("No se pudo reproducir bunker song.mp3",error));
-    }catch(error){console.warn("No se pudo preparar la música del búnker",error);}
+      const startedAt=performance.now();
+      bunkerMusicFadeStartedAtRef.current=startedAt;
+      void track.play().then(()=>{
+        if(bunkerMusicAudioRef.current!==track||track.paused)return;
+        const fade=(timestamp:number)=>{
+          if(bunkerMusicAudioRef.current!==track||track.paused){
+            bunkerMusicFadeFrameRef.current=null;
+            bunkerMusicFadeStartedAtRef.current=null;
+            return;
+          }
+          const progress=clamp((timestamp-startedAt)/20000,0,1);
+          const eased=progress*progress*(3-2*progress);
+          const targetVolume=clamp(bunkerMusicTargetVolumeRef.current,0,1);
+          track.volume=fadeFrom+(targetVolume-fadeFrom)*eased;
+          if(progress>=1){
+            track.volume=targetVolume;
+            bunkerMusicFadeFrameRef.current=null;
+            bunkerMusicFadeStartedAtRef.current=null;
+            return;
+          }
+          bunkerMusicFadeFrameRef.current=window.requestAnimationFrame(fade);
+        };
+        bunkerMusicFadeFrameRef.current=window.requestAnimationFrame(fade);
+      }).catch(error=>{
+        bunkerMusicFadeStartedAtRef.current=null;
+        bunkerMusicFadeFrameRef.current=null;
+        console.warn("No se pudo reproducir bunker song.mp3",error);
+      });
+    }catch(error){bunkerMusicFadeStartedAtRef.current=null;console.warn("No se pudo preparar la música del búnker",error);}
   };
   const stopBunkerMusic=()=>{
+    if(bunkerMusicFadeFrameRef.current!==null){
+      window.cancelAnimationFrame(bunkerMusicFadeFrameRef.current);
+      bunkerMusicFadeFrameRef.current=null;
+    }
+    bunkerMusicFadeStartedAtRef.current=null;
     const track=bunkerMusicAudioRef.current;
-    if(!track||track.paused)return;
+    if(!track)return;
     track.pause();
     track.currentTime=0;
   };
@@ -11071,6 +11185,33 @@ export function Route40LowPolyOpening() {
       return;
     }
 
+    const bunkerTvVideo=document.createElement("video");
+    bunkerTvVideoRef.current=bunkerTvVideo;
+    bunkerTvVideo.preload="none";
+    bunkerTvVideo.playsInline=true;
+    bunkerTvVideo.controls=false;
+    bunkerTvVideo.autoplay=false;
+    bunkerTvVideo.loop=false;
+    bunkerTvVideo.muted=false;
+    bunkerTvVideo.volume=clamp(gameVolumeRef.current,0,1);
+    bunkerTvVideo.src="/imagens/bolson%20incidente.mp4";
+    const onBunkerTvVideoEnded=()=>{bunkerTvVideo.pause();};
+    bunkerTvVideo.addEventListener("ended",onBunkerTvVideoEnded);
+
+    let bunkerTvIsOn=false;
+    let bunkerTvLastUploadedTime=-1;
+    let bunkerTvTextureUploadErrorLogged=false;
+    let bunkerTvProgram:WebGLProgram|null=null;
+    let bunkerTvScreenBuffer:WebGLBuffer|null=null;
+    let bunkerTvTexture:WebGLTexture|null=null;
+    let bunkerTvPositionLocation=-1;
+    let bunkerTvUvLocation=-1;
+    let bunkerTvViewProjectionLocation:WebGLUniformLocation|null=null;
+    let bunkerTvModelLocation:WebGLUniformLocation|null=null;
+    let bunkerTvSamplerLocation:WebGLUniformLocation|null=null;
+    let bunkerTvVideoSizeLocation:WebGLUniformLocation|null=null;
+    let bunkerTvScreenSizeLocation:WebGLUniformLocation|null=null;
+
     let active = true;
     let frame = 0;
     const mobileRenderTarget = navigator.maxTouchPoints > 0 && window.matchMedia("(pointer: coarse)").matches;
@@ -11235,6 +11376,31 @@ export function Route40LowPolyOpening() {
       const targetZ=campingBasementAnchor.z+CAMPING_BASEMENT_COMPUTER_LOCAL.z+1.35;
       return campingBasementEntered&&campingBasementDepthAt(campingPlayerZ)>=55&&
         Math.hypot(campingPlayerX-targetX,campingPlayerZ-targetZ)<=3.15;
+    };
+    const isNearCampingBasementTvRemote=()=>{
+      const targetX=campingBasementAnchor.x+CAMPING_BASEMENT_TV_REMOTE_LOCAL.x;
+      const targetZ=campingBasementAnchor.z+CAMPING_BASEMENT_TV_REMOTE_LOCAL.z+1.10;
+      return campingBasementEntered&&campingBasementDepthAt(campingPlayerZ)>=55&&
+        Math.hypot(campingPlayerX-targetX,campingPlayerZ-targetZ)<=2.45;
+    };
+    const startCampingBasementTelevision=()=>{
+      if(bunkerTvIsOn||pausedRef.current||stageRef.current!=="campingAfterMeteor"||
+        campingPortalDimensionActive||!isNearCampingBasementTvRemote()||
+        !bunkerTvProgram||!bunkerTvTexture||!bunkerTvScreenBuffer)return;
+      bunkerTvIsOn=true;
+      bunkerTvLastUploadedTime=-1;
+      bunkerTvTextureUploadErrorLogged=false;
+      bunkerTvVideo.volume=clamp(gameVolumeRef.current,0,1);
+      try{bunkerTvVideo.currentTime=0;}catch{}
+      try{
+        void bunkerTvVideo.play().catch(error=>{
+          bunkerTvIsOn=false;
+          console.warn("No se pudo reproducir bolson incidente.mp4 en el televisor",error);
+        });
+      }catch(error){
+        bunkerTvIsOn=false;
+        console.warn("No se pudo iniciar el televisor del laboratorio",error);
+      }
     };
     const isNearCampingBasementNote=()=>{
       const targetX=campingBasementAnchor.x+CAMPING_BASEMENT_NOTE_LOCAL.x-.62;
@@ -12177,6 +12343,9 @@ export function Route40LowPolyOpening() {
         if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&isNearCampingBasementManaos()){
           event.preventDefault();event.stopPropagation();startCampingBasementConsumableAction("drink");return;
         }
+        if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&isNearCampingBasementTvRemote()){
+          event.preventDefault();event.stopPropagation();startCampingBasementTelevision();return;
+        }
         if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&isNearCampingLabComputer()){
           event.preventDefault();event.stopPropagation();openCampingLabComputer();return;
         }
@@ -12455,6 +12624,7 @@ export function Route40LowPolyOpening() {
       }
       if (stageRef.current === "campingAfterMeteor" && sniperRadioConversationFinishedAt > 0 &&
         !campingPortalDimensionActive) {
+        if(isNearCampingBasementTvRemote()){startCampingBasementTelevision();return;}
         if(isNearCampingLabComputer()){openCampingLabComputer();return;}
         if(isNearCampingBasementPanel()){openCampingBasementPanel();return;}
         if (activeCabinResearchPhoto >= 0) {
@@ -12690,6 +12860,62 @@ export function Route40LowPolyOpening() {
       gl.deleteShader(fragment);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
         throw new Error(gl.getProgramInfoLog(program) || "No se pudo enlazar el renderizador 3D");
+      }
+      try{
+        const tvVertex=makeShader(gl,gl.VERTEX_SHADER,BUNKER_TV_VERTEX_SHADER);
+        let tvFragment:WebGLShader|null=null;
+        try{
+          tvFragment=makeShader(gl,gl.FRAGMENT_SHADER,BUNKER_TV_FRAGMENT_SHADER);
+          const tvProgram=gl.createProgram();
+          if(!tvProgram)throw new Error("No se pudo crear el programa del televisor");
+          gl.attachShader(tvProgram,tvVertex);
+          gl.attachShader(tvProgram,tvFragment);
+          gl.linkProgram(tvProgram);
+          if(!gl.getProgramParameter(tvProgram,gl.LINK_STATUS)){
+            gl.deleteProgram(tvProgram);
+            throw new Error(gl.getProgramInfoLog(tvProgram)||"No se pudo enlazar la textura del televisor");
+          }
+          bunkerTvProgram=tvProgram;
+          bunkerTvPositionLocation=gl.getAttribLocation(tvProgram,"aPosition");
+          bunkerTvUvLocation=gl.getAttribLocation(tvProgram,"aUv");
+          bunkerTvViewProjectionLocation=gl.getUniformLocation(tvProgram,"uViewProjection");
+          bunkerTvModelLocation=gl.getUniformLocation(tvProgram,"uModel");
+          bunkerTvSamplerLocation=gl.getUniformLocation(tvProgram,"uVideoTexture");
+          bunkerTvVideoSizeLocation=gl.getUniformLocation(tvProgram,"uVideoSize");
+          bunkerTvScreenSizeLocation=gl.getUniformLocation(tvProgram,"uScreenSize");
+          if(bunkerTvPositionLocation<0||bunkerTvUvLocation<0)throw new Error("Faltan atributos de pantalla de TV");
+          bunkerTvScreenBuffer=gl.createBuffer();
+          if(!bunkerTvScreenBuffer)throw new Error("No se pudo crear la geometría de pantalla de TV");
+          gl.bindBuffer(gl.ARRAY_BUFFER,bunkerTvScreenBuffer);
+          gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([
+            -2.71,-12.875,-94.425,0,0,
+             2.71,-12.875,-94.425,1,0,
+            -2.71, -9.825,-94.425,0,1,
+             2.71,-12.875,-94.425,1,0,
+             2.71, -9.825,-94.425,1,1,
+            -2.71, -9.825,-94.425,0,1,
+          ]),gl.STATIC_DRAW);
+          bunkerTvTexture=gl.createTexture();
+          if(!bunkerTvTexture)throw new Error("No se pudo crear la textura de video");
+          gl.bindTexture(gl.TEXTURE_2D,bunkerTvTexture);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+          gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,255]));
+          gl.bindTexture(gl.TEXTURE_2D,null);
+          gl.bindBuffer(gl.ARRAY_BUFFER,null);
+        }finally{
+          gl.deleteShader(tvVertex);
+          if(tvFragment)gl.deleteShader(tvFragment);
+        }
+      }catch(tvSetupError){
+        console.warn("El televisor 3D no pudo preparar su textura; el resto del búnker se conserva",tvSetupError);
+        if(bunkerTvScreenBuffer)gl.deleteBuffer(bunkerTvScreenBuffer);
+        if(bunkerTvTexture)gl.deleteTexture(bunkerTvTexture);
+        if(bunkerTvProgram)gl.deleteProgram(bunkerTvProgram);
+        bunkerTvScreenBuffer=null;bunkerTvTexture=null;bunkerTvProgram=null;
+        gl.useProgram(program);
       }
       motionBlurPipeline = mobileRenderTarget ? null : createMotionBlurPipeline(gl);
       setMotionBlurAvailable(!mobileRenderTarget && motionBlurPipeline !== null);
@@ -16578,6 +16804,42 @@ export function Route40LowPolyOpening() {
           if(campingBasementEntranceMesh)bindMesh(gl,program,campingBasementEntranceMesh,viewProjection,view,basementOrigin);
           if(campingBasementKeypadMesh)bindMesh(gl,program,campingBasementKeypadMesh,viewProjection,view,basementOrigin);
           if(campingBasementInteriorMesh)bindMesh(gl,program,campingBasementInteriorMesh,viewProjection,view,basementOrigin);
+          if(bunkerTvIsOn&&bunkerTvProgram&&bunkerTvScreenBuffer&&bunkerTvTexture&&
+            bunkerTvVideo.readyState>=2&&bunkerTvViewProjectionLocation&&bunkerTvModelLocation&&
+            bunkerTvSamplerLocation&&bunkerTvVideoSizeLocation&&bunkerTvScreenSizeLocation){
+            if(bunkerTvVideo.currentTime!==bunkerTvLastUploadedTime){
+              try{
+                gl.bindTexture(gl.TEXTURE_2D,bunkerTvTexture);
+                gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,1);
+                gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bunkerTvVideo);
+                gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,0);
+                bunkerTvLastUploadedTime=bunkerTvVideo.currentTime;
+              }catch(tvUploadError){
+                gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,0);
+                if(!bunkerTvTextureUploadErrorLogged){
+                  bunkerTvTextureUploadErrorLogged=true;
+                  console.warn("No se pudo actualizar el fotograma de bolson incidente.mp4",tvUploadError);
+                }
+              }
+            }
+            gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
+            gl.useProgram(bunkerTvProgram);
+            gl.bindBuffer(gl.ARRAY_BUFFER,bunkerTvScreenBuffer);
+            gl.enableVertexAttribArray(bunkerTvPositionLocation);
+            gl.vertexAttribPointer(bunkerTvPositionLocation,3,gl.FLOAT,false,5*Float32Array.BYTES_PER_ELEMENT,0);
+            gl.enableVertexAttribArray(bunkerTvUvLocation);
+            gl.vertexAttribPointer(bunkerTvUvLocation,2,gl.FLOAT,false,5*Float32Array.BYTES_PER_ELEMENT,3*Float32Array.BYTES_PER_ELEMENT);
+            gl.uniformMatrix4fv(bunkerTvViewProjectionLocation,false,viewProjection);
+            gl.uniformMatrix4fv(bunkerTvModelLocation,false,basementOrigin);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D,bunkerTvTexture);
+            gl.uniform1i(bunkerTvSamplerLocation,0);
+            gl.uniform2f(bunkerTvVideoSizeLocation,bunkerTvVideo.videoWidth||16,bunkerTvVideo.videoHeight||9);
+            gl.uniform2f(bunkerTvScreenSizeLocation,5.42,3.05);
+            gl.drawArrays(gl.TRIANGLES,0,6);
+            gl.useProgram(program);
+          }
+
           if(campingBasementFanRotorMesh&&bunkerInteriorActive){
             const fanRotorModel=multiply(
               translation(
@@ -18483,14 +18745,16 @@ export function Route40LowPolyOpening() {
       const nearLadderBottom=campingBasementUnlocked&&Math.abs(campingPlayerX-campingBasementAnchor.x)<1.75&&basementActionDepth>=49.2&&basementActionDepth<=52.2;
       const nearBunkerGenerator=isNearCampingBasementGenerator()&&campingBasementGeneratorPoweredAt<=0;
       const nearLabComputer=isNearCampingLabComputer();
+      const nearBunkerTvRemote=isNearCampingBasementTvRemote();
       const nearBunkerNote=isNearCampingBasementNote();
       const nearBunkerPotato=isNearCampingBasementPotato();
       const nearBunkerManaos=isNearCampingBasementManaos();
       const bunkerActionVisible=stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&!pausedRef.current&&!cabinAbductionInProgress&&!campingBasementLadderActive&&!bunkerConsumableActionRef.current&&
-        ((nearLadderTop||nearLadderBottom)||nearBunkerGenerator||nearLabComputer||nearBunkerNote||nearBunkerPotato||nearBunkerManaos);
+        ((nearLadderTop||nearLadderBottom)||nearBunkerGenerator||nearLabComputer||nearBunkerTvRemote||nearBunkerNote||nearBunkerPotato||nearBunkerManaos);
       if(bunkerActionHintRef.current){
         bunkerActionHintRef.current.style.display=bunkerActionVisible?"flex":"none";
         if(bunkerActionHintTextRef.current)bunkerActionHintTextRef.current.textContent=
+          nearBunkerTvRemote?"Encender TV":
           nearBunkerNote?"E para leer nota":
           nearBunkerPotato?"E — Comer papas":
           nearBunkerManaos?"E — Beber":
@@ -18517,13 +18781,14 @@ export function Route40LowPolyOpening() {
             : "Presiona E para entrar.";
       }
       const mobileCanInteract = stageRef.current==="campingAfterMeteor" && !pausedRef.current &&
-        (!cabinAbductionCinematicFinished||basementPanelNearby||nearLabComputer||nearBunkerNote||nearBunkerPotato||nearBunkerManaos) && !cabinAbductionInProgress &&
+        (!cabinAbductionCinematicFinished||basementPanelNearby||nearLabComputer||nearBunkerTvRemote||nearBunkerNote||nearBunkerPotato||nearBunkerManaos) && !cabinAbductionInProgress &&
         cabinPhotoInspectRef.current===null && cabinNoteInspectRef.current===false && !bunkerNoteInspectRef.current && !bunkerConsumableActionRef.current &&
-        (activeCabinNote || activeCabinResearchPhoto>=0 || cabinDoorPromptVisible || nearLabComputer||nearBunkerNote||nearBunkerPotato||nearBunkerManaos ||
+        (activeCabinNote || activeCabinResearchPhoto>=0 || cabinDoorPromptVisible || nearLabComputer||nearBunkerTvRemote||nearBunkerNote||nearBunkerPotato||nearBunkerManaos ||
           activeCampingPrompt==="takeBinoculars" || activeCampingPrompt==="takeRadio");
       if(mobileInteractButtonRef.current){
         let mobileLabel="INTERACTUAR";
-        if(nearBunkerNote)mobileLabel="LEER NOTA";
+        if(nearBunkerTvRemote)mobileLabel="Encender TV";
+        else if(nearBunkerNote)mobileLabel="LEER NOTA";
         else if(nearBunkerPotato)mobileLabel="COMER PAPAS";
         else if(nearBunkerManaos)mobileLabel="BEBER MANAOS";
         else if(activeCabinNote)mobileLabel="LEER NOTA";
@@ -18627,6 +18892,13 @@ export function Route40LowPolyOpening() {
       alienDimensionAmbienceStop?.();alienDimensionAmbienceStop=null;
       stopBunkerMusic();
       if(bunkerMusicAudioRef.current){bunkerMusicAudioRef.current.pause();bunkerMusicAudioRef.current.removeAttribute("src");bunkerMusicAudioRef.current.load();bunkerMusicAudioRef.current=null;}
+      bunkerTvVideo.pause();
+      bunkerTvVideo.removeEventListener("ended",onBunkerTvVideoEnded);
+      bunkerTvVideo.removeAttribute("src");bunkerTvVideo.load();
+      if(bunkerTvVideoRef.current===bunkerTvVideo)bunkerTvVideoRef.current=null;
+      if(bunkerTvScreenBuffer)gl.deleteBuffer(bunkerTvScreenBuffer);
+      if(bunkerTvTexture)gl.deleteTexture(bunkerTvTexture);
+      if(bunkerTvProgram)gl.deleteProgram(bunkerTvProgram);
       if(labComputerAutopsyWarningTimerRef.current!==null){window.clearTimeout(labComputerAutopsyWarningTimerRef.current);labComputerAutopsyWarningTimerRef.current=null;}
       if(labComputerAutopsyVideoRef.current){labComputerAutopsyVideoRef.current.pause();labComputerAutopsyVideoRef.current.removeAttribute("src");labComputerAutopsyVideoRef.current.load();}
       engineAudioRef.current?.destroy();
@@ -18935,7 +19207,8 @@ export function Route40LowPolyOpening() {
                       gameVolumeRef.current = value;
                       setGameVolume(value);
                       engineAudioRef.current?.setVolume(value);
-                      if(bunkerMusicAudioRef.current)bunkerMusicAudioRef.current.volume=value;
+                      updateBunkerMusicVolume(value);
+                      if(bunkerTvVideoRef.current)bunkerTvVideoRef.current.volume=value;
                       if(labComputerAutopsyVideoRef.current)labComputerAutopsyVideoRef.current.volume=value;
                     }}
                     className="w-full accent-amber-200"
@@ -19078,7 +19351,8 @@ export function Route40LowPolyOpening() {
                     gameVolumeRef.current = value;
                     setGameVolume(value);
                     engineAudioRef.current?.setVolume(value);
-                    if(bunkerMusicAudioRef.current)bunkerMusicAudioRef.current.volume=value;
+                    updateBunkerMusicVolume(value);
+                      if(bunkerTvVideoRef.current)bunkerTvVideoRef.current.volume=value;
                     if(labComputerAutopsyVideoRef.current)labComputerAutopsyVideoRef.current.volume=value;
                   }}
                   className="w-full accent-amber-200"
