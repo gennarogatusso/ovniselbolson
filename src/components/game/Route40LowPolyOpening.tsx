@@ -18638,7 +18638,7 @@ export function Route40LowPolyOpening() {
         gl.uniform1f(bunkerPowerLocation,bunkerInteriorActive?bunkerPowerBlend:0);
         gl.uniform1f(bunkerBlackoutLocation,bunkerInteriorActive?labSecurityBlackout:0);
         gl.uniform1f(securityBurnMaterialLocation,0);gl.uniform1f(campingWindLocation,0);
-        gl.uniform2f(campingWindDirectionLocation,campingWindDirection);gl.uniform1f(campingWindTimeLocation,elapsed);
+        gl.uniform1f(campingWindDirectionLocation,campingWindDirection);gl.uniform1f(campingWindTimeLocation,elapsed);
       }
       if (motionBlurSceneTargetActive && motionBlurPipeline && motionBlurInverseForFrame && motionBlurLagViewProjection) {
         drawMotionBlurComposite(
