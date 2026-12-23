@@ -713,12 +713,12 @@ export function CampingBasementSkinnyBobOverlay({ frameRef, onWallImpact }: Prop
       // El cuerpo gira hacia el jugador; cuello y cabeza completan la mirada sin forzar el rig.
       if (lookBones.length > 0) {
         const horizontalDistance = Math.max(0.25, Math.hypot(playerDx, playerDz));
-        const targetLocalYaw = watchingPlayer
-          ? clamp(angleDifference(modelRoot.rotation.y, Math.atan2(playerDx, playerDz)), -0.42, 0.42)
-          : Math.sin(timestamp * 0.00055) * 0.10;
-        const targetPitch = watchingPlayer
-          ? clamp(Math.atan2(state.playerPosition[1] - (modelRoot.position.y + 1.78), horizontalDistance), -0.24, 0.16)
-          : Math.sin(timestamp * 0.00034) * 0.035;
+        const targetLocalYaw = watchingPlayer && currentBehavior !== "headbang"
+          ? clamp(angleDifference(modelRoot.rotation.y, Math.atan2(playerDx, playerDz)), -0.48, 0.48)
+          : currentBehavior === "headbang" ? 0 : Math.sin(timestamp * 0.00055) * 0.10;
+        const targetPitch = watchingPlayer && currentBehavior !== "headbang"
+          ? clamp(Math.atan2(state.playerPosition[1] - (modelRoot.position.y + 2.05), horizontalDistance), -0.24, 0.16)
+          : currentBehavior === "headbang" ? 0 : Math.sin(timestamp * 0.00034) * 0.035;
         headYaw += (targetLocalYaw - headYaw) * (1 - Math.exp(-Math.max(dt, 1 / 60) * 3.2));
         headPitch += (targetPitch - headPitch) * (1 - Math.exp(-Math.max(dt, 1 / 60) * 2.8));
 
