@@ -8824,7 +8824,7 @@ uniform vec3 uBunkerSectorALightPosition;
 uniform float uBunkerSectorALightStrength;
 uniform vec3 uBunkerSectorBLightPosition;
 uniform float uBunkerSectorBLightStrength;
-uniform float uBunkerIndicatorMaterial;
+uniform float uBunkerIndicatorMaterial;\nuniform float uBunkerBlackout;\nuniform float uSecurityBurnMaterial;
 uniform float uSaturnGlowMaterial;
 varying vec3 vColor;
 varying vec3 vNormal;
@@ -9244,7 +9244,7 @@ void main() {
   float vignette = 1.0 - smoothstep(0.2, 0.94, length((uv - 0.5) * vec2(1.0, 0.82)));
   color *= mix(0.72, 1.0, vignette);
   color += vec3(0.003, 0.006, 0.014);
-  gl_FragColor = vec4(color, uOpacity * campingSkyAlpha);
+  float burnedGrain=valueNoise(vWorldPosition.xy*8.4+vWorldPosition.zz*3.1);\n  vec3 burnedTone=vec3(0.012,0.013,0.014)*(0.72+burnedGrain*0.58);\n  color=mix(color,burnedTone,clamp(uSecurityBurnMaterial,0.0,1.0));\n  color*=1.0-clamp(uBunkerBlackout,0.0,1.0)*bunkerRoomMask;\n  gl_FragColor = vec4(color, uOpacity * campingSkyAlpha);
 }
 `;
 
@@ -10633,6 +10633,22 @@ export function Route40LowPolyOpening() {
   const labComputerAutopsyVideoRef=useRef<HTMLVideoElement|null>(null);
   const bunkerTvVideoRef=useRef<HTMLVideoElement|null>(null);
   const labComputerAutopsyWarningTimerRef=useRef<number|null>(null);
+  type LabSecurityStage="idle"|"alert"|"camera"|"lost"|"blackout"|"continued";
+  const [labSecurityStage,setLabSecurityStage]=useState<LabSecurityStage>("idle");
+  const labSecuritySequenceRef=useRef<LabSecurityStage>("idle");
+  const labSecurityAlertTriggerRef=useRef<(()=>void)|null>(null);
+  const labSecurityOpenCameraActionRef=useRef<(()=>void)|null>(null);
+  const labSecurityAlarmStopRef=useRef<(()=>void)|null>(null);
+  const labSecurityStaticStopRef=useRef<(()=>void)|null>(null);
+  const labSecurityCameraStartedAtRef=useRef(0);
+  const labSecurityCameraLastFrameAtRef=useRef(0);
+  const labSecuritySignalLostAtRef=useRef(0);
+  const labSecurityBlackoutStartedAtRef=useRef(0);
+  const labSecurityLastGlitchAtRef=useRef(0);
+  const labSecurityAudioSilencedRef=useRef(false);
+  const labSecurityCameraFeedRef=useRef<HTMLCanvasElement|null>(null);
+  const labSecurityCameraScreenRef=useRef<HTMLDivElement|null>(null);
+  const labSecurityNoiseLayerRef=useRef<HTMLDivElement|null>(null);
 
   const cabinResearchPhraseElementsRef = useRef<Array<HTMLDivElement | null>>([]);
   const [cabinPhotoInspectIndex, setCabinPhotoInspectIndex] = useState<number | null>(null);
