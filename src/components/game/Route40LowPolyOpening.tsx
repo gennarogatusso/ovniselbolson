@@ -11513,7 +11513,6 @@ export function Route40LowPolyOpening() {
     let campingBasementLockerReturnYaw=0,campingBasementLockerReturnPitch=0;
     let campingBasementLockerReturnEye:V3=[0,0,0];
     let campingBasementLockerEntryEye:V3=[0,0,0];
-    let campingBasementLockerPointerLockWasActive=false;
     let bunkerInterferenceNextAt=0,bunkerInterferenceStartedAt=0,bunkerInterferenceDuration=0,bunkerInterferenceLastFlickerAt=0;
     let campingBasementLadderActive=false,campingBasementLadderProgress=0;
     let campingBasementGeneratorActivationStartedAt=0,campingBasementGeneratorPoweredAt=0,campingBasementGeneratorLastUiAt=0;
@@ -11632,9 +11631,9 @@ export function Route40LowPolyOpening() {
         Math.hypot(campingPlayerX-targetX,campingPlayerZ-targetZ)<=3.15;
     };
     const isNearCampingBasementLocker=()=>{
-      if(campingBasementLockerStage==="hidden")return true;
+      if(campingBasementLockerStage==="hidden")return labSecuritySequenceRef.current==="idle";
       if(campingBasementLockerStage!=="idle"||!campingBasementEntered||stageRef.current!=="campingAfterMeteor"||
-        campingPortalDimensionActive||campingBasementDepthAt(campingPlayerZ)<55)return false;
+        campingPortalDimensionActive||labSecuritySequenceRef.current!=="idle"||campingBasementDepthAt(campingPlayerZ)<55)return false;
       const targetX=campingBasementAnchor.x+CAMPING_BASEMENT_LOCKER_APPROACH_X;
       const targetZ=campingBasementAnchor.z+CAMPING_BASEMENT_LOCKER_LOCAL.z;
       return Math.hypot(campingPlayerX-targetX,campingPlayerZ-targetZ)<=2.15;
@@ -11654,13 +11653,12 @@ export function Route40LowPolyOpening() {
       campingBasementLockerReturnEye=[skinnyBobFrameStateRef.current.eye[0],skinnyBobFrameStateRef.current.eye[1],skinnyBobFrameStateRef.current.eye[2]];
       campingBasementLockerEntryEye=[
         campingOriginX+campingBasementAnchor.x+CAMPING_BASEMENT_LOCKER_INSIDE_X,
-        campingGroundY+campingBasementBaseGround-15.58+1.64,
+        campingGroundY+campingBasementBaseGround-15.58+1.55,
         campingOriginZ+campingBasementAnchor.z+CAMPING_BASEMENT_LOCKER_LOCAL.z,
       ];
       campingBasementLockerStage="entering";campingBasementLockerStartedAt=performance.now();
       campingBasementLockerPlayerSnapped=false;
-      campingBasementLockerPointerLockWasActive=document.pointerLockElement===canvas;
-      if(campingBasementLockerPointerLockWasActive)document.exitPointerLock();
+      if(document.pointerLockElement===canvas)document.exitPointerLock();
       keys.clear();resetMobileTouchControls();onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;
       if(bunkerActionHintRef.current)bunkerActionHintRef.current.style.display="none";
     };
@@ -19381,7 +19379,7 @@ export function Route40LowPolyOpening() {
       const nearBunkerNote=isNearCampingBasementNote();
       const nearBunkerPotato=isNearCampingBasementPotato();
       const nearBunkerManaos=isNearCampingBasementManaos();
-      const bunkerActionVisible=stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&!pausedRef.current&&!cabinAbductionInProgress&&!campingBasementLadderActive&&!bunkerConsumableActionRef.current&&
+      const bunkerActionVisible=stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&!pausedRef.current&&!cabinAbductionInProgress&&!campingBasementLadderActive&&!bunkerConsumableActionRef.current&&(campingBasementLockerStage==="idle"||campingBasementLockerStage==="hidden")&&
         ((nearLadderTop||nearLadderBottom)||nearBunkerGenerator||nearLabComputer||nearBunkerTvRemote||nearBunkerLocker||nearBunkerNote||nearBunkerPotato||nearBunkerManaos);
       if(bunkerActionHintRef.current){
         bunkerActionHintRef.current.style.display=bunkerActionVisible?"flex":"none";
@@ -19415,6 +19413,7 @@ export function Route40LowPolyOpening() {
             : "Presiona E para entrar.";
       }
       const mobileCanInteract = stageRef.current==="campingAfterMeteor" && !pausedRef.current &&
+        (campingBasementLockerStage==="idle"||campingBasementLockerStage==="hidden")&&
         (!cabinAbductionCinematicFinished||basementPanelNearby||nearLabComputer||nearBunkerTvRemote||nearBunkerLocker||nearBunkerNote||nearBunkerPotato||nearBunkerManaos) && !cabinAbductionInProgress &&
         cabinPhotoInspectRef.current===null && cabinNoteInspectRef.current===false && !bunkerNoteInspectRef.current && !bunkerConsumableActionRef.current &&
         (activeCabinNote || activeCabinResearchPhoto>=0 || cabinDoorPromptVisible || nearLabComputer||nearBunkerTvRemote||nearBunkerLocker||nearBunkerNote||nearBunkerPotato||nearBunkerManaos ||
