@@ -9981,6 +9981,20 @@ export function Route40LowPolyOpening() {
   const mobileBinocularZoomControlsRef = useRef<HTMLDivElement | null>(null);
   const mobilePhotoCloseButtonRef = useRef<HTMLButtonElement | null>(null);
   const cabinResearchPhotoElementsRef = useRef<Array<HTMLDivElement | null>>([]);
+  const labResearchPictureElementsRef = useRef<Array<HTMLDivElement | null>>([]);
+  const labComputerOpenRef = useRef(false);
+  const labComputerCloseActionRef = useRef<(()=>void)|null>(null);
+  const labComputerPointerLockWasActiveRef = useRef(false);
+  const [labComputerOpen,setLabComputerOpen]=useState(false);
+  const [labComputerView,setLabComputerView]=useState<"desktop"|"mercado"|"confidential">("desktop");
+  const [labComputerSection,setLabComputerSection]=useState<"inicio"|"movimientos"|"transferir">("inicio");
+  const [labComputerAlias,setLabComputerAlias]=useState("");
+  const [labComputerRecipient,setLabComputerRecipient]=useState("");
+  const [labComputerTransferMessage,setLabComputerTransferMessage]=useState("");
+  const [labComputerPassword,setLabComputerPassword]=useState("");
+  const [labComputerFolderError,setLabComputerFolderError]=useState("");
+  const [labComputerFolderUnlocked,setLabComputerFolderUnlocked]=useState(false);
+
   const cabinResearchPhraseElementsRef = useRef<Array<HTMLDivElement | null>>([]);
   const [cabinPhotoInspectIndex, setCabinPhotoInspectIndex] = useState<number | null>(null);
   const cabinPhotoInspectRef = useRef<number | null>(null);
@@ -10732,7 +10746,13 @@ export function Route40LowPolyOpening() {
       const depth=campingBasementDepthAt(campingPlayerZ),offset=Math.abs(campingPlayerX-campingBasementAnchor.x);
       return campingBasementUnlocked&&offset<1.75&&((depth>=30.9&&depth<=33.65)||(depth>=49.2&&depth<=52.2));
     };
-    const isNearCampingBasementGenerator=()=>{
+    const isNearCampingBasementGenerator=()=>{    const isNearCampingLabComputer=()=>{
+      const targetX=campingBasementAnchor.x+CAMPING_BASEMENT_COMPUTER_LOCAL.x;
+      const targetZ=campingBasementAnchor.z+CAMPING_BASEMENT_COMPUTER_LOCAL.z+1.35;
+      return campingBasementEntered&&campingBasementDepthAt(campingPlayerZ)>=55&&
+        Math.hypot(campingPlayerX-targetX,campingPlayerZ-targetZ)<=3.15;
+    };
+
       const targetX=campingBasementAnchor.x;
       const targetZ=campingBasementAnchor.z+CAMPING_BASEMENT_GENERATOR_LOCAL_Z+3.3;
       return campingBasementEntered&&campingBasementDepthAt(campingPlayerZ)>=55&&Math.hypot(campingPlayerX-targetX,campingPlayerZ-targetZ)<=4.1;
@@ -11326,6 +11346,41 @@ export function Route40LowPolyOpening() {
       engineAudioRef.current?.resumeRadio();
     };
     pauseResumeActionRef.current = resumeGame;
+    const openCampingLabComputer=()=>{
+      if(labComputerOpenRef.current||pausedRef.current||stageRef.current!=="campingAfterMeteor"||
+        campingPortalDimensionActive||!campingBasementEntered||!isNearCampingLabComputer())return;
+      labComputerPointerLockWasActiveRef.current=document.pointerLockElement===canvas;
+      if(labComputerPointerLockWasActiveRef.current)document.exitPointerLock();
+      labComputerOpenRef.current=true;setLabComputerOpen(true);
+      setLabComputerView("desktop");setLabComputerSection("inicio");
+      setLabComputerTransferMessage("");setLabComputerPassword("");
+      setLabComputerFolderError("");setLabComputerFolderUnlocked(false);
+      keys.clear();resetMobileTouchControls();
+      pausedRef.current=true;pauseStartedAt=performance.now();
+      engineAudioRef.current?.pauseRadio();
+      const audioContext=engineAudioRef.current?.context;
+      if(audioContext?.state==="running")void audioContext.suspend();
+      canvas.style.cursor="default";
+    };
+    const closeCampingLabComputer=()=>{
+      if(!labComputerOpenRef.current)return;
+      labComputerOpenRef.current=false;setLabComputerOpen(false);
+      setLabComputerView("desktop");setLabComputerSection("inicio");
+      const restorePointerLock=labComputerPointerLockWasActiveRef.current;
+      labComputerPointerLockWasActiveRef.current=false;
+      resumeGame();
+      if(restorePointerLock){
+        const requestLock=(canvas as HTMLCanvasElement&{requestPointerLock?:()=>void|Promise<void>}).requestPointerLock;
+        if(requestLock){
+          try{
+            const result=requestLock.call(canvas);
+            if(result&&typeof(result as Promise<void>).catch==="function")void(result as Promise<void>).catch(()=>{});
+          }catch{}
+        }
+      }
+    };
+    labComputerCloseActionRef.current=closeCampingLabComputer;
+
     const pauseGame = () => {
       if (pausedRef.current || stageRef.current === "crashed" || stageRef.current === "finished" || stageRef.current === "campingCinematic" || campingForestAwakeningControlsLocked || (campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)) return;
       cancelCampingBasementGeneratorHold();
@@ -11450,7 +11505,11 @@ export function Route40LowPolyOpening() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!gameStartedRef.current) return;
       const key = event.key.toLowerCase();
-      if(campingBasementPanelActive){
+      if(campingBasementPanelActive){      if(labComputerOpenRef.current){
+        if(key==="escape"&&!event.repeat){event.preventDefault();labComputerCloseActionRef.current?.();}
+        return;
+      }
+
         event.preventDefault();event.stopPropagation();
         if(/^[0-9]$/.test(key)&&!event.repeat)addCampingBasementDigit(key);
         else if(key==="backspace")clearCampingBasementCode();
@@ -11543,6 +11602,10 @@ export function Route40LowPolyOpening() {
       }
       if(keys.has("control")&&["w","a","s","d","r","e"].includes(key))event.preventDefault();
       if (key === "e" && !event.repeat) {
+        if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&isNearCampingBasementGenerator()      if (key === "e" && !event.repeat) {
+        if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&isNearCampingLabComputer()){
+          event.preventDefault();event.stopPropagation();openCampingLabComputer();return;
+        }
         if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&isNearCampingBasementGenerator()&&campingBasementGeneratorPoweredAt<=0){event.preventDefault();event.stopPropagation();beginCampingBasementGeneratorHold();return;}
         if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&isNearCampingBasementLadder()){event.preventDefault();event.stopPropagation();startCampingBasementLadder();return;}
         if(stageRef.current==="campingAfterMeteor"&&activeCabinNote){
@@ -11810,6 +11873,7 @@ export function Route40LowPolyOpening() {
       }
       if (stageRef.current === "campingAfterMeteor" && sniperRadioConversationFinishedAt > 0 &&
         !campingPortalDimensionActive) {
+        if(isNearCampingLabComputer()){openCampingLabComputer();return;}
         if(isNearCampingBasementPanel()){openCampingBasementPanel();return;}
         if (activeCabinResearchPhoto >= 0) {
           openMobileCabinPhoto();
@@ -15547,6 +15611,50 @@ export function Route40LowPolyOpening() {
         cabinNoteHintRef.current.style.visibility=hintVisible?"visible":"hidden";
         cabinNoteHintRef.current.style.opacity=hintVisible?"1":"0";
       }
+      const labPicturesVisible=stageRef.current==="campingAfterMeteor"&&campingBasementEntered&&!campingPortalDimensionActive;
+      const labViewport={width:measuredCanvasWidth,height:measuredCanvasHeight,left:measuredCanvasLeft,top:measuredCanvasTop};
+      const labRootBounds=gameRootRef.current?.getBoundingClientRect()??{left:0,top:0};
+      for(let index=0;index<CAMPING_BASEMENT_PICTURE_FRAMES.length;index++){
+        const picture=CAMPING_BASEMENT_PICTURE_FRAMES[index]!;
+        const element=labResearchPictureElementsRef.current[index]??null;
+        if(!element)continue;
+        if(!labPicturesVisible){element.style.visibility="hidden";element.style.opacity="0";continue;}
+        const centerX=campingOriginX+campingBasementAnchor.x+picture.x;
+        const centerY=campingGroundY+campingBasementBaseGround+picture.y;
+        const centerZ=campingOriginZ+campingBasementAnchor.z+picture.z;
+        const panelWidth=Math.max(0.1,picture.width-0.22),panelHeight=Math.max(0.1,picture.height-0.20);
+        const planeOffset=0.205;
+        let corners:CabinProjectedQuad;
+        let normal:V3;
+        if(picture.axis==="x"){
+          const planeX=centerX+picture.normal*planeOffset;
+          normal=[picture.normal,0,0];
+          const firstZ=picture.normal>0?centerZ+panelWidth*0.5:centerZ-panelWidth*0.5;
+          const secondZ=picture.normal>0?centerZ-panelWidth*0.5:centerZ+panelWidth*0.5;
+          corners=[
+            [planeX,centerY+panelHeight*0.5,firstZ],
+            [planeX,centerY+panelHeight*0.5,secondZ],
+            [planeX,centerY-panelHeight*0.5,secondZ],
+            [planeX,centerY-panelHeight*0.5,firstZ],
+          ];
+        }else{
+          const planeZ=centerZ+picture.normal*planeOffset;
+          normal=[0,0,picture.normal];
+          corners=[
+            [centerX-panelWidth*0.5,centerY+panelHeight*0.5,planeZ],
+            [centerX+panelWidth*0.5,centerY+panelHeight*0.5,planeZ],
+            [centerX+panelWidth*0.5,centerY-panelHeight*0.5,planeZ],
+            [centerX-panelWidth*0.5,centerY-panelHeight*0.5,planeZ],
+          ];
+        }
+        const panelCenter:V3=[centerX,centerY,centerZ];
+        if(dot(normal,sub(eye,panelCenter))<=0.025){
+          element.style.visibility="hidden";element.style.opacity="0";continue;
+        }
+        const cssWidth=192,cssHeight=Math.max(76,Math.round(cssWidth*panelHeight/panelWidth));
+        projectCabinWallElement(element,viewProjection,labViewport,labRootBounds,corners,cssWidth,cssHeight);
+      }
+
       const injuredAlienFrame = injuredAlienFrameRef.current;
       injuredAlienFrame.visible = stageRef.current === "campingAfterMeteor" &&
         !campingPortalDimensionActive && !campingForestAwakeningSceneReady;
@@ -17573,8 +17681,13 @@ export function Route40LowPolyOpening() {
       const nearLadderTop=campingBasementUnlocked&&Math.abs(campingPlayerX-campingBasementAnchor.x)<1.75&&basementActionDepth>=30.9&&basementActionDepth<=33.65;
       const nearLadderBottom=campingBasementUnlocked&&Math.abs(campingPlayerX-campingBasementAnchor.x)<1.75&&basementActionDepth>=49.2&&basementActionDepth<=52.2;
       const nearBunkerGenerator=isNearCampingBasementGenerator()&&campingBasementGeneratorPoweredAt<=0;
-      const bunkerActionVisible=stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&!pausedRef.current&&!cabinAbductionInProgress&&!campingBasementLadderActive&&((nearLadderTop||nearLadderBottom)||nearBunkerGenerator);
-      if(bunkerActionHintRef.current){bunkerActionHintRef.current.style.display=bunkerActionVisible?"flex":"none";if(bunkerActionHintTextRef.current)bunkerActionHintTextRef.current.textContent=nearBunkerGenerator?"E — Encender generador":nearLadderBottom?"E para subir":"E para bajar";}
+      const nearLabComputer=isNearCampingLabComputer();
+      const bunkerActionVisible=stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&!pausedRef.current&&!cabinAbductionInProgress&&!campingBasementLadderActive&&((nearLadderTop||nearLadderBottom)||nearBunkerGenerator||nearLabComputer);
+      if(bunkerActionHintRef.current){
+        bunkerActionHintRef.current.style.display=bunkerActionVisible?"flex":"none";
+        if(bunkerActionHintTextRef.current)bunkerActionHintTextRef.current.textContent=
+          nearLabComputer?"E — Usar computadora":nearBunkerGenerator?"E — Encender generador":nearLadderBottom?"E para subir":"E para bajar";
+      }
       const basementPanelNearby=stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&cabinAbductionCinematicFinished&&
         !campingPortalDimensionActive&&!pausedRef.current&&!cabinAbductionInProgress&&
         cabinPhotoInspectRef.current===null&&!activeCabinNote&&isNearCampingBasementPanel();
@@ -17594,9 +17707,9 @@ export function Route40LowPolyOpening() {
             : "Presiona E para entrar.";
       }
       const mobileCanInteract = stageRef.current==="campingAfterMeteor" && !pausedRef.current &&
-        (!cabinAbductionCinematicFinished||basementPanelNearby) && !cabinAbductionInProgress &&
+        (!cabinAbductionCinematicFinished||basementPanelNearby||nearLabComputer) && !cabinAbductionInProgress &&
         cabinPhotoInspectRef.current===null && cabinNoteInspectRef.current===false &&
-        (activeCabinNote || activeCabinResearchPhoto>=0 || cabinDoorPromptVisible ||
+        (activeCabinNote || activeCabinResearchPhoto>=0 || cabinDoorPromptVisible || nearLabComputer ||
           activeCampingPrompt==="takeBinoculars" || activeCampingPrompt==="takeRadio");
       if(mobileInteractButtonRef.current){
         let mobileLabel="INTERACTUAR";
@@ -17604,6 +17717,7 @@ export function Route40LowPolyOpening() {
         else if(activeCampingPrompt==="takeBinoculars")mobileLabel="RECOGER BINOCULARES";
         else if(activeCampingPrompt==="takeRadio")mobileLabel="RECOGER RADIO";
         else if(activeCabinResearchPhoto>=0)mobileLabel="VER FOTOGRAFÍA";
+        else if(nearLabComputer)mobileLabel="USAR COMPUTADORA";
         else if(basementPanelNearby)mobileLabel="ENTRAR AL BUNKER";
         else if(cabinDoorPromptVisible)mobileLabel=cabinInsideForHint
           ?(campingCabinDoorOpen?"CERRAR PUERTA":"ABRIR PUERTA"):"ENTRAR A LA CABAÑA";
