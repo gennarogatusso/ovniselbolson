@@ -297,18 +297,36 @@ export function CampingBasementSkinnyBobOverlay({ frameRef, onWallImpact }: Prop
     let mixer: any = null;
     let currentAction: any = null;
     let availableClips = new Map<string, any>();
-    let currentBehavior: "seated" | "headbang" | "stand-up" | "standing" | "sit-down" = "seated";
+    let currentBehavior: "seated" | "headbang" | "stand-up" | "standing" | "sit-down" | "walking" = "seated";
     let nextFarBehaviorAt = 0;
     let standHoldUntil = 0;
     let resumeAfter = 0;
+    let nearNextActionAt = 0;
     let watchingPlayer = false;
+    let pendingHeadbang = false;
     let idleYawTarget = 0;
     let nextIdleLookAt = 0;
     let headYaw = 0;
     let headPitch = 0;
     let previousHeadOffsets = new Map<any, any>();
+    let walkBoneOffsets = new Map<any, any>();
     let modelBaseY = 0;
+    let actorLocalX = CELL_X;
+    let actorLocalZ = CELL_Z;
+    let walkStartX = CELL_X;
+    let walkStartZ = CELL_Z;
+    let walkTargetX = CELL_X;
+    let walkTargetZ = CELL_Z;
+    let walkStartedAt = 0;
+    let walkDuration = 0;
+    let walkPhase = 0;
+    let walkBob = 0;
+    let headbangStartedAt = 0;
+    let nextWallImpactAt = 0;
+    let wallDamageLayers: any[] = [];
+    let wallDamageCount = 0;
     const lookBones: Array<{ bone: any; weight: number }> = [];
+    const walkBones: Array<{ bone: any; phase: number; amplitude: number }> = [];
 
     const startClip = (name: string, loop: boolean, direction = 1) => {
       if (!mixer) return null;
@@ -377,6 +395,9 @@ export function CampingBasementSkinnyBobOverlay({ frameRef, onWallImpact }: Prop
           const occlusion = createCellOcclusion(state.bunkerOrigin);
           occlusion.renderOrder = -1;
           scene.add(occlusion);
+          const wallDamage = createWallDamagePanel(state.bunkerOrigin);
+          wallDamageLayers = wallDamage.damageLayers;
+          scene.add(wallDamage.group);
           scene.add(modelRoot);
           fillLight.position.set(state.bunkerOrigin[0] + CELL_X - 0.8, state.bunkerOrigin[1] - 11.6, state.bunkerOrigin[2] + CELL_Z + 1.8);
 
@@ -401,6 +422,15 @@ export function CampingBasementSkinnyBobOverlay({ frameRef, onWallImpact }: Prop
           if (leftEye) lookBones.push({ bone: leftEye, weight: 0.075 });
           if (rightEye) lookBones.push({ bone: rightEye, weight: 0.075 });
           for (const entry of lookBones) previousHeadOffsets.set(entry.bone, new THREE.Quaternion());
+          const legDefinitions = [
+            ["thigh.L", 0, 0.34], ["thigh.R", Math.PI, 0.34],
+            ["shin.L", Math.PI * 0.5, 0.20], ["shin.R", -Math.PI * 0.5, 0.20],
+            ["upper_arm.L", Math.PI, 0.17], ["upper_arm.R", 0, 0.17],
+          ] as const;
+          for (const [name, phase, amplitude] of legDefinitions) {
+            const bone = modelRoot.getObjectByName(name);
+            if (bone) walkBones.push({ bone, phase, amplitude });
+          }
 
           if (seated) {
             startClip(SEATED_CLIP, true);
