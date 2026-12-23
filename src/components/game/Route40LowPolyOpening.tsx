@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { Route40Opening as CanvasFallback } from "./Route40Opening";
 import { AlienJumpscareOverlay, type AlienShotSequenceState, type AlienShotCameraState } from "./AlienJumpscareOverlay";
 import { CampingInjuredAlienOverlay, type InjuredAlienSceneFrame } from "./CampingInjuredAlienOverlay";
+import { CampingBasementSkinnyBobOverlay, type SkinnyBobFrameState } from "./CampingBasementSkinnyBobOverlay";
 import { PatagoniaDebugPanel, DEBUG_SCENARIOS, type DebugScenarioId, type DebugStatus } from "./PatagoniaDebugPanel";
 
 type MobileStick = { x: number; y: number };
@@ -10253,6 +10254,17 @@ export function Route40LowPolyOpening() {
   };
   const gameRootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const skinnyBobFrameStateRef = useRef<SkinnyBobFrameState>({
+    active: false,
+    paused: false,
+    eye: [0, 0, 0],
+    target: [0, 0, -1],
+    up: [0, 1, 0],
+    fov: 66,
+    aspect: 16 / 9,
+    bunkerOrigin: [0, 0, 0],
+    playerPosition: [0, 0, 0],
+  });
   const injuredAlienFrameRef = useRef<InjuredAlienSceneFrame>({
     visible: false,
     position: [0, 0, 0],
@@ -15991,6 +16003,17 @@ export function Route40LowPolyOpening() {
       }
       const view = lookAt(eye, target, cameraUp);
       const viewProjection = multiply(projection, view);
+      skinnyBobFrameStateRef.current = {
+        active: bunkerInteriorActive,
+        paused: pausedRef.current,
+        eye: [eye[0], eye[1], eye[2]],
+        target: [target[0], target[1], target[2]],
+        up: [cameraUp[0], cameraUp[1], cameraUp[2]],
+        fov: fov * 180 / Math.PI,
+        aspect: width / height,
+        bunkerOrigin: [bunkerWorldOriginX, bunkerWorldOriginY, bunkerWorldOriginZ],
+        playerPosition: [campingOriginX + campingPlayerX, eye[1], campingOriginZ + campingPlayerZ],
+      };
 
       const cabinResearchActive=stageRef.current==="campingAfterMeteor"&&
         sniperRadioConversationFinishedAt>0&&!campingPortalDimensionActive&&!pausedRef.current&&
@@ -18935,6 +18958,7 @@ export function Route40LowPolyOpening() {
         role="img"
         aria-label="Cinemática 3D low poly de PATAGONIA UNKNOWN: un auto atraviesa una carretera patagónica entre pinos geométricos y montañas."
       />
+      <CampingBasementSkinnyBobOverlay frameRef={skinnyBobFrameStateRef} />
       <CampingInjuredAlienOverlay frameRef={injuredAlienFrameRef} />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[29] overflow-hidden">
         {CAMPING_BASEMENT_PICTURE_FRAMES.map((picture,index)=>(
