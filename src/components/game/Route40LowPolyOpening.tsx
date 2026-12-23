@@ -13210,15 +13210,70 @@ export function Route40LowPolyOpening() {
             campingMeteorScorchedTreesMesh=scorchedTreeBuilder.values.length>0?createMesh(gl,scorchedTreeBuilder):null;
             campingMeteorAshGroundMesh=createMesh(gl,buildCampingImpactAshGround(campingMeteorImpactLocalX,campingMeteorImpactLocalZ));
             try {
-              const shipOffsets=[[0,0],[6,0],[-6,0],[0,6],[0,-6],[6,5],[-6,5],[6,-5],[-6,-5],[10,0],[-10,0]] as const;
+              // Busca un claro real para el casco, el recorrido exterior y la rampa.
+              // Antes solo se separaba 4.8 m de los troncos: insuficiente para una nave de 7.58 m de radio.
+              const shipOffsets:Array<[number,number]>=[[0,0]];
+              for(let ring=1;ring<=6;ring++){
+                const radius=ring*4;
+                for(let direction=0;direction<16;direction++){
+                  const angle=direction/16*Math.PI*2;
+                  shipOffsets.push([Math.cos(angle)*radius,Math.sin(angle)*radius]);
+                }
+              }
+              const shipOuterRadius=7.58;
+              const shipInteriorWalkRadius=5.34;
+              const shipPlayerRadius=0.48;
+              const shipWalkMargin=0.55;
+              const shipRampHalfWidth=1.30;
+              const shipRampStartZ=4.55;
+              const shipRampEndZ=12.0;
               let bestShip={x:campingMeteorImpactLocalX+1.2,z:campingMeteorImpactLocalZ+0.8};
               let bestClearance=-Infinity;
+              let nearestClearShip:{x:number;z:number;offsetDistance:number;clearance:number}|null=null;
               for(const offset of shipOffsets){
                 const x=campingMeteorImpactLocalX+offset[0]+1.2,z=campingMeteorImpactLocalZ+offset[1]+0.8;
-                let clearance=100;
-                for(const tree of campingTreeShadowData)clearance=Math.min(clearance,Math.hypot(x-tree.x,z-tree.z)-4.8);
+                if(x < -250 || x > 250 || z < -300 || z > 24)continue;
+                if(campingTerrainSlope(x,z)>0.72 ||
+                  !campingHasStableFooting(x,z,2.2,6.4,0.58,0.78))continue;
+                const riverClearance=Math.abs(z-campingRiverCenter(x))-(9.6+Math.sin(x*.023)*1.25);
+                if(riverClearance<2.8)continue;
+
+                const shipCos=Math.cos(campingAlienShipYaw),shipSin=Math.sin(campingAlienShipYaw);
+                let clearance=Infinity;
+                for(const obstacle of campingObstacles){
+                  const dx=x-obstacle.x,dz=z-obstacle.z;
+                  const obstacleDistance=Math.hypot(dx,dz);
+                  // Mantiene libre el volumen interior y una franja exterior para rodear el casco.
+                  const hullClearance=obstacleDistance-
+                    (shipOuterRadius+shipPlayerRadius+shipWalkMargin+obstacle.radius);
+                  const localObstacleX=shipCos*dx-shipSin*dz;
+                  const localObstacleZ=shipSin*dx+shipCos*dz;
+                  // La rampa necesita un corredor despejado hasta más allá de su extremo.
+                  const rampDx=Math.max(Math.abs(localObstacleX)-shipRampHalfWidth,0);
+                  const rampDz=Math.max(shipRampStartZ-localObstacleZ,0,localObstacleZ-shipRampEndZ);
+                  const rampClearance=Math.hypot(rampDx,rampDz)-
+                    (obstacle.radius+shipPlayerRadius+shipWalkMargin);
+                  clearance=Math.min(clearance,hullClearance,rampClearance);
+                }
+                const offsetDistance=Math.hypot(offset[0],offset[1]);
                 if(clearance>bestClearance){bestClearance=clearance;bestShip={x,z};}
+                if(clearance>=0.15&&(!nearestClearShip||offsetDistance<nearestClearShip.offsetDistance)){
+                  nearestClearShip={x,z,offsetDistance,clearance};
+                }
               }
+              // Prioriza el claro transitable más cercano al impacto; si no existe, conserva
+              // la posición con mayor separación disponible y deja constancia para depuración.
+              if(nearestClearShip){
+                bestShip={x:nearestClearShip.x,z:nearestClearShip.z};
+                bestClearance=nearestClearShip.clearance;
+              }else{
+                console.warn("No se encontró un claro completo para rodear el OVNI; se eligió la mejor separación disponible",{
+                  clearance:bestClearance,ship:bestShip,
+                });
+              }
+              console.info("Ubicación de la nave y acceso por rampa evaluados",{
+                ship:bestShip,clearance:bestClearance,clearPositionFound:nearestClearShip!==null,
+              });
               campingAlienShipX=bestShip.x;campingAlienShipZ=bestShip.z;campingAlienShipYaw=0.34;
               const alienCandidates=[
                 {x:campingAlienShipX-8.8,z:campingAlienShipZ+2.8},
@@ -13605,9 +13660,15 @@ export function Route40LowPolyOpening() {
               const localShipX=yawCos*shipDx-yawSin*shipDz;
               const localShipZ=yawSin*shipDx+yawCos*shipDz;
               const hullDistance=Math.hypot(localShipX,localShipZ);
-              const insideCabin=hullDistance<5.82;
-              const inOpenRamp=Math.abs(localShipX)<1.88&&localShipZ>4.75&&localShipZ<10.1;
-              if(hullDistance<7.58&&!insideCabin&&!inOpenRamp)return false;
+              // La colisión sigue el casco real: radio exterior 7.58 m y cámara interior 5.34 m
+              // para dejar el radio corporal del jugador dentro del borde transitable.
+              const shipOuterCollisionRadius=7.58+0.48;
+              const shipInteriorWalkRadius=5.34;
+              const insideCabin=hullDistance<shipInteriorWalkRadius;
+              // El paso queda alineado con la abertura y la rampa modeladas en buildCampingAlienCraft().
+              // 1.30 m de semiancho deja margen para el cuerpo entre los soportes laterales.
+              const inOpenRamp=Math.abs(localShipX)<1.30&&localShipZ>4.55&&localShipZ<10.20;
+              if(hullDistance<shipOuterCollisionRadius&&!insideCabin&&!inOpenRamp)return false;
             }
             return true;
           };
