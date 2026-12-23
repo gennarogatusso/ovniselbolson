@@ -13597,9 +13597,24 @@ export function Route40LowPolyOpening() {
         }
         if(basementDepth< -1.5)campingBasementEntered=false;
         campingBasementDoorBlend=mix(campingBasementDoorBlend,campingBasementDoorOpen?1:0,1-Math.exp(-Math.min(dt,0.05)*2.05));
-        const portalTransitionLock=campingPortalTransitionStartedAt>0;
-        const forestGreyMovementLock=campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished;
+        // Bloqueos de movimiento con límite de tiempo: una cinemática que falle no puede congelar
+        // para siempre la exploración. Los tiempos superan la duración normal de cada secuencia.
+        const portalTransitionLock=campingPortalTransitionStartedAt>0&&now-campingPortalTransitionStartedAt<4200;
+        const forestGreyMovementLock=campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished&&
+          now-campingForestGreyCinematicStartedAt<CAMPING_GREY_EVENT_DURATION_MS+2600;
+        const awakeningMovementLock=campingForestAwakeningControlsLocked&&
+          (campingForestAwakeningStartedAt>0
+            ? now-campingForestAwakeningStartedAt<18000
+            : campingAfterMeteorStartedAt<=0||now-campingAfterMeteorStartedAt<20000);
+        const surgeryMovementLock=surgeryJumpscareActive&&
+          (surgeryJumpscareTurnStartedAt<=0||
+            now-surgeryJumpscareTurnStartedAt<SURGERY_JUMPSCARE_DURATION_MS+SURGERY_TRANSITION_DELAY_MS+1800);
+        const standUpMovementLock=alienShotStandUpStartedAt>0&&now-alienShotStandUpStartedAt<3600;
+        const cabinAbductionMovementLock=cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished&&
+          now-cabinAbductionCinematicStartedAt<13500;
         const radioSequenceLock=alienShotSequenceStartedAt>0&&campingAwakeningRadioTaken&&sniperRadioConversationFinishedAt<=0;
+        const alienShotSequenceMovementLock=alienShotSequenceStartedAt>0&&
+          (alienShotSequenceFinaleAt<=0||radioSequenceLock)&&now-alienShotSequenceStartedAt<38000;
         const cabinCrossLookAge=cabinExitedAfterPowerCutAt>0?now-cabinExitedAfterPowerCutAt:-1;
         const cabinCrossLookActive=cabinCrossLookAge>=0&&cabinCrossLookAge<5700&&
           cabinAbductionCinematicStartedAt<=0&&!cabinAbductionCinematicFinished;
@@ -13618,10 +13633,12 @@ export function Route40LowPolyOpening() {
           onFootYaw=cabinCrossLookStartYaw+yawDelta*lookBlend;
           onFootPitch=mix(cabinCrossLookStartPitch,desiredPitch,lookBlend);
         }
-        const alienMovementLock=portalTransitionLock||forestGreyMovementLock||surgeryJumpscareActive||campingForestAwakeningControlsLocked||
-          cabinPhotoInspectRef.current!==null||cabinNoteInspectRef.current||(cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished)||alienShotStandUpStartedAt>0||
-          (alienShotSequenceStartedAt>0&&(alienShotSequenceFinaleAt<=0||radioSequenceLock))||
-          (cabinExitedAfterPowerCutAt>0&&cabinAbductionCinematicStartedAt<=0&&!cabinAbductionCinematicFinished&&!cabinAutoWalkActive);
+        const cabinExitMovementLock=cabinExitedAfterPowerCutAt>0&&
+          cabinAbductionCinematicStartedAt<=0&&!cabinAbductionCinematicFinished&&
+          now-cabinExitedAfterPowerCutAt<8200&&!cabinAutoWalkActive;
+        const alienMovementLock=portalTransitionLock||forestGreyMovementLock||surgeryMovementLock||awakeningMovementLock||
+          cabinPhotoInspectRef.current!==null||cabinNoteInspectRef.current||cabinAbductionMovementLock||
+          standUpMovementLock||alienShotSequenceMovementLock||cabinExitMovementLock;
         const forward=cabinAutoWalkActive?cabinAutoWalkBlend:alienMovementLock?0:clamp((keys.has("w")?1:0)-(keys.has("s")?1:0)-mobileWalkStickRef.current.y,-1,1);
         const strafe=cabinAutoWalkActive?0:alienMovementLock?0:clamp((keys.has("d")?1:0)-(keys.has("a")?1:0)+mobileWalkStickRef.current.x,-1,1);
         const magnitude=Math.hypot(forward,strafe);
@@ -13659,9 +13676,13 @@ export function Route40LowPolyOpening() {
             const nextShipSurface=campingShipWalkSurfaceAt(nextX,nextZ);
             const nextGround=nextInBasement?campingBasementFloorAt(nextZ):nextShipSurface?.height??campingWalkingHeight(nextX,nextZ);
             // En el casco/rampa manda la malla metálica, no el relieve que quedó debajo de la nave.
-            if(!nextInBasement&&!currentInBasement&&!nextOnBridge&&!nextShipSurface&&!currentShipSurface&&
+            // Tras el impacto el exterior es terreno de exploración: seguir bloqueando por
+            // pendientes/deltas del terreno oculto dejaba al jugador inmóvil en zonas transitables.
+            // Antes del impacto se conserva la validación original.
+            const freePostImpactWalk=stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive;
+            if(!freePostImpactWalk&&!nextInBasement&&!currentInBasement&&!nextOnBridge&&!nextShipSurface&&!currentShipSurface&&
               campingTerrainSlope(nextX,nextZ)>0.96)return false;
-            if(!nextShipSurface&&!currentShipSurface&&Math.abs(nextGround-currentGround)>.42)return false;
+            if(!freePostImpactWalk&&!nextShipSurface&&!currentShipSurface&&Math.abs(nextGround-currentGround)>.42)return false;
             const currentBasementDepth=campingBasementDepthAt(campingPlayerZ);
             const crossedBasementDoor=(currentBasementDepth<0&&nextBasementDepth>=0)||(currentBasementDepth>=0&&nextBasementDepth<0);
             if(crossedBasementDoor&&
@@ -13686,12 +13707,9 @@ export function Route40LowPolyOpening() {
             if(Math.abs(nextZ-riverCenter)<riverWidth+.62&&!nextOnBridge)return false;
             // La entrada y la pasarela se reservan libres de objetos pequeños; fuera de ellas
             // todas las colisiones originales contra pinos, rocas y arbustos siguen activas.
-            if(!isCampingBridgeAccess(nextX,nextZ)&&
+            if(stageRef.current!=="campingAfterMeteor"&&!isCampingBridgeAccess(nextX,nextZ)&&
               !isCampingBasementInterior(nextX,nextZ)&&!isCampingBasementInterior(campingPlayerX,campingPlayerZ)){
               for(const obstacle of campingObstacles){
-                // Un árbol/roca del terreno solapado con la nave no debe crear una pared invisible
-                // sobre el piso interior o la rampa metálica.
-                if(nextShipSurface&&campingObstacleOverlapsShipFloor(obstacle))continue;
                 const dx=nextX-obstacle.x,dz=nextZ-obstacle.z;
                 if(dx*dx+dz*dz < (obstacle.radius+.48)*(obstacle.radius+.48))return false;
               }
@@ -13719,7 +13737,10 @@ export function Route40LowPolyOpening() {
             if(stageRef.current==="campingAfterMeteor"){
               for(const obstacle of campingAlienObstacles){
                 const dx=nextX-obstacle.x,dz=nextZ-obstacle.z;
-                if(dx*dx+dz*dz < (obstacle.radius+.48)*(obstacle.radius+.48))return false;
+                // Dejar acercarse al alien herido y a los restos sin que su volumen de colisión
+                // se convierta en una pared invisible alrededor del objetivo.
+                const clearance=obstacle.radius+(Math.hypot(obstacle.x-campingAlienX,obstacle.z-campingAlienZ)<0.05?.18:.24);
+                if(dx*dx+dz*dz < clearance*clearance)return false;
               }
               // Volumen interior explorable y única vía de entrada: compuerta frontal en +Z local.
               const shipDx=nextX-campingAlienShipX,shipDz=nextZ-campingAlienShipZ;
@@ -13735,7 +13756,9 @@ export function Route40LowPolyOpening() {
               // El paso queda alineado con la abertura y la rampa modeladas en buildCampingAlienCraft().
               // 1.25 m de semiancho deja margen para el cuerpo entre los soportes laterales.
               const inOpenRamp=Math.abs(localShipX)<1.25&&localShipZ>4.55&&localShipZ<10.20;
-              if(hullDistance<shipOuterCollisionRadius&&!insideCabin&&!inOpenRamp)return false;
+              // Si el punto siguiente tiene suelo válido de cubierta/rampa, prevalece esa
+              // superficie y no el anillo exterior aproximado del casco.
+              if(hullDistance<shipOuterCollisionRadius&&!insideCabin&&!inOpenRamp&&!nextShipSurface)return false;
             }
             return true;
           };
@@ -14108,7 +14131,7 @@ export function Route40LowPolyOpening() {
         const audio=engineAudioRef.current;
         if(audio){audio.setCampingAmbience(true);audio.setAfterMeteorMusic(false);audio.setCampingMusic(false);}
       }
-      if(campingAwakeningAge>=15400&&campingForestAwakeningSceneReady&&campingForestAwakeningControlsLocked){
+      if(campingAwakeningAge>=15400&&campingForestAwakeningControlsLocked){
         campingForestAwakeningControlsLocked=false;
         setAwakeningSequenceActive(false);
         onFootYaw=campingAwakeningLookYaw;
