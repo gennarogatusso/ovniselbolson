@@ -11016,6 +11016,59 @@ export function Route40LowPolyOpening() {
   const stageRef = useRef<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed">("driving");
   const engineAudioRef = useRef<EngineAudio | null>(null);
   const bunkerMusicAudioRef = useRef<HTMLAudioElement|null>(null);
+  const awakeningMusicAudioRef = useRef<HTMLAudioElement|null>(null);
+  const bunkerCodeMusicAudioRef = useRef<HTMLAudioElement|null>(null);
+  const bunkerSecretSongUnlockedRef = useRef(false);
+  const updateAwakeningMusicVolume=(value:number)=>{
+    const track=awakeningMusicAudioRef.current;
+    if(track)track.volume=clamp(value,0,1);
+  };
+  const updateBunkerCodeMusicVolume=(value:number)=>{
+    const track=bunkerCodeMusicAudioRef.current;
+    if(track)track.volume=clamp(value,0,1);
+  };
+  const startAwakeningMusic=()=>{
+    try{
+      let track=awakeningMusicAudioRef.current;
+      if(!track){
+        track=new Audio("/imagens/ambiente%20musica%20despertar.mp3");
+        track.preload="auto";
+        awakeningMusicAudioRef.current=track;
+      }
+      track.loop=true;
+      track.volume=clamp(gameVolumeRef.current,0,1);
+      if(!track.paused)return;
+      try{track.currentTime=0;}catch{}
+      void track.play().catch(error=>console.warn("No se pudo reproducir ambiente musica despertar.mp3",error));
+    }catch(error){console.warn("No se pudo preparar la música del despertar",error);}
+  };
+  const stopAwakeningMusic=()=>{
+    const track=awakeningMusicAudioRef.current;
+    if(!track)return;
+    track.pause();
+    try{track.currentTime=0;}catch{}
+  };
+  const startBunkerCodeMusic=()=>{
+    try{
+      let track=bunkerCodeMusicAudioRef.current;
+      if(!track){
+        track=new Audio("/imagens/codigo%20bunker.mp3");
+        track.preload="auto";
+        bunkerCodeMusicAudioRef.current=track;
+      }
+      track.loop=true;
+      track.volume=clamp(gameVolumeRef.current,0,1);
+      if(!track.paused)return;
+      try{track.currentTime=0;}catch{}
+      void track.play().catch(error=>console.warn("No se pudo reproducir codigo bunker.mp3",error));
+    }catch(error){console.warn("No se pudo preparar la música de acceso al búnker",error);}
+  };
+  const stopBunkerCodeMusic=()=>{
+    const track=bunkerCodeMusicAudioRef.current;
+    if(!track)return;
+    track.pause();
+    try{track.currentTime=0;}catch{}
+  };
   const cowVoiceAudioRef = useRef<HTMLAudioElement | null>(null);
   const cowVoicePannerRef = useRef<PannerNode | null>(null);
   const cowVoiceGraphRef = useRef<{source:MediaElementAudioSourceNode|null;gain:GainNode|null}|null>(null);
@@ -12467,7 +12520,8 @@ export function Route40LowPolyOpening() {
       if(campingBasementPanelCodeBuffer==="33"){
         campingBasementUnlocked=true;campingBasementDoorOpen=true;
         setBasementIsUnlocked(true);setBasementDoorIsOpen(true);
-        startBunkerMusic();
+        stopAwakeningMusic();
+        startBunkerCodeMusic();
         setBasementPanelMessage("ACCESO CONCEDIDO · PUERTA DESBLOQUEADA");
       }else{
         campingBasementPanelCodeBuffer="";setBasementPanelCode("");
@@ -14546,7 +14600,8 @@ export function Route40LowPolyOpening() {
         labSecurityAlarmStopRef.current?.();labSecurityAlarmStopRef.current=null;
         labComputerOpenRef.current=false;setLabComputerOpen(false);
         setLabComputerAutopsyWarning(false);
-        bunkerTvIsOn=false;bunkerTvVideo.pause();stopBunkerMusic();
+        bunkerTvIsOn=false;bunkerTvVideo.pause();
+        if(!bunkerSecretSongUnlockedRef.current){stopBunkerCodeMusic();stopBunkerMusic();}
         engineAudioRef.current?.pauseRadio();engineAudioRef.current?.stopBunkerFan();
         campingBasementFanHumActive=false;
         const securityAudio=engineAudioRef.current;
@@ -15368,7 +15423,10 @@ export function Route40LowPolyOpening() {
           campingBasementEntered=true;campingBasementDoorOpen=false;setBasementDoorIsOpen(false);
           if(campingObjectiveRef.current==="enterBunker")completeCampingObjective("none");
         }
-        if(campingBasementEntered&&basementDepth< -1.5){campingBasementEntered=false;stopBunkerMusic();}
+        if(campingBasementEntered&&basementDepth< -1.5){
+          campingBasementEntered=false;
+          if(!bunkerSecretSongUnlockedRef.current){stopBunkerCodeMusic();stopBunkerMusic();}
+        }
         campingBasementDoorBlend=mix(campingBasementDoorBlend,campingBasementDoorOpen?1:0,1-Math.exp(-Math.min(dt,0.05)*2.05));
         // Bloqueos de movimiento con límite de tiempo: una cinemática que falle no puede congelar
         // para siempre la exploración. Los tiempos superan la duración normal de cada secuencia.
@@ -15946,6 +16004,7 @@ export function Route40LowPolyOpening() {
         onFootPitch=-.075;
         onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
         keys.clear();resetMobileTouchControls();
+        startAwakeningMusic();
         revealCampingObjective("exploreImpact");
         flashlightObjectiveRevealedRef.current=true;
         // La linterna conserva su malla original, pero no se enciende ni aparece sola al recuperar el control.
@@ -19538,6 +19597,10 @@ export function Route40LowPolyOpening() {
       engineAudioRef.current?.stopBunkerFan();
       engineAudioRef.current?.setCampingAmbienceDucked(false);
       alienDimensionAmbienceStop?.();alienDimensionAmbienceStop=null;
+      stopAwakeningMusic();
+      if(awakeningMusicAudioRef.current){awakeningMusicAudioRef.current.removeAttribute("src");awakeningMusicAudioRef.current.load();awakeningMusicAudioRef.current=null;}
+      stopBunkerCodeMusic();
+      if(bunkerCodeMusicAudioRef.current){bunkerCodeMusicAudioRef.current.removeAttribute("src");bunkerCodeMusicAudioRef.current.load();bunkerCodeMusicAudioRef.current=null;}
       stopBunkerMusic();
       if(bunkerMusicAudioRef.current){bunkerMusicAudioRef.current.pause();bunkerMusicAudioRef.current.removeAttribute("src");bunkerMusicAudioRef.current.load();bunkerMusicAudioRef.current=null;}
       bunkerTvVideo.pause();
@@ -19868,6 +19931,8 @@ export function Route40LowPolyOpening() {
                       setGameVolume(value);
                       engineAudioRef.current?.setVolume(value);
                       updateBunkerMusicVolume(value);
+                      updateAwakeningMusicVolume(value);
+                      updateBunkerCodeMusicVolume(value);
                       if(bunkerTvVideoRef.current)bunkerTvVideoRef.current.volume=value;
                       if(labComputerAutopsyVideoRef.current)labComputerAutopsyVideoRef.current.volume=value;
                     }}
@@ -20600,6 +20665,9 @@ export function Route40LowPolyOpening() {
                     <form onSubmit={event=>{
                       event.preventDefault();
                       if(labComputerPassword.trim().toLowerCase()==="piltriquitron"){
+                        bunkerSecretSongUnlockedRef.current=true;
+                        stopBunkerCodeMusic();
+                        startBunkerMusic();
                         setLabComputerFolderUnlocked(true);setLabComputerFolderError("");
                         setLabComputerAutopsyWarning(true);
                         const video=labComputerAutopsyVideoRef.current;
@@ -21023,7 +21091,7 @@ export function Route40LowPolyOpening() {
             {campingObjective === "returnToCar"
               ? "OBJETIVO: VUELVE AL AUTO"
               : campingObjective === "exploreImpact"
-                ? "Explora la Zona."
+                ? "Explora la zona."
                 : campingObjective === "exploreCabin"
                    ? "Explorar la cabaña."
                    : campingObjective === "enterBunker"
