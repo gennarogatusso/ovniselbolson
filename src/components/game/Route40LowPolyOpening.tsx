@@ -8824,7 +8824,9 @@ uniform vec3 uBunkerSectorALightPosition;
 uniform float uBunkerSectorALightStrength;
 uniform vec3 uBunkerSectorBLightPosition;
 uniform float uBunkerSectorBLightStrength;
-uniform float uBunkerIndicatorMaterial;\nuniform float uBunkerBlackout;\nuniform float uSecurityBurnMaterial;
+uniform float uBunkerIndicatorMaterial;
+uniform float uBunkerBlackout;
+uniform float uSecurityBurnMaterial;
 uniform float uSaturnGlowMaterial;
 varying vec3 vColor;
 varying vec3 vNormal;
@@ -9244,7 +9246,11 @@ void main() {
   float vignette = 1.0 - smoothstep(0.2, 0.94, length((uv - 0.5) * vec2(1.0, 0.82)));
   color *= mix(0.72, 1.0, vignette);
   color += vec3(0.003, 0.006, 0.014);
-  float burnedGrain=valueNoise(vWorldPosition.xy*8.4+vWorldPosition.zz*3.1);\n  vec3 burnedTone=vec3(0.012,0.013,0.014)*(0.72+burnedGrain*0.58);\n  color=mix(color,burnedTone,clamp(uSecurityBurnMaterial,0.0,1.0));\n  color*=1.0-clamp(uBunkerBlackout,0.0,1.0)*bunkerRoomMask;\n  gl_FragColor = vec4(color, uOpacity * campingSkyAlpha);
+  float burnedGrain=valueNoise(vWorldPosition.xy*8.4+vWorldPosition.zz*3.1);
+  vec3 burnedTone=vec3(0.012,0.013,0.014)*(0.72+burnedGrain*0.58);
+  color=mix(color,burnedTone,clamp(uSecurityBurnMaterial,0.0,1.0));
+  color*=1.0-clamp(uBunkerBlackout,0.0,1.0)*bunkerRoomMask;
+  gl_FragColor = vec4(color, uOpacity * campingSkyAlpha);
 }
 `;
 
