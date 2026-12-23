@@ -9531,7 +9531,7 @@ type EngineAudio = {
   setCampingMusic: (active: boolean) => void; setAfterMeteorMusic: (active: boolean) => void;
   startRadio: (trackIndex: number) => void; nextRadio: () => void; stopRadio: () => void;
   pauseRadio: () => void; resumeRadio: () => void; getRadioBands: () => number[];
-  playTrunkSound: () => void; playGrassStep: (runAmount?: number) => void;
+  playTrunkSound: () => void; playGrassStep: (runAmount?: number) => void; playSkinnyBobWallImpact: () => void;
   startBunkerGenerator: () => void; stopBunkerGenerator: () => void; playBunkerLightSwitch: () => void;
   startBunkerFan: () => void; stopBunkerFan: () => void;
   playBunkerDrink: () => void; playBunkerBurp: () => void;
@@ -9977,6 +9977,23 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
     click.onended=()=>{click.disconnect();clickGain.disconnect();};
     click.start(now);click.stop(now+.10);
   };
+  const playSkinnyBobWallImpact=()=>{
+    if(context.state==="closed")return;
+    if(context.state!=="running")void context.resume().catch(()=>{});
+    const now=context.currentTime;
+    playNoiseBurst(.19,210,.068,.62);
+    playNoiseBurst(.075,1180,.026,1.05);
+    const thump=context.createOscillator(),thumpGain=context.createGain();
+    thump.type="sine";
+    thump.frequency.setValueAtTime(104,now);
+    thump.frequency.exponentialRampToValueAtTime(43,now+.19);
+    thumpGain.gain.setValueAtTime(.0001,now);
+    thumpGain.gain.exponentialRampToValueAtTime(.050,now+.009);
+    thumpGain.gain.exponentialRampToValueAtTime(.0001,now+.23);
+    thump.connect(thumpGain);thumpGain.connect(master);
+    thump.onended=()=>{thump.disconnect();thumpGain.disconnect();};
+    thump.start(now);thump.stop(now+.24);
+  };
   const startBunkerFan=()=>{
     if(bunkerFanSource||context.state==="closed")return;
     if(context.state!=="running")void context.resume().catch(()=>{});
@@ -10054,7 +10071,7 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
       roadGain.gain.setTargetAtTime(amount > 0.025 ? 0.003 + normalSpeed * 0.014 + overdrive * 0.004 : 0, now, 0.24);
     },
     setRoadWind, setCampingAmbience, setCampingAmbienceDucked, setGreySignalInterference, setCampingMusic, setAfterMeteorMusic, startRadio, nextRadio, stopRadio, pauseRadio, resumeRadio, getRadioBands, playTrunkSound, playGrassStep,
-    startBunkerGenerator, stopBunkerGenerator, playBunkerLightSwitch,
+    startBunkerGenerator, stopBunkerGenerator, playBunkerLightSwitch, playSkinnyBobWallImpact,
     startBunkerFan, stopBunkerFan, playBunkerDrink, playBunkerBurp,
     stop() {
       const now = context.currentTime;
@@ -18958,7 +18975,7 @@ export function Route40LowPolyOpening() {
         role="img"
         aria-label="Cinemática 3D low poly de PATAGONIA UNKNOWN: un auto atraviesa una carretera patagónica entre pinos geométricos y montañas."
       />
-      <CampingBasementSkinnyBobOverlay frameRef={skinnyBobFrameStateRef} />
+      <CampingBasementSkinnyBobOverlay frameRef={skinnyBobFrameStateRef} onWallImpact={() => engineAudioRef.current?.playSkinnyBobWallImpact()} />
       <CampingInjuredAlienOverlay frameRef={injuredAlienFrameRef} />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[29] overflow-hidden">
         {CAMPING_BASEMENT_PICTURE_FRAMES.map((picture,index)=>(
