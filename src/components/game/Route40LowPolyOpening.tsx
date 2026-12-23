@@ -12355,9 +12355,11 @@ export function Route40LowPolyOpening() {
           revealCampingObjective("exploreImpact");
         } else if (scenarioId === "saucer-exterior") {
           campingForestAwakeningSceneReady = false;
-          const x = campingAlienShipX + Math.cos(campingAlienShipYaw) * 8.5;
-          const z = campingAlienShipZ - Math.sin(campingAlienShipYaw) * 8.5;
-          setDebugPostMeteorSpawn(x, z, Math.atan2(campingAlienShipX - x, -(campingAlienShipZ - z)), 0, at);
+          // Aparece delante de la compuerta, mirando directamente por la rampa transitable.
+          const rampApproachDistance = 10.8;
+          const x = campingAlienShipX + Math.sin(campingAlienShipYaw) * rampApproachDistance;
+          const z = campingAlienShipZ + Math.cos(campingAlienShipYaw) * rampApproachDistance;
+          setDebugPostMeteorSpawn(x, z, -campingAlienShipYaw, 0, at);
           setStage("campingAfterMeteor");
           revealCampingObjective("exploreImpact");
         } else if (scenarioId === "portal-entry") {
@@ -13253,11 +13255,12 @@ export function Route40LowPolyOpening() {
                 const shipCos=Math.cos(shipYawForPlacement),shipSin=Math.sin(shipYawForPlacement);
                 let clearance=Infinity;
                 for(const obstacle of campingObstacles){
-                  const dx=x-obstacle.x,dz=z-obstacle.z;
+                  const dx=obstacle.x-x,dz=obstacle.z-z;
                   const obstacleDistance=Math.hypot(dx,dz);
                   // Mantiene libre el volumen interior y una franja exterior para rodear el casco.
                   const hullClearance=obstacleDistance-
                     (shipOuterRadius+shipPlayerRadius+shipWalkMargin+obstacle.radius);
+                  // Vector del centro de la nave hacia el obstáculo, transformado al espacio local del casco.
                   const localObstacleX=shipCos*dx-shipSin*dz;
                   const localObstacleZ=shipSin*dx+shipCos*dz;
                   // La rampa necesita un corredor despejado hasta más allá de su extremo.
@@ -16147,33 +16150,6 @@ export function Route40LowPolyOpening() {
         }
         gl.depthMask(true); gl.disable(gl.BLEND);
       }
-      const portalShipDX=campingPlayerX-campingAlienShipX,portalShipDZ=campingPlayerZ-campingAlienShipZ;
-      const portalShipCos=Math.cos(campingAlienShipYaw),portalShipSin=Math.sin(campingAlienShipYaw);
-      const portalPlayerLocalX=portalShipCos*portalShipDX-portalShipSin*portalShipDZ;
-      const portalPlayerLocalZ=portalShipSin*portalShipDX+portalShipCos*portalShipDZ;
-      const playerInsideAlienCraft=Math.hypot(portalPlayerLocalX,portalPlayerLocalZ)<5.78;
-      if(stageRef.current==="campingAfterMeteor"&&campingPortalPositionReady&&!campingPortalDimensionActive&&
-        playerInsideAlienCraft&&campingPortalRingMesh&&campingPortalApertureMesh){
-        const portalWorldX=campingOriginX+campingPortalX,portalWorldY=campingGroundY+campingPortalGroundY,portalWorldZ=campingOriginZ+campingPortalZ;
-        const portalBase=multiply(translation(portalWorldX,portalWorldY,portalWorldZ),rotationY(campingPortalYaw));
-        const portalCenterY=1.42;
-        // La elipse blanca llena el umbral y escribe profundidad: no se renderiza nada de la cirugía
-        // ni de la dimensión interior hasta que campingPortalDimensionActive pasa a true.
-        const apertureModel=multiply(portalBase,multiply(translation(0,portalCenterY,0.065),scaling(0.76,1.22,1)));
-        gl.disable(gl.BLEND);
-        gl.depthMask(true);
-        bindMesh(gl,program,campingPortalApertureMesh,viewProjection,view,apertureModel,1);
-
-        // Contorno blanco fino, dibujado por delante de la superficie opaca.
-        const ringModel=multiply(portalBase,multiply(translation(0,portalCenterY,0.12),scaling(0.79,1.25,1)));
-        bindMesh(gl,program,campingPortalRingMesh,viewProjection,view,ringModel);
-        if(campingPortalGlowMesh){
-          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
-          const shimmer=multiply(ringModel,scaling(1+Math.sin(now*0.0032)*0.006,1+Math.sin(now*0.0027+0.8)*0.008,1));
-          bindMesh(gl,program,campingPortalGlowMesh,viewProjection,view,shimmer,0.28+Math.sin(now*0.004)*0.035);
-          gl.depthMask(true);gl.disable(gl.BLEND);
-        }
-      }
       if(campingPortalDimensionActive&&alienDimensionFloorMesh&&alienSurgeryTableMesh&&alienSurgeryPatientMesh&&alienSurgeryGreyMesh&&alienSurgeryArmsMesh){
         const floorOrigin=translation(campingOriginX,campingGroundY+campingPortalFloorY,campingOriginZ);
         gl.disable(gl.BLEND);gl.depthMask(true);
@@ -16254,6 +16230,27 @@ export function Route40LowPolyOpening() {
             bindMesh(gl,program,campingAlienShipSparksMesh,viewProjection,view,shipModel,Math.min(0.82,sparkPulse*0.9));
             gl.depthMask(true);gl.disable(gl.BLEND);
           }
+        }
+      }
+      // Se dibuja después del casco: así el portal no desaparece detrás de la malla de la nave.
+      // La profundidad sigue activa, por lo que el fuselaje lo tapa cuando no hay línea de visión
+      // y puede verse desde el acceso frontal o desde el interior.
+      if(stageRef.current==="campingAfterMeteor"&&campingPortalPositionReady&&!campingPortalDimensionActive&&
+        campingPortalRingMesh&&campingPortalApertureMesh){
+        const portalWorldX=campingOriginX+campingPortalX,portalWorldY=campingGroundY+campingPortalGroundY,portalWorldZ=campingOriginZ+campingPortalZ;
+        const portalBase=multiply(translation(portalWorldX,portalWorldY,portalWorldZ),rotationY(campingPortalYaw));
+        const portalCenterY=1.42;
+        const apertureModel=multiply(portalBase,multiply(translation(0,portalCenterY,0.065),scaling(0.76,1.22,1)));
+        gl.disable(gl.BLEND);
+        gl.depthMask(true);
+        bindMesh(gl,program,campingPortalApertureMesh,viewProjection,view,apertureModel,1);
+        const ringModel=multiply(portalBase,multiply(translation(0,portalCenterY,0.12),scaling(0.79,1.25,1)));
+        bindMesh(gl,program,campingPortalRingMesh,viewProjection,view,ringModel);
+        if(campingPortalGlowMesh){
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+          const shimmer=multiply(ringModel,scaling(1+Math.sin(now*0.0032)*0.006,1+Math.sin(now*0.0027+0.8)*0.008,1));
+          bindMesh(gl,program,campingPortalGlowMesh,viewProjection,view,shimmer,0.28+Math.sin(now*0.004)*0.035);
+          gl.depthMask(true);gl.disable(gl.BLEND);
         }
       }
       if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&!campingForestAwakeningSceneReady&&campingCowMesh){
