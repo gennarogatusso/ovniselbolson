@@ -18533,6 +18533,107 @@ export function Route40LowPolyOpening() {
         }
       }
 
+
+      if(labSecuritySequenceRef.current==="camera"&&labSecurityCameraFramebuffer&&campingApproachMesh&&campingCabinMesh&&labSecurityIntruderBodyMesh&&labSecurityIntruderHeadMesh&&labSecurityFuelCanMesh&&now-labSecurityCameraLastFrameAtRef.current>=34){
+        labSecurityCameraLastFrameAtRef.current=now;
+        const cameraAge=now-labSecurityCameraStartedAtRef.current;
+        const oldFramebuffer=gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer|null;
+        const oldViewport=gl.getParameter(gl.VIEWPORT) as Int32Array;
+        const cabinGround=campingGroundHeight(CAMPING_CABIN_ANCHOR.x,CAMPING_CABIN_ANCHOR.z),cabinFront=CAMPING_CABIN_FRONT_Z;
+        const cameraEye:V3=[campingOriginX+CAMPING_CABIN_ANCHOR.x+11.2,campingGroundY+cabinGround+5.2,campingOriginZ+cabinFront+10.8];
+        let panX:number;
+        if(cameraAge<5000)panX=mix(-7.4,5.1,smooth(0,5000,cameraAge));
+        else if(cameraAge<6200)panX=5.1;
+        else if(cameraAge<10100)panX=mix(5.1,-5.2,smooth(6200,10100,cameraAge));
+        else if(cameraAge<11300)panX=-5.2;
+        else panX=mix(-5.2,4.0,smooth(11300,14400,cameraAge));
+        const jitter=cameraAge>11000?(Math.random()-.5)*.18:Math.sin(cameraAge*.0017)*.012;
+        const cameraTarget:V3=[campingOriginX+CAMPING_CABIN_ANCHOR.x+panX+jitter,campingGroundY+cabinGround+1.45,campingOriginZ+CAMPING_CABIN_ANCHOR.z+.2];
+        const securityView=lookAt(cameraEye,cameraTarget,[0,1,0]);
+        const securityProjection=perspective(51*Math.PI/180,labSecurityCameraWidth/labSecurityCameraHeight,.1,210);
+        const securityViewProjection=multiply(securityProjection,securityView);
+        gl.bindFramebuffer(gl.FRAMEBUFFER,labSecurityCameraFramebuffer);
+        gl.viewport(0,0,labSecurityCameraWidth,labSecurityCameraHeight);
+        gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
+        gl.clearColor(.012,.019,.027,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+        gl.useProgram(program);
+        gl.uniform2f(resolutionLocation,labSecurityCameraWidth,labSecurityCameraHeight);
+        gl.uniform1f(timeLocation,elapsed);gl.uniform1f(fogFarLocation,210);gl.uniform3f(fogLocation,.025,.032,.045);
+        gl.uniform1f(gl.getUniformLocation(program,"uCampingNightProgress"),campingNightProgress);
+        gl.uniform3f(cameraPositionLocation,cameraEye[0],cameraEye[1],cameraEye[2]);
+        gl.uniform3f(bunkerRoomOriginLocation,0,-9999,0);
+        gl.uniform1f(bunkerBlackoutLocation,0);gl.uniform1f(bunkerPowerLocation,0);
+        gl.uniform1f(bunkerIndicatorMaterialLocation,0);gl.uniform1f(securityBurnMaterialLocation,0);
+        gl.uniform1f(campingWindTimeLocation,elapsed);gl.uniform1f(campingWindDirectionLocation,campingWindDirection);
+        gl.uniform1f(campingWindLocation,.10);gl.uniform4f(basementTerrainCutoutLocation,0,0,0,0);
+        const exteriorModel=translation(campingOriginX,campingGroundY,campingOriginZ);
+        bindMesh(gl,program,campingApproachMesh,securityViewProjection,securityView,exteriorModel);
+        if(campingTreeCanopyMesh)bindMesh(gl,program,campingTreeCanopyMesh,securityViewProjection,securityView,exteriorModel);
+        if(campingTreeShadowMesh)bindMesh(gl,program,campingTreeShadowMesh,securityViewProjection,securityView,exteriorModel,.28);
+        if(campingWildflowersMesh)bindMesh(gl,program,campingWildflowersMesh,securityViewProjection,securityView,exteriorModel,.82);
+        if(campingCabinTrailMesh)bindMesh(gl,program,campingCabinTrailMesh,securityViewProjection,securityView,exteriorModel);
+        gl.uniform1f(securityBurnMaterialLocation,1);
+        bindMesh(gl,program,campingCabinMesh,securityViewProjection,securityView,exteriorModel);
+        if(campingCabinDoorMesh){
+          const doorModel=translation(campingOriginX+CAMPING_CABIN_ANCHOR.x-CAMPING_CABIN_DOOR_WIDTH*.5,campingGroundY+cabinGround+.10,campingOriginZ+CAMPING_CABIN_FRONT_Z+.04);
+          bindMesh(gl,program,campingCabinDoorMesh,securityViewProjection,securityView,multiply(doorModel,rotationY(campingCabinDoorBlend*1.20)));
+        }
+        gl.uniform1f(securityBurnMaterialLocation,0);
+        if(campingMeteorScorchedTreesMesh)bindMesh(gl,program,campingMeteorScorchedTreesMesh,securityViewProjection,securityView,exteriorModel,.94);
+        if(cameraAge>=5150){
+          const intruderX=CAMPING_CABIN_ANCHOR.x+3.15,intruderZ=CAMPING_CABIN_FRONT_Z+4.75;
+          const intruderGround=campingGroundHeight(intruderX,intruderZ);
+          const ix=campingOriginX+intruderX,iy=campingGroundY+intruderGround,iz=campingOriginZ+intruderZ;
+          const bodyModel=multiply(translation(ix,iy,iz),rotationY(.025));
+          bindMesh(gl,program,labSecurityIntruderBodyMesh,securityViewProjection,securityView,bodyModel);
+          const lookYaw=Math.atan2(cameraEye[0]-ix,cameraEye[2]-iz),headYaw=mix(-.15,lookYaw,smooth(7600,9400,cameraAge));
+          const headModel=multiply(bodyModel,multiply(translation(0,1.89,0),rotationY(headYaw)));
+          bindMesh(gl,program,labSecurityIntruderHeadMesh,securityViewProjection,securityView,headModel);
+          const fuelModel=multiply(bodyModel,multiply(translation(.70,.34,.22),rotationY(-.26)));
+          bindMesh(gl,program,labSecurityFuelCanMesh,securityViewProjection,securityView,fuelModel);
+        }
+        const feed=labSecurityCameraFeedRef.current,ctx=feed?.getContext("2d");
+        if(feed&&ctx){
+          gl.readPixels(0,0,labSecurityCameraWidth,labSecurityCameraHeight,gl.RGBA,gl.UNSIGNED_BYTE,labSecurityCameraPixels);
+          if(!labSecurityCameraImageData)labSecurityCameraImageData=ctx.createImageData(labSecurityCameraWidth,labSecurityCameraHeight);
+          const rowBytes=labSecurityCameraWidth*4;
+          for(let row=0;row<labSecurityCameraHeight;row++){
+            const source=(labSecurityCameraHeight-1-row)*rowBytes;
+            labSecurityCameraImageData.data.set(labSecurityCameraPixels.subarray(source,source+rowBytes),row*rowBytes);
+          }
+          ctx.putImageData(labSecurityCameraImageData,0,0);
+          if(cameraAge>10800&&Math.random()<.12){
+            const glitchY=Math.floor(Math.random()*labSecurityCameraHeight);
+            ctx.fillStyle="rgba(210,226,236,"+(.12+Math.random()*.22)+")";
+            ctx.fillRect(0,glitchY,labSecurityCameraWidth,1+Math.random()*5);
+          }
+        }
+        if(cameraAge>10300&&now-labSecurityLastGlitchAtRef.current>420+Math.random()*900){
+          labSecurityLastGlitchAtRef.current=now;
+          if(labSecurityCameraScreenRef.current){
+            labSecurityCameraScreenRef.current.style.transform="translateX("+((Math.random()-.5)*5)+"px) skewX("+((Math.random()-.5)*.7)+"deg)";
+            labSecurityCameraScreenRef.current.style.filter="contrast("+(1.2+Math.random()*.6)+") brightness("+(.78+Math.random()*.45)+") saturate(.35)";
+          }
+          if(labSecurityNoiseLayerRef.current)labSecurityNoiseLayerRef.current.style.opacity=String(.24+Math.random()*.48);
+          window.setTimeout(()=>{
+            if(labSecurityCameraScreenRef.current){labSecurityCameraScreenRef.current.style.transform="none";labSecurityCameraScreenRef.current.style.filter="none";}
+            if(labSecurityNoiseLayerRef.current)labSecurityNoiseLayerRef.current.style.opacity=".16";
+          },70+Math.random()*100);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER,oldFramebuffer);
+        gl.viewport(oldViewport[0]!,oldViewport[1]!,oldViewport[2]!,oldViewport[3]!);
+        gl.useProgram(program);
+        gl.uniform2f(resolutionLocation,pixelWidth,pixelHeight);gl.uniform1f(timeLocation,elapsed);
+        gl.uniform1f(fogFarLocation,470);
+        gl.uniform3f(fogLocation,mix(.34,.035,campingNightProgress),mix(.30,.055,campingNightProgress),mix(.38,.105,campingNightProgress));
+        gl.uniform1f(gl.getUniformLocation(program,"uCampingNightProgress"),campingNightProgress);
+        gl.uniform3f(cameraPositionLocation,eye[0],eye[1],eye[2]);
+        gl.uniform3f(bunkerRoomOriginLocation,bunkerInteriorActive?bunkerWorldOriginX:0,bunkerInteriorActive?bunkerWorldOriginY:-9999,bunkerInteriorActive?bunkerWorldOriginZ:0);
+        gl.uniform1f(bunkerPowerLocation,bunkerInteriorActive?bunkerPowerBlend:0);
+        gl.uniform1f(bunkerBlackoutLocation,bunkerInteriorActive?labSecurityBlackout:0);
+        gl.uniform1f(securityBurnMaterialLocation,0);gl.uniform1f(campingWindLocation,0);
+        gl.uniform2f(campingWindDirectionLocation,campingWindDirection);gl.uniform1f(campingWindTimeLocation,elapsed);
+      }
       if (motionBlurSceneTargetActive && motionBlurPipeline && motionBlurInverseForFrame && motionBlurLagViewProjection) {
         drawMotionBlurComposite(
           gl,
