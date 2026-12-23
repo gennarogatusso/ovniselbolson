@@ -6458,6 +6458,7 @@ function buildCampingBasementLadderHands() {
   return mesh;
 }
 
+const CAMPING_BASEMENT_COMPUTER_LOCAL={x:5.6,z:-62.5};
 const CAMPING_BASEMENT_LAB_COLLIDERS=[
   {x:-9.1,z:-64.0,halfX:2.38,halfZ:1.02},
   {x:-9.1,z:-75.5,halfX:2.38,halfZ:1.02},
@@ -6477,7 +6478,6 @@ const CAMPING_BASEMENT_LAB_COLLIDERS=[
   {x:-12.2,z:-85.0,halfX:1.48,halfZ:0.85},
 ] as const;
 const CAMPING_BASEMENT_GENERATOR_LOCAL_Z=-90.0;
-const CAMPING_BASEMENT_COMPUTER_LOCAL={x:5.6,z:-62.5};
 const CAMPING_BASEMENT_PICTURE_FRAMES=[
   {src:"/imagens/cuadro1.jpg",axis:"x",x:-2.22,y:-2.34,z:-22.4,width:1.25,height:1.05,normal:1},
   {src:"/imagens/cuadro2.png",axis:"x",x:2.22,y:-2.34,z:-29.5,width:1.25,height:1.05,normal:-1},
