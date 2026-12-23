@@ -20,6 +20,7 @@ export type SkinnyBobFrameState = {
 
 type Props = {
   frameRef: { current: SkinnyBobFrameState };
+  onWallImpact: () => void;
 };
 
 const MODEL_URL = "/imagens/SKINNY_BOB_optimizado.glb";
@@ -169,8 +170,85 @@ function createCellOcclusion(origin: V3) {
   return group;
 }
 
-export function CampingBasementSkinnyBobOverlay({ frameRef }: Props) {
+function createWallDamagePanel(origin: V3) {
+  const group = new THREE.Group();
+  group.position.set(origin[0], origin[1], origin[2]);
+  const backZ = CELL_Z - CELL_HALF_DEPTH;
+  const panelZ = backZ + 0.16;
+  const panelY = CELL_FLOOR_TOP + 4.12;
+  const frameMaterial = new THREE.MeshStandardMaterial({ color: 0x263137, metalness: 0.42, roughness: 0.76 });
+  const concreteMaterial = new THREE.MeshStandardMaterial({ color: 0x596164, metalness: 0.08, roughness: 0.98 });
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(2.15, 2.75, 0.16), frameMaterial);
+  plate.position.set(CELL_X, panelY, panelZ);
+  group.add(plate);
+  const surface = new THREE.Mesh(new THREE.BoxGeometry(1.97, 2.56, 0.035), concreteMaterial);
+  surface.position.set(CELL_X, panelY, panelZ + 0.098);
+  group.add(surface);
+
+  const borderMaterial = new THREE.MeshStandardMaterial({ color: 0x39464b, metalness: 0.52, roughness: 0.65 });
+  const addFrameBar = (x: number, y: number, width: number, height: number) => {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.075), borderMaterial);
+    bar.position.set(x, y, panelZ + 0.13);
+    group.add(bar);
+  };
+  addFrameBar(CELL_X, panelY + 1.34, 2.18, 0.09);
+  addFrameBar(CELL_X, panelY - 1.34, 2.18, 0.09);
+  for (const side of [-1, 1]) addFrameBar(CELL_X + side * 1.045, panelY, 0.09, 2.68);
+
+  const boltMaterial = new THREE.MeshStandardMaterial({ color: 0xa0a9aa, metalness: 0.72, roughness: 0.36 });
+  for (const sideX of [-1, 1]) {
+    for (const sideY of [-1, 1]) {
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.035, 10), boltMaterial);
+      bolt.rotation.x = Math.PI / 2;
+      bolt.position.set(CELL_X + sideX * 0.92, panelY + sideY * 1.20, panelZ + 0.17);
+      group.add(bolt);
+    }
+  }
+
+  const crackMaterial = new THREE.LineBasicMaterial({ color: 0x171c1f, transparent: true, opacity: 0.97 });
+  const paleCrackMaterial = new THREE.LineBasicMaterial({ color: 0x9ca5a5, transparent: true, opacity: 0.52 });
+  const crackPatterns = [
+    [[0, 0], [-0.12, 0.10], [-0.19, 0.31], [-0.39, 0.43], [-0.46, 0.67]],
+    [[0, 0], [0.14, 0.09], [0.25, 0.26], [0.44, 0.32], [0.60, 0.51]],
+    [[0, 0], [-0.07, -0.14], [-0.22, -0.27], [-0.25, -0.49], [-0.43, -0.63]],
+    [[0, 0], [0.15, -0.11], [0.21, -0.29], [0.43, -0.39], [0.51, -0.58]],
+    [[0, 0], [-0.25, 0.01], [-0.43, -0.12], [-0.63, -0.10]],
+    [[0, 0], [0.22, 0.01], [0.41, -0.08], [0.63, 0.03]],
+  ];
+  const damageLayers: any[] = [];
+  for (let index = 0; index < crackPatterns.length; index++) {
+    const layer = new THREE.Group();
+    layer.visible = false;
+    const pattern = crackPatterns[index]!;
+    const anchorX = CELL_X + (index % 2 === 0 ? -0.04 : 0.06);
+    const anchorY = panelY + (index < 2 ? 0.08 : index < 4 ? -0.04 : 0.12);
+    const z = panelZ + 0.122;
+    const points = pattern.map(([x, y]) => new THREE.Vector3(anchorX + x, anchorY + y, z));
+    const mainCrack = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), crackMaterial.clone());
+    layer.add(mainCrack);
+    const branchStart = points[2]!;
+    const branchPoints = [
+      branchStart,
+      new THREE.Vector3(branchStart.x + (index % 2 ? -0.18 : 0.17), branchStart.y + (index < 3 ? 0.18 : -0.18), z),
+      new THREE.Vector3(branchStart.x + (index % 2 ? -0.33 : 0.31), branchStart.y + (index < 3 ? 0.26 : -0.31), z),
+    ];
+    layer.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(branchPoints), crackMaterial.clone()));
+    const highlightPoints = [
+      new THREE.Vector3(anchorX - 0.015, anchorY + 0.015, z + 0.002),
+      new THREE.Vector3(anchorX + 0.10, anchorY - 0.04, z + 0.002),
+      new THREE.Vector3(anchorX + 0.18, anchorY - 0.16, z + 0.002),
+    ];
+    layer.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(highlightPoints), paleCrackMaterial.clone()));
+    group.add(layer);
+    damageLayers.push(layer);
+  }
+  return { group, damageLayers };
+}
+
+export function CampingBasementSkinnyBobOverlay({ frameRef, onWallImpact }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const wallImpactCallbackRef = useRef(onWallImpact);
+  wallImpactCallbackRef.current = onWallImpact;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -275,7 +353,7 @@ export function CampingBasementSkinnyBobOverlay({ frameRef }: Props) {
           }
 
           modelRoot = gltf.scene;
-          modelRoot.scale.setScalar(1);
+          modelRoot.scale.setScalar(2.4);
           modelRoot.rotation.y = 0;
           modelRoot.traverse((object: any) => {
             const mesh = object as any;
