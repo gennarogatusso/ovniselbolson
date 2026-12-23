@@ -10952,7 +10952,7 @@ export function Route40LowPolyOpening() {
       }
     };
     const openCampingBasementPanel=()=>{
-      if(stageRef.current!=="campingAfterMeteor"||sniperRadioConversationFinishedAt<=0||
+      if(stageRef.current!=="campingAfterMeteor"||sniperRadioConversationFinishedAt<=0||!cabinAbductionCinematicFinished||
         campingPortalDimensionActive||pausedRef.current||!isNearCampingBasementPanel()||campingBasementPanelActive)return;
       campingBasementPanelPointerLockWasActive=document.pointerLockElement===canvas;
       if(campingBasementPanelPointerLockWasActive)document.exitPointerLock();
@@ -12636,6 +12636,8 @@ export function Route40LowPolyOpening() {
           campingForestAwakeningControlsLocked = false;
           campingForestAwakeningSceneReady = true;
           sniperRadioConversationFinishedAt = at - 20000;
+          cabinAbductionCinematicStartedAt=0;
+          cabinAbductionCinematicFinished=true;
           campingBasementUnlocked = scenarioId !== "basement-panel";
           setBasementIsUnlocked(campingBasementUnlocked);
           if (scenarioId === "basement-panel") {
@@ -12660,7 +12662,7 @@ export function Route40LowPolyOpening() {
             );
           }
           setStage("campingAfterMeteor");
-          revealCampingObjective("none");
+          revealCampingObjective(scenarioId === "basement-panel" ? "enterBunker" : "none");
         } else {
           setDebugStatus({ kind: "error", message: "No hay un inicializador seguro para este escenario. Se conservó el estado anterior." });
           return false;
@@ -17051,7 +17053,7 @@ export function Route40LowPolyOpening() {
       const cabinDoorTargetZ=CAMPING_CABIN_FRONT_Z+(cabinInsideForHint?-0.72:0.82);
       const cabinDoorDistance=Math.hypot(campingPlayerX-CAMPING_CABIN_ANCHOR.x,campingPlayerZ-cabinDoorTargetZ);
       const cabinAbductionInProgress=cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished;
-      const basementPanelNearby=stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&
+      const basementPanelNearby=stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&cabinAbductionCinematicFinished&&
         !campingPortalDimensionActive&&!pausedRef.current&&!cabinAbductionInProgress&&
         cabinPhotoInspectRef.current===null&&!activeCabinNote&&isNearCampingBasementPanel();
       const cabinDoorPromptVisible=(stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&
