@@ -289,10 +289,13 @@ export function CampingBasementSkinnyBobOverlay({ frameRef }: Props) {
             state.bunkerOrigin[1] + CELL_FLOOR_TOP - modelBaseY,
             state.bunkerOrigin[2] + CELL_Z,
           );
-          scene.add(modelRoot);
 
+          // La máscara debe escribir profundidad antes que la piel del modelo.
+          // Así las barras y el piso existentes ocluyen al alien sin aparecer en pantalla.
           const occlusion = createCellOcclusion(state.bunkerOrigin);
+          occlusion.renderOrder = -1;
           scene.add(occlusion);
+          scene.add(modelRoot);
           fillLight.position.set(state.bunkerOrigin[0] + CELL_X - 0.8, state.bunkerOrigin[1] - 11.6, state.bunkerOrigin[2] + CELL_Z + 1.8);
 
           mixer = new THREE.AnimationMixer(modelRoot);
