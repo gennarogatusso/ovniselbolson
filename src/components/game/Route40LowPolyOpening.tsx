@@ -5798,7 +5798,7 @@ function buildCampingBasementLockerDoor(){
 function buildLabSecurityCabinFire(){
   const mesh=new MeshBuilder();
   const outer=hex("#d74616"),orange=hex("#ff7620"),yellow=hex("#ffc75b"),deep=hex("#8e2014");
-  const tongues=[
+  const tongues:Array<[number,number,number]>=[
     [-3.55,-2.65,1.85],[-2.4,-3.48,2.05],[-.75,-3.55,2.75],[1.05,-3.48,2.20],
     [2.75,-3.0,2.55],[3.55,-1.65,2.0],[3.60,.25,1.75],[3.45,2.45,2.3],
     [2.05,3.50,1.95],[.10,3.62,2.45],[-1.85,3.48,2.1],[-3.50,2.3,2.65],
@@ -5817,7 +5817,7 @@ function buildLabSecurityCabinFire(){
 }
 function buildLabSecurityCabinSmoke(){
   const mesh=new MeshBuilder(),smokeDark=hex("#25292b"),smokeMid=hex("#3e4243"),smokeLight=hex("#56595a");
-  const plumes=[[-2.0,-1.5,1.2,8.4],[-.1,-2.2,1.5,10.4],[1.75,-1.2,1.1,7.7],[2.3,1.45,1.0,8.9],[-1.2,1.75,1.3,9.4]];
+  const plumes:Array<[number,number,number,number]>=[[-2.0,-1.5,1.2,8.4],[-.1,-2.2,1.5,10.4],[1.75,-1.2,1.1,7.7],[2.3,1.45,1.0,8.9],[-1.2,1.75,1.3,9.4]];
   for(let i=0;i<plumes.length;i++){
     const [baseX,baseZ,drift,height]=plumes[i]!,wave=Math.sin(i*2.3)*.55;
     appendLabSecurityOrganicTube(mesh,[[baseX,2.15,baseZ],[baseX+wave*.18,3.4,baseZ-.12],[baseX+wave*.52,5.1,baseZ+drift*.16],[baseX+wave+drift*.22,6.9,baseZ+drift*.34],[baseX+wave+drift*.34,height,baseZ+drift*.52]],
