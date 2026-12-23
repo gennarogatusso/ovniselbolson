@@ -10421,6 +10421,9 @@ export function Route40LowPolyOpening() {
   const [labComputerPassword,setLabComputerPassword]=useState("");
   const [labComputerFolderError,setLabComputerFolderError]=useState("");
   const [labComputerFolderUnlocked,setLabComputerFolderUnlocked]=useState(false);
+  const [labComputerAutopsyWarning,setLabComputerAutopsyWarning]=useState(false);
+  const labComputerAutopsyVideoRef=useRef<HTMLVideoElement|null>(null);
+  const labComputerAutopsyWarningTimerRef=useRef<number|null>(null);
 
   const cabinResearchPhraseElementsRef = useRef<Array<HTMLDivElement | null>>([]);
   const [cabinPhotoInspectIndex, setCabinPhotoInspectIndex] = useState<number | null>(null);
@@ -10593,6 +10596,26 @@ export function Route40LowPolyOpening() {
   const radioBarsRef = useRef<HTMLDivElement | null>(null);
   const gameStartedRef = useRef(false);
   const gameVolumeRef = useRef(1);
+  const startBunkerMusic=()=>{
+    try{
+      let track=bunkerMusicAudioRef.current;
+      if(!track){
+        track=new Audio("/imagens/bunker%20song.mp3");
+        bunkerMusicAudioRef.current=track;
+      }
+      track.loop=true;
+      track.volume=clamp(gameVolumeRef.current,0,1);
+      if(!track.paused)return;
+      track.currentTime=0;
+      void track.play().catch(error=>console.warn("No se pudo reproducir bunker song.mp3",error));
+    }catch(error){console.warn("No se pudo preparar la música del búnker",error);}
+  };
+  const stopBunkerMusic=()=>{
+    const track=bunkerMusicAudioRef.current;
+    if(!track||track.paused)return;
+    track.pause();
+    track.currentTime=0;
+  };
   const keysRef = useRef<Set<string>>(new Set());
   const mobileWalkStickRef = useRef<MobileStick>({ x: 0, y: 0 });
   const mobileDriveStickRef = useRef<MobileStick>({ x: 0, y: 0 });
@@ -10631,6 +10654,7 @@ export function Route40LowPolyOpening() {
   };
   const stageRef = useRef<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed">("driving");
   const engineAudioRef = useRef<EngineAudio | null>(null);
+  const bunkerMusicAudioRef = useRef<HTMLAudioElement|null>(null);
   const cowVoiceAudioRef = useRef<HTMLAudioElement | null>(null);
   const cowVoicePannerRef = useRef<PannerNode | null>(null);
   const cowVoiceGraphRef = useRef<{source:MediaElementAudioSourceNode|null;gain:GainNode|null}|null>(null);
@@ -11857,7 +11881,9 @@ export function Route40LowPolyOpening() {
       labComputerOpenRef.current=true;setLabComputerOpen(true);
       setLabComputerView("desktop");setLabComputerSection("inicio");
       setLabComputerTransferMessage("");setLabComputerPassword("");
-      setLabComputerFolderError("");setLabComputerFolderUnlocked(false);
+      setLabComputerFolderError("");setLabComputerFolderUnlocked(false);setLabComputerAutopsyWarning(false);
+      if(labComputerAutopsyWarningTimerRef.current!==null){window.clearTimeout(labComputerAutopsyWarningTimerRef.current);labComputerAutopsyWarningTimerRef.current=null;}
+      if(labComputerAutopsyVideoRef.current){labComputerAutopsyVideoRef.current.pause();labComputerAutopsyVideoRef.current.currentTime=0;labComputerAutopsyVideoRef.current.muted=false;}
       keys.clear();resetMobileTouchControls();
       pausedRef.current=true;pauseStartedAt=performance.now();
       engineAudioRef.current?.pauseRadio();
@@ -11869,6 +11895,9 @@ export function Route40LowPolyOpening() {
       if(!labComputerOpenRef.current)return;
       labComputerOpenRef.current=false;setLabComputerOpen(false);
       setLabComputerView("desktop");setLabComputerSection("inicio");
+      setLabComputerAutopsyWarning(false);setLabComputerFolderUnlocked(false);
+      if(labComputerAutopsyWarningTimerRef.current!==null){window.clearTimeout(labComputerAutopsyWarningTimerRef.current);labComputerAutopsyWarningTimerRef.current=null;}
+      if(labComputerAutopsyVideoRef.current){labComputerAutopsyVideoRef.current.pause();labComputerAutopsyVideoRef.current.currentTime=0;labComputerAutopsyVideoRef.current.muted=false;}
       const restorePointerLock=labComputerPointerLockWasActiveRef.current;
       labComputerPointerLockWasActiveRef.current=false;
       resumeGame();
@@ -11961,6 +11990,7 @@ export function Route40LowPolyOpening() {
       if(campingBasementPanelCodeBuffer==="33"){
         campingBasementUnlocked=true;campingBasementDoorOpen=true;
         setBasementIsUnlocked(true);setBasementDoorIsOpen(true);
+        startBunkerMusic();
         setBasementPanelMessage("ACCESO CONCEDIDO · PUERTA DESBLOQUEADA");
       }else{
         campingBasementPanelCodeBuffer="";setBasementPanelCode("");
@@ -14654,7 +14684,7 @@ export function Route40LowPolyOpening() {
           campingBasementEntered=true;campingBasementDoorOpen=false;setBasementDoorIsOpen(false);
           if(campingObjectiveRef.current==="enterBunker")completeCampingObjective("none");
         }
-        if(basementDepth< -1.5)campingBasementEntered=false;
+        if(basementDepth< -1.5){campingBasementEntered=false;stopBunkerMusic();}
         campingBasementDoorBlend=mix(campingBasementDoorBlend,campingBasementDoorOpen?1:0,1-Math.exp(-Math.min(dt,0.05)*2.05));
         // Bloqueos de movimiento con límite de tiempo: una cinemática que falle no puede congelar
         // para siempre la exploración. Los tiempos superan la duración normal de cada secuencia.
@@ -18595,6 +18625,10 @@ export function Route40LowPolyOpening() {
       engineAudioRef.current?.stopBunkerFan();
       engineAudioRef.current?.setCampingAmbienceDucked(false);
       alienDimensionAmbienceStop?.();alienDimensionAmbienceStop=null;
+      stopBunkerMusic();
+      if(bunkerMusicAudioRef.current){bunkerMusicAudioRef.current.pause();bunkerMusicAudioRef.current.removeAttribute("src");bunkerMusicAudioRef.current.load();bunkerMusicAudioRef.current=null;}
+      if(labComputerAutopsyWarningTimerRef.current!==null){window.clearTimeout(labComputerAutopsyWarningTimerRef.current);labComputerAutopsyWarningTimerRef.current=null;}
+      if(labComputerAutopsyVideoRef.current){labComputerAutopsyVideoRef.current.pause();labComputerAutopsyVideoRef.current.removeAttribute("src");labComputerAutopsyVideoRef.current.load();}
       engineAudioRef.current?.destroy();
       engineAudioRef.current = null;
       pausedRef.current = false;
@@ -18901,6 +18935,8 @@ export function Route40LowPolyOpening() {
                       gameVolumeRef.current = value;
                       setGameVolume(value);
                       engineAudioRef.current?.setVolume(value);
+                      if(bunkerMusicAudioRef.current)bunkerMusicAudioRef.current.volume=value;
+                      if(labComputerAutopsyVideoRef.current)labComputerAutopsyVideoRef.current.volume=value;
                     }}
                     className="w-full accent-amber-200"
                     aria-label="Volumen del juego"
@@ -19042,6 +19078,8 @@ export function Route40LowPolyOpening() {
                     gameVolumeRef.current = value;
                     setGameVolume(value);
                     engineAudioRef.current?.setVolume(value);
+                    if(bunkerMusicAudioRef.current)bunkerMusicAudioRef.current.volume=value;
+                    if(labComputerAutopsyVideoRef.current)labComputerAutopsyVideoRef.current.volume=value;
                   }}
                   className="w-full accent-amber-200"
                   aria-label="Volumen del juego"
@@ -19591,16 +19629,21 @@ export function Route40LowPolyOpening() {
                 </div>
               </div>
             ):(
-              <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto bg-[#0d1720] p-5 text-center">
-                <div className="mb-5 flex h-16 w-20 items-center justify-center rounded-lg border border-[#cfb76e]/70 bg-gradient-to-b from-[#e8d89c] to-[#9b7b3e] text-4xl shadow-[0_0_32px_rgba(207,183,110,.14)]">🔒</div>
+              <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto bg-[#0d1720] p-5 text-center">
+                <video
+                  ref={labComputerAutopsyVideoRef}
+                  src="/imagens/alienautopsy.mp4"
+                  playsInline
+                  preload="auto"
+                  controls={labComputerFolderUnlocked}
+                  className="absolute inset-0 z-0 h-full w-full bg-black object-contain"
+                  style={{opacity:labComputerFolderUnlocked?1:0,visibility:labComputerFolderUnlocked?"visible":"hidden"}}
+                />
                 {labComputerFolderUnlocked?(
-                  <>
-                    <p className="font-mono text-[10px] font-black tracking-[.28em] text-emerald-300">ACCESO AUTORIZADO</p>
-                    <h2 className="mt-3 text-xl font-black tracking-[.12em] text-[#e9e4d4]">ARCHIVOS CONFIDENCIALES</h2>
-                    <p className="mt-3 max-w-md text-sm text-slate-400">La carpeta está vacía. Todavía no hay archivos cargados.</p>
-                  </>
+                  <p className="pointer-events-none absolute left-4 top-4 z-10 border border-red-200/30 bg-[#05090d]/80 px-3 py-2 font-mono text-[9px] font-black tracking-[.16em] text-red-100 shadow-lg">REGISTRO CONFIDENCIAL · ALIEN AUTOPSY</p>
                 ):(
-                  <>
+                  <div className="relative z-10 flex flex-col items-center">
+                <div className="mb-5 flex h-16 w-20 items-center justify-center rounded-lg border border-[#cfb76e]/70 bg-gradient-to-b from-[#e8d89c] to-[#9b7b3e] text-4xl shadow-[0_0_32px_rgba(207,183,110,.14)]">🔒</div>
                     <p className="font-mono text-[10px] font-bold tracking-[.2em] text-amber-200/70">ARCHIVOS CONFIDENCIALES</p>
                     <h2 className="mt-3 text-xl font-black tracking-[.05em] text-white">Este material requiere una clave de seguridad</h2>
                     <p className="mt-4 max-w-lg border border-amber-100/20 bg-[#18252d] px-4 py-3 text-sm text-amber-100">Pista: Siempre miramos hacia él cuando recorremos El Bolsón</p>
@@ -19608,6 +19651,24 @@ export function Route40LowPolyOpening() {
                       event.preventDefault();
                       if(labComputerPassword.trim().toLowerCase()==="piltriquitron"){
                         setLabComputerFolderUnlocked(true);setLabComputerFolderError("");
+                        setLabComputerAutopsyWarning(true);
+                        const video=labComputerAutopsyVideoRef.current;
+                        if(labComputerAutopsyWarningTimerRef.current!==null)window.clearTimeout(labComputerAutopsyWarningTimerRef.current);
+                        if(video){
+                          video.pause();video.currentTime=0;video.volume=clamp(gameVolumeRef.current,0,1);video.muted=true;
+                          void video.play().then(()=>{
+                            labComputerAutopsyWarningTimerRef.current=window.setTimeout(()=>{
+                              video.muted=false;setLabComputerAutopsyWarning(false);labComputerAutopsyWarningTimerRef.current=null;
+                            },2600);
+                          }).catch(error=>{
+                            console.warn("El navegador bloqueó la reproducción automática de alienautopsy.mp4",error);
+                            labComputerAutopsyWarningTimerRef.current=window.setTimeout(()=>{
+                              video.muted=false;setLabComputerAutopsyWarning(false);labComputerAutopsyWarningTimerRef.current=null;
+                            },2600);
+                          });
+                        }else{
+                          setLabComputerAutopsyWarning(false);
+                        }
                       }else{
                         setLabComputerFolderError("Acceso denegado. Volvé a intentarlo.");
                       }
@@ -19620,7 +19681,17 @@ export function Route40LowPolyOpening() {
                       <button type="submit" className="min-h-11 border border-amber-100/50 bg-[#8c6a39] px-5 font-mono text-xs font-black tracking-[.16em] text-white hover:bg-[#a27b45]">CONFIRMAR</button>
                       {labComputerFolderError&&<p role="alert" className="text-sm font-bold text-red-300">{labComputerFolderError}</p>}
                     </form>
-                  </>
+                  </div>
+                )}
+                {labComputerAutopsyWarning&&(
+                  <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#03070d]/96 p-5 backdrop-blur-sm">
+                    <div className="w-full max-w-2xl border border-amber-200/55 bg-[#111c24] px-6 py-10 text-center shadow-[0_18px_70px_rgba(0,0,0,.85)] sm:px-12">
+                      <div className="mb-5 text-5xl text-amber-300 drop-shadow-[0_0_18px_rgba(255,190,70,.35)]">⚠</div>
+                      <p className="font-mono text-[12px] font-black tracking-[.28em] text-amber-200 sm:text-sm">ATENCIÓN</p>
+                      <p className="mt-5 font-serif text-lg leading-relaxed text-[#f0e8d7] sm:text-2xl">El siguiente contenido puede ser sensible para algunas personas.</p>
+                      <p className="mt-5 font-mono text-[8px] tracking-[.22em] text-white/35">REGISTRO AUDIOVISUAL CONFIDENCIAL</p>
+                    </div>
+                  </div>
                 )}
               </div>
             )}
