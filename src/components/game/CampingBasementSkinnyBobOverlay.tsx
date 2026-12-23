@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
+// @ts-ignore -- el proyecto usa Three.js en runtime sin incluir sus declaraciones de tipos.
 import * as THREE from "three";
+// @ts-ignore -- GLTFLoader se resuelve desde el paquete runtime de Three.js.
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 type V3 = [number, number, number];
@@ -174,7 +176,7 @@ export function CampingBasementSkinnyBobOverlay({ frameRef }: Props) {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    let renderer: THREE.WebGLRenderer;
+    let renderer: any;
     try {
       renderer = new THREE.WebGLRenderer({
         canvas,
@@ -213,10 +215,10 @@ export function CampingBasementSkinnyBobOverlay({ frameRef }: Props) {
     let lastWidth = 0;
     let lastHeight = 0;
     let loadStarted = false;
-    let modelRoot: THREE.Group | THREE.Object3D | null = null;
-    let mixer: THREE.AnimationMixer | null = null;
-    let currentAction: THREE.AnimationAction | null = null;
-    let availableClips = new Map<string, THREE.AnimationClip>();
+    let modelRoot: any = null;
+    let mixer: any = null;
+    let currentAction: any = null;
+    let availableClips = new Map<string, any>();
     let currentBehavior: "seated" | "headbang" | "stand-up" | "standing" | "sit-down" = "seated";
     let nextFarBehaviorAt = 0;
     let standHoldUntil = 0;
@@ -226,9 +228,9 @@ export function CampingBasementSkinnyBobOverlay({ frameRef }: Props) {
     let nextIdleLookAt = 0;
     let headYaw = 0;
     let headPitch = 0;
-    let previousHeadOffsets = new Map<THREE.Object3D, THREE.Quaternion>();
+    let previousHeadOffsets = new Map<any, any>();
     let modelBaseY = 0;
-    const lookBones: Array<{ bone: THREE.Object3D; weight: number }> = [];
+    const lookBones: Array<{ bone: any; weight: number }> = [];
 
     const startClip = (name: string, loop: boolean, direction = 1) => {
       if (!mixer) return null;
@@ -259,14 +261,14 @@ export function CampingBasementSkinnyBobOverlay({ frameRef }: Props) {
       const loader = new GLTFLoader();
       loader.load(
         MODEL_URL,
-        (gltf) => {
+        (gltf: any) => {
           if (!active) {
-            gltf.scene.traverse((object) => {
-              const mesh = object as THREE.Mesh;
+            gltf.scene.traverse((object: any) => {
+              const mesh = object as any;
               if (mesh.isMesh) {
                 mesh.geometry.dispose();
                 const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-                materials.forEach((material) => material.dispose());
+                materials.forEach((material: any) => material.dispose());
               }
             });
             return;
@@ -275,8 +277,8 @@ export function CampingBasementSkinnyBobOverlay({ frameRef }: Props) {
           modelRoot = gltf.scene;
           modelRoot.scale.setScalar(1);
           modelRoot.rotation.y = 0;
-          modelRoot.traverse((object) => {
-            const mesh = object as THREE.Mesh;
+          modelRoot.traverse((object: any) => {
+            const mesh = object as any;
             if (!mesh.isMesh) return;
             mesh.castShadow = true;
             mesh.receiveShadow = false;
@@ -301,11 +303,11 @@ export function CampingBasementSkinnyBobOverlay({ frameRef }: Props) {
           fillLight.position.set(state.bunkerOrigin[0] + CELL_X - 0.8, state.bunkerOrigin[1] - 11.6, state.bunkerOrigin[2] + CELL_Z + 1.8);
 
           mixer = new THREE.AnimationMixer(modelRoot);
-          availableClips = new Map(gltf.animations.map((clip) => [clip.name, clip]));
+          availableClips = new Map<string, any>(gltf.animations.map((clip: any) => [clip.name, clip] as [string, any]));
           const seated = availableClips.get(SEATED_CLIP);
           const headbang = availableClips.get(HEADBANG_CLIP);
           const standUp = availableClips.get(STAND_CLIP);
-          console.info("[Skinny Bob] Clips originales:", gltf.animations.map((clip) => ({
+          console.info("[Skinny Bob] Clips originales:", gltf.animations.map((clip: any) => ({
             name: clip.name,
             duration: Number(clip.duration.toFixed(2)),
           })));
@@ -334,7 +336,7 @@ export function CampingBasementSkinnyBobOverlay({ frameRef }: Props) {
           nextIdleLookAt = loadedAt + randomBetween(5000, 9500);
         },
         undefined,
-        (error) => {
+        (error: any) => {
           console.error("[Skinny Bob] No se pudo cargar el GLB original.", error);
         },
       );
@@ -487,12 +489,12 @@ export function CampingBasementSkinnyBobOverlay({ frameRef }: Props) {
     return () => {
       active = false;
       window.cancelAnimationFrame(frame);
-      scene.traverse((object) => {
-        const mesh = object as THREE.Mesh;
+      scene.traverse((object: any) => {
+        const mesh = object as any;
         if (!mesh.isMesh) return;
         mesh.geometry.dispose();
         const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-        materials.forEach((material) => {
+        materials.forEach((material: any) => {
           for (const value of Object.values(material)) {
             if (value instanceof THREE.Texture) value.dispose();
           }
