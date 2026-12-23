@@ -9452,7 +9452,9 @@ type EngineAudio = {
   setCampingMusic: (active: boolean) => void; setAfterMeteorMusic: (active: boolean) => void;
   startRadio: (trackIndex: number) => void; nextRadio: () => void; stopRadio: () => void;
   pauseRadio: () => void; resumeRadio: () => void; getRadioBands: () => number[];
-  playTrunkSound: () => void; playGrassStep: (runAmount?: number) => void; stop: () => void; destroy: () => void;
+  playTrunkSound: () => void; playGrassStep: (runAmount?: number) => void;
+  startBunkerGenerator: () => void; stopBunkerGenerator: () => void; playBunkerLightSwitch: () => void;
+  stop: () => void; destroy: () => void;
 };
 function createEngineAudio(onRadioState: (trackIndex: number | null, playing: boolean) => void = () => {}): EngineAudio {
   const context = new window.AudioContext();
@@ -9827,6 +9829,71 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
     hinge.start(now); hinge.stop(now + 0.31);
   };
 
+  // Secuencia sonora local del generador del búnker. No afecta el motor del vehículo.
+  let bunkerMotorOscillators:OscillatorNode[]=[];
+  let bunkerMotorGains:GainNode[]=[];
+  let bunkerMotorBus:GainNode|null=null;
+  let bunkerMotorFilter:BiquadFilterNode|null=null;
+  const startBunkerGenerator=()=>{
+    if(bunkerMotorOscillators.length>0||context.state==="closed")return;
+    if(context.state!=="running")void context.resume().catch(()=>{});
+    const now=context.currentTime;
+    playNoiseBurst(.52,760,.052,.62);
+    playNoiseBurst(.36,165,.075,.56);
+    const filter=context.createBiquadFilter(),bus=context.createGain();
+    filter.type="lowpass";filter.frequency.setValueAtTime(185,now);filter.Q.setValueAtTime(.72,now);
+    bus.gain.setValueAtTime(.0001,now);
+    bus.gain.linearRampToValueAtTime(.074,now+2.4);
+    filter.connect(bus);bus.connect(master);
+    bunkerMotorFilter=filter;bunkerMotorBus=bus;
+    const layers:[OscillatorType,number,number][]=[["sawtooth",42,.42],["triangle",84,.16],["sine",126,.055]];
+    for(const [type,frequency,level] of layers){
+      const oscillator=context.createOscillator(),gainNode=context.createGain();
+      oscillator.type=type;oscillator.frequency.setValueAtTime(frequency,now);
+      if(type==="sawtooth"){
+        oscillator.frequency.setValueAtTime(frequency*.93,now);
+        oscillator.frequency.linearRampToValueAtTime(frequency,now+1.15);
+      }
+      gainNode.gain.setValueAtTime(level,now);
+      oscillator.connect(gainNode);gainNode.connect(filter);
+      oscillator.start(now);
+      bunkerMotorOscillators.push(oscillator);bunkerMotorGains.push(gainNode);
+    }
+  };
+  const stopBunkerGenerator=()=>{
+    const now=context.currentTime,bus=bunkerMotorBus;
+    if(bus){
+      bus.gain.cancelScheduledValues(now);
+      bus.gain.setTargetAtTime(.0001,now,.12);
+    }
+    for(const oscillator of bunkerMotorOscillators){
+      try{oscillator.stop(now+.55);}catch{/* Ya estaba detenido. */}
+      oscillator.onended=()=>oscillator.disconnect();
+    }
+    for(const node of bunkerMotorGains){
+      window.setTimeout(()=>{try{node.disconnect();}catch{/* Ya estaba desconectado. */}},650);
+    }
+    if(bunkerMotorFilter)window.setTimeout(()=>{try{bunkerMotorFilter?.disconnect();}catch{}},650);
+    if(bus)window.setTimeout(()=>{try{bus.disconnect();}catch{}},650);
+    bunkerMotorOscillators=[];bunkerMotorGains=[];bunkerMotorBus=null;bunkerMotorFilter=null;
+  };
+  const playBunkerLightSwitch=()=>{
+    if(context.state==="closed")return;
+    playNoiseBurst(.070,3650,.025,.92);
+    playNoiseBurst(.045,840,.018,.75);
+    const now=context.currentTime;
+    const click=context.createOscillator(),clickGain=context.createGain();
+    click.type="square";click.frequency.setValueAtTime(1420,now);
+    click.frequency.exponentialRampToValueAtTime(760,now+.055);
+    clickGain.gain.setValueAtTime(.0001,now);
+    clickGain.gain.exponentialRampToValueAtTime(.018,now+.004);
+    clickGain.gain.exponentialRampToValueAtTime(.0001,now+.095);
+    click.connect(clickGain);clickGain.connect(master);
+    click.onended=()=>{click.disconnect();clickGain.disconnect();};
+    click.start(now);click.stop(now+.10);
+  };
+
+
   return {
     context, master, oscillator, secondOscillator, filter, gain, roadNoise, roadFilter, roadGain,
     setVolume(value: number) { master.gain.setTargetAtTime(clamp(value, 0, 1), context.currentTime, 0.035); },
@@ -9844,6 +9911,7 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
       roadGain.gain.setTargetAtTime(amount > 0.025 ? 0.003 + normalSpeed * 0.014 + overdrive * 0.004 : 0, now, 0.24);
     },
     setRoadWind, setCampingAmbience, setCampingAmbienceDucked, setGreySignalInterference, setCampingMusic, setAfterMeteorMusic, startRadio, nextRadio, stopRadio, pauseRadio, resumeRadio, getRadioBands, playTrunkSound, playGrassStep,
+    startBunkerGenerator, stopBunkerGenerator, playBunkerLightSwitch,
     stop() {
       const now = context.currentTime;
       gain.gain.setTargetAtTime(0, now, 0.24); roadGain.gain.setTargetAtTime(0, now, 0.24); setRoadWind(0);
@@ -9857,6 +9925,7 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
       if (afterMeteorMusicStopTimer !== null) window.clearTimeout(afterMeteorMusicStopTimer);
       afterMeteorMusicStopTimer = null;
       radioAudio.removeEventListener("ended", onRadioEnded);
+      stopBunkerGenerator();
       try { oscillator.stop(); } catch { /* Ya detenido */ }
       try { secondOscillator.stop(); } catch { /* Ya detenido */ }
       try { roadNoise.stop(); } catch { /* Ya detenido */ }
