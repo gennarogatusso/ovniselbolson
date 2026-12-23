@@ -12192,7 +12192,29 @@ export function Route40LowPolyOpening() {
       if (audioContext && audioContext.state !== "running" && audioContext.state !== "closed") void audioContext.resume();
       engineAudioRef.current?.resumeRadio();
     };
+
     pauseResumeActionRef.current = resumeGame;
+    labSecurityAlertTriggerRef.current=()=>{
+      if(!labComputerOpenRef.current||stageRef.current!=="campingAfterMeteor"||labSecuritySequenceRef.current!=="idle")return;
+      labSecuritySequenceRef.current="alert";setLabSecurityStage("alert");
+      keys.clear();resetMobileTouchControls();
+      const audio=engineAudioRef.current;
+      labSecurityAlarmStopRef.current=playLabSecurityAlarm(audio?.context,audio?.master);
+    };
+    labSecurityOpenCameraActionRef.current=()=>{
+      if(labSecuritySequenceRef.current!=="alert"||!labSecurityCameraFramebuffer||
+        !labSecurityIntruderBodyMesh||!labSecurityIntruderHeadMesh||!labSecurityFuelCanMesh)return;
+      labSecurityAlarmStopRef.current?.();labSecurityAlarmStopRef.current=null;
+      labSecuritySequenceRef.current="camera";
+      labSecurityCameraStartedAtRef.current=performance.now();
+      labSecurityCameraLastFrameAtRef.current=0;labSecurityLastGlitchAtRef.current=0;
+      labSecurityAudioSilencedRef.current=false;setLabSecurityStage("camera");
+      keys.clear();resetMobileTouchControls();
+      if(pausedRef.current)resumeGame();
+      engineAudioRef.current?.pauseRadio();
+      if(engineAudioRef.current?.context?.state==="suspended")void engineAudioRef.current.context.resume().catch(()=>{});
+      labSecurityStaticStopRef.current=playLabSecurityStatic(engineAudioRef.current?.context,engineAudioRef.current?.master);
+    };
     const openCampingLabComputer=()=>{
       if(labComputerOpenRef.current||pausedRef.current||stageRef.current!=="campingAfterMeteor"||
         campingPortalDimensionActive||!campingBasementEntered||!isNearCampingLabComputer())return;
@@ -12382,7 +12404,17 @@ export function Route40LowPolyOpening() {
     bunkerNoteCloseActionRef.current=closeCampingBasementNote;
     const onKeyDown = (event: KeyboardEvent) => {
       if (!gameStartedRef.current) return;
+
       const key = event.key.toLowerCase();
+      const securityStage=labSecuritySequenceRef.current;
+      if(securityStage==="alert"){
+        event.preventDefault();event.stopPropagation();
+        if(key==="e"&&!event.repeat)labSecurityOpenCameraActionRef.current?.();
+        return;
+      }
+      if(securityStage==="camera"||securityStage==="lost"||securityStage==="blackout"||securityStage==="continued"){
+        event.preventDefault();event.stopPropagation();return;
+      }
       if(campingBasementPanelActive){      if(labComputerOpenRef.current){
         if(key==="escape"&&!event.repeat){event.preventDefault();labComputerCloseActionRef.current?.();}
         return;
@@ -14312,6 +14344,39 @@ export function Route40LowPolyOpening() {
       const frameDurationMs = previousFrame > 0 ? Math.max(0,now-previousFrame) : 16.67;
       const dt = clamp(frameDurationMs / 1000, 0, 0.05);
       previousFrame = now;
+      if(labSecuritySequenceRef.current==="camera"&&now-labSecurityCameraStartedAtRef.current>=14400){
+        labSecuritySequenceRef.current="lost";labSecuritySignalLostAtRef.current=now;
+        setLabSecurityStage("lost");
+        labSecurityStaticStopRef.current?.();labSecurityStaticStopRef.current=null;
+        engineAudioRef.current?.playBunkerSignalFault();
+      }else if(labSecuritySequenceRef.current==="lost"&&now-labSecuritySignalLostAtRef.current>=1850){
+        labSecuritySequenceRef.current="blackout";labSecurityBlackoutStartedAtRef.current=now;
+        labSecurityAudioSilencedRef.current=false;setLabSecurityStage("blackout");
+        labSecurityStaticStopRef.current?.();labSecurityStaticStopRef.current=null;
+        labSecurityAlarmStopRef.current?.();labSecurityAlarmStopRef.current=null;
+        labComputerOpenRef.current=false;setLabComputerOpen(false);
+        setLabComputerAutopsyWarning(false);
+        bunkerTvIsOn=false;bunkerTvVideo.pause();stopBunkerMusic();
+        engineAudioRef.current?.pauseRadio();engineAudioRef.current?.stopBunkerFan();
+        campingBasementFanHumActive=false;
+        const securityAudio=engineAudioRef.current;
+        if(securityAudio){
+          playLabSecurityPowerCut(securityAudio.context,securityAudio.master);
+          securityAudio.playBunkerSignalFault();
+        }
+      }else if(labSecuritySequenceRef.current==="blackout"){
+        const blackoutAge=now-labSecurityBlackoutStartedAtRef.current;
+        if(blackoutAge>=1250&&!labSecurityAudioSilencedRef.current){
+          labSecurityAudioSilencedRef.current=true;
+          const context=engineAudioRef.current?.context;
+          if(context&&context.state==="running")void context.suspend().catch(()=>{});
+        }
+        if(blackoutAge>=3400){
+          labSecuritySequenceRef.current="continued";setLabSecurityStage("continued");
+          pausedRef.current=true;pauseStartedAt=now;
+          labSecurityStaticStopRef.current?.();labSecurityStaticStopRef.current=null;
+        }
+      }
       campingAwakeningBinocularsZoom=mix(
         campingAwakeningBinocularsZoom,campingAwakeningBinocularsZoomTarget,1-Math.exp(-dt*8.5),
       );
@@ -15862,7 +15927,19 @@ export function Route40LowPolyOpening() {
         }
       }
       gl.uniform3f(bunkerRoomOriginLocation,bunkerInteriorActive?bunkerWorldOriginX:0,bunkerInteriorActive?bunkerWorldOriginY:-9999,bunkerInteriorActive?bunkerWorldOriginZ:0);
+
       gl.uniform1f(bunkerPowerLocation,bunkerInteriorActive?bunkerPowerBlend:0);
+      let labSecurityBlackout=0;
+      if(labSecuritySequenceRef.current==="blackout"){
+        const blackoutAge=now-labSecurityBlackoutStartedAtRef.current;
+        if(blackoutAge<170)labSecurityBlackout=.12+.48*(.5+.5*Math.sin(blackoutAge*.092));
+        else if(blackoutAge<330)labSecurityBlackout=.92;
+        else if(blackoutAge<455)labSecurityBlackout=.06;
+        else if(blackoutAge<625)labSecurityBlackout=.82;
+        else labSecurityBlackout=smooth(625,1180,blackoutAge);
+      }else if(labSecuritySequenceRef.current==="continued")labSecurityBlackout=1;
+      gl.uniform1f(bunkerBlackoutLocation,bunkerInteriorActive?labSecurityBlackout:0);
+      gl.uniform1f(securityBurnMaterialLocation,0);
       gl.uniform3f(bunkerGeneratorPositionLocation,bunkerWorldOriginX,bunkerWorldOriginY-11.0,bunkerWorldOriginZ+CAMPING_BASEMENT_GENERATOR_LOCAL_Z);
       gl.uniform1f(bunkerGeneratorStrengthLocation,bunkerInteriorActive&&bunkerGeneratorAge>=0?(.64+.10*Math.sin(now*.012))*bunkerPowerBlend:0);
       gl.uniform3f(bunkerSectorAPositionLocation,bunkerWorldOriginX-9.0,bunkerWorldOriginY-7.7,bunkerWorldOriginZ-65.0);
