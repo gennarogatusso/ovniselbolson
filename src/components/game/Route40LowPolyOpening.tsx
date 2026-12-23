@@ -10413,6 +10413,52 @@ export function Route40LowPolyOpening() {
       ];
     };
     let campingPortalFloorY=0,campingMedicalBeepNextAt=0;
+    // El casco y la rampa tienen su propio piso; no deben heredar la pendiente del terreno oculto.
+    const campingShipWalkSurfaceAt=(x:number,z:number):{height:number;area:"deck"|"ramp"|"transition"}|null=>{
+      if(stageRef.current!=="campingAfterMeteor"||!campingPortalPositionReady||campingPortalDimensionActive)return null;
+      const dx=x-campingAlienShipX,dz=z-campingAlienShipZ;
+      const yawCos=Math.cos(campingAlienShipYaw),yawSin=Math.sin(campingAlienShipYaw);
+      const localX=yawCos*dx-yawSin*dz;
+      const localZ=yawSin*dx+yawCos*dz;
+      const roll=0.075;
+      const baseHeight=campingGroundHeight(campingAlienShipX,campingAlienShipZ)+0.01;
+      const rolledFloor=(localY:number)=>baseHeight+Math.sin(roll)*localX+Math.cos(roll)*localY;
+
+      // Rampa modelada: z=5.35..9.62, con ancho creciente de 1.74 a 1.94 m.
+      if(localZ>=5.35&&localZ<=9.62){
+        const progress=clamp((localZ-5.35)/4.27,0,1);
+        const rampHalfWidth=1.74+0.20*progress;
+        if(Math.abs(localX)<=rampHalfWidth-0.48){
+          return {height:rolledFloor(0.16+(0.015-0.16)*progress),area:"ramp"};
+        }
+      }
+
+      // Suelo interior formado por paños planos dentro del contorno circular.
+      if(localZ>=-5.55&&localZ<=5.45){
+        const floorHalfWidth=Math.sqrt(Math.max(0.25,5.82*5.82-localZ*localZ))-0.24;
+        if(Math.abs(localX)<=floorHalfWidth)return {height:rolledFloor(0.12),area:"deck"};
+      }
+
+      // Unión gradual del extremo de la rampa con el terreno exterior.
+      if(localZ>9.62&&localZ<=10.90&&Math.abs(localX)<=1.25){
+        const blend=smooth(9.62,10.90,localZ);
+        return {height:mix(rolledFloor(0.015),campingWalkingHeight(x,z),blend),area:"transition"};
+      }
+      return null;
+    };
+    const campingPlayerSurfaceHeight=(x:number,z:number)=>
+      campingShipWalkSurfaceAt(x,z)?.height??campingPlayerWalkingHeight(x,z);
+    const campingObstacleOverlapsShipFloor=(obstacle:CampingObstacle)=>{
+      const dx=obstacle.x-campingAlienShipX,dz=obstacle.z-campingAlienShipZ;
+      const yawCos=Math.cos(campingAlienShipYaw),yawSin=Math.sin(campingAlienShipYaw);
+      const localX=yawCos*dx-yawSin*dz;
+      const localZ=yawSin*dx+yawCos*dz;
+      const overlapsDeck=Math.hypot(localX,localZ)<5.82+obstacle.radius;
+      const rampDx=Math.max(Math.abs(localX)-1.94,0);
+      const rampDz=Math.max(5.35-localZ,0,localZ-9.62);
+      const overlapsRamp=Math.hypot(rampDx,rampDz)<obstacle.radius+0.48;
+      return overlapsDeck||overlapsRamp;
+    };
     let alienDimensionAmbienceStop:(()=>void)|null=null;
     let campingAlienSoundNextAt=0;
     let campingForestGreyCinematicStartedAt=0,campingForestGreyCinematicFinished=false,campingForestGreyStingerPlayed=false;
@@ -12143,7 +12189,7 @@ export function Route40LowPolyOpening() {
       onFootStepPhase = 0;
       onFootCrouchBlend = 0;
       onFootCameraLean = 0;
-      const floor = campingPortalDimensionActive ? campingPortalFloorY : campingPlayerWalkingHeight(x, z);
+      const floor = campingPortalDimensionActive ? campingPortalFloorY : campingPlayerSurfaceHeight(x, z);
       const eye: V3 = [campingOriginX + x, campingGroundY + floor + 1.58, campingOriginZ + z];
       campingAfterMeteorStartedAt = at - 1600;
       campingAfterMeteorCameraStartEye = eye;
@@ -13593,7 +13639,8 @@ export function Route40LowPolyOpening() {
           const dirZ=(fz*forward+rz*strafe)/magnitude;
           const footSpeed=mix(2.35,6.375,onFootRunBlend);
           const distance=footSpeed*dt*clamp(magnitude,0,1);
-          const currentGround=campingPortalDimensionActive?campingPortalFloorY:campingPlayerWalkingHeight(campingPlayerX,campingPlayerZ);
+          const currentGround=campingPortalDimensionActive?campingPortalFloorY:campingPlayerSurfaceHeight(campingPlayerX,campingPlayerZ);
+          const currentShipSurface=campingPortalDimensionActive?null:campingShipWalkSurfaceAt(campingPlayerX,campingPlayerZ);
           const canWalkTo=(nextX:number,nextZ:number)=>{
             if(campingPortalDimensionActive){
               if(nextX < -112 || nextX > 112 || nextZ < -112 || nextZ > 112)return false;
@@ -13609,10 +13656,12 @@ export function Route40LowPolyOpening() {
             const nextBasementDepth=campingBasementDepthAt(nextZ);
             const nextInBasement=isCampingBasementInterior(nextX,nextZ);
             const currentInBasement=isCampingBasementInterior(campingPlayerX,campingPlayerZ);
-            const nextGround=nextInBasement?campingBasementFloorAt(nextZ):campingWalkingHeight(nextX,nextZ);
-            // La rampa tiene su propio piso; el terreno exterior conserva sus límites originales.
-            if(!nextInBasement&&!currentInBasement&&!nextOnBridge&&campingTerrainSlope(nextX,nextZ)>0.96)return false;
-            if(Math.abs(nextGround-currentGround)>.42)return false;
+            const nextShipSurface=campingShipWalkSurfaceAt(nextX,nextZ);
+            const nextGround=nextInBasement?campingBasementFloorAt(nextZ):nextShipSurface?.height??campingWalkingHeight(nextX,nextZ);
+            // En el casco/rampa manda la malla metálica, no el relieve que quedó debajo de la nave.
+            if(!nextInBasement&&!currentInBasement&&!nextOnBridge&&!nextShipSurface&&!currentShipSurface&&
+              campingTerrainSlope(nextX,nextZ)>0.96)return false;
+            if(!nextShipSurface&&!currentShipSurface&&Math.abs(nextGround-currentGround)>.42)return false;
             const currentBasementDepth=campingBasementDepthAt(campingPlayerZ);
             const crossedBasementDoor=(currentBasementDepth<0&&nextBasementDepth>=0)||(currentBasementDepth>=0&&nextBasementDepth<0);
             if(crossedBasementDoor&&
@@ -13640,6 +13689,9 @@ export function Route40LowPolyOpening() {
             if(!isCampingBridgeAccess(nextX,nextZ)&&
               !isCampingBasementInterior(nextX,nextZ)&&!isCampingBasementInterior(campingPlayerX,campingPlayerZ)){
               for(const obstacle of campingObstacles){
+                // Un árbol/roca del terreno solapado con la nave no debe crear una pared invisible
+                // sobre el piso interior o la rampa metálica.
+                if(nextShipSurface&&campingObstacleOverlapsShipFloor(obstacle))continue;
                 const dx=nextX-obstacle.x,dz=nextZ-obstacle.z;
                 if(dx*dx+dz*dz < (obstacle.radius+.48)*(obstacle.radius+.48))return false;
               }
@@ -14272,7 +14324,7 @@ export function Route40LowPolyOpening() {
       let target:V3=cockpitTarget;
       let fov = mix(49, 66, transition) * Math.PI / 180;
       if(stageRef.current==="campingExit" || stageRef.current==="campingOnFoot" || stageRef.current==="campingAssembly" || stageRef.current==="campingAfterMeteor"){
-        const playerGround=campingPortalDimensionActive?campingPortalFloorY:campingPlayerWalkingHeight(campingPlayerX,campingPlayerZ);
+        const playerGround=campingPortalDimensionActive?campingPortalFloorY:campingPlayerSurfaceHeight(campingPlayerX,campingPlayerZ);
         const playerWorldX=campingOriginX+campingPlayerX;
         const playerWorldY=campingGroundY+playerGround;
         const playerWorldZ=campingOriginZ+campingPlayerZ;
