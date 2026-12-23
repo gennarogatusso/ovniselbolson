@@ -6467,6 +6467,9 @@ const CAMPING_BASEMENT_LAB_COLLIDERS=[
   {x:7.4,z:-78.0,halfX:0.09,halfZ:4.44},
   {x:13.8,z:-78.0,halfX:0.09,halfZ:4.44},
   {x:10.6,z:-82.4,halfX:3.24,halfZ:0.09},
+  // Paños frontales laterales: la puerta central es una tercera pieza independiente.
+  {x:8.42,z:-73.6,halfX:1.02,halfZ:0.09},
+  {x:12.78,z:-73.6,halfX:1.02,halfZ:0.09},
   {x:10.6,z:-73.5,halfX:1.22,halfZ:0.09},
   // La mesa y la computadora bloquean solo el volumen del mobiliario visible.
   {x:CAMPING_BASEMENT_COMPUTER_LOCAL.x,z:CAMPING_BASEMENT_COMPUTER_LOCAL.z,halfX:1.80,halfZ:0.96},
