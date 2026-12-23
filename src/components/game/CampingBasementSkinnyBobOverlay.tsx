@@ -351,6 +351,84 @@ export function CampingBasementSkinnyBobOverlay({ frameRef, onWallImpact }: Prop
       return nextAction;
     };
 
+    const clearWalkOffsets = () => {
+      for (const [bone, offset] of walkBoneOffsets) {
+        bone.quaternion.multiply(offset.clone().invert());
+      }
+      walkBoneOffsets.clear();
+    };
+
+    const applyWalkOffsets = (dt: number) => {
+      walkPhase += dt * 7.1;
+      walkBob = Math.abs(Math.sin(walkPhase * 2)) * 0.052;
+      for (const entry of walkBones) {
+        const previous = walkBoneOffsets.get(entry.bone);
+        if (previous) entry.bone.quaternion.multiply(previous.clone().invert());
+        const angle = Math.sin(walkPhase + entry.phase) * entry.amplitude;
+        const offset = new THREE.Quaternion().setFromEuler(new THREE.Euler(angle, 0, 0, "XYZ"));
+        entry.bone.quaternion.multiply(offset);
+        walkBoneOffsets.set(entry.bone, offset);
+      }
+    };
+
+    const startWallHeadbang = (timestamp: number) => {
+      actorLocalX = CELL_X;
+      actorLocalZ = CELL_Z - CELL_HALF_DEPTH + 0.61;
+      idleYawTarget = Math.PI;
+      currentBehavior = "headbang";
+      startClip(HEADBANG_CLIP, false, 1);
+      headbangStartedAt = timestamp;
+      nextWallImpactAt = timestamp + 560;
+    };
+
+    const beginHeadbang = (timestamp: number) => {
+      if (!availableClips.has(HEADBANG_CLIP)) return false;
+      const targetZ = CELL_Z - CELL_HALF_DEPTH + 0.61;
+      const distance = Math.hypot(actorLocalX - CELL_X, actorLocalZ - targetZ);
+      if (distance < 0.16) {
+        startWallHeadbang(timestamp);
+        return true;
+      }
+      walkStartX = actorLocalX;
+      walkStartZ = actorLocalZ;
+      walkTargetX = CELL_X;
+      walkTargetZ = targetZ;
+      walkStartedAt = timestamp;
+      walkDuration = Math.max(900, distance / 0.92 * 1000);
+      pendingHeadbang = true;
+      currentBehavior = "walking";
+      idleYawTarget = Math.PI;
+      return true;
+    };
+
+    const beginWalking = (timestamp: number) => {
+      const targets: V3[] = [
+        [CELL_X - 0.86, CELL_FLOOR_TOP, CELL_Z + 1.00],
+        [CELL_X + 0.88, CELL_FLOOR_TOP, CELL_Z + 0.85],
+        [CELL_X - 0.72, CELL_FLOOR_TOP, CELL_Z - 0.15],
+        [CELL_X + 0.68, CELL_FLOOR_TOP, CELL_Z - 0.55],
+      ];
+      const candidates = targets.filter(point => Math.hypot(point[0] - actorLocalX, point[2] - actorLocalZ) > 0.7);
+      const target = candidates[Math.floor(Math.random() * Math.max(1, candidates.length))] ?? targets[0]!;
+      walkStartX = actorLocalX;
+      walkStartZ = actorLocalZ;
+      walkTargetX = clamp(target[0], CELL_X - 1.55, CELL_X + 1.55);
+      walkTargetZ = clamp(target[2], CELL_Z - 2.45, CELL_Z + 2.15);
+      walkStartedAt = timestamp;
+      walkDuration = randomBetween(2200, 3400);
+      pendingHeadbang = false;
+      currentBehavior = "walking";
+      idleYawTarget = Math.atan2(walkTargetX - walkStartX, walkTargetZ - walkStartZ);
+    };
+
+    const revealWallImpact = () => {
+      if (wallDamageCount < wallDamageLayers.length) {
+        wallDamageLayers[wallDamageCount]!.visible = true;
+        wallDamageCount += 1;
+      }
+      wallImpactCallbackRef.current();
+    };
+
     const loadModelOnce = () => {
       if (loadStarted) return;
       loadStarted = true;
