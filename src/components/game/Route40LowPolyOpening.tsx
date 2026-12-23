@@ -5480,10 +5480,12 @@ const CAMPING_BASEMENT_PHOTO_OCCLUDERS: BunkerRayBox[] = [
   { min: [4.78,-15.55,-61.18], max: [6.42,-12.92,-59.92] },
 ];
 
-function campingBasementPhotoRayBlocked(start: V3, end: V3, origin: V3) {
+function campingBasementPhotoRayBlocked(start: V3, end: V3, origin: V3, ignoredWallIndex = -1) {
   const localStart: V3 = [start[0]-origin[0],start[1]-origin[1],start[2]-origin[2]];
   const localEnd: V3 = [end[0]-origin[0],end[1]-origin[1],end[2]-origin[2]];
-  for (const box of CAMPING_BASEMENT_PHOTO_OCCLUDERS) {
+  for (let boxIndex=0;boxIndex<CAMPING_BASEMENT_PHOTO_OCCLUDERS.length;boxIndex++) {
+    if(boxIndex===ignoredWallIndex)continue;
+    const box=CAMPING_BASEMENT_PHOTO_OCCLUDERS[boxIndex]!;
     let enter = 0.01, exit = 0.985, intersects = true;
     for (let axis = 0; axis < 3; axis++) {
       const direction = localEnd[axis]! - localStart[axis]!;
@@ -16148,10 +16150,10 @@ export function Route40LowPolyOpening() {
         const element=labResearchPictureElementsRef.current[index]??null;
         if(!element)continue;
         const passagePictureVisible=index<2
-          ? labPlayerDepth>=14&&labPlayerDepth<=37&&labPlayerOffset<=2.05
+          ? labPlayerDepth>=10&&labPlayerDepth<=40&&labPlayerOffset<=2.85
           : index<4
-            ? labPlayerDepth>=46&&labPlayerDepth<=56&&labPlayerOffset<=2.05
-            : labPlayerDepth>=54.5&&labPlayerDepth<=96&&labPlayerOffset<=15.05;
+            ? labPlayerDepth>=43&&labPlayerDepth<=58&&labPlayerOffset<=2.85
+            : labPlayerDepth>=52&&labPlayerDepth<=98&&labPlayerOffset<=15.25;
         if(!labPicturesVisible||!passagePictureVisible){element.style.visibility="hidden";element.style.opacity="0";continue;}
         const centerX=labBunkerOrigin[0]+picture.x;
         const centerY=labBunkerOrigin[1]+picture.y;
@@ -16182,8 +16184,11 @@ export function Route40LowPolyOpening() {
           ];
         }
         const panelCenter:V3=[centerX,centerY,centerZ];
+        const photoWallOccluderIndex=picture.axis==="x"
+          ? picture.x<0 ? (index<2?0:index<4?2:8) : (index<2?1:index<4?3:9)
+          : 10;
         if(dot(normal,sub(eye,panelCenter))<=0.025||
-          campingBasementPhotoRayBlocked(eye,panelCenter,labBunkerOrigin)){
+          campingBasementPhotoRayBlocked(eye,panelCenter,labBunkerOrigin,photoWallOccluderIndex)){
           element.style.visibility="hidden";element.style.opacity="0";continue;
         }
         const cssWidth=224,cssHeight=Math.max(88,Math.round(cssWidth*panelHeight/panelWidth));
