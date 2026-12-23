@@ -9986,14 +9986,17 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
   };
   const stopBunkerFan=()=>{
     const now=context.currentTime;
-    if(bunkerFanGain){bunkerFanGain.gain.cancelScheduledValues(now);bunkerFanGain.gain.setTargetAtTime(.0001,now,.16);}
-    if(bunkerFanMotor){
-      try{bunkerFanMotor.stop(now+.6);}catch{/* Ya estaba detenido. */}
-      bunkerFanMotor.onended=()=>{try{bunkerFanMotor?.disconnect();}catch{}};
+    const source=bunkerFanSource,filterNode=bunkerFanFilter,gainNode=bunkerFanGain,motor=bunkerFanMotor;
+    if(gainNode){gainNode.gain.cancelScheduledValues(now);gainNode.gain.setTargetAtTime(.0001,now,.16);}
+    if(motor){
+      try{motor.stop(now+.6);}catch{/* Ya estaba detenido. */}
+      motor.onended=()=>{try{motor.disconnect();}catch{}};
     }
-    if(bunkerFanSource){
-      try{bunkerFanSource.stop(now+.6);}catch{/* Ya estaba detenido. */}
-      bunkerFanSource.onended=()=>{try{bunkerFanSource?.disconnect();bunkerFanFilter?.disconnect();bunkerFanGain?.disconnect();}catch{}};
+    if(source){
+      try{source.stop(now+.6);}catch{/* Ya estaba detenido. */}
+      source.onended=()=>{
+        try{source.disconnect();filterNode?.disconnect();gainNode?.disconnect();}catch{}
+      };
     }
     bunkerFanSource=null;bunkerFanFilter=null;bunkerFanGain=null;bunkerFanMotor=null;
   };
@@ -10549,7 +10552,15 @@ export function Route40LowPolyOpening() {
     stageRef.current = next;
     setInteractionStage(next);
     const audio = engineAudioRef.current;
-    if(next!=="campingAfterMeteor")audio?.stopBunkerFan();
+    if(next!=="campingAfterMeteor"){
+      audio?.stopBunkerFan();
+      if(bunkerEatingAudioRef.current){
+        bunkerEatingAudioRef.current.pause();
+        try{bunkerEatingAudioRef.current.currentTime=0;}catch{}
+      }
+      bunkerConsumableActionRef.current=null;setBunkerConsumableAction(null);
+      bunkerNoteInspectRef.current=false;setBunkerNoteOpen(false);
+    }
     if (audio) {
       const inCarSequence = ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(next);
       const inCampingScene = ["campingArrival", "campingParked", "campingExit", "campingOnFoot", "campingAssembly", "campingResting", "campingCinematic", "campingAfterMeteor"].includes(next);
