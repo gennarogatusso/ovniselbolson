@@ -9876,11 +9876,13 @@ export function Route40LowPolyOpening() {
   const debugHostname = typeof window !== "undefined" ? window.location.hostname : "";
   const debugUrlRequested = typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("patagonia_debug") === "1";
+  const isLovablePreviewHost = debugHostname.startsWith("preview--") &&
+    (debugHostname.endsWith(".lovable.app") || debugHostname.endsWith(".lovableproject.com"));
   const isLovableHostedGame = debugHostname.endsWith(".lovable.app") ||
     debugHostname.endsWith(".lovableproject.com");
-  // El modo de depuración no se muestra automáticamente en Lovable.
-  // Se conserva para desarrollo local y para sesiones solicitadas explícitamente por URL.
-  const debugModeEnabled = import.meta.env.DEV ||
+  // La vista previa de Lovable siempre habilita el lanzador visible.
+  // En el dominio publicado se mantiene el acceso protegido por el parámetro explícito.
+  const debugModeEnabled = import.meta.env.DEV || isLovablePreviewHost ||
     (isLovableHostedGame && debugUrlRequested);
   useEffect(() => {
     if (!debugModeEnabled) return;
@@ -19509,7 +19511,7 @@ export function Route40LowPolyOpening() {
           PATAGONIA UNKNOWN · PLAY / SP
         </div>
       )}
-      {import.meta.env.DEV && debugModeEnabled && !debugPanelOpen && (
+      {debugModeEnabled && !debugPanelOpen && (
         <button
           type="button"
           onClick={openDebugPanel}
