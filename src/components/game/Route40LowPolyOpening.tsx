@@ -6112,70 +6112,291 @@ function buildCampingBasementDoorLeaf() {
 
 function buildCampingBasementInterior() {
   const mesh=new MeshBuilder();
-  const wall=hex("#f0f4f5"),wallShade=hex("#d5e0e4"),floor=hex("#c5d1d6");
-  const floorLight=hex("#e8eff1"),ceiling=hex("#e3eaed"),frame=hex("#657982");
-  const strip=hex("#fffef7"),stripBlue=hex("#bdeeff"),metal=hex("#82969e");
-  const dark=hex("#071116"),screen=hex("#183842"),screenGlow=hex("#8ce5f2");
-  const groundAt=(depth:number)=>-Math.min(depth/18,1)*4.35;
+  const wall=hex("#202b31"),wallLight=hex("#34424a"),wallDark=hex("#11191e");
+  const concrete=hex("#343e43"),floor=hex("#3f4b50"),floorLight=hex("#56636a");
+  const steel=hex("#56666e"),steelLight=hex("#8a9aa0"),steelDark=hex("#202c32");
+  const hazard=hex("#b47832"),amber=hex("#e3a34d"),cyan=hex("#85dce9");
+  const screen=hex("#122b32"),screenGlow=hex("#69c7d6"),white=hex("#c5d0d2");
+  const suit=hex("#b7b3a0"),suitLight=hex("#d3cfb8"),visor=hex("#17282f");
+  const green=hex("#263e31"),red=hex("#b72d25"),dark=hex("#071015");
 
-  // Se conserva la bajada inclinada original y su recorrido.
+  // Se conserva la rampa de acceso original y su desembarco.
+  const groundAt=(depth:number)=>-Math.min(depth/18,1)*4.35;
   for(let i=0;i<12;i++){
     const d0=i*1.5,d1=(i+1)*1.5,z0=-d0,z1=-d1;
     const y0=groundAt(d0),y1=groundAt(d1);
     mesh.quad([-2.22,y0,z0],[2.22,y0,z0],[2.22,y1,z1],[-2.22,y1,z1],floor);
-    mesh.quad([-2.22,y0,z0],[-2.22,y0+3.62,z0],[-2.22,y1+3.62,z1],[-2.22,y1,z1],wallShade);
+    mesh.quad([-2.22,y0,z0],[-2.22,y0+3.62,z0],[-2.22,y1+3.62,z1],[-2.22,y1,z1],wallLight);
     mesh.quad([2.22,y0,z0],[2.22,y1,z1],[2.22,y1+3.62,z1],[2.22,y0+3.62,z0],wall);
-    mesh.quad([-2.22,y0+3.62,z0],[2.22,y0+3.62,z0],[2.22,y1+3.62,z1],[-2.22,y1+3.62,z1],ceiling);
-    const stepDepth=0.64;
-    mesh.box([0,groundAt((d0+d1)*0.5)+0.075,-(d0+d1)*0.5],[4.30,0.13,stepDepth],i%2===0?floorLight:floor,frame);
-    if(i%3===1)mesh.box([0,groundAt((d0+d1)*0.5)+3.35,-(d0+d1)*0.5],[1.18,0.075,0.20],strip,stripBlue);
+    mesh.quad([-2.22,y0+3.62,z0],[2.22,y0+3.62,z0],[2.22,y1+3.62,z1],[-2.22,y1+3.62,z1],wallDark);
+    mesh.box([0,groundAt((d0+d1)*0.5)+0.075,-(d0+d1)*0.5],[4.30,0.13,0.64],i%2===0?floorLight:floor,steelDark);
+    if(i%3===1)mesh.box([0,groundAt((d0+d1)*0.5)+3.35,-(d0+d1)*0.5],[1.18,0.075,0.20],amber,steelDark);
   }
 
-  // Corredor inferior de arquitectura blanca, limpia y tecnológica.
-  const corridorCenter=-25.55,corridorLength=14.9;
-  mesh.box([0,-4.42,corridorCenter],[4.44,0.20,corridorLength],floor,floorLight);
-  mesh.box([-2.22,-2.58,corridorCenter],[0.22,3.72,corridorLength],wallShade,frame);
-  mesh.box([2.22,-2.58,corridorCenter],[0.22,3.72,corridorLength],wall,frame);
-  mesh.box([0,-0.68,corridorCenter],[4.44,0.20,corridorLength],ceiling,frame);
+  // Pasillo de acceso intermedio.
+  const hallCenter=-25.55,hallLength=14.9;
+  mesh.box([0,-4.42,hallCenter],[4.44,0.20,hallLength],floor,floorLight);
+  mesh.box([-2.22,-2.58,hallCenter],[0.22,3.72,hallLength],wallLight,steelDark);
+  mesh.box([2.22,-2.58,hallCenter],[0.22,3.72,hallLength],wall,steelDark);
+  mesh.box([0,-0.68,hallCenter],[4.44,0.20,hallLength],wallDark,steelDark);
   for(const side of [-1,1]){
-    mesh.box([side*2.075,-4.12,corridorCenter],[0.06,0.22,corridorLength],frame);
+    mesh.box([side*2.075,-4.12,hallCenter],[0.06,0.22,hallLength],steelDark);
     for(let i=0;i<4;i++){
       const z=-20.0-i*3.9;
-      mesh.box([side*1.98,-0.84,z],[0.13,0.075,1.34],strip,stripBlue);
-      mesh.box([side*2.08,-1.38,z],[0.035,0.46,0.10],screenGlow);
-      mesh.box([side*2.08,-3.92,z],[0.035,0.10,1.34],strip);
+      mesh.box([side*1.98,-0.84,z],[0.13,0.075,1.34],amber,steelDark);
+      mesh.box([side*2.08,-1.38,z],[0.035,0.46,0.10],cyan);
+      mesh.box([side*2.08,-3.92,z],[0.035,0.10,1.34],steel);
     }
   }
-  for(let i=0;i<4;i++)mesh.box([0,-0.82,-20.2-i*3.75],[2.20,0.08,0.62],strip,stripBlue);
+  for(let i=0;i<4;i++)mesh.box([0,-0.82,-20.2-i*3.75],[2.20,0.08,0.62],amber,steelDark);
 
-  // Final del contenido actual: marco blanco, hueco y escalera de mano.
-  // No se representa ni desarrolla ninguna sala bajo la escalera.
-  const endZ=-33.05;
-  mesh.box([-1.58,-2.58,endZ],[1.28,3.70,0.24],wall,wallShade);
-  mesh.box([1.58,-2.58,endZ],[1.28,3.70,0.24],wall,wallShade);
-  mesh.box([0,-0.78,endZ],[1.92,0.16,0.24],ceiling,frame);
-  mesh.box([0,-4.12,endZ],[1.92,0.30,0.28],floor,frame);
-  mesh.box([0,-2.46,endZ-0.13],[1.66,2.96,0.055],dark,frame);
-  mesh.box([0,-0.98,endZ-0.18],[1.48,0.055,0.035],strip,stripBlue);
-  for(const side of [-1,1])mesh.beam([side*0.58,-1.20,endZ-0.24],[side*0.58,-6.85,endZ-0.24],0.075,metal);
-  for(let i=0;i<11;i++){
-    const y=-1.42-i*0.50;
-    mesh.beam([-0.58,y,endZ-0.30],[0.58,y,endZ-0.30],0.055,i%2===0?metal:screenGlow);
+  // Caja de escalera con una bajada larga, oscura y reforzada.
+  const topY=-4.30,bottomY=-15.42,topZ=-33.05,bottomZ=-50.50;
+  for(const side of [-1,1]){
+    mesh.quad([side*2.18,topY+0.2,topZ],[side*2.18,bottomY+0.2,bottomZ],
+      [side*2.18,bottomY+3.0,bottomZ],[side*2.18,topY+3.0,topZ],side<0?wallDark:wallLight);
+    mesh.beam([side*0.84,topY+0.30,topZ+0.25],[side*0.84,bottomY+0.30,bottomZ-0.2],0.095,steelLight);
+    mesh.beam([side*1.76,topY+0.15,topZ+0.15],[side*1.76,bottomY+0.15,bottomZ-0.15],0.045,steelDark);
+    mesh.beam([side*1.64,topY+0.45,topZ],[side*1.64,bottomY+0.45,bottomZ],0.035,cyan);
   }
-  mesh.box([0,-3.30,endZ-0.38],[1.48,0.06,0.035],screen,screenGlow);
-  mesh.box([0,-3.58,endZ-0.38],[0.76,0.045,0.035],strip);
+  mesh.quad([-2.18,topY+3.0,topZ],[2.18,topY+3.0,topZ],[2.18,bottomY+3.0,bottomZ],[-2.18,bottomY+3.0,bottomZ],wallDark);
+  for(let i=0;i<=28;i++){
+    const t=i/28,y=mix(topY+0.34,bottomY+0.34,t),z=mix(topZ+0.20,bottomZ-0.18,t);
+    mesh.beam([-0.84,y,z],[0.84,y,z],0.065,i%4===0?steelLight:steel);
+    if(i%7===0){
+      mesh.box([-1.78,y,z],[0.16,0.05,0.15],amber,steelDark);
+      mesh.box([1.78,y,z],[0.16,0.05,0.15],amber,steelDark);
+    }
+  }
+  for(const side of [-1,1]){
+    mesh.beam([side*1.73,-4.8,-33.6],[side*1.73,-15.1,-50.0],0.045,dark);
+    mesh.beam([side*1.61,-5.0,-33.8],[side*1.61,-14.9,-49.9],0.025,cyan);
+  }
+  // Descanso inferior y conexión con la instalación.
+  const connectorCenter=-52.7,connectorLength=4.5;
+  mesh.box([0,-15.58,connectorCenter],[4.44,0.24,connectorLength],floor,floorLight);
+  mesh.box([-2.22,-11.72,connectorCenter],[0.22,7.65,connectorLength],wallLight,steelDark);
+  mesh.box([2.22,-11.72,connectorCenter],[0.22,7.65,connectorLength],wall,steelDark);
+  mesh.box([0,-7.78,connectorCenter],[4.44,0.20,connectorLength],wallDark,steelDark);
+
+  // SALA PRINCIPAL: instalación de investigación de aproximadamente 30 x 40 m.
+  const roomCenter=-75.0,roomLength=40.0,roomFloorY=-15.58,roomCeilingY=-7.15;
+  mesh.box([0,roomFloorY,roomCenter],[30.8,0.30,roomLength],floor,floorLight);
+  mesh.box([-15.35,-11.36,roomCenter],[0.38,8.55,roomLength],wallLight,steelDark);
+  mesh.box([15.35,-11.36,roomCenter],[0.38,8.55,roomLength],wall,steelDark);
+  mesh.box([0,-11.36,-95.15],[30.8,8.55,0.38],wallDark,steelDark);
+  mesh.box([0,roomCeilingY,roomCenter],[30.8,0.34,roomLength],wallDark,steelDark);
+  for(const side of [-1,1]){
+    mesh.box([side*2.55,-11.3,-55.0],[0.40,8.4,0.42],steel,steelDark);
+    mesh.box([side*14.95,-11.3,roomCenter],[0.38,8.6,0.48],steel,steelDark);
+    mesh.beam([side*14.8,-7.0,-55.0],[side*14.8,-7.0,-95.0],0.12,steelDark);
+  }
+  for(let i=0;i<5;i++){
+    const z=-59.0-i*7.4;
+    mesh.beam([-14.7,-7.10,z],[14.7,-7.10,z],0.13,steel);
+    mesh.box([0,-7.29,z],[2.6,0.10,0.48],amber,steelDark);
+  }
+
+  // Canaletas, tubos, cableado y luminarias industriales inicialmente apagadas.
+  for(const side of [-1,1]){
+    mesh.beam([side*12.6,-7.45,-57.0],[side*12.6,-7.45,-93.0],0.075,steelLight);
+    mesh.beam([side*12.1,-7.53,-57.0],[side*12.1,-7.53,-93.0],0.035,cyan);
+    mesh.beam([side*10.8,-7.78,-57.0],[side*10.8,-7.78,-93.0],0.045,dark);
+  }
+  for(let row=0;row<3;row++){
+    for(let col=0;col<3;col++){
+      const x=-9.0+col*9.0,z=-62.0-row*12.0;
+      mesh.box([x,-7.34,z],[2.8,0.10,0.88],steel,steelDark);
+      mesh.box([x,-7.275,z],[2.20,0.035,0.52],screenGlow,steelDark);
+      mesh.box([x,-7.22,z],[1.28,0.028,0.12],white);
+    }
+  }
+
+  // Marcos vacíos en las paredes: preparados para futuras fotografías.
+  const emptyFrame=(x:number,y:number,z:number,w:number,h:number,side:number)=>{
+    mesh.box([x,y,z],[w,h,0.12],wallLight,steelDark);
+    mesh.box([x,y+h*0.5-0.07,z+side*0.085],[w+0.16,0.14,0.16],steelLight,steelDark);
+    mesh.box([x,y-h*0.5+0.07,z+side*0.085],[w+0.16,0.14,0.16],steelLight,steelDark);
+    mesh.box([x-w*0.5+0.07,y,z+side*0.085],[0.14,h,0.16],steel,steelDark);
+    mesh.box([x+w*0.5-0.07,y,z+side*0.085],[0.14,h,0.16],steel,steelDark);
+  };
+  for(const z of [-62.0,-73.0,-84.0])emptyFrame(-15.05,-10.4,z,2.35,1.55,-1);
+  for(const z of [-64.0,-79.0])emptyFrame(15.05,-10.5,z,2.5,1.65,1);
+  emptyFrame(0,-10.0,-94.88,4.0,2.0,1);
+
+  // Cartel de advertencia industrial.
+  mesh.box([0,-8.9,-94.88],[5.0,0.56,0.18],dark,steelLight);
+  mesh.box([0,-8.80,-94.76],[0.40,0.16,0.05],hazard);
+  for(let i=0;i<5;i++)mesh.box([-1.55+i*0.78,-9.05,-94.76],[0.46,0.045,0.05],i%2===0?amber:steelLight);
+
+  // Bancos de trabajo completos con pantallas y canaletas.
+  const workbench=(x:number,z:number,w=3.8)=>{
+    mesh.box([x,-14.05,z],[w,0.22,1.65],steel,steelDark);
+    mesh.box([x,-13.91,z],[w-0.12,0.06,1.49],wallLight,steelLight);
+    for(const side of [-1,1]){
+      mesh.beam([x+side*(w*0.40),-14.2,z-0.60],[x+side*(w*0.40),-15.48,z-0.60],0.075,steelDark);
+      mesh.beam([x+side*(w*0.40),-14.2,z+0.60],[x+side*(w*0.40),-15.48,z+0.60],0.075,steelDark);
+    }
+    mesh.box([x,-13.33,z-0.56],[1.52,1.22,0.13],dark,steel);
+    mesh.box([x,-13.29,z-0.475],[1.25,0.82,0.035],screen,screenGlow);
+    mesh.box([x,-13.81,z+0.32],[0.90,0.07,0.34],steelLight,steelDark);
+    for(let i=0;i<4;i++)mesh.sphere(x-0.30+i*0.20,-13.74,z+0.34,0.045,i%2?cyan:amber,7,4);
+  };
+  workbench(-9.1,-64.0,4.4);
+  workbench(-9.1,-75.5,4.4);
+  workbench(1.0,-68.0,4.0);
+  workbench(-2.3,-80.0,3.5);
+
+  // Recipientes y artefactos extraños; nada de esto bloquea los pasillos centrales.
+  mesh.box([-9.1,-13.58,-64.0],[0.88,0.18,0.66],dark,steelLight);
+  mesh.ellipsoid(-9.1,-13.16,-64.0,0.31,0.37,0.31,hex("#7b918e"),14,9);
+  mesh.torusXY(-9.1,-13.16,-64.0,0.42,0.035,cyan);
+  mesh.box([-8.1,-13.72,-75.5],[0.74,0.54,0.56],steelDark,steelLight);
+  mesh.beam([-8.1,-13.42,-75.18],[-8.1,-12.9,-75.18],0.045,amber);
+  mesh.torusXY(0,-13.05,-69.3,0.72,0.055,cyan);
+  mesh.ellipsoid(0,-12.88,-69.3,0.22,0.24,0.22,hex("#a5b3ac"),12,8);
+  mesh.ellipsoid(0,-12.88,-69.3,0.10,0.12,0.10,cyan,10,7);
+  for(let i=0;i<3;i++){
+    const x=-2.6+i*0.62;
+    mesh.beam([x,-13.60,-80.0],[x,-13.10,-80.0],0.06,steelLight);
+    mesh.ellipsoid(x,-13.02,-80.0,0.19,0.12,0.19,i===1?amber:cyan,10,6);
+  }
+  const bottle=(x:number,z:number)=>{
+    mesh.ellipsoid(x,-13.62,z,0.105,0.25,0.105,hex("#789ca0"),9,6);
+    mesh.beam([x,-13.43,z],[x,-13.31,z],0.055,white);
+    mesh.box([x,-13.28,z],[0.12,0.075,0.12],hex("#517b85"));
+  };
+  bottle(-10.2,-64.0);bottle(-8.0,-75.5);bottle(1.7,-68.0);bottle(-1.5,-80.0);
+
+  // Trajes anti-radiación colgados sobre soportes, sin personajes dentro.
+  const hangingSuit=(x:number,z:number)=>{
+    mesh.beam([x,-8.05,z],[x,-8.72,z],0.08,steelLight);
+    mesh.beam([x-0.72,-8.58,z],[x+0.72,-8.58,z],0.065,steel);
+    mesh.beam([x,-8.58,z],[x-0.62,-8.92,z],0.045,steel);
+    mesh.beam([x,-8.58,z],[x+0.62,-8.92,z],0.045,steel);
+    mesh.ellipsoid(x,-9.30,z,0.43,0.42,0.34,suitLight,12,8);
+    mesh.ellipsoid(x,-10.45,z,0.62,0.93,0.40,suit,14,9);
+    mesh.ellipsoid(x,-9.22,z+0.30,0.26,0.17,0.09,visor,12,7);
+    for(const side of [-1,1]){
+      mesh.beam([x+side*0.46,-9.88,z],[x+side*0.76,-10.62,z+0.06],0.20,suit);
+      mesh.ellipsoid(x+side*0.77,-10.72,z+0.08,0.16,0.22,0.17,suitLight,9,6);
+      mesh.beam([x+side*0.30,-11.22,z],[x+side*0.35,-12.25,z],0.25,suit);
+      mesh.ellipsoid(x+side*0.35,-12.34,z,0.19,0.17,0.19,steel,9,6);
+    }
+    mesh.box([x,-10.55,z-0.36],[0.46,0.74,0.22],steel,steelDark);
+    mesh.box([x,-10.43,z-0.49],[0.18,0.28,0.035],amber);
+  };
+  hangingSuit(-12.0,-68.0);hangingSuit(12.3,-61.8);
+
+  // Celda de contención vacía, con rejas y marco reforzado.
+  const cellX=10.6,cellZ=-78.0,cellHalfW=3.2,cellHalfD=4.4;
+  for(const side of [-1,1]){
+    const x=cellX+side*cellHalfW;
+    mesh.box([x,-11.48,cellZ],[0.16,8.0,cellHalfD*2],steelDark,steelLight);
+    for(let i=0;i<=9;i++){
+      const z=cellZ-cellHalfD+i*(cellHalfD*2/9);
+      mesh.beam([x,-15.45,z],[x,-7.55,z],0.038,steelLight);
+    }
+  }
+  for(const z of [cellZ-cellHalfD,cellZ+cellHalfD]){
+    mesh.box([cellX,-11.48,z],[cellHalfW*2,8.0,0.16],steelDark,steelLight);
+    for(let i=0;i<=8;i++){
+      const x=cellX-cellHalfW+i*(cellHalfW*2/8);
+      mesh.beam([x,-15.45,z],[x,-7.55,z],0.038,steelLight);
+    }
+  }
+  for(const side of [-1,1])mesh.beam([cellX+side*cellHalfW,-7.50,cellZ-cellHalfD],[cellX+side*cellHalfW,-7.50,cellZ+cellHalfD],0.09,amber);
+  mesh.box([cellX,-15.45,cellZ],[cellHalfW*2,0.12,cellHalfD*2],floorLight,steelDark);
+  mesh.box([cellX,-7.48,cellZ],[cellHalfW*2,0.12,cellHalfD*2],steelDark,steelLight);
+
+  // Generador al fondo: sus indicadores rojos/verdes permanecen visibles en penumbra.
+  const generatorZ=-90.0;
+  mesh.box([0,-12.0,generatorZ],[4.2,6.2,2.35],steelDark,steel);
+  mesh.box([0,-11.3,generatorZ+1.22],[3.55,3.6,0.16],wallDark,steelLight);
+  mesh.box([0,-10.6,generatorZ+1.33],[2.65,1.10,0.09],screen,steelLight);
+  for(const side of [-1,1]){
+    mesh.box([side*1.45,-10.55,generatorZ+1.42],[0.34,0.68,0.09],red,steelDark);
+    mesh.sphere(side*1.45,-10.55,generatorZ+1.49,0.17,hex("#e04b35"),10,6);
+    mesh.box([side*1.45,-12.25,generatorZ+1.42],[0.34,0.68,0.09],green,steelDark);
+    mesh.beam([side*1.45,-13.8,generatorZ+1.38],[side*1.45,-12.8,generatorZ+1.38],0.07,steelLight);
+  }
+  mesh.box([0,-13.45,generatorZ+1.28],[2.15,0.28,0.11],steel,steelLight);
+  mesh.box([0,-9.35,generatorZ+1.30],[2.4,0.18,0.11],amber,steelDark);
+  for(let i=0;i<6;i++)mesh.beam([-1.45+i*0.58,-8.9,generatorZ],[-1.45+i*0.58,-8.2,generatorZ],0.045,steelLight);
+  mesh.box([0,-8.55,generatorZ],[2.1,0.22,0.22],steelDark,steelLight);
+  for(const side of [-1,1]){
+    mesh.beam([side*2.35,-10.7,generatorZ+0.2],[side*2.35,-14.9,generatorZ-0.7],0.12,steel);
+    mesh.beam([side*2.0,-14.9,generatorZ-0.7],[side*2.0,-15.35,generatorZ-1.2],0.10,steelDark);
+  }
+  mesh.beam([-2.2,-8.1,-90.0],[-2.2,-8.1,-70.0],0.08,steelDark);
+  mesh.beam([2.2,-8.1,-90.0],[2.2,-8.1,-61.0],0.08,steelDark);
+  mesh.beam([-2.2,-8.1,-70.0],[-9.8,-8.1,-70.0],0.06,amber);
+  mesh.beam([2.2,-8.1,-61.0],[10.5,-8.1,-61.0],0.06,cyan);
+
+  // Señales y cajas eléctricas distribuidas por sectores.
+  for(const side of [-1,1]){
+    for(let i=0;i<4;i++){
+      const z=-61.0-i*8.1;
+      mesh.box([side*14.95,-11.0,z],[0.09,1.05,1.4],steelDark,steel);
+      mesh.box([side*14.89,-10.95,z],[0.035,0.62,0.68],screen,cyan);
+      mesh.sphere(side*14.86,-10.45,z,0.08,i%2===0?red:amber,8,5);
+    }
+  }
+  mesh.box([-12.2,-14.15,-85.0],[2.8,0.28,1.5],steel,steelDark);
+  mesh.box([-12.2,-13.35,-85.0],[2.55,1.35,1.28],wallLight,steelDark);
+  for(let i=0;i<3;i++)mesh.box([-13.0+i*0.75,-12.8,-84.3],[0.50,0.08,0.06],amber,steelDark);
+  mesh.box([13.0,-14.5,-87.0],[1.4,1.75,1.2],steelDark,steel);
+  mesh.box([13.0,-13.45,-86.35],[0.9,0.35,0.08],screen,cyan);
+  return mesh;
+}
+
+function buildCampingBasementGeneratorOnline() {
+  const mesh=new MeshBuilder();
+  const green=hex("#a8ffad"),cyan=hex("#8ceeff"),white=hex("#effff4");
+  const z=-90.0;
+  mesh.sphere(-1.45,-10.55,z+1.50,0.21,green,12,8);
+  mesh.sphere(1.45,-10.55,z+1.50,0.21,green,12,8);
+  mesh.box([0,-10.6,z+1.48],[1.75,0.045,0.045],cyan);
+  mesh.box([0,-9.35,z+1.44],[1.1,0.055,0.04],white);
+  return mesh;
+}
+
+function buildCampingBasementLadderHands() {
+  const mesh=new MeshBuilder();
+  const sleeve=hex("#303a40"),sleeveLight=hex("#59666d");
+  const skin=hex("#bd8e70"),skinLight=hex("#d4a487");
+  for(const side of [-1,1]){
+    mesh.beam([side*0.57,-0.70,0.10],[side*0.39,-0.40,0.44],0.18,sleeve);
+    mesh.beam([side*0.55,-0.67,0.17],[side*0.38,-0.37,0.48],0.025,sleeveLight);
+    mesh.beam([side*0.39,-0.40,0.44],[side*0.31,-0.29,0.62],0.13,skin);
+    mesh.ellipsoid(side*0.31,-0.27,0.66,0.13,0.09,0.10,skin,10,7);
+    for(let finger=0;finger<4;finger++){
+      const spread=(finger-1.5)*0.057;
+      const base:V3=[side*0.31+spread,-0.245,0.66];
+      const middle:V3=[side*0.31+spread*1.08,-0.19,0.55];
+      const tip:V3=[side*0.31+spread*0.95,-0.25,0.47];
+      mesh.beam(base,middle,0.035,skinLight);
+      mesh.beam(middle,tip,0.030,skin);
+      mesh.ellipsoid(tip[0],tip[1],tip[2],0.022,0.022,0.025,skinLight,7,5);
+    }
+    const thumbBase:V3=[side*0.31-side*0.12,-0.30,0.62];
+    const thumbTip:V3=[side*0.31-side*0.09,-0.18,0.49];
+    mesh.beam(thumbBase,thumbTip,0.050,skin);
+    mesh.ellipsoid(thumbTip[0],thumbTip[1],thumbTip[2],0.035,0.032,0.034,skinLight,8,5);
+  }
   return mesh;
 }
 
 const CAMPING_BASEMENT_LAB_COLLIDERS=[
-  {x:-6.75,z:-45.0,halfX:1.92,halfZ:5.35},
-  {x:6.75,z:-45.0,halfX:1.92,halfZ:5.35},
-  {x:0,z:-45.1,halfX:2.42,halfZ:1.32},
-  {x:-3.65,z:-50.2,halfX:0.92,halfZ:0.92},
-  {x:3.65,z:-50.2,halfX:0.92,halfZ:0.92},
-  {x:-5.9,z:-38.7,halfX:1.72,halfZ:0.85},
-  {x:5.8,z:-38.8,halfX:0.88,halfZ:0.82},
+  {x:-9.1,z:-64.0,halfX:2.38,halfZ:1.02},
+  {x:-9.1,z:-75.5,halfX:2.38,halfZ:1.02},
+  {x:1.0,z:-68.0,halfX:2.18,halfZ:1.02},
+  {x:-2.3,z:-80.0,halfX:1.95,halfZ:1.02},
+  {x:10.6,z:-78.0,halfX:3.38,halfZ:4.62},
+  {x:0,z:-90.0,halfX:2.25,halfZ:1.45},
+  {x:-12.2,z:-85.0,halfX:1.48,halfZ:0.85},
 ] as const;
+const CAMPING_BASEMENT_GENERATOR_LOCAL_Z=-90.0;
 
 function findCampingBasementAnchor(obstacles:CampingObstacle[]) {
   let best={x:CAMPING_CABIN_ANCHOR.x,z:CAMPING_CABIN_ANCHOR.z-CAMPING_CABIN_HALF_DEPTH-8};
@@ -8158,6 +8379,15 @@ uniform float uCowMaterial;
 uniform float uGreySkinMaterial;
 uniform float uCampingNightProgress;
 uniform float uCampingSkyPass;
+uniform vec4 uBasementTerrainCutout;
+uniform vec3 uBunkerRoomOrigin;
+uniform float uBunkerPower;
+uniform vec3 uBunkerGeneratorPosition;
+uniform float uBunkerGeneratorLightStrength;
+uniform vec3 uBunkerSectorALightPosition;
+uniform float uBunkerSectorALightStrength;
+uniform vec3 uBunkerSectorBLightPosition;
+uniform float uBunkerSectorBLightStrength;
 varying vec3 vColor;
 varying vec3 vNormal;
 varying float vDepth;
@@ -8188,6 +8418,14 @@ void main() {
   float dayLight = ambient + diffuse * (0.31 + goldenHour * 0.08) + floor(diffuse * 4.0) * 0.025;
   float nightLight = 0.245 + max(n.y, 0.0) * 0.065 + moonDiffuse * 0.25;
   float light = mix(dayLight, nightLight, night);
+  float light = mix(dayLight, nightLight, night);
+  float bunkerDepth=uBunkerRoomOrigin.z-vWorldPosition.z;
+  float bunkerLateral=abs(vWorldPosition.x-uBunkerRoomOrigin.x);
+  float bunkerVertical=vWorldPosition.y-uBunkerRoomOrigin.y;
+  float bunkerRoomMask=step(55.0,bunkerDepth)*(1.0-step(96.0,bunkerDepth))
+    *(1.0-step(15.8,bunkerLateral))*step(-16.2,bunkerVertical)*(1.0-step(-6.2,bunkerVertical));
+  float bunkerBlackout=bunkerRoomMask*(1.0-clamp(uBunkerPower,0.0,1.0));
+  light=mix(light,0.046,bunkerBlackout);
 
   // Las superficies marcadas recuperan su color original antes de aplicar el material.
   // Los tres canales llevan una etiqueta interna que se decodifica antes de iluminar.
@@ -8196,6 +8434,13 @@ void main() {
     step(0.40, vColor.g) * (1.0 - step(0.71, vColor.g)) *
     step(0.49, vColor.b) * (1.0 - step(0.69, vColor.b));
   vec3 surfaceColor = vColor;
+  if(groundMaterialMask>0.5&&uBasementTerrainCutout.z>0.0){
+    float basementDepth=uBasementTerrainCutout.y-vWorldPosition.z;
+    float basementLateral=abs(vWorldPosition.x-uBasementTerrainCutout.x);
+    bool insideShaft=basementDepth>-2.5&&basementDepth<55.5&&basementLateral<uBasementTerrainCutout.z;
+    bool insideRoom=basementDepth>=55.5&&basementDepth<96.0&&basementLateral<uBasementTerrainCutout.w;
+    if(insideShaft||insideRoom)discard;
+  }
   surfaceColor.r = max(0.0, surfaceColor.r - groundMaterialMask * 1.0);
   surfaceColor.g = max(0.0, surfaceColor.g - groundMaterialMask * 0.18);
   surfaceColor.b = max(0.0, surfaceColor.b - groundMaterialMask * 0.32);
@@ -8289,6 +8534,26 @@ void main() {
   color += surfaceColor * vec3(1.0, 0.38, 0.13) * diffuse * goldenHour * 0.045;
   color += vec3(1.0, 0.78, 0.52) * headlight * 0.30;
   color += vec3(1.0, 0.91, 0.73) * flashlightLight * 0.075;
+  color += vec3(1.0, 0.91, 0.73) * flashlightLight * 0.075;
+  vec3 bunkerGeneratorVector=uBunkerGeneratorPosition-vWorldPosition;
+  float bunkerGeneratorDistance=length(bunkerGeneratorVector);
+  vec3 bunkerGeneratorDirection=bunkerGeneratorVector/max(bunkerGeneratorDistance,0.001);
+  float bunkerGeneratorFalloff=(1.0-smoothstep(1.8,31.0,bunkerGeneratorDistance))*uBunkerGeneratorLightStrength;
+  float bunkerGeneratorDiffuse=max(dot(n,bunkerGeneratorDirection),0.0);
+  color+=surfaceColor*vec3(0.48,0.68,0.86)*bunkerGeneratorFalloff*(0.14+bunkerGeneratorDiffuse*1.08);
+  color+=vec3(0.38,0.61,0.88)*bunkerGeneratorFalloff*0.13;
+  vec3 bunkerSectorAVector=uBunkerSectorALightPosition-vWorldPosition;
+  float bunkerSectorADistance=length(bunkerSectorAVector);
+  vec3 bunkerSectorADirection=bunkerSectorAVector/max(bunkerSectorADistance,0.001);
+  float bunkerSectorAFalloff=(1.0-smoothstep(1.2,24.0,bunkerSectorADistance))*uBunkerSectorALightStrength;
+  color+=surfaceColor*vec3(0.70,0.82,0.91)*bunkerSectorAFalloff*(0.12+max(dot(n,bunkerSectorADirection),0.0)*0.95);
+  color+=vec3(0.45,0.65,0.86)*bunkerSectorAFalloff*0.07;
+  vec3 bunkerSectorBVector=uBunkerSectorBLightPosition-vWorldPosition;
+  float bunkerSectorBDistance=length(bunkerSectorBVector);
+  vec3 bunkerSectorBDirection=bunkerSectorBVector/max(bunkerSectorBDistance,0.001);
+  float bunkerSectorBFalloff=(1.0-smoothstep(1.2,26.0,bunkerSectorBDistance))*uBunkerSectorBLightStrength;
+  color+=surfaceColor*vec3(0.84,0.77,0.64)*bunkerSectorBFalloff*(0.12+max(dot(n,bunkerSectorBDirection),0.0)*0.84);
+  color+=vec3(0.72,0.55,0.34)*bunkerSectorBFalloff*0.06;
   if (uCowMaterial > 0.5) {
     float coatGrain = valueNoise(vWorldPosition.xz * 12.0);
     float fineGrain = valueNoise(vWorldPosition.xy * 27.0);
@@ -10260,6 +10525,8 @@ export function Route40LowPolyOpening() {
     let campingBasementAnchor:{x:number;z:number}={x:CAMPING_CABIN_ANCHOR.x,z:CAMPING_CABIN_ANCHOR.z-CAMPING_CABIN_HALF_DEPTH-8};
     let campingBasementBaseGround=0,campingBasementUnlocked=false,campingBasementDoorOpen=false,campingBasementDoorBlend=0;
     let campingBasementEntered=false,campingBasementPanelActive=false,campingBasementPanelCodeBuffer="";
+    let campingBasementLadderActive=false,campingBasementLadderProgress=0;
+    let campingBasementGeneratorActivationStartedAt=0,campingBasementGeneratorPoweredAt=0,campingBasementGeneratorLastUiAt=0;
     let campingBasementPanelPointerLockWasActive=false;
     let activeCabinResearchPhoto=-1,activeCabinNote=false;
     let cabinPhotoEverInspected=false,cabinPowerCutStartedAt=0,cabinBulbSoundPlayed=false;
@@ -10333,12 +10600,16 @@ export function Route40LowPolyOpening() {
     const campingBasementDepthAt=(z:number)=>campingBasementAnchor.z-z;
     const isCampingBasementInterior=(x:number,z:number)=>{
       const depth=campingBasementDepthAt(z),offset=Math.abs(x-campingBasementAnchor.x);
-      if(depth<0||depth>55)return false;
-      return depth<34?offset<=2.16:offset<=9.05;
+      if(depth<0||depth>96)return false;
+      if(depth<55)return offset<=2.16;
+      return offset<=15.6;
     };
     const campingBasementFloorAt=(z:number)=>{
-      const depth=clamp(campingBasementDepthAt(z),0,18);
-      return campingBasementBaseGround-(depth/18)*4.35;
+      const depth=campingBasementDepthAt(z);
+      if(depth<=18)return campingBasementBaseGround-(clamp(depth,0,18)/18)*4.35;
+      if(depth<=33.05)return campingBasementBaseGround-4.35;
+      if(depth<=50.5)return mix(campingBasementBaseGround-4.35,campingBasementBaseGround-15.5,clamp((depth-33.05)/17.45,0,1));
+      return campingBasementBaseGround-15.5;
     };
     const campingPlayerWalkingHeight=(x:number,z:number)=>
       isCampingBasementInterior(x,z)?campingBasementFloorAt(z):campingWalkingHeight(x,z);
@@ -11496,7 +11767,7 @@ export function Route40LowPolyOpening() {
     let campingCabinDoorMesh: Mesh | null = null;
     let campingBasementEntranceMesh:Mesh|null=null,campingBasementKeypadMesh:Mesh|null=null;
     let campingBasementDoorLeftMesh:Mesh|null=null,campingBasementDoorRightMesh:Mesh|null=null;
-    let campingBasementInteriorMesh:Mesh|null=null;
+    let campingBasementInteriorMesh:Mesh|null=null,campingBasementGeneratorOnlineMesh:Mesh|null=null,campingBasementLadderHandsMesh:Mesh|null=null;
     let campingTreeCanopyMesh: Mesh | null = null;
     let campingWildflowersMesh: Mesh | null = null;
     let campingTreeShadowMesh: Mesh | null = null;
@@ -11773,6 +12044,15 @@ export function Route40LowPolyOpening() {
     const abductionLightStrengthLocation=gl.getUniformLocation(program,"uAbductionLightStrength");
     const meteorLightPositionLocation = gl.getUniformLocation(program, "uMeteorLightPosition");
     const meteorLightStrengthLocation = gl.getUniformLocation(program, "uMeteorLightStrength");
+    const basementTerrainCutoutLocation=gl.getUniformLocation(program,"uBasementTerrainCutout");
+    const bunkerRoomOriginLocation=gl.getUniformLocation(program,"uBunkerRoomOrigin");
+    const bunkerPowerLocation=gl.getUniformLocation(program,"uBunkerPower");
+    const bunkerGeneratorPositionLocation=gl.getUniformLocation(program,"uBunkerGeneratorPosition");
+    const bunkerGeneratorStrengthLocation=gl.getUniformLocation(program,"uBunkerGeneratorLightStrength");
+    const bunkerSectorAPositionLocation=gl.getUniformLocation(program,"uBunkerSectorALightPosition");
+    const bunkerSectorAStrengthLocation=gl.getUniformLocation(program,"uBunkerSectorALightStrength");
+    const bunkerSectorBPositionLocation=gl.getUniformLocation(program,"uBunkerSectorBLightPosition");
+    const bunkerSectorBStrengthLocation=gl.getUniformLocation(program,"uBunkerSectorBLightStrength");
     const flashlightPositionLocation = gl.getUniformLocation(program, "uFlashlightPosition");
     const flashlightDirectionLocation = gl.getUniformLocation(program, "uFlashlightDirection");
     const flashlightStrengthLocation = gl.getUniformLocation(program, "uFlashlightStrength");
@@ -12967,12 +13247,17 @@ export function Route40LowPolyOpening() {
               campingBasementDoorLeftMesh=createMesh(gl,buildCampingBasementDoorLeaf());
               campingBasementDoorRightMesh=createMesh(gl,buildCampingBasementDoorLeaf());
               campingBasementInteriorMesh=createMesh(gl,buildCampingBasementInterior());
+              campingBasementGeneratorOnlineMesh=createMesh(gl,buildCampingBasementGeneratorOnline());
+              campingBasementLadderHandsMesh=createMesh(gl,buildCampingBasementLadderHands());
+              campingBasementLadderActive=false;campingBasementLadderProgress=0;
+              campingBasementGeneratorActivationStartedAt=0;campingBasementGeneratorPoweredAt=0;
               campingBasementUnlocked=false;campingBasementDoorOpen=false;campingBasementDoorBlend=0;campingBasementEntered=false;
               setBasementIsUnlocked(false);setBasementDoorIsOpen(false);
             }catch(basementMeshError){
               console.warn("No se pudo preparar la instalación subterránea; se conserva el resto de la escena",basementMeshError);
               campingBasementEntranceMesh=null;campingBasementKeypadMesh=null;
               campingBasementDoorLeftMesh=null;campingBasementDoorRightMesh=null;campingBasementInteriorMesh=null;
+              campingBasementGeneratorOnlineMesh=null;campingBasementLadderHandsMesh=null;
             }
             try{
               campingCabinTrailMesh=createMesh(gl,buildCampingCabinTrail());
@@ -13645,10 +13930,10 @@ export function Route40LowPolyOpening() {
             // IMPORTANTE: la franja de profundidad del sótano atraviesa todo el mapa en Z.
             // Sus paredes solo deben colisionar cerca de la huella real de la escalera/pasillo,
             // nunca con jugadores que exploran el bosque o la zona del OVNI a otra coordenada X.
-            const nextBasementHalfWidth=nextBasementDepth<34?2.16:9.05;
-            const currentBasementHalfWidth=currentBasementDepth<34?2.16:9.05;
-            const nextBasementDepthInRange=nextBasementDepth>=0&&nextBasementDepth<=55;
-            const currentBasementDepthInRange=currentBasementDepth>=0&&currentBasementDepth<=55;
+            const nextBasementHalfWidth=nextBasementDepth<55?2.16:15.6;
+            const currentBasementHalfWidth=currentBasementDepth<55?2.16:15.6;
+            const nextBasementDepthInRange=nextBasementDepth>=0&&nextBasementDepth<=96;
+            const currentBasementDepthInRange=currentBasementDepth>=0&&currentBasementDepth<=96;
             const nextNearBasementFootprint=nextBasementDepthInRange&&
               Math.abs(nextX-campingBasementAnchor.x)<=nextBasementHalfWidth+0.55;
             const currentNearBasementFootprint=currentBasementDepthInRange&&
@@ -13666,9 +13951,9 @@ export function Route40LowPolyOpening() {
               (Math.abs(nextX-campingBasementAnchor.x)>1.48||!campingBasementUnlocked||campingBasementDoorBlend<0.88))return false;
 
             if(touchesBasementFootprint&&nextBasementDepthInRange){
-              if(nextBasementDepth<34&&Math.abs(nextX-campingBasementAnchor.x)>2.03)return false;
-              if(nextBasementDepth>=34&&Math.abs(nextX-campingBasementAnchor.x)>8.82)return false;
-              if(nextBasementDepth>=34){
+              if(nextBasementDepth<55&&Math.abs(nextX-campingBasementAnchor.x)>2.03)return false;
+              if(nextBasementDepth>=55&&Math.abs(nextX-campingBasementAnchor.x)>15.15)return false;
+              if(nextBasementDepth>=55){
                 const labX=nextX-campingBasementAnchor.x,labZ=nextZ-campingBasementAnchor.z;
                 for(const fixture of CAMPING_BASEMENT_LAB_COLLIDERS){
                   if(Math.abs(labX-fixture.x)<fixture.halfX+0.40&&
@@ -13676,9 +13961,12 @@ export function Route40LowPolyOpening() {
                 }
               }
             }
-            if(currentInBasement&&nextBasementDepth>55)return false;
+            if(currentInBasement&&nextBasementDepth>96)return false;
             if(nextBasementDepth>-1.25&&nextBasementDepth<0&&
               Math.abs(nextX-campingBasementAnchor.x)>1.53&&Math.abs(nextX-campingBasementAnchor.x)<3.35)return false;
+            const nextInLadderShaft=nextBasementDepth>33.25&&nextBasementDepth<50.3&&
+              Math.abs(nextX-campingBasementAnchor.x)<2.25;
+            if(nextInLadderShaft&&!campingBasementLadderActive)return false;
             if(campingTentPlaced&&isInsideCampingTentCollider(nextX,nextZ,campingTentX,campingTentZ))return false;
             const riverCenter=campingRiverCenter(nextX);
             const riverWidth=9.6+Math.sin(nextX*.023)*1.25;
@@ -14230,6 +14518,20 @@ export function Route40LowPolyOpening() {
         campingPortalDimensionActive?1:campingStage?mix(0.38,0.105,campingNightProgress):0.32,
       );
       gl.uniform1f(gl.getUniformLocation(program,"uCampingNightProgress"),campingStage?campingNightProgress:0);
+      const bunkerWorldOriginX=campingOriginX+campingBasementAnchor.x;
+      const bunkerWorldOriginY=campingGroundY+campingBasementBaseGround;
+      const bunkerWorldOriginZ=campingOriginZ+campingBasementAnchor.z;
+      const bunkerInteriorActive=stageRef.current==="campingAfterMeteor"&&campingBasementEntered&&!campingPortalDimensionActive;
+      const bunkerGeneratorAge=campingBasementGeneratorPoweredAt>0?now-campingBasementGeneratorPoweredAt:-1;
+      const bunkerPowerBlend=bunkerGeneratorAge>=0?smooth(0,11800,bunkerGeneratorAge):0;
+      gl.uniform3f(bunkerRoomOriginLocation,bunkerInteriorActive?bunkerWorldOriginX:0,bunkerInteriorActive?bunkerWorldOriginY:-9999,bunkerInteriorActive?bunkerWorldOriginZ:0);
+      gl.uniform1f(bunkerPowerLocation,bunkerInteriorActive?bunkerPowerBlend:0);
+      gl.uniform3f(bunkerGeneratorPositionLocation,bunkerWorldOriginX,bunkerWorldOriginY-11.0,bunkerWorldOriginZ+CAMPING_BASEMENT_GENERATOR_LOCAL_Z);
+      gl.uniform1f(bunkerGeneratorStrengthLocation,bunkerInteriorActive&&bunkerGeneratorAge>=0?(.64+.10*Math.sin(now*.012))*bunkerPowerBlend:0);
+      gl.uniform3f(bunkerSectorAPositionLocation,bunkerWorldOriginX-9.0,bunkerWorldOriginY-7.7,bunkerWorldOriginZ-65.0);
+      gl.uniform1f(bunkerSectorAStrengthLocation,bunkerInteriorActive&&bunkerGeneratorAge>=0?smooth(900,5100,bunkerGeneratorAge)*.88:0);
+      gl.uniform3f(bunkerSectorBPositionLocation,bunkerWorldOriginX+9.0,bunkerWorldOriginY-7.7,bunkerWorldOriginZ-78.0);
+      gl.uniform1f(bunkerSectorBStrengthLocation,bunkerInteriorActive&&bunkerGeneratorAge>=0?smooth(3200,9100,bunkerGeneratorAge)*.82:0);
       const carZ = campingStage ? campingOriginZ - campingProgress : elapsed < DURATION ? -elapsed * 4.1 : -DURATION * 4.1 - travelled;
       const carX = campingStage ? campingOriginX + campingPathCenter(-campingProgress) : roadCenter(carZ) + laneOffset;
       const carY = campingStage ? campingGroundY : roadHeightAt(carZ) - 0.18;
@@ -15173,10 +15475,13 @@ export function Route40LowPolyOpening() {
       if(campingStage){
         if(campingApproachMesh){
           const campingModel=translation(campingOriginX,campingGroundY,campingOriginZ);
-          // La malla del paisaje se dibuja como superficie opaca y con escritura de profundidad activa.
+          // Se descartan solo fragmentos de terreno etiquetados debajo del bunker; terreno exterior y colisiones no cambian.
+          const showBasementCutout=stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&!campingPortalDimensionActive;
+          gl.uniform4f(basementTerrainCutoutLocation,showBasementCutout?bunkerWorldOriginX:0,showBasementCutout?bunkerWorldOriginZ:0,showBasementCutout?2.85:0,showBasementCutout?16.1:0);
           gl.disable(gl.BLEND);
           gl.depthMask(true);
           bindMesh(gl,program,campingApproachMesh,viewProjection,view,campingModel);
+          gl.uniform4f(basementTerrainCutoutLocation,0,0,0,0);
         }
         if(campingTreeCanopyMesh){
           const canopyModel=translation(campingOriginX,campingGroundY,campingOriginZ);
@@ -15233,6 +15538,12 @@ export function Route40LowPolyOpening() {
           if(campingBasementEntranceMesh)bindMesh(gl,program,campingBasementEntranceMesh,viewProjection,view,basementOrigin);
           if(campingBasementKeypadMesh)bindMesh(gl,program,campingBasementKeypadMesh,viewProjection,view,basementOrigin);
           if(campingBasementInteriorMesh)bindMesh(gl,program,campingBasementInteriorMesh,viewProjection,view,basementOrigin);
+          if(campingBasementGeneratorOnlineMesh&&bunkerPowerBlend>0){
+            const generatorLightModel=translation(campingOriginX+campingBasementAnchor.x,campingGroundY+campingBasementBaseGround,campingOriginZ+campingBasementAnchor.z);
+            gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+            bindMesh(gl,program,campingBasementGeneratorOnlineMesh,viewProjection,view,generatorLightModel,bunkerPowerBlend);
+            gl.depthMask(true);gl.disable(gl.BLEND);
+          }
           if(campingBasementDoorLeftMesh){
             const leftDoor=multiply(
               translation(campingOriginX+campingBasementAnchor.x-0.66-campingBasementDoorBlend*1.56,
