@@ -17437,13 +17437,13 @@ export function Route40LowPolyOpening() {
         Math.abs(campingPlayerZ-CAMPING_CABIN_ANCHOR.z)<3.28;
       const cabinDoorTargetZ=CAMPING_CABIN_FRONT_Z+(cabinInsideForHint?-0.72:0.82);
       const cabinDoorDistance=Math.hypot(campingPlayerX-CAMPING_CABIN_ANCHOR.x,campingPlayerZ-cabinDoorTargetZ);
+      const cabinAbductionInProgress=cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished;
       const basementActionDepth=campingBasementDepthAt(campingPlayerZ);
       const nearLadderTop=campingBasementUnlocked&&Math.abs(campingPlayerX-campingBasementAnchor.x)<1.75&&basementActionDepth>=30.9&&basementActionDepth<=33.65;
       const nearLadderBottom=campingBasementUnlocked&&Math.abs(campingPlayerX-campingBasementAnchor.x)<1.75&&basementActionDepth>=49.2&&basementActionDepth<=52.2;
       const nearBunkerGenerator=isNearCampingBasementGenerator()&&campingBasementGeneratorPoweredAt<=0;
       const bunkerActionVisible=stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&!pausedRef.current&&!cabinAbductionInProgress&&!campingBasementLadderActive&&((nearLadderTop||nearLadderBottom)||nearBunkerGenerator);
       if(bunkerActionHintRef.current){bunkerActionHintRef.current.style.display=bunkerActionVisible?"flex":"none";if(bunkerActionHintTextRef.current)bunkerActionHintTextRef.current.textContent=nearBunkerGenerator?"E — Encender generador":nearLadderBottom?"E para subir":"E para bajar";}
-      const cabinAbductionInProgress=cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished;
       const basementPanelNearby=stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&cabinAbductionCinematicFinished&&
         !campingPortalDimensionActive&&!pausedRef.current&&!cabinAbductionInProgress&&
         cabinPhotoInspectRef.current===null&&!activeCabinNote&&isNearCampingBasementPanel();
