@@ -13685,9 +13685,31 @@ export function Route40LowPolyOpening() {
             if(!freePostImpactWalk&&!nextShipSurface&&!currentShipSurface&&Math.abs(nextGround-currentGround)>.42)return false;
             const currentBasementDepth=campingBasementDepthAt(campingPlayerZ);
             const crossedBasementDoor=(currentBasementDepth<0&&nextBasementDepth>=0)||(currentBasementDepth>=0&&nextBasementDepth<0);
-            if(crossedBasementDoor&&
+
+            // IMPORTANTE: la franja de profundidad del sótano atraviesa todo el mapa en Z.
+            // Sus paredes solo deben colisionar cerca de la huella real de la escalera/pasillo,
+            // nunca con jugadores que exploran el bosque o la zona del OVNI a otra coordenada X.
+            const nextBasementHalfWidth=nextBasementDepth<34?2.16:9.05;
+            const currentBasementHalfWidth=currentBasementDepth<34?2.16:9.05;
+            const nextBasementDepthInRange=nextBasementDepth>=0&&nextBasementDepth<=55;
+            const currentBasementDepthInRange=currentBasementDepth>=0&&currentBasementDepth<=55;
+            const nextNearBasementFootprint=nextBasementDepthInRange&&
+              Math.abs(nextX-campingBasementAnchor.x)<=nextBasementHalfWidth+0.55;
+            const currentNearBasementFootprint=currentBasementDepthInRange&&
+              Math.abs(campingPlayerX-campingBasementAnchor.x)<=currentBasementHalfWidth+0.55;
+            const touchesBasementFootprint=currentInBasement||nextInBasement||
+              nextNearBasementFootprint||currentNearBasementFootprint;
+
+            // La compuerta solo puede bloquear el paso en su propia abertura, no en una
+            // línea infinita que atraviesa el bosque a la altura del sótano.
+            const nearBasementDoor=Math.min(
+              Math.abs(nextX-campingBasementAnchor.x),
+              Math.abs(campingPlayerX-campingBasementAnchor.x),
+            )<=1.48+0.48;
+            if(crossedBasementDoor&&nearBasementDoor&&
               (Math.abs(nextX-campingBasementAnchor.x)>1.48||!campingBasementUnlocked||campingBasementDoorBlend<0.88))return false;
-            if(nextBasementDepth>=0&&nextBasementDepth<=55){
+
+            if(touchesBasementFootprint&&nextBasementDepthInRange){
               if(nextBasementDepth<34&&Math.abs(nextX-campingBasementAnchor.x)>2.03)return false;
               if(nextBasementDepth>=34&&Math.abs(nextX-campingBasementAnchor.x)>8.82)return false;
               if(nextBasementDepth>=34){
