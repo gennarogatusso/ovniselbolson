@@ -16174,8 +16174,13 @@ export function Route40LowPolyOpening() {
       if(productLabelsVisible){
         projectBunkerFrontPanel(bunkerProductLabelElementsRef.current[0]??null,
           {x:CAMPING_BASEMENT_POTATO_LOCAL.x,y:-13.50,z:CAMPING_BASEMENT_POTATO_LOCAL.z+0.166},.43,.35,156,78);
-        projectBunkerFrontPanel(bunkerProductLabelElementsRef.current[1]??null,
-          {x:CAMPING_BASEMENT_MANAOS_LOCAL.x,y:-13.515,z:CAMPING_BASEMENT_MANAOS_LOCAL.z+0.151},.205,.235,112,78);
+        if(bunkerConsumableActionRef.current!=="drink"){
+          projectBunkerFrontPanel(bunkerProductLabelElementsRef.current[1]??null,
+            {x:CAMPING_BASEMENT_MANAOS_LOCAL.x,y:-13.675,z:CAMPING_BASEMENT_MANAOS_LOCAL.z+0.151},.205,.235,112,78);
+        }else if(bunkerProductLabelElementsRef.current[1]){
+          bunkerProductLabelElementsRef.current[1]!.style.visibility="hidden";
+          bunkerProductLabelElementsRef.current[1]!.style.opacity="0";
+        }
       }else{
         for(const label of bunkerProductLabelElementsRef.current){if(label){label.style.visibility="hidden";label.style.opacity="0";}}
       }
