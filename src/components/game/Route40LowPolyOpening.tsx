@@ -5705,15 +5705,11 @@ function appendLabSecurityOrganicTube(mesh:MeshBuilder,points:V3[],radii:Array<[
     }
     rings.push(ring);
   }
-  for(let i=0;i<rings.length-1;i++)for(let j=0;j<sides;j++)mesh.quad(rings[i]![j]!,rings[i]![(j+1)%sides]!,rings[i+1]![(j+1)%sides]!,rings[i+1]![j]!);
+  for(let i=0;i<rings.length-1;i++)for(let j=0;j<sides;j++)mesh.quad(rings[i]![j]!,rings[i]![(j+1)%sides]!,rings[i+1]![(j+1)%sides]!,rings[i+1]![j]!,color);
   for(let j=0;j<sides;j++){
     mesh.triangle(points[0]!,rings[0]![(j+1)%sides]!,rings[0]![j]!,color);
     mesh.triangle(points[points.length-1]!,rings[rings.length-1]![j]!,rings[rings.length-1]![(j+1)%sides]!,color);
   }
-  // El cuerpo y las caras usan colores planos por superficie para conservar el estilo low-poly del juego.
-  // Aplicar el color solicitado a los vértices ya generados de este tubo.
-  const start=mesh.values.length-rings.length*sides*6*9;
-  if(start>=0)for(let i=start+6;i<mesh.values.length;i+=9){mesh.values[i]=color[0];mesh.values[i+1]=color[1];mesh.values[i+2]=color[2];}
 }
 function buildLabSecurityIntruderBody(){
   const mesh=new MeshBuilder(),coat=hex("#17191a"),coatLight=hex("#292a2b"),shadow=hex("#090b0c");
