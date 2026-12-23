@@ -495,7 +495,7 @@ export function CampingBasementSkinnyBobOverlay({ frameRef }: Props) {
         mesh.geometry.dispose();
         const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         materials.forEach((material: any) => {
-          for (const value of Object.values(material)) {
+          for (const value of Object.values(material) as any[]) {
             if (value instanceof THREE.Texture) value.dispose();
           }
           material.dispose();
