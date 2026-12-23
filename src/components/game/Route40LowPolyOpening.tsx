@@ -13221,10 +13221,10 @@ export function Route40LowPolyOpening() {
                 }
               }
               const shipOuterRadius=7.58;
-              const shipInteriorWalkRadius=5.34;
+              const shipYawForPlacement=0.34;
               const shipPlayerRadius=0.48;
               const shipWalkMargin=0.55;
-              const shipRampHalfWidth=1.30;
+              const shipRampHalfWidth=1.25;
               const shipRampStartZ=4.55;
               const shipRampEndZ=12.0;
               let bestShip={x:campingMeteorImpactLocalX+1.2,z:campingMeteorImpactLocalZ+0.8};
@@ -13238,7 +13238,7 @@ export function Route40LowPolyOpening() {
                 const riverClearance=Math.abs(z-campingRiverCenter(x))-(9.6+Math.sin(x*.023)*1.25);
                 if(riverClearance<2.8)continue;
 
-                const shipCos=Math.cos(campingAlienShipYaw),shipSin=Math.sin(campingAlienShipYaw);
+                const shipCos=Math.cos(shipYawForPlacement),shipSin=Math.sin(shipYawForPlacement);
                 let clearance=Infinity;
                 for(const obstacle of campingObstacles){
                   const dx=x-obstacle.x,dz=z-obstacle.z;
@@ -13667,7 +13667,7 @@ export function Route40LowPolyOpening() {
               const insideCabin=hullDistance<shipInteriorWalkRadius;
               // El paso queda alineado con la abertura y la rampa modeladas en buildCampingAlienCraft().
               // 1.30 m de semiancho deja margen para el cuerpo entre los soportes laterales.
-              const inOpenRamp=Math.abs(localShipX)<1.30&&localShipZ>4.55&&localShipZ<10.20;
+              const inOpenRamp=Math.abs(localShipX)<1.25&&localShipZ>4.55&&localShipZ<10.20;
               if(hullDistance<shipOuterCollisionRadius&&!insideCabin&&!inOpenRamp)return false;
             }
             return true;
