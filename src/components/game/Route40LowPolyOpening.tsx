@@ -19461,6 +19461,15 @@ export function Route40LowPolyOpening() {
       if(footballBallMesh) gl.deleteBuffer(footballBallMesh.buffer);
       for(const actor of pathActors) gl.deleteBuffer(actor.mesh.buffer);
       for(const car of trafficActors) gl.deleteBuffer(car.mesh.buffer);
+      labSecurityAlarmStopRef.current?.();labSecurityAlarmStopRef.current=null;
+      labSecurityStaticStopRef.current?.();labSecurityStaticStopRef.current=null;
+      if(labSecurityCameraFramebuffer)gl.deleteFramebuffer(labSecurityCameraFramebuffer);
+      if(labSecurityCameraTexture)gl.deleteTexture(labSecurityCameraTexture);
+      if(labSecurityCameraDepth)gl.deleteRenderbuffer(labSecurityCameraDepth);
+      if(labSecurityIntruderBodyMesh)gl.deleteBuffer(labSecurityIntruderBodyMesh.buffer);
+      if(labSecurityIntruderHeadMesh)gl.deleteBuffer(labSecurityIntruderHeadMesh.buffer);
+      if(labSecurityFuelCanMesh)gl.deleteBuffer(labSecurityFuelCanMesh.buffer);
+      labSecurityAlertTriggerRef.current=null;labSecurityOpenCameraActionRef.current=null;
       destroyMotionBlurPipeline(gl,motionBlurPipeline);
       motionBlurPipeline=null;
       if (program) gl.deleteProgram(program);
