@@ -13069,6 +13069,9 @@ export function Route40LowPolyOpening() {
     let campingBasementEntranceMesh:Mesh|null=null,campingBasementKeypadMesh:Mesh|null=null;
     let campingBasementDoorLeftMesh:Mesh|null=null,campingBasementDoorRightMesh:Mesh|null=null;
     let campingBasementInteriorMesh:Mesh|null=null,campingBasementGeneratorOnlineMesh:Mesh|null=null,campingBasementGeneratorStandbyMesh:Mesh|null=null,campingBasementLadderHandsMesh:Mesh|null=null;
+    let campingBasementLockerDoorMesh:Mesh|null=null;
+    let labSecurityCabinFireMesh:Mesh|null=null;
+    let labSecurityCabinSmokeMesh:Mesh|null=null;
     let campingBasementLightSectorMeshes:Mesh[]=[];
     let campingBasementFanRotorMesh:Mesh|null=null;
     let campingBasementManaosBottleMesh:Mesh|null=null;
@@ -13275,6 +13278,8 @@ export function Route40LowPolyOpening() {
         labSecurityIntruderBodyMesh=createMesh(gl,buildLabSecurityIntruderBody());
         labSecurityIntruderHeadMesh=createMesh(gl,buildLabSecurityIntruderHead());
         labSecurityFuelCanMesh=createMesh(gl,buildLabSecurityFuelCan());
+        labSecurityCabinFireMesh=createMesh(gl,buildLabSecurityCabinFire());
+        labSecurityCabinSmokeMesh=createMesh(gl,buildLabSecurityCabinSmoke());
       }catch(securityIntruderSetupError){
         console.warn("No se pudo preparar el modelo temporal del intruso",securityIntruderSetupError);
         if(labSecurityIntruderBodyMesh)gl.deleteBuffer(labSecurityIntruderBodyMesh.buffer);
@@ -14684,6 +14689,7 @@ export function Route40LowPolyOpening() {
               campingBasementDoorLeftMesh=createMesh(gl,buildCampingBasementDoorLeaf());
               campingBasementDoorRightMesh=createMesh(gl,buildCampingBasementDoorLeaf());
               campingBasementInteriorMesh=createMesh(gl,buildCampingBasementInterior());
+              campingBasementLockerDoorMesh=createMesh(gl,buildCampingBasementLockerDoor());
               campingBasementLightSectorMeshes=[0,1,2].map(row=>createMesh(gl,buildCampingBasementLightSector(row)));
               campingBasementFanRotorMesh=createMesh(gl,buildCampingBasementFanRotor());
               campingBasementManaosBottleMesh=createMesh(gl,buildCampingBasementManaosBottle());
@@ -17215,6 +17221,21 @@ export function Route40LowPolyOpening() {
           if(campingBasementEntranceMesh)bindMesh(gl,program,campingBasementEntranceMesh,viewProjection,view,basementOrigin);
           if(campingBasementKeypadMesh)bindMesh(gl,program,campingBasementKeypadMesh,viewProjection,view,basementOrigin);
           if(campingBasementInteriorMesh)bindMesh(gl,program,campingBasementInteriorMesh,viewProjection,view,basementOrigin);
+          if(campingBasementLockerDoorMesh){
+            let lockerDoorBlend=0;
+            if(campingBasementLockerStage==="entering"){
+              const lockerAge=now-campingBasementLockerStartedAt;
+              lockerDoorBlend=smooth(70,360,lockerAge)*(1-smooth(780,1120,lockerAge));
+            }else if(campingBasementLockerStage==="exiting"){
+              const lockerAge=now-campingBasementLockerStartedAt;
+              lockerDoorBlend=smooth(70,360,lockerAge)*(1-smooth(970,1260,lockerAge));
+            }
+            const hingeX=campingOriginX+campingBasementAnchor.x+CAMPING_BASEMENT_LOCKER_FRONT_X;
+            const hingeY=campingGroundY+campingBasementBaseGround;
+            const hingeZ=campingOriginZ+campingBasementAnchor.z+CAMPING_BASEMENT_LOCKER_LOCAL.z-CAMPING_BASEMENT_LOCKER_WIDTH*0.5;
+            const doorModel=multiply(translation(hingeX,hingeY,hingeZ),rotationY(lockerDoorBlend*1.40));
+            bindMesh(gl,program,campingBasementLockerDoorMesh,viewProjection,view,doorModel);
+          }
           if(bunkerTvIsOn&&bunkerTvProgram&&bunkerTvScreenBuffer&&bunkerTvTexture&&
             bunkerTvVideo.readyState>=2&&bunkerTvViewProjectionLocation&&bunkerTvModelLocation&&
             bunkerTvSamplerLocation&&bunkerTvVideoSizeLocation&&bunkerTvScreenSizeLocation){
@@ -19602,6 +19623,9 @@ export function Route40LowPolyOpening() {
       if(labSecurityIntruderHeadMesh)gl.deleteBuffer(labSecurityIntruderHeadMesh.buffer);
       if(labSecurityFuelCanMesh)gl.deleteBuffer(labSecurityFuelCanMesh.buffer);
       labSecurityAlertTriggerRef.current=null;labSecurityOpenCameraActionRef.current=null;
+      if(labSecurityCabinFireMesh)gl.deleteBuffer(labSecurityCabinFireMesh.buffer);
+      if(labSecurityCabinSmokeMesh)gl.deleteBuffer(labSecurityCabinSmokeMesh.buffer);
+      if(campingBasementLockerDoorMesh)gl.deleteBuffer(campingBasementLockerDoorMesh.buffer);
       destroyMotionBlurPipeline(gl,motionBlurPipeline);
       motionBlurPipeline=null;
       if (program) gl.deleteProgram(program);
