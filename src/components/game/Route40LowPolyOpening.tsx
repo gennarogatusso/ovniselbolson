@@ -8429,7 +8429,6 @@ void main() {
   float dayLight = ambient + diffuse * (0.31 + goldenHour * 0.08) + floor(diffuse * 4.0) * 0.025;
   float nightLight = 0.245 + max(n.y, 0.0) * 0.065 + moonDiffuse * 0.25;
   float light = mix(dayLight, nightLight, night);
-  float light = mix(dayLight, nightLight, night);
   float bunkerDepth=uBunkerRoomOrigin.z-vWorldPosition.z;
   float bunkerLateral=abs(vWorldPosition.x-uBunkerRoomOrigin.x);
   float bunkerVertical=vWorldPosition.y-uBunkerRoomOrigin.y;
