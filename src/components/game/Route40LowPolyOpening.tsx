@@ -18318,6 +18318,18 @@ export function Route40LowPolyOpening() {
         aria-label="Cinemática 3D low poly de PATAGONIA UNKNOWN: un auto atraviesa una carretera patagónica entre pinos geométricos y montañas."
       />
       <CampingInjuredAlienOverlay frameRef={injuredAlienFrameRef} />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[29] overflow-hidden">
+        {CAMPING_BASEMENT_PICTURE_FRAMES.map((picture,index)=>(
+          <div key={picture.src} ref={element=>{labResearchPictureElementsRef.current[index]=element;}}
+            className="absolute left-0 top-0 overflow-hidden"
+            style={{width:192,height:128,transformOrigin:"0 0",visibility:"hidden",opacity:0}}>
+            <div className="relative flex h-full w-full items-center justify-center border-[5px] border-[#aeb8bb] bg-[#101a20] p-[4px] shadow-[0_4px_16px_rgba(0,0,0,.72)]">
+              <img src={picture.src} alt="" draggable={false} className="h-full w-full bg-[#101820] object-contain" />
+            </div>
+          </div>
+        ))}
+      </div>
+
       <div
         ref={magneticInterferenceRef}
         aria-hidden="true"
@@ -18597,6 +18609,178 @@ export function Route40LowPolyOpening() {
       <div ref={campingPortalTransitionRef} className="pointer-events-none absolute inset-0 z-[120] bg-white" style={{opacity:0}} />
       <div ref={bunkerActionHintRef} className="pointer-events-none absolute inset-x-0 bottom-[18%] z-[86] hidden justify-center px-4"><div className="rounded-lg border border-cyan-200/40 bg-[#07131b]/92 px-5 py-3 font-mono text-[11px] font-black tracking-[.17em] text-cyan-50 shadow-[0_8px_32px_rgba(0,0,0,.72)] backdrop-blur-md"><span ref={bunkerActionHintTextRef}>E para bajar</span></div></div>
       <div ref={bunkerGeneratorProgressPanelRef} className="pointer-events-none absolute inset-x-0 bottom-[26%] z-[87] hidden justify-center px-5" style={{display:"none"}}><div className="w-[min(440px,92vw)] border border-cyan-100/35 bg-[#07131b]/95 p-4 shadow-[0_12px_42px_rgba(0,0,0,.78)] backdrop-blur-md"><div className="mb-2 flex items-center justify-between gap-4 font-mono text-[10px] font-black tracking-[.16em] text-cyan-50"><span>INICIANDO GENERADOR</span><span ref={bunkerGeneratorProgressTextRef}>0%</span></div><div className="h-2 overflow-hidden border border-cyan-100/25 bg-[#0b2029]"><div ref={bunkerGeneratorProgressFillRef} className="h-full w-0 bg-gradient-to-r from-cyan-500 via-sky-300 to-emerald-300 shadow-[0_0_18px_rgba(116,230,244,.65)]" /></div><p className="mt-2 font-mono text-[9px] tracking-[.14em] text-cyan-100/55">MANTENÉ E DURANTE 3 SEGUNDOS</p></div></div>
+      {labComputerOpen&&(
+        <div className="absolute inset-0 z-[260] flex items-center justify-center bg-[#03070d]/95 p-2 text-[#e7edf0] sm:p-5"
+          role="dialog" aria-modal="true" aria-label="Computadora del laboratorio" onPointerDown={event=>event.stopPropagation()}>
+          <div className="flex h-[min(900px,96dvh)] w-full max-w-[1180px] flex-col overflow-hidden border border-[#94a5aa]/60 bg-[#101a21] shadow-[0_24px_100px_rgba(0,0,0,.9)]">
+            <div className="flex h-11 shrink-0 items-center justify-between border-b border-[#64747b]/50 bg-[#18252d] px-3 sm:px-5">
+              <div className="flex items-center gap-3">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#a2d4cb] shadow-[0_0_9px_rgba(162,212,203,.75)]" />
+                <span className="font-mono text-[10px] font-bold tracking-[.19em] text-[#d4e0e1] sm:text-xs">PUESTO DE TRABAJO · LABORATORIO SUBTERRÁNEO</span>
+              </div>
+              <button type="button" onClick={()=>labComputerCloseActionRef.current?.()}
+                className="flex h-8 w-8 items-center justify-center border border-white/20 bg-[#263943] font-mono text-lg text-white hover:bg-[#8b332e]"
+                aria-label="Cerrar computadora">×</button>
+            </div>
+            {labComputerView==="desktop"?(
+              <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-hidden bg-[#15212b]"
+                style={{backgroundImage:"linear-gradient(90deg,rgba(3,9,16,.42),rgba(3,9,16,.08) 58%,rgba(3,9,16,.18)),url('/imagens/fondo%20pc%20patagonia.png')",backgroundPosition:"center",backgroundSize:"cover"}}>
+                <div className="flex flex-wrap content-start gap-4 p-4 sm:gap-7 sm:p-7">
+                  <button type="button"
+                    onDoubleClick={()=>{setLabComputerView("mercado");setLabComputerSection("inicio");setLabComputerTransferMessage("");}}
+                    className="flex w-[100px] flex-col items-center gap-2 rounded border border-white/15 bg-[#07131d]/65 p-3 text-center shadow-[0_5px_22px_rgba(0,0,0,.35)] backdrop-blur-sm hover:border-[#ffe600]/80 hover:bg-[#07131d]/90">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#ffe600] text-3xl font-black text-[#163b70] shadow-[0_0_18px_rgba(255,230,0,.34)]">M</span>
+                    <span className="font-mono text-[10px] font-bold tracking-[.04em] text-white drop-shadow">Mercado Pago</span>
+                    <span className="font-mono text-[8px] text-white/55">Doble clic</span>
+                  </button>
+                  <button type="button"
+                    onDoubleClick={()=>{setLabComputerView("confidential");setLabComputerPassword("");setLabComputerFolderError("");setLabComputerFolderUnlocked(false);}}
+                    className="flex w-[112px] flex-col items-center gap-2 rounded border border-white/15 bg-[#07131d]/65 p-3 text-center shadow-[0_5px_22px_rgba(0,0,0,.35)] backdrop-blur-sm hover:border-amber-100/75 hover:bg-[#07131d]/90">
+                    <span className="flex h-12 w-14 items-center justify-center rounded-md border border-[#e5cf7c] bg-gradient-to-b from-[#f0d98f] to-[#b88b43] text-3xl shadow-[0_0_18px_rgba(212,174,82,.22)]">📁</span>
+                    <span className="font-mono text-[9px] font-bold leading-tight tracking-[.03em] text-white drop-shadow">ARCHIVOS CONFIDENCIALES</span>
+                    <span className="font-mono text-[8px] text-white/55">Doble clic</span>
+                  </button>
+                </div>
+                <div className="flex h-11 shrink-0 items-center justify-between border-t border-white/25 bg-[#071019]/85 px-4 backdrop-blur">
+                  <span className="font-mono text-[9px] tracking-[.16em] text-white/75">SISTEMA LOCAL · SESIÓN DE INVESTIGACIÓN</span>
+                  <span className="font-mono text-[10px] text-white/80">23:41</span>
+                </div>
+              </div>
+            ):labComputerView==="mercado"?(
+              <div className="flex min-h-0 flex-1 flex-col bg-[#f4f2eb] text-[#17212d]">
+                <div className="flex shrink-0 items-center justify-between bg-[#ffe600] px-4 py-3 text-[#153b70] shadow-md sm:px-7">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#153b70] text-xl font-black text-[#ffe600]">M</span>
+                    <div>
+                      <p className="text-sm font-black tracking-tight">mercado pago</p>
+                      <p className="font-mono text-[8px] tracking-[.16em] text-[#153b70]/70">CUENTA PERSONAL · SIMULACIÓN LOCAL</p>
+                    </div>
+                  </div>
+                  <button type="button" onClick={()=>setLabComputerView("desktop")}
+                    className="border border-[#153b70]/35 px-3 py-2 font-mono text-[9px] font-bold text-[#153b70] hover:bg-white/30">ESCRITORIO</button>
+                </div>
+                <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+                  <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-[#d7d9dc] bg-white p-2 sm:w-[205px] sm:flex-col sm:gap-2 sm:border-b-0 sm:border-r sm:p-4">
+                    <button type="button" onClick={()=>{setLabComputerSection("inicio");setLabComputerTransferMessage("");}}
+                      className={`whitespace-nowrap rounded-lg px-3 py-3 text-left text-xs font-bold ${labComputerSection==="inicio"?"bg-[#eaf0f8] text-[#164b8f]":"text-slate-600 hover:bg-slate-100"}`}>Inicio</button>
+                    <button type="button" onClick={()=>{setLabComputerSection("movimientos");setLabComputerTransferMessage("");}}
+                      className={`whitespace-nowrap rounded-lg px-3 py-3 text-left text-xs font-bold ${labComputerSection==="movimientos"?"bg-[#eaf0f8] text-[#164b8f]":"text-slate-600 hover:bg-slate-100"}`}>Movimientos</button>
+                    <button type="button" onClick={()=>{setLabComputerSection("transferir");setLabComputerTransferMessage("");}}
+                      className={`whitespace-nowrap rounded-lg px-3 py-3 text-left text-xs font-bold ${labComputerSection==="transferir"?"bg-[#eaf0f8] text-[#164b8f]":"text-slate-600 hover:bg-slate-100"}`}>Transferir dinero</button>
+                  </nav>
+                  <main className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-7">
+                    {labComputerSection==="transferir"?(
+                      <div className="mx-auto max-w-[560px]">
+                        <button type="button" onClick={()=>setLabComputerSection("inicio")}
+                          className="mb-4 text-xs font-bold text-[#1b5ba6]">← Volver</button>
+                        <h2 className="mb-2 text-2xl font-black tracking-tight text-[#202e3b]">Transferir dinero</h2>
+                        <p className="mb-6 text-xs text-slate-500">Ingresá los datos del destinatario para continuar.</p>
+                        <form onSubmit={event=>{event.preventDefault();setLabComputerTransferMessage("Error: esta cuenta fue congelada por movimientos ilegales");}}
+                          className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+                          <label className="block text-xs font-bold text-slate-700">Alias
+                            <input value={labComputerAlias} onChange={event=>setLabComputerAlias(event.currentTarget.value)}
+                              className="mt-2 min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#2876ca] focus:ring-2 focus:ring-[#2876ca]/15"
+                              placeholder="Ingresá el alias" autoComplete="off" />
+                          </label>
+                          <label className="block text-xs font-bold text-slate-700">Nombre o destinatario
+                            <input value={labComputerRecipient} onChange={event=>setLabComputerRecipient(event.currentTarget.value)}
+                              className="mt-2 min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#2876ca] focus:ring-2 focus:ring-[#2876ca]/15"
+                              placeholder="Ingresá el nombre" autoComplete="off" />
+                          </label>
+                          <button type="submit" className="min-h-12 w-full rounded-full bg-[#3483fa] px-5 text-sm font-bold text-white shadow hover:bg-[#246fe0]">Continuar</button>
+                          {labComputerTransferMessage&&<p role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-bold text-red-800">{labComputerTransferMessage}</p>}
+                          <p className="text-center text-[10px] text-slate-400">Operación simulada. No se envían ni reciben fondos.</p>
+                        </form>
+                      </div>
+                    ):(
+                      <>
+                        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+                          <div>
+                            <p className="text-xs font-semibold text-slate-500">{labComputerSection==="movimientos"?"Actividad de la cuenta":"Hola, investigador"}</p>
+                            <h2 className="mt-1 text-2xl font-black text-[#1b2633]">{labComputerSection==="movimientos"?"Tus movimientos":"Dinero en cuenta"}</h2>
+                          </div>
+                          <span className="rounded-full bg-[#e9f1fa] px-3 py-1.5 font-mono text-[9px] font-bold tracking-[.12em] text-[#235b98]">CUENTA SIMULADA</span>
+                        </div>
+                        <div className="mb-6 rounded-2xl bg-[#ffe600] p-5 text-[#153b70] shadow-[0_9px_25px_rgba(22,57,103,.10)] sm:p-7">
+                          <p className="text-xs font-semibold text-[#153b70]/75">Saldo disponible</p>
+                          <p className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">$2.345.343</p>
+                          <div className="mt-4 flex flex-wrap gap-2">
+                            <button type="button" onClick={()=>{setLabComputerSection("transferir");setLabComputerTransferMessage("");}}
+                              className="rounded-full bg-[#153b70] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#1c4d86]">Transferir dinero</button>
+                            <button type="button" onClick={()=>setLabComputerSection("movimientos")}
+                              className="rounded-full border border-[#153b70]/35 bg-white/40 px-4 py-2.5 text-xs font-bold text-[#153b70] hover:bg-white/70">Ver movimientos</button>
+                          </div>
+                        </div>
+                        <h3 className="mb-3 text-sm font-black text-slate-800">Movimientos recientes</h3>
+                        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                          <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-4 py-3">
+                            <div><p className="text-xs font-bold text-slate-800">Transferencia recibida · Jorge</p><p className="mt-1 text-[10px] text-slate-500">Motivo: Desconocido · 18/12/2026</p></div>
+                            <span className="text-sm font-black text-[#15945b]">+$1.300.000</span>
+                          </div>
+                          <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-4 py-3">
+                            <div><p className="text-xs font-bold text-slate-800">Cosecha tragos</p><p className="mt-1 text-[10px] text-slate-500">Compra · 16/12/2026</p></div>
+                            <span className="text-sm font-black text-[#d34c48]">−$150.000</span>
+                          </div>
+                          <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-4 py-3">
+                            <div><p className="text-xs font-bold text-slate-800">Detector de OVNIs</p><p className="mt-1 text-[10px] text-slate-500">Compra · valor estimado · 12/12/2026</p></div>
+                            <span className="text-sm font-black text-[#d34c48]">−$85.000*</span>
+                          </div>
+                          <div className="flex items-center justify-between gap-4 px-4 py-3">
+                            <div><p className="text-xs font-bold text-slate-800">100 gramos de cogollos</p><p className="mt-1 text-[10px] text-slate-500">Compra · 10/12/2026</p></div>
+                            <span className="text-xs font-bold text-slate-400">Importe no registrado</span>
+                          </div>
+                        </div>
+                        <p className="mt-2 text-[9px] text-slate-400">* Valor ficticio estimado dentro del videojuego.</p>
+                      </>
+                    )}
+                  </main>
+                </div>
+              </div>
+            ):(
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto bg-[#0d1720] p-5 text-center">
+                <div className="mb-5 flex h-16 w-20 items-center justify-center rounded-lg border border-[#cfb76e]/70 bg-gradient-to-b from-[#e8d89c] to-[#9b7b3e] text-4xl shadow-[0_0_32px_rgba(207,183,110,.14)]">🔒</div>
+                {labComputerFolderUnlocked?(
+                  <>
+                    <p className="font-mono text-[10px] font-black tracking-[.28em] text-emerald-300">ACCESO AUTORIZADO</p>
+                    <h2 className="mt-3 text-xl font-black tracking-[.12em] text-[#e9e4d4]">ARCHIVOS CONFIDENCIALES</h2>
+                    <p className="mt-3 max-w-md text-sm text-slate-400">La carpeta está vacía. Todavía no hay archivos cargados.</p>
+                  </>
+                ):(
+                  <>
+                    <p className="font-mono text-[10px] font-bold tracking-[.2em] text-amber-200/70">ARCHIVOS CONFIDENCIALES</p>
+                    <h2 className="mt-3 text-xl font-black tracking-[.05em] text-white">Este material requiere una clave de seguridad</h2>
+                    <p className="mt-4 max-w-lg border border-amber-100/20 bg-[#18252d] px-4 py-3 text-sm text-amber-100">Pista: Siempre miramos hacia él cuando recorremos El Bolsón</p>
+                    <form onSubmit={event=>{
+                      event.preventDefault();
+                      if(labComputerPassword.trim().toLowerCase()==="piltriquitron"){
+                        setLabComputerFolderUnlocked(true);setLabComputerFolderError("");
+                      }else{
+                        setLabComputerFolderError("Acceso denegado. Volvé a intentarlo.");
+                      }
+                    }} className="mt-5 flex w-full max-w-sm flex-col gap-3">
+                      <label className="text-left font-mono text-[10px] font-bold tracking-[.14em] text-slate-300">CLAVE DE SEGURIDAD
+                        <input type="password" value={labComputerPassword} onChange={event=>setLabComputerPassword(event.currentTarget.value)}
+                          className="mt-2 min-h-12 w-full border border-slate-500/60 bg-[#050c12] px-4 text-base text-white outline-none focus:border-amber-200"
+                          autoComplete="off" />
+                      </label>
+                      <button type="submit" className="min-h-11 border border-amber-100/50 bg-[#8c6a39] px-5 font-mono text-xs font-black tracking-[.16em] text-white hover:bg-[#a27b45]">CONFIRMAR</button>
+                      {labComputerFolderError&&<p role="alert" className="text-sm font-bold text-red-300">{labComputerFolderError}</p>}
+                    </form>
+                  </>
+                )}
+              </div>
+            )}
+            <div className="flex h-10 shrink-0 items-center justify-between border-t border-[#64747b]/50 bg-[#0b141b] px-4">
+              <div className="flex gap-2">
+                {labComputerView!=="desktop"&&<button type="button" onClick={()=>setLabComputerView("desktop")} className="font-mono text-[9px] font-bold tracking-[.12em] text-cyan-100/70 hover:text-white">← ESCRITORIO</button>}
+                {labComputerView==="mercado"&&<span className="font-mono text-[9px] text-white/35">MERCADO PAGO · LOCAL</span>}
+              </div>
+              <span className="font-mono text-[8px] tracking-[.14em] text-white/35">ESC · CERRAR SESIÓN</span>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div ref={campingMeteorFlashRef} className="pointer-events-none absolute inset-0 z-40" style={{opacity:0,background:"radial-gradient(circle at 63% 55%, rgba(255,250,224,.98), rgba(255,151,72,.62) 28%, rgba(255,102,38,.14) 58%, transparent 78%)"}} />
       <div ref={campingMeteorFadeRef} className="pointer-events-none absolute inset-0 z-40 bg-[#020407]" style={{opacity:0}} />
       <div
