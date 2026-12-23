@@ -10746,16 +10746,17 @@ export function Route40LowPolyOpening() {
       const depth=campingBasementDepthAt(campingPlayerZ),offset=Math.abs(campingPlayerX-campingBasementAnchor.x);
       return campingBasementUnlocked&&offset<1.75&&((depth>=30.9&&depth<=33.65)||(depth>=49.2&&depth<=52.2));
     };
-    const isNearCampingBasementGenerator=()=>{    const isNearCampingLabComputer=()=>{
+    const isNearCampingBasementGenerator=()=>{
+      const targetX=campingBasementAnchor.x;
+      const targetZ=campingBasementAnchor.z+CAMPING_BASEMENT_GENERATOR_LOCAL_Z+3.3;
+      return campingBasementEntered&&campingBasementDepthAt(campingPlayerZ)>=55&&
+        Math.hypot(campingPlayerX-targetX,campingPlayerZ-targetZ)<=4.1;
+    };
+    const isNearCampingLabComputer=()=>{
       const targetX=campingBasementAnchor.x+CAMPING_BASEMENT_COMPUTER_LOCAL.x;
       const targetZ=campingBasementAnchor.z+CAMPING_BASEMENT_COMPUTER_LOCAL.z+1.35;
       return campingBasementEntered&&campingBasementDepthAt(campingPlayerZ)>=55&&
         Math.hypot(campingPlayerX-targetX,campingPlayerZ-targetZ)<=3.15;
-    };
-
-      const targetX=campingBasementAnchor.x;
-      const targetZ=campingBasementAnchor.z+CAMPING_BASEMENT_GENERATOR_LOCAL_Z+3.3;
-      return campingBasementEntered&&campingBasementDepthAt(campingPlayerZ)>=55&&Math.hypot(campingPlayerX-targetX,campingPlayerZ-targetZ)<=4.1;
     };
     const startCampingBasementLadder=()=>{
       if(campingBasementLadderActive||!isNearCampingBasementLadder())return false;
