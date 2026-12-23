@@ -65,6 +65,7 @@ function createCellOcclusion(origin: V3) {
       new THREE.CylinderGeometry(diameter * 0.5, diameter * 0.5, length, 8, 1, false),
       depthOnlyMaterial,
     );
+    bar.renderOrder = -1;
     bar.position.copy(from).add(to).multiplyScalar(0.5);
     bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
     group.add(bar);
@@ -142,6 +143,7 @@ function createCellOcclusion(origin: V3) {
     depthOnlyMaterial,
   );
   floorMask.rotation.x = -Math.PI / 2;
+  floorMask.renderOrder = -1;
   floorMask.position.set(CELL_X, CELL_FLOOR_TOP - 0.006, CELL_Z);
   group.add(floorMask);
 
