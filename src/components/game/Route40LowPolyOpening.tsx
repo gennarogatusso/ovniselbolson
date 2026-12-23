@@ -5690,6 +5690,96 @@ function buildCampingCabinTrail() {
   return mesh;
 }
 
+
+function appendLabSecurityOrganicTube(mesh:MeshBuilder,points:V3[],radii:Array<[number,number]>,color:V3,sides=9){
+  if(points.length<2||radii.length!==points.length)return;
+  const rings:V3[][]=[];
+  for(let i=0;i<points.length;i++){
+    const tangent=norm(sub(points[Math.min(points.length-1,i+1)]!,points[Math.max(0,i-1)]!));
+    const reference:V3=Math.abs(tangent[1])>.84?[0,0,1]:[0,1,0];
+    const axisA=norm(cross(tangent,reference)),axisB=norm(cross(tangent,axisA));
+    const ring:V3[]=[];
+    for(let j=0;j<sides;j++){
+      const angle=j/sides*Math.PI*2,irregular=1+Math.sin(angle*3+i*1.7)*.045+Math.cos(angle*5-i*.9)*.025;
+      ring.push(add(points[i]!,add(scale(axisA,radii[i]![0]*Math.cos(angle)*irregular),scale(axisB,radii[i]![1]*Math.sin(angle)*irregular))));
+    }
+    rings.push(ring);
+  }
+  for(let i=0;i<rings.length-1;i++)for(let j=0;j<sides;j++)mesh.quad(rings[i]![j]!,rings[i]![(j+1)%sides]!,rings[i+1]![(j+1)%sides]!,rings[i+1]![j]!);
+  for(let j=0;j<sides;j++){
+    mesh.triangle(points[0]!,rings[0]![(j+1)%sides]!,rings[0]![j]!,color);
+    mesh.triangle(points[points.length-1]!,rings[rings.length-1]![j]!,rings[rings.length-1]![(j+1)%sides]!,color);
+  }
+  // El cuerpo y las caras usan colores planos por superficie para conservar el estilo low-poly del juego.
+  // Aplicar el color solicitado a los vértices ya generados de este tubo.
+  const start=mesh.values.length-rings.length*sides*6*9;
+  if(start>=0)for(let i=start+6;i<mesh.values.length;i+=9){mesh.values[i]=color[0];mesh.values[i+1]=color[1];mesh.values[i+2]=color[2];}
+}
+function buildLabSecurityIntruderBody(){
+  const mesh=new MeshBuilder(),coat=hex("#17191a"),coatLight=hex("#292a2b"),shadow=hex("#090b0c");
+  const shirt=hex("#393735"),skin=hex("#d5cfca"),skinShadow=hex("#aaa4a0"),shoe=hex("#111315");
+  appendLabSecurityOrganicTube(mesh,[[-.205,.88,0],[-.245,.56,-.015],[-.26,.28,.015],[-.285,.075,.015]],[[.125,.135],[.105,.112],[.082,.095],[.080,.09]],coat);
+  appendLabSecurityOrganicTube(mesh,[[.205,.88,0],[.245,.58,.025],[.255,.30,.035],[.29,.075,.02]],[[.13,.14],[.105,.115],[.082,.095],[.078,.09]],shadow);
+  appendLabSecurityOrganicTube(mesh,[[-.285,.12,.08],[-.31,.075,.18],[-.30,.045,.23]],[[.083,.12],[.09,.17],[.07,.14]],shoe);
+  appendLabSecurityOrganicTube(mesh,[[.29,.12,.08],[.32,.07,.18],[.31,.045,.23]],[[.08,.12],[.09,.17],[.07,.14]],shoe);
+  appendLabSecurityOrganicTube(mesh,[[0,.72,0],[0,.94,-.005],[0,1.20,0],[0,1.51,-.015],[0,1.78,-.035],[0,1.93,-.04]],[[.22,.17],[.27,.19],[.245,.17],[.31,.19],[.36,.19],[.245,.15]],coat,12);
+  appendLabSecurityOrganicTube(mesh,[[0,1.02,.148],[0,1.25,.17],[0,1.49,.165],[0,1.68,.12]],[[.105,.035],[.105,.035],[.12,.035],[.08,.026]],shirt,8);
+  appendLabSecurityOrganicTube(mesh,[[-.29,1.82,-.025],[-.43,1.62,.005],[-.53,1.37,.06],[-.56,1.08,.12],[-.53,.91,.16]],[[.14,.15],[.12,.13],[.095,.105],[.073,.08],[.055,.06]],coat);
+  appendLabSecurityOrganicTube(mesh,[[.29,1.82,-.025],[.45,1.64,.015],[.56,1.40,.075],[.65,1.13,.13],[.69,.89,.18]],[[.145,.15],[.125,.13],[.10,.105],[.076,.078],[.055,.06]],coatLight);
+  appendLabSecurityOrganicTube(mesh,[[-.19,1.82,.145],[-.08,1.61,.176],[0,1.42,.19],[.12,1.62,.17],[.20,1.80,.13]],[[.026,.018],[.020,.016],[.014,.012],[.020,.016],[.025,.018]],shadow,7);
+  appendLabSecurityOrganicTube(mesh,[[-.30,1.83,.02],[-.11,1.91,.10],[.10,1.91,.10],[.31,1.82,.02]],[[.055,.04],[.06,.045],[.06,.045],[.05,.04]],coatLight,8);
+  appendLabSecurityOrganicTube(mesh,[[-.53,.91,.16],[-.55,.80,.19],[-.56,.73,.20]],[[.052,.055],[.046,.042],[.042,.038]],skinShadow,8);
+  for(let finger=0;finger<4;finger++){
+    const x=-.61+finger*.035;
+    appendLabSecurityOrganicTube(mesh,[[x,.75,.22],[x-.012,.67,.235],[x+.006,.615,.24]],[[.018,.019],[.014,.015],[.010,.012]],skin,6);
+  }
+  appendLabSecurityOrganicTube(mesh,[[.69,.89,.18],[.72,.79,.22],[.70,.72,.24]],[[.052,.055],[.046,.042],[.042,.038]],skin,8);
+  for(let finger=0;finger<4;finger++){
+    const x=.65+finger*.032;
+    appendLabSecurityOrganicTube(mesh,[[x,.74,.265],[x+.026,.68,.29],[x+.035,.635,.285]],[[.018,.020],[.014,.015],[.010,.012]],skinShadow,6);
+  }
+  return mesh;
+}
+function buildLabSecurityIntruderHead(){
+  const mesh=new MeshBuilder(),pale=hex("#e2deda"),shade=hex("#aaa6a2"),socket=hex("#08090b"),hair=hex("#090b0e");
+  const hairLight=hex("#1b1f22"),mouth=hex("#260d12"),teeth=hex("#d4cec2");
+  appendLabSecurityOrganicTube(mesh,[[0,-.10,0],[0,.06,.005],[0,.22,-.012],[0,.36,-.038],[0,.43,-.055]],[[.095,.105],[.145,.155],[.17,.16],[.145,.145],[.085,.095]],pale,12);
+  appendLabSecurityOrganicTube(mesh,[[-.13,.105,.075],[-.105,.17,.10],[-.07,.21,.115]],[[.035,.035],[.030,.028],[.016,.016]],shade,7);
+  appendLabSecurityOrganicTube(mesh,[[.13,.105,.075],[.105,.17,.10],[.07,.21,.115]],[[.035,.035],[.030,.028],[.016,.016]],shade,7);
+  mesh.quad([-.145,.235,.104],[-.047,.258,.165],[-.038,.302,.153],[-.13,.292,.108],socket);
+  mesh.quad([.047,.258,.165],[.145,.235,.104],[.13,.292,.108],[.038,.302,.153],socket);
+  mesh.triangle([-.105,.272,.161],[-.067,.279,.181],[-.047,.263,.167],teeth);
+  mesh.triangle([.067,.279,.181],[.105,.272,.161],[.047,.263,.167],teeth);
+  mesh.triangle([-.035,.245,.155],[.035,.245,.155],[0,.145,.205],shade);
+  mesh.triangle([-.055,.15,.17],[0,.145,.205],[.055,.15,.17],pale);
+  appendLabSecurityOrganicTube(mesh,[[-.145,.105,.118],[-.105,.075,.169],[-.045,.062,.188],[.025,.063,.19],[.095,.083,.16],[.15,.12,.105]],[[.014,.012],[.018,.013],[.020,.012],[.020,.012],[.018,.013],[.012,.010]],mouth,7);
+  for(let i=0;i<6;i++){
+    const x=-.105+i*.041,topY=.085+Math.abs(x)*.18;
+    mesh.triangle([x-.014,topY+.008,.181],[x+.014,topY+.008,.181],[x,topY-.034,.190],teeth);
+  }
+  appendLabSecurityOrganicTube(mesh,[[-.12,.34,-.015],[-.19,.28,-.07],[-.20,.10,-.10],[-.17,-.04,-.08]],[[.075,.075],[.060,.065],[.038,.05],[.012,.02]],hair,8);
+  appendLabSecurityOrganicTube(mesh,[[.12,.34,-.015],[.19,.27,-.07],[.20,.09,-.10],[.16,-.035,-.075]],[[.075,.075],[.060,.065],[.038,.05],[.012,.02]],hair,8);
+  appendLabSecurityOrganicTube(mesh,[[-.14,.35,-.02],[-.10,.47,-.065],[0,.49,-.09],[.10,.46,-.07],[.15,.34,-.02]],[[.055,.045],[.075,.060],[.085,.065],[.070,.055],[.042,.035]],hairLight,8);
+  for(let lock=0;lock<5;lock++){
+    const x=-.13+lock*.065;
+    appendLabSecurityOrganicTube(mesh,[[x,.42,-.045],[x+.025,.34,-.04],[x+Math.sin(lock*1.4)*.028,.25,-.025]],[[.032,.03],[.023,.022],[.008,.01]],hair,7);
+  }
+  return mesh;
+}
+function buildLabSecurityFuelCan(){
+  const mesh=new MeshBuilder(),red=hex("#55201d"),redLight=hex("#7d342a"),black=hex("#171819");
+  const metal=hex("#948775"),label=hex("#252321"),mark=hex("#d1a365");
+  appendLabSecurityOrganicTube(mesh,[[0,.035,0],[.015,.09,.005],[.008,.34,-.008],[-.012,.49,-.016],[-.02,.535,-.018]],[[.115,.075],[.155,.095],[.15,.095],[.125,.08],[.09,.06]],red,10);
+  appendLabSecurityOrganicTube(mesh,[[-.05,.48,.035],[-.02,.52,.055],[.035,.54,.045]],[[.025,.025],[.025,.025],[.018,.018]],redLight,7);
+  appendLabSecurityOrganicTube(mesh,[[-.075,.45,-.02],[-.11,.57,-.02],[-.065,.64,-.02],[.035,.64,-.02],[.09,.55,-.02]],[[.025,.024],[.024,.022],[.025,.023],[.024,.022],[.022,.020]],metal,8);
+  appendLabSecurityOrganicTube(mesh,[[.02,.52,.015],[.07,.58,.02],[.12,.60,.02],[.16,.56,.02]],[[.035,.035],[.031,.031],[.025,.025],[.018,.018]],black,8);
+  appendLabSecurityOrganicTube(mesh,[[.15,.56,.02],[.21,.54,.02],[.23,.51,.02]],[[.018,.018],[.014,.014],[.010,.01]],metal,7);
+  mesh.quad([-.09,.20,.094],[.075,.20,.094],[.078,.36,.087],[-.09,.35,.087],label);
+  mesh.triangle([-.055,.315,.096],[0,.34,.096],[.045,.285,.096],mark);
+  mesh.triangle([-.055,.245,.096],[0,.27,.096],[.045,.225,.096],redLight);
+  return mesh;
+}
+
 function buildCampingCabin() {
   const mesh=new MeshBuilder();
   const cx=CAMPING_CABIN_ANCHOR.x,cz=CAMPING_CABIN_ANCHOR.z;
@@ -10344,6 +10434,58 @@ function playNpcImpactSequence(context: AudioContext, destination: AudioNode = c
   };
   cryHarmonic.start(now + 0.035);
   cryHarmonic.stop(now + 0.5);
+}
+
+
+function playLabSecurityAlarm(context:AudioContext|undefined,destination:AudioNode|undefined){
+  if(!context||!destination||context.state==="closed")return ()=>{};
+  try{
+    const buffer=context.createBuffer(1,Math.floor(context.sampleRate*.92),context.sampleRate),data=buffer.getChannelData(0);
+    let phase=0;
+    for(let i=0;i<data.length;i++){
+      const t=i/context.sampleRate,cycle=t%.92,active=cycle<.29||(cycle>.43&&cycle<.70);
+      phase+=Math.PI*2*(690+340*(.5+.5*Math.sin(t*Math.PI*2*1.35)))/context.sampleRate;
+      data[i]=active?(Math.sin(phase)*.54+Math.sin(phase*2.02)*.14):0;
+    }
+    const source=context.createBufferSource(),filter=context.createBiquadFilter(),gain=context.createGain();
+    source.buffer=buffer;source.loop=true;filter.type="bandpass";filter.frequency.value=1120;filter.Q.value=.72;
+    gain.gain.value=.17;source.connect(filter);filter.connect(gain);gain.connect(destination);
+    if(context.state==="suspended")void context.resume().catch(()=>{});
+    source.start();let stopped=false;
+    return ()=>{if(stopped)return;stopped=true;try{source.stop();}catch{}try{source.disconnect();filter.disconnect();gain.disconnect();}catch{}};
+  }catch(error){console.warn("No se pudo iniciar la alarma de seguridad",error);return ()=>{};}
+}
+function playLabSecurityStatic(context:AudioContext|undefined,destination:AudioNode|undefined){
+  if(!context||!destination||context.state==="closed")return ()=>{};
+  try{
+    const buffer=context.createBuffer(1,Math.floor(context.sampleRate*.86),context.sampleRate),data=buffer.getChannelData(0);
+    for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(.68+.32*Math.sin(i*.017));
+    const source=context.createBufferSource(),filter=context.createBiquadFilter(),gain=context.createGain();
+    source.buffer=buffer;source.loop=true;filter.type="bandpass";filter.frequency.value=1850;filter.Q.value=.48;
+    gain.gain.value=.035;source.connect(filter);filter.connect(gain);gain.connect(destination);
+    if(context.state==="suspended")void context.resume().catch(()=>{});
+    source.start();let stopped=false;
+    return ()=>{if(stopped)return;stopped=true;try{source.stop();}catch{}try{source.disconnect();filter.disconnect();gain.disconnect();}catch{}};
+  }catch(error){console.warn("No se pudo iniciar la estática de seguridad",error);return ()=>{};}
+}
+function playLabSecurityPowerCut(context:AudioContext|undefined,destination:AudioNode|undefined){
+  if(!context||!destination||context.state==="closed")return;
+  try{
+    if(context.state==="suspended")void context.resume().catch(()=>{});
+    const now=context.currentTime,duration=.78;
+    const buffer=context.createBuffer(1,Math.floor(context.sampleRate*duration),context.sampleRate),data=buffer.getChannelData(0);
+    for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*Math.pow(1-i/data.length,.52);
+    const source=context.createBufferSource(),filter=context.createBiquadFilter(),gain=context.createGain();
+    source.buffer=buffer;filter.type="lowpass";filter.frequency.setValueAtTime(2600,now);filter.frequency.exponentialRampToValueAtTime(170,now+duration);
+    gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.24,now+.025);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+    source.connect(filter);filter.connect(gain);gain.connect(destination);source.start(now);source.stop(now+duration);
+    source.onended=()=>{try{source.disconnect();filter.disconnect();gain.disconnect();}catch{}};
+    const oscillator=context.createOscillator(),lowGain=context.createGain();
+    oscillator.type="sawtooth";oscillator.frequency.setValueAtTime(108,now);oscillator.frequency.exponentialRampToValueAtTime(28,now+.66);
+    lowGain.gain.setValueAtTime(.0001,now);lowGain.gain.exponentialRampToValueAtTime(.16,now+.018);lowGain.gain.exponentialRampToValueAtTime(.0001,now+.70);
+    oscillator.connect(lowGain);lowGain.connect(destination);oscillator.start(now);oscillator.stop(now+.72);
+    oscillator.onended=()=>{try{oscillator.disconnect();lowGain.disconnect();}catch{}};
+  }catch(error){console.warn("No se pudo reproducir el corte eléctrico de seguridad",error);}
 }
 
 export function Route40LowPolyOpening() {
