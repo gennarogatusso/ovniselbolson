@@ -19658,12 +19658,12 @@ export function Route40LowPolyOpening() {
                           video.pause();video.currentTime=0;video.volume=clamp(gameVolumeRef.current,0,1);video.muted=true;
                           void video.play().then(()=>{
                             labComputerAutopsyWarningTimerRef.current=window.setTimeout(()=>{
-                              video.muted=false;setLabComputerAutopsyWarning(false);labComputerAutopsyWarningTimerRef.current=null;
+                              video.currentTime=0;video.muted=false;setLabComputerAutopsyWarning(false);labComputerAutopsyWarningTimerRef.current=null;
                             },2600);
                           }).catch(error=>{
                             console.warn("El navegador bloqueó la reproducción automática de alienautopsy.mp4",error);
                             labComputerAutopsyWarningTimerRef.current=window.setTimeout(()=>{
-                              video.muted=false;setLabComputerAutopsyWarning(false);labComputerAutopsyWarningTimerRef.current=null;
+                              video.currentTime=0;video.muted=false;setLabComputerAutopsyWarning(false);labComputerAutopsyWarningTimerRef.current=null;
                             },2600);
                           });
                         }else{
