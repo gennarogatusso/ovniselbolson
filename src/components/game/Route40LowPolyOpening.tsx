@@ -13666,7 +13666,7 @@ export function Route40LowPolyOpening() {
               const shipInteriorWalkRadius=5.34;
               const insideCabin=hullDistance<shipInteriorWalkRadius;
               // El paso queda alineado con la abertura y la rampa modeladas en buildCampingAlienCraft().
-              // 1.30 m de semiancho deja margen para el cuerpo entre los soportes laterales.
+              // 1.25 m de semiancho deja margen para el cuerpo entre los soportes laterales.
               const inOpenRamp=Math.abs(localShipX)<1.25&&localShipZ>4.55&&localShipZ<10.20;
               if(hullDistance<shipOuterCollisionRadius&&!insideCabin&&!inOpenRamp)return false;
             }
