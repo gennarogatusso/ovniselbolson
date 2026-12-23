@@ -9533,7 +9533,7 @@ type EngineAudio = {
   setCampingMusic: (active: boolean) => void; setAfterMeteorMusic: (active: boolean) => void;
   startRadio: (trackIndex: number) => void; nextRadio: () => void; stopRadio: () => void;
   pauseRadio: () => void; resumeRadio: () => void; getRadioBands: () => number[];
-  playTrunkSound: () => void; playGrassStep: (runAmount?: number) => void; playSkinnyBobWallImpact: () => void;
+  playTrunkSound: () => void; playGrassStep: (runAmount?: number) => void; playBunkerStep: (runAmount?: number) => void; playBunkerSignalFault: () => void; playSkinnyBobWallImpact: () => void;
   startBunkerGenerator: () => void; stopBunkerGenerator: () => void; playBunkerLightSwitch: () => void;
   startBunkerFan: () => void; stopBunkerFan: () => void;
   playBunkerDrink: () => void; playBunkerBurp: () => void;
@@ -9900,6 +9900,59 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
     thump.onended = () => { thump.disconnect(); thumpGain.disconnect(); };
     thump.start(now); thump.stop(now + 0.135);
   };
+  // Bus de eco compartido: las pisadas metálicas rebotan varias veces dentro del búnker.
+  const bunkerFootstepBus=context.createGain();
+  bunkerFootstepBus.gain.value=1;
+  bunkerFootstepBus.connect(master);
+  const bunkerFootstepDelay=context.createDelay(0.55);
+  bunkerFootstepDelay.delayTime.value=0.19;
+  const bunkerFootstepEchoFilter=context.createBiquadFilter();
+  bunkerFootstepEchoFilter.type="lowpass";
+  bunkerFootstepEchoFilter.frequency.value=1450;
+  bunkerFootstepEchoFilter.Q.value=0.48;
+  const bunkerFootstepEchoGain=context.createGain();
+  bunkerFootstepEchoGain.gain.value=0.34;
+  const bunkerFootstepFeedback=context.createGain();
+  bunkerFootstepFeedback.gain.value=0.20;
+  bunkerFootstepBus.connect(bunkerFootstepDelay);
+  bunkerFootstepDelay.connect(bunkerFootstepEchoFilter);
+  bunkerFootstepEchoFilter.connect(bunkerFootstepEchoGain);
+  bunkerFootstepEchoGain.connect(master);
+  bunkerFootstepDelay.connect(bunkerFootstepFeedback);
+  bunkerFootstepFeedback.connect(bunkerFootstepDelay);
+  const playBunkerStep=(runAmount=0)=>{
+    if(context.state==="closed")return;
+    if(context.state!=="running")void context.resume().catch(()=>{});
+    const now=context.currentTime,run=clamp(runAmount,0,1);
+    const makeMetalTone=(type:OscillatorType,startHz:number,endHz:number,level:number,duration:number)=>{
+      const oscillator=context.createOscillator(),envelope=context.createGain();
+      oscillator.type=type;
+      oscillator.frequency.setValueAtTime(startHz,now);
+      oscillator.frequency.exponentialRampToValueAtTime(Math.max(28,endHz),now+duration*.72);
+      envelope.gain.setValueAtTime(.0001,now);
+      envelope.gain.exponentialRampToValueAtTime(level,now+.009);
+      envelope.gain.exponentialRampToValueAtTime(.0001,now+duration);
+      oscillator.connect(envelope);envelope.connect(bunkerFootstepBus);
+      oscillator.onended=()=>{try{oscillator.disconnect();envelope.disconnect();}catch{}};
+      oscillator.start(now);oscillator.stop(now+duration+.02);
+    };
+    const impact=context.createBufferSource(),impactFilter=context.createBiquadFilter(),impactGain=context.createGain();
+    impact.buffer=noiseBuffer;
+    impact.playbackRate.setValueAtTime(1.35+run*.16,now);
+    impactFilter.type="bandpass";
+    impactFilter.frequency.setValueAtTime(980+Math.random()*260,now);
+    impactFilter.Q.value=1.05;
+    impactGain.gain.setValueAtTime(.0001,now);
+    impactGain.gain.exponentialRampToValueAtTime(.105+run*.025,now+.006);
+    impactGain.gain.exponentialRampToValueAtTime(.0001,now+.19);
+    impact.connect(impactFilter);impactFilter.connect(impactGain);impactGain.connect(bunkerFootstepBus);
+    impact.onended=()=>{try{impact.disconnect();impactFilter.disconnect();impactGain.disconnect();}catch{}};
+    impact.start(now);impact.stop(now+.20);
+    // Golpe grave de suela y resonancias de chapa con una cola de eco larga.
+    makeMetalTone("sine",104+run*12,43,.082+run*.018,.24);
+    makeMetalTone("triangle",430+Math.random()*55,188,.042,.43);
+    makeMetalTone("triangle",850+Math.random()*95,360,.020,.32);
+  };
   const playTrunkSound = () => {
     playNoiseBurst(0.32, 430, 0.048, 0.62); playNoiseBurst(0.18, 1580, 0.024, 0.9);
     const now = context.currentTime;
@@ -10054,6 +10107,28 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
     oscillator.onended=()=>{try{oscillator.disconnect();gainNode.disconnect();}catch{}};
     oscillator.start(now);oscillator.stop(now+.40);
   };
+  const playBunkerSignalFault=()=>{
+    if(context.state==="closed")return;
+    if(context.state!=="running")void context.resume().catch(()=>{});
+    // Chasquido de estática, pérdida de portadora y tonos digitales inestables.
+    playNoiseBurst(.31,2050+Math.random()*620,.072,1.08);
+    playNoiseBurst(.19,470+Math.random()*150,.047,.72);
+    const glitchTone=(offset:number,duration:number,startHz:number,endHz:number,level:number,type:OscillatorType)=>{
+      const oscillator=context.createOscillator(),envelope=context.createGain(),start=context.currentTime+offset;
+      oscillator.type=type;
+      oscillator.frequency.setValueAtTime(startHz,start);
+      oscillator.frequency.exponentialRampToValueAtTime(Math.max(35,endHz),start+duration);
+      envelope.gain.setValueAtTime(.0001,start);
+      envelope.gain.exponentialRampToValueAtTime(level,start+.006);
+      envelope.gain.exponentialRampToValueAtTime(.0001,start+duration);
+      oscillator.connect(envelope);envelope.connect(master);
+      oscillator.onended=()=>{try{oscillator.disconnect();envelope.disconnect();}catch{}};
+      oscillator.start(start);oscillator.stop(start+duration+.015);
+    };
+    glitchTone(0,.105,1160,280,.034,"square");
+    glitchTone(.115,.12,360,980,.025,"sawtooth");
+    glitchTone(.255,.055,1720,520,.018,"square");
+  };
 
 
   return {
@@ -10074,7 +10149,7 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
     },
     setRoadWind, setCampingAmbience, setCampingAmbienceDucked, setGreySignalInterference, setCampingMusic, setAfterMeteorMusic, startRadio, nextRadio, stopRadio, pauseRadio, resumeRadio, getRadioBands, playTrunkSound, playGrassStep,
     startBunkerGenerator, stopBunkerGenerator, playBunkerLightSwitch, playSkinnyBobWallImpact,
-    startBunkerFan, stopBunkerFan, playBunkerDrink, playBunkerBurp,
+    startBunkerFan, stopBunkerFan, playBunkerDrink, playBunkerBurp, playBunkerStep, playBunkerSignalFault,
     stop() {
       const now = context.currentTime;
       gain.gain.setTargetAtTime(0, now, 0.24); roadGain.gain.setTargetAtTime(0, now, 0.24); setRoadWind(0);
@@ -10388,6 +10463,8 @@ export function Route40LowPolyOpening() {
   const magneticInterferenceBandRef = useRef<HTMLDivElement | null>(null);
   const greySignalVignetteRef = useRef<HTMLDivElement | null>(null);
   const greySignalNoiseRef = useRef<HTMLDivElement | null>(null);
+  const bunkerInterferenceRef = useRef<HTMLDivElement | null>(null);
+  const bunkerInterferenceBandRef = useRef<HTMLDivElement | null>(null);
   const nitroEdgeFxRef = useRef<HTMLDivElement | null>(null);
   const nitroButtonRef = useRef<HTMLButtonElement | null>(null);
   const nitroMobileStatusRef = useRef<HTMLSpanElement | null>(null);
@@ -11018,6 +11095,7 @@ export function Route40LowPolyOpening() {
     let campingBasementAnchor:{x:number;z:number}={x:CAMPING_CABIN_ANCHOR.x,z:CAMPING_CABIN_ANCHOR.z-CAMPING_CABIN_HALF_DEPTH-8};
     let campingBasementBaseGround=0,campingBasementUnlocked=false,campingBasementDoorOpen=false,campingBasementDoorBlend=0;
     let campingBasementEntered=false,campingBasementPanelActive=false,campingBasementPanelCodeBuffer="";
+    let bunkerInterferenceNextAt=0,bunkerInterferenceStartedAt=0,bunkerInterferenceDuration=0,bunkerInterferenceLastFlickerAt=0;
     let campingBasementLadderActive=false,campingBasementLadderProgress=0;
     let campingBasementGeneratorActivationStartedAt=0,campingBasementGeneratorPoweredAt=0,campingBasementGeneratorLastUiAt=0;
     let campingBasementLightSwitchMask=0;
@@ -14799,7 +14877,11 @@ export function Route40LowPolyOpening() {
             const grassStepIndex=Math.floor(onFootStepPhase/Math.PI);
             if(grassStepIndex>lastGrassStepIndex){
               const newSteps=Math.min(2,grassStepIndex-lastGrassStepIndex);
-              for(let step=0;step<newSteps;step++)engineAudioRef.current?.playGrassStep(onFootRunBlend);
+              const bunkerMetalFloor=campingBasementEntered&&isCampingBasementInterior(campingPlayerX,campingPlayerZ);
+              for(let step=0;step<newSteps;step++){
+                if(bunkerMetalFloor)engineAudioRef.current?.playBunkerStep(onFootRunBlend);
+                else engineAudioRef.current?.playGrassStep(onFootRunBlend);
+              }
               lastGrassStepIndex=grassStepIndex;
             }
           }
@@ -15262,6 +15344,48 @@ export function Route40LowPolyOpening() {
       const bunkerWorldOriginY=campingGroundY+campingBasementBaseGround;
       const bunkerWorldOriginZ=campingOriginZ+campingBasementAnchor.z;
       const bunkerInteriorActive=stageRef.current==="campingAfterMeteor"&&campingBasementEntered&&!campingPortalDimensionActive;
+      const bunkerInterferenceVisible=bunkerInteriorActive&&!pausedRef.current;
+      const bunkerInterferenceElement=bunkerInterferenceRef.current;
+      const bunkerInterferenceBand=bunkerInterferenceBandRef.current;
+      if(!bunkerInterferenceVisible){
+        bunkerInterferenceNextAt=0;bunkerInterferenceStartedAt=0;bunkerInterferenceDuration=0;bunkerInterferenceLastFlickerAt=0;
+        if(bunkerInterferenceElement){bunkerInterferenceElement.style.opacity="0";bunkerInterferenceElement.style.transform="none";bunkerInterferenceElement.style.filter="none";}
+        if(bunkerInterferenceBand)bunkerInterferenceBand.style.opacity="0";
+      }else{
+        if(bunkerInterferenceNextAt<=0)bunkerInterferenceNextAt=now+4600+Math.random()*4800;
+        if(bunkerInterferenceStartedAt<=0&&now>=bunkerInterferenceNextAt){
+          bunkerInterferenceStartedAt=now;
+          bunkerInterferenceDuration=390+Math.random()*250;
+          bunkerInterferenceNextAt=now+8200+Math.random()*7600;
+          bunkerInterferenceLastFlickerAt=0;
+          engineAudioRef.current?.playBunkerSignalFault();
+        }
+        if(bunkerInterferenceStartedAt>0){
+          const interferenceAge=now-bunkerInterferenceStartedAt;
+          if(interferenceAge>=bunkerInterferenceDuration){
+            bunkerInterferenceStartedAt=0;
+            if(bunkerInterferenceElement)bunkerInterferenceElement.style.opacity="0";
+            if(bunkerInterferenceBand)bunkerInterferenceBand.style.opacity="0";
+          }else if(now-bunkerInterferenceLastFlickerAt>=42){
+            bunkerInterferenceLastFlickerAt=now;
+            const progress=clamp(interferenceAge/bunkerInterferenceDuration,0,1);
+            const envelope=Math.sin(progress*Math.PI);
+            const flicker=Math.random()<.22?.12:.42+Math.random()*.48;
+            const intensity=clamp(envelope*flicker,0,.78);
+            if(bunkerInterferenceElement){
+              bunkerInterferenceElement.style.opacity=String(intensity);
+              bunkerInterferenceElement.style.transform=`translate3d(${(Math.random()-.5)*10}px,0,0) skewY(${(Math.random()-.5)*.34}deg)`;
+              bunkerInterferenceElement.style.filter=`contrast(${1.08+Math.random()*.46}) saturate(${1.15+Math.random()*.8})`;
+              bunkerInterferenceElement.style.backgroundPosition=`${Math.random()*30}px 0,0 0`;
+            }
+            if(bunkerInterferenceBand){
+              bunkerInterferenceBand.style.opacity=String(intensity*.9);
+              bunkerInterferenceBand.style.top=`${12+Math.random()*76}%`;
+              bunkerInterferenceBand.style.transform=`translateX(${(Math.random()-.5)*24}px)`;
+            }
+          }
+        }
+      }
       const bunkerFanAudioWanted=bunkerInteriorActive&&!pausedRef.current&&
         Math.hypot(campingPlayerX-CAMPING_BASEMENT_FAN_LOCAL.x,campingPlayerZ-CAMPING_BASEMENT_FAN_LOCAL.z)<9.5;
       if(bunkerFanAudioWanted&&!campingBasementFanHumActive&&engineAudioRef.current){
@@ -19043,7 +19167,32 @@ export function Route40LowPolyOpening() {
           willChange:"opacity,transform",
         }}
       />
-      <style>{`
+      <div
+         ref={bunkerInterferenceRef}
+         aria-hidden="true"
+         className="pointer-events-none absolute inset-0 z-[27] overflow-hidden"
+         style={{
+           opacity:0,
+           mixBlendMode:"screen",
+           backgroundImage:"repeating-linear-gradient(0deg,rgba(173,229,241,.18) 0px,rgba(173,229,241,.18) 1px,transparent 1px,transparent 4px),linear-gradient(90deg,rgba(255,54,83,.13),transparent 24%,transparent 76%,rgba(55,190,255,.16))",
+           transition:"opacity 34ms linear",
+           willChange:"opacity,transform,filter",
+         }}
+       >
+         <div className="absolute inset-x-0 top-[38%] h-px bg-slate-100/25" />
+         <div
+           ref={bunkerInterferenceBandRef}
+           className="absolute left-0 h-[3px] w-full"
+           style={{
+             top:"48%",
+             opacity:0,
+             background:"linear-gradient(90deg,transparent 0%,rgba(204,244,255,.18) 15%,rgba(205,248,255,.88) 48%,rgba(96,196,255,.34) 82%,transparent 100%)",
+             boxShadow:"0 0 16px rgba(151,220,242,.38)",
+           }}
+         />
+         <div className="absolute inset-x-0 top-[71%] h-px bg-cyan-100/20" />
+       </div>
+       <style>{`
         @keyframes route40-speed-rays {
           from { transform: scale(1.02) rotate(-0.15deg); }
           to { transform: scale(1.17) rotate(0.55deg); }
