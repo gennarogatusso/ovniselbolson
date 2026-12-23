@@ -11511,6 +11511,7 @@ export function Route40LowPolyOpening() {
     let campingBasementLockerStartedAt=0,campingBasementLockerPlayerSnapped=false;
     let campingBasementLockerReturnX=0,campingBasementLockerReturnZ=0;
     let campingBasementLockerReturnYaw=0,campingBasementLockerReturnPitch=0;
+    let campingBasementLockerFlashlightWasOn=false;
     let campingBasementLockerReturnEye:V3=[0,0,0];
     let campingBasementLockerEntryEye:V3=[0,0,0];
     let bunkerInterferenceNextAt=0,bunkerInterferenceStartedAt=0,bunkerInterferenceDuration=0,bunkerInterferenceLastFlickerAt=0;
@@ -11648,6 +11649,9 @@ export function Route40LowPolyOpening() {
         return;
       }
       if(campingBasementLockerStage!=="idle"||!isNearCampingBasementLocker())return;
+      campingBasementLockerFlashlightWasOn=flashlightEnabledRef.current;
+      flashlightEnabledRef.current=false;setFlashlightEnabled(false);flashlightActivationStartedAt=0;
+      campingAwakeningBinocularsEquipped=false;campingAwakeningBinocularsZoomTarget=2;
       campingBasementLockerReturnX=campingPlayerX;campingBasementLockerReturnZ=campingPlayerZ;
       campingBasementLockerReturnYaw=onFootYaw;campingBasementLockerReturnPitch=onFootPitch;
       campingBasementLockerReturnEye=[skinnyBobFrameStateRef.current.eye[0],skinnyBobFrameStateRef.current.eye[1],skinnyBobFrameStateRef.current.eye[2]];
@@ -14516,7 +14520,14 @@ export function Route40LowPolyOpening() {
           onFootYaw=campingBasementLockerReturnYaw;onFootPitch=campingBasementLockerReturnPitch;
           onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
         }
-        if(lockerAge>=1480){campingBasementLockerStage="idle";keys.clear();}
+        if(lockerAge>=1480){
+          campingBasementLockerStage="idle";keys.clear();
+          if(campingBasementLockerFlashlightWasOn){
+            flashlightEnabledRef.current=true;setFlashlightEnabled(true);
+            flashlightActivationStartedAt=now;
+          }
+          campingBasementLockerFlashlightWasOn=false;
+        }
       }
       if(campingBasementLockerStage!=="idle"){
         keys.clear();mobileWalkStickRef.current={x:0,y:0};
@@ -19347,14 +19358,14 @@ export function Route40LowPolyOpening() {
           campingBinocularsPickupHintRef.current.style.visibility=pickupHintOpacity>.005?"visible":"hidden";
           campingBinocularsPickupHintRef.current.style.opacity=String(pickupHintOpacity);
         }
-        const opticBlend=stageRef.current==="campingAfterMeteor"&&!cinematicUiHidden?campingAwakeningBinocularsEquipBlend:0;
+        const opticBlend=stageRef.current==="campingAfterMeteor"&&campingBasementLockerStage==="idle"&&!cinematicUiHidden?campingAwakeningBinocularsEquipBlend:0;
         if(campingBinocularsOverlayRef.current){
           campingBinocularsOverlayRef.current.style.visibility=opticBlend>.008?"visible":"hidden";
           campingBinocularsOverlayRef.current.style.opacity=String(opticBlend);
         }
       }
       const mobileBinocularsAvailable = stageRef.current==="campingAfterMeteor" &&
-        campingForestAwakeningSceneReady && campingAwakeningBinocularsTaken && alienShotSequenceStartedAt<=0 &&
+        campingBasementLockerStage==="idle"&&campingForestAwakeningSceneReady && campingAwakeningBinocularsTaken && alienShotSequenceStartedAt<=0 &&
         !campingForestAwakeningControlsLocked &&
         !(campingAwakeningUfoStartedAt>0&&!campingAwakeningUfoFinished) &&
         cabinPhotoInspectRef.current===null && !pausedRef.current;
