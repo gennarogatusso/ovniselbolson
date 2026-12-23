@@ -20077,6 +20077,8 @@ export function Route40LowPolyOpening() {
                     setGameVolume(value);
                     engineAudioRef.current?.setVolume(value);
                     updateBunkerMusicVolume(value);
+                    updateAwakeningMusicVolume(value);
+                    updateBunkerCodeMusicVolume(value);
                       if(bunkerTvVideoRef.current)bunkerTvVideoRef.current.volume=value;
                     if(labComputerAutopsyVideoRef.current)labComputerAutopsyVideoRef.current.volume=value;
                   }}
