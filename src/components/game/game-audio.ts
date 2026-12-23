@@ -110,6 +110,8 @@ export class GameAudio {
  private lastChapterStage='';
  private lastJetScreenX=[Number.NaN,Number.NaN];
  private nextJetWhoosh=0;
+ private bunkerGeneratorOscillators:OscillatorNode[]=[];
+ private bunkerGeneratorGain:GainNode|null=null;
 
  unlock(){
   this.context??=new AudioContext();
@@ -219,6 +221,51 @@ export class GameAudio {
   o.type=type;o.frequency.setValueAtTime(frequency,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,end),t+duration);
   g.gain.setValueAtTime(volume,t);g.gain.exponentialRampToValueAtTime(.001,t+duration);
   o.connect(g);g.connect(m);o.start(t);o.stop(t+duration);
+ }
+
+ startBunkerGenerator(){
+  const context=this.context,master=this.master;
+  if(!context||!master||context.state!=="running"||this.bunkerGeneratorOscillators.length>0)return;
+  this.noise(.48,.24,900,85);
+  this.tone(56,1.25,"sawtooth",31,.42);
+  this.tone(182,.62,"triangle",78,.15);
+  const filter=context.createBiquadFilter(),bus=context.createGain();
+  filter.type="lowpass";filter.frequency.setValueAtTime(190,context.currentTime);filter.Q.setValueAtTime(.55,context.currentTime);
+  bus.gain.setValueAtTime(.0001,context.currentTime);
+  bus.gain.linearRampToValueAtTime(.34*this.volume,context.currentTime+2.2);
+  filter.connect(bus);bus.connect(master);this.bunkerGeneratorGain=bus;
+  const layers:[OscillatorType,number,number][]=[["sawtooth",39.5,.48],["triangle",79,.20],["sine",118,.07]];
+  for(const [type,frequency,level] of layers){
+    const oscillator=context.createOscillator(),gain=context.createGain();
+    oscillator.type=type;oscillator.frequency.setValueAtTime(frequency,context.currentTime);
+    gain.gain.setValueAtTime(level,context.currentTime);
+    oscillator.connect(gain);gain.connect(filter);
+    oscillator.start();this.bunkerGeneratorOscillators.push(oscillator);
+  }
+ }
+
+ stopBunkerGenerator(){
+  const context=this.context,bus=this.bunkerGeneratorGain;
+  if(context&&bus){
+    const now=context.currentTime;
+    bus.gain.cancelScheduledValues(now);
+    bus.gain.setTargetAtTime(.0001,now,.12);
+    for(const oscillator of this.bunkerGeneratorOscillators){
+      try{oscillator.stop(now+.55);}catch{/* El motor ya se estaba apagando. */}
+      oscillator.onended=()=>oscillator.disconnect();
+    }
+    window.setTimeout(()=>{try{bus.disconnect();}catch{/* El bus ya fue liberado. */}},650);
+  }else{
+    for(const oscillator of this.bunkerGeneratorOscillators){try{oscillator.stop();}catch{/* Ya estaba detenido. */}oscillator.disconnect();}
+  }
+  this.bunkerGeneratorOscillators=[];
+  this.bunkerGeneratorGain=null;
+ }
+
+ playBunkerLightSwitch(){
+  this.noise(.075,.045,3900,620);
+  this.tone(1380,.065,"square",820,.075);
+  this.tone(620,.12,"sine",430,.055);
  }
 
  private noise(duration:number,volume:number,lowpass:number,highpass=120){
@@ -566,6 +613,7 @@ export class GameAudio {
  }
 
  close(){
+  this.stopBunkerGenerator();
   this.music?.pause();this.music=null;this.musicActive=false;
   this.forestTrack?.pause();this.forestTrack=null;
   this.rainTrack?.pause();this.rainTrack=null;
