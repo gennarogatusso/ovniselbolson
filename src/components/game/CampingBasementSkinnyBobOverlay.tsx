@@ -313,9 +313,13 @@ export function CampingBasementSkinnyBobOverlay({ frameRef }: Props) {
           const head = modelRoot.getObjectByName("head");
           const neck1 = modelRoot.getObjectByName("neck_01");
           const neck2 = modelRoot.getObjectByName("neck_02");
-          if (neck1) lookBones.push({ bone: neck1, weight: 0.24 });
-          if (neck2) lookBones.push({ bone: neck2, weight: 0.30 });
-          if (head) lookBones.push({ bone: head, weight: 0.46 });
+          const leftEye = modelRoot.getObjectByName("eye.L");
+          const rightEye = modelRoot.getObjectByName("eye.R");
+          if (neck1) lookBones.push({ bone: neck1, weight: 0.21 });
+          if (neck2) lookBones.push({ bone: neck2, weight: 0.28 });
+          if (head) lookBones.push({ bone: head, weight: 0.36 });
+          if (leftEye) lookBones.push({ bone: leftEye, weight: 0.075 });
+          if (rightEye) lookBones.push({ bone: rightEye, weight: 0.075 });
           for (const entry of lookBones) previousHeadOffsets.set(entry.bone, new THREE.Quaternion());
 
           if (seated) {
