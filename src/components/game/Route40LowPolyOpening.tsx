@@ -6499,6 +6499,56 @@ function buildCampingBasementInterior() {
   for(let i=0;i<3;i++)mesh.box([-13.0+i*0.75,-12.8,-84.3],[0.50,0.08,0.06],amber,steelDark);
   mesh.box([13.0,-14.5,-87.0],[1.4,1.75,1.2],steelDark,steel);
   mesh.box([13.0,-13.45,-86.35],[0.9,0.35,0.08],screen,cyan);
+
+  // Portapapeles metálico con una nota de investigación, instalado junto a la celda.
+  const noteX=CAMPING_BASEMENT_NOTE_LOCAL.x,noteY=-10.62,noteZ=CAMPING_BASEMENT_NOTE_LOCAL.z;
+  mesh.box([noteX,noteY,noteZ],[0.16,1.22,0.94],steelDark,steelLight);
+  mesh.box([noteX-0.105,noteY,noteZ],[0.035,1.08,0.80],hex("#b9ad91"),hex("#d8c9a7"));
+  mesh.box([noteX-0.132,noteY+0.40,noteZ],[0.018,0.12,0.64],hex("#8e2927"),steelDark);
+  mesh.box([noteX-0.135,noteY+0.18,noteZ],[0.018,0.035,0.58],hex("#675642"));
+  mesh.box([noteX-0.135,noteY+0.05,noteZ],[0.018,0.026,0.62],hex("#79664d"));
+  mesh.box([noteX-0.135,noteY-0.09,noteZ],[0.018,0.026,0.58],hex("#79664d"));
+  mesh.box([noteX-0.135,noteY-0.23,noteZ],[0.018,0.026,0.62],hex("#79664d"));
+  mesh.box([noteX-0.135,noteY-0.37,noteZ],[0.018,0.026,0.45],hex("#79664d"));
+  mesh.beam([noteX-0.10,noteY+0.58,noteZ-0.26],[noteX-0.10,noteY+0.58,noteZ+0.26],0.035,steelLight);
+
+  // Ventilador de mesa industrial con rejilla y rotor animado independiente.
+  const fanX=CAMPING_BASEMENT_FAN_LOCAL.x,fanZ=CAMPING_BASEMENT_FAN_LOCAL.z;
+  mesh.box([fanX,-13.82,fanZ],[0.62,0.09,0.46],steelDark,steelLight);
+  mesh.box([fanX,-13.75,fanZ],[0.42,0.045,0.31],steel,steelDark);
+  mesh.beam([fanX,-13.73,fanZ],[fanX,-13.40,fanZ+0.05],0.10,steelLight);
+  mesh.beam([fanX,-13.42,fanZ+0.05],[fanX,-13.26,fanZ+0.07],0.16,steelDark);
+  mesh.torusXY(fanX,-13.14,fanZ+0.17,0.345,0.045,steelLight);
+  mesh.torusXY(fanX,-13.14,fanZ+0.19,0.295,0.018,steelDark);
+  for(let spoke=0;spoke<8;spoke++){
+    const angle=spoke*Math.PI/4;
+    mesh.beam(
+      [fanX+Math.cos(angle)*0.08,-13.14+Math.sin(angle)*0.08,fanZ+0.205],
+      [fanX+Math.cos(angle)*0.31,-13.14+Math.sin(angle)*0.31,fanZ+0.205],
+      0.014,steelLight,
+    );
+  }
+  mesh.sphere(fanX,-13.14,fanZ+0.225,0.075,steelLight,12,8);
+  mesh.sphere(fanX,-13.14,fanZ+0.27,0.038,cyan,10,7);
+
+  // Paquete de papas y botella de gaseosa negra sobre el mismo banco ya existente.
+  const potatoX=CAMPING_BASEMENT_POTATO_LOCAL.x,potatoZ=CAMPING_BASEMENT_POTATO_LOCAL.z;
+  mesh.box([potatoX,-13.53,potatoZ],[0.52,0.62,0.27],hex("#174b87"),hex("#102e59"));
+  mesh.box([potatoX,-13.50,potatoZ+0.145],[0.43,0.35,0.025],hex("#e6bd39"),hex("#f6d66a"));
+  mesh.box([potatoX,-13.28,potatoZ+0.148],[0.46,0.11,0.035],hex("#d44730"),hex("#f5b843"));
+  mesh.box([potatoX,-13.80,potatoZ+0.09],[0.47,0.075,0.20],hex("#d44730"),hex("#f6ca45"));
+  mesh.beam([potatoX-0.22,-13.22,potatoZ+0.12],[potatoX+0.22,-13.22,potatoZ+0.12],0.025,hex("#f6d66a"));
+  mesh.ellipsoid(potatoX-0.19,-13.25,potatoZ+0.02,0.055,0.035,0.07,hex("#e6bd39"),8,5);
+  mesh.ellipsoid(potatoX+0.19,-13.25,potatoZ+0.02,0.055,0.035,0.07,hex("#e6bd39"),8,5);
+
+  const sodaX=CAMPING_BASEMENT_MANAOS_LOCAL.x,sodaZ=CAMPING_BASEMENT_MANAOS_LOCAL.z;
+  mesh.ellipsoid(sodaX,-13.56,sodaZ,0.145,0.285,0.145,hex("#171b20"),14,9);
+  mesh.ellipsoid(sodaX,-13.33,sodaZ,0.115,0.135,0.115,hex("#242a30"),12,8);
+  mesh.ellipsoid(sodaX,-13.19,sodaZ,0.074,0.10,0.078,hex("#191d22"),10,7);
+  mesh.ellipsoid(sodaX,-13.085,sodaZ,0.079,0.055,0.079,hex("#b72d25"),10,7);
+  mesh.box([sodaX,-13.515,sodaZ+0.128],[0.235,0.235,0.018],hex("#17191d"),hex("#671c20"));
+  mesh.box([sodaX,-13.45,sodaZ+0.142],[0.18,0.055,0.014],hex("#d1a33c"),hex("#f2d078"));
+  mesh.beam([sodaX-0.095,-13.66,sodaZ+0.145],[sodaX-0.095,-13.43,sodaZ+0.145],0.018,hex("#747c80"));
   return mesh;
 }
 
@@ -6536,6 +6586,23 @@ function buildCampingBasementLightSector(row:number) {
   return mesh;
 }
 
+function buildCampingBasementFanRotor() {
+  const mesh=new MeshBuilder();
+  const bladeA=hex("#a9bcc4"),bladeB=hex("#718791"),hub=hex("#c4d3d8");
+  for(let blade=0;blade<3;blade++){
+    const angle=blade*Math.PI*2/3;
+    const point=(radius:number,offset:number):V3=>[
+      Math.cos(angle+offset)*radius,
+      Math.sin(angle+offset)*radius,
+      0,
+    ];
+    mesh.quad(point(.045,-.30),point(.17,-.20),point(.30,.32),point(.17,.20),blade===1?bladeB:bladeA);
+    mesh.triangle(point(.17,-.20),point(.30,.32),point(.24,.40),bladeB);
+  }
+  mesh.disc(0,0,.012,.065,hub,18);
+  return mesh;
+}
+
 function buildCampingBasementLadderHands() {
   const mesh=new MeshBuilder();
   const sleeve=hex("#303a40"),sleeveLight=hex("#59666d");
@@ -6563,6 +6630,10 @@ function buildCampingBasementLadderHands() {
 }
 
 const CAMPING_BASEMENT_COMPUTER_LOCAL={x:5.6,z:-62.5};
+const CAMPING_BASEMENT_NOTE_LOCAL={x:15.04,z:-71.35};
+const CAMPING_BASEMENT_FAN_LOCAL={x:-10.55,z:-75.38};
+const CAMPING_BASEMENT_POTATO_LOCAL={x:-8.12,z:-63.62};
+const CAMPING_BASEMENT_MANAOS_LOCAL={x:-7.27,z:-63.62};
 const CAMPING_BASEMENT_LAB_COLLIDERS=[
   {x:-9.1,z:-64.0,halfX:2.38,halfZ:1.02},
   {x:-9.1,z:-75.5,halfX:2.38,halfZ:1.02},
@@ -9454,6 +9525,8 @@ type EngineAudio = {
   pauseRadio: () => void; resumeRadio: () => void; getRadioBands: () => number[];
   playTrunkSound: () => void; playGrassStep: (runAmount?: number) => void;
   startBunkerGenerator: () => void; stopBunkerGenerator: () => void; playBunkerLightSwitch: () => void;
+  startBunkerFan: () => void; stopBunkerFan: () => void;
+  playBunkerDrink: () => void; playBunkerBurp: () => void;
   stop: () => void; destroy: () => void;
 };
 function createEngineAudio(onRadioState: (trackIndex: number | null, playing: boolean) => void = () => {}): EngineAudio {
@@ -9834,6 +9907,10 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
   let bunkerMotorGains:GainNode[]=[];
   let bunkerMotorBus:GainNode|null=null;
   let bunkerMotorFilter:BiquadFilterNode|null=null;
+  let bunkerFanSource:AudioBufferSourceNode|null=null;
+  let bunkerFanFilter:BiquadFilterNode|null=null;
+  let bunkerFanGain:GainNode|null=null;
+  let bunkerFanMotor:OscillatorNode|null=null;
   const startBunkerGenerator=()=>{
     if(bunkerMotorOscillators.length>0||context.state==="closed")return;
     if(context.state!=="running")void context.resume().catch(()=>{});
@@ -9892,6 +9969,61 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
     click.onended=()=>{click.disconnect();clickGain.disconnect();};
     click.start(now);click.stop(now+.10);
   };
+  const startBunkerFan=()=>{
+    if(bunkerFanSource||context.state==="closed")return;
+    if(context.state!=="running")void context.resume().catch(()=>{});
+    const now=context.currentTime;
+    const source=context.createBufferSource(),filterNode=context.createBiquadFilter(),gainNode=context.createGain();
+    source.buffer=noiseBuffer;source.loop=true;
+    filterNode.type="lowpass";filterNode.frequency.setValueAtTime(620,now);filterNode.Q.value=.42;
+    gainNode.gain.setValueAtTime(.0001,now);gainNode.gain.linearRampToValueAtTime(.0065,now+.65);
+    source.connect(filterNode);filterNode.connect(gainNode);gainNode.connect(master);source.start(now);
+    const motor=context.createOscillator(),motorGain=context.createGain();
+    motor.type="sine";motor.frequency.setValueAtTime(59,now);
+    motorGain.gain.setValueAtTime(.0001,now);motorGain.gain.linearRampToValueAtTime(.006,now+.7);
+    motor.connect(motorGain);motorGain.connect(master);motor.start(now);
+    bunkerFanSource=source;bunkerFanFilter=filterNode;bunkerFanGain=gainNode;bunkerFanMotor=motor;
+  };
+  const stopBunkerFan=()=>{
+    const now=context.currentTime;
+    if(bunkerFanGain){bunkerFanGain.gain.cancelScheduledValues(now);bunkerFanGain.gain.setTargetAtTime(.0001,now,.16);}
+    if(bunkerFanMotor){
+      try{bunkerFanMotor.stop(now+.6);}catch{/* Ya estaba detenido. */}
+      bunkerFanMotor.onended=()=>{try{bunkerFanMotor?.disconnect();}catch{}};
+    }
+    if(bunkerFanSource){
+      try{bunkerFanSource.stop(now+.6);}catch{/* Ya estaba detenido. */}
+      bunkerFanSource.onended=()=>{try{bunkerFanSource?.disconnect();bunkerFanFilter?.disconnect();bunkerFanGain?.disconnect();}catch{}};
+    }
+    bunkerFanSource=null;bunkerFanFilter=null;bunkerFanGain=null;bunkerFanMotor=null;
+  };
+  const playBunkerDrink=()=>{
+    if(context.state==="closed")return;
+    playNoiseBurst(.82,560,.030,.58);
+    const now=context.currentTime;
+    for(let index=0;index<3;index++){
+      const at=now+index*.24,oscillator=context.createOscillator(),gainNode=context.createGain();
+      oscillator.type="sine";oscillator.frequency.setValueAtTime(170+index*28,at);
+      oscillator.frequency.exponentialRampToValueAtTime(92+index*16,at+.18);
+      gainNode.gain.setValueAtTime(.0001,at);gainNode.gain.exponentialRampToValueAtTime(.022,at+.018);
+      gainNode.gain.exponentialRampToValueAtTime(.0001,at+.20);
+      oscillator.connect(gainNode);gainNode.connect(master);
+      oscillator.onended=()=>{try{oscillator.disconnect();gainNode.disconnect();}catch{}};
+      oscillator.start(at);oscillator.stop(at+.22);
+    }
+  };
+  const playBunkerBurp=()=>{
+    if(context.state==="closed")return;
+    playNoiseBurst(.38,155,.085,.64);
+    const now=context.currentTime,oscillator=context.createOscillator(),gainNode=context.createGain();
+    oscillator.type="sawtooth";oscillator.frequency.setValueAtTime(108,now);
+    oscillator.frequency.exponentialRampToValueAtTime(42,now+.34);
+    gainNode.gain.setValueAtTime(.0001,now);gainNode.gain.exponentialRampToValueAtTime(.055,now+.025);
+    gainNode.gain.exponentialRampToValueAtTime(.0001,now+.39);
+    oscillator.connect(gainNode);gainNode.connect(master);
+    oscillator.onended=()=>{try{oscillator.disconnect();gainNode.disconnect();}catch{}};
+    oscillator.start(now);oscillator.stop(now+.40);
+  };
 
 
   return {
@@ -9912,6 +10044,7 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
     },
     setRoadWind, setCampingAmbience, setCampingAmbienceDucked, setGreySignalInterference, setCampingMusic, setAfterMeteorMusic, startRadio, nextRadio, stopRadio, pauseRadio, resumeRadio, getRadioBands, playTrunkSound, playGrassStep,
     startBunkerGenerator, stopBunkerGenerator, playBunkerLightSwitch,
+    startBunkerFan, stopBunkerFan, playBunkerDrink, playBunkerBurp,
     stop() {
       const now = context.currentTime;
       gain.gain.setTargetAtTime(0, now, 0.24); roadGain.gain.setTargetAtTime(0, now, 0.24); setRoadWind(0);
@@ -9926,6 +10059,7 @@ function createEngineAudio(onRadioState: (trackIndex: number | null, playing: bo
       afterMeteorMusicStopTimer = null;
       radioAudio.removeEventListener("ended", onRadioEnded);
       stopBunkerGenerator();
+      stopBunkerFan();
       try { oscillator.stop(); } catch { /* Ya detenido */ }
       try { secondOscillator.stop(); } catch { /* Ya detenido */ }
       try { roadNoise.stop(); } catch { /* Ya detenido */ }
@@ -10235,6 +10369,16 @@ export function Route40LowPolyOpening() {
   const mobileBinocularZoomActionRef = useRef<((direction: number) => void) | null>(null);
   const mobilePhotoCloseActionRef = useRef<(() => void) | null>(null);
   const cabinNoteCloseActionRef = useRef<(() => void) | null>(null);
+  const [bunkerNoteOpen,setBunkerNoteOpen]=useState(false);
+  const bunkerNoteInspectRef=useRef(false);
+  const bunkerNotePointerLockWasActiveRef=useRef(false);
+  const bunkerNoteCloseActionRef=useRef<(()=>void)|null>(null);
+  const [bunkerConsumableAction,setBunkerConsumableAction]=useState<"eat"|"drink"|null>(null);
+  const bunkerConsumableActionRef=useRef<"eat"|"drink"|null>(null);
+  const bunkerEatingAudioRef=useRef<HTMLAudioElement|null>(null);
+  const bunkerProductLabelElementsRef=useRef<Array<HTMLDivElement|null>>([]);
+  const bunkerPotatoTransferElementRef=useRef<HTMLDivElement|null>(null);
+  const bunkerManaosTransferElementRef=useRef<HTMLDivElement|null>(null);
   const campingAwakeningRadioTakenRef = useRef(false);
   const takeMetalCaseActionRef = useRef<(() => void) | null>(null);
   const sitRestActionRef = useRef<(() => void) | null>(null);
@@ -10405,6 +10549,7 @@ export function Route40LowPolyOpening() {
     stageRef.current = next;
     setInteractionStage(next);
     const audio = engineAudioRef.current;
+    if(next!=="campingAfterMeteor")audio?.stopBunkerFan();
     if (audio) {
       const inCarSequence = ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(next);
       const inCampingScene = ["campingArrival", "campingParked", "campingExit", "campingOnFoot", "campingAssembly", "campingResting", "campingCinematic", "campingAfterMeteor"].includes(next);
@@ -10827,6 +10972,10 @@ export function Route40LowPolyOpening() {
     let campingBasementLadderActive=false,campingBasementLadderProgress=0;
     let campingBasementGeneratorActivationStartedAt=0,campingBasementGeneratorPoweredAt=0,campingBasementGeneratorLastUiAt=0;
     let campingBasementLightSwitchMask=0;
+    let campingBasementConsumableActionStartedAt=0;
+    let campingBasementConsumableAction:"eat"|"drink"|null=null;
+    let campingBasementDrinkSoundPlayed=false,campingBasementBurpSoundPlayed=false;
+    let campingBasementFanHumActive=false;
     let campingBasementPanelPointerLockWasActive=false;
     let activeCabinResearchPhoto=-1,activeCabinNote=false;
     let cabinPhotoEverInspected=false,cabinPowerCutStartedAt=0,cabinBulbSoundPlayed=false;
@@ -10935,6 +11084,51 @@ export function Route40LowPolyOpening() {
       const targetZ=campingBasementAnchor.z+CAMPING_BASEMENT_COMPUTER_LOCAL.z+1.35;
       return campingBasementEntered&&campingBasementDepthAt(campingPlayerZ)>=55&&
         Math.hypot(campingPlayerX-targetX,campingPlayerZ-targetZ)<=3.15;
+    };
+    const isNearCampingBasementNote=()=>{
+      const targetX=campingBasementAnchor.x+CAMPING_BASEMENT_NOTE_LOCAL.x-.62;
+      const targetZ=campingBasementAnchor.z+CAMPING_BASEMENT_NOTE_LOCAL.z;
+      return campingBasementEntered&&campingBasementDepthAt(campingPlayerZ)>=55&&
+        Math.hypot(campingPlayerX-targetX,campingPlayerZ-targetZ)<=2.15;
+    };
+    const basementPotatoDistance=()=>Math.hypot(
+      campingPlayerX-(campingBasementAnchor.x+CAMPING_BASEMENT_POTATO_LOCAL.x),
+      campingPlayerZ-(campingBasementAnchor.z+CAMPING_BASEMENT_POTATO_LOCAL.z+1.60),
+    );
+    const basementManaosDistance=()=>Math.hypot(
+      campingPlayerX-(campingBasementAnchor.x+CAMPING_BASEMENT_MANAOS_LOCAL.x),
+      campingPlayerZ-(campingBasementAnchor.z+CAMPING_BASEMENT_MANAOS_LOCAL.z+1.60),
+    );
+    const isNearCampingBasementPotato=()=>{
+      const potato=basementPotatoDistance(),manaos=basementManaosDistance();
+      return campingBasementEntered&&campingBasementDepthAt(campingPlayerZ)>=55&&potato<=2.35&&potato<=manaos;
+    };
+    const isNearCampingBasementManaos=()=>{
+      const potato=basementPotatoDistance(),manaos=basementManaosDistance();
+      return campingBasementEntered&&campingBasementDepthAt(campingPlayerZ)>=55&&manaos<=2.35&&manaos<potato;
+    };
+    const startCampingBasementConsumableAction=(kind:"eat"|"drink")=>{
+      if(campingBasementConsumableActionStartedAt>0||pausedRef.current||
+        stageRef.current!=="campingAfterMeteor"||!campingBasementEntered||
+        (kind==="eat"?!isNearCampingBasementPotato():!isNearCampingBasementManaos()))return false;
+      campingBasementConsumableActionStartedAt=performance.now();
+      campingBasementConsumableAction=kind;
+      campingBasementDrinkSoundPlayed=false;campingBasementBurpSoundPlayed=false;
+      bunkerConsumableActionRef.current=kind;setBunkerConsumableAction(kind);
+      keys.clear();resetMobileTouchControls();
+      onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+      if(kind==="eat"){
+        try{
+          const audio=bunkerEatingAudioRef.current??new Audio("/imagens/comer%20minecraft.mp3");
+          bunkerEatingAudioRef.current=audio;
+          audio.pause();audio.currentTime=0;audio.volume=clamp(gameVolumeRef.current,0,1);
+          audio.preload="auto";audio.setAttribute("playsinline","true");
+          void audio.play().catch(error=>console.warn("No se pudo reproducir comer minecraft.mp3",error));
+        }catch(error){console.warn("No se pudo preparar el audio de las papas",error);}
+      }else{
+        try{ensureEngineAudio();}catch(error){console.warn("No se pudo habilitar el audio de la gaseosa",error);}
+      }
+      return true;
     };
     const startCampingBasementLadder=()=>{
       if(campingBasementLadderActive||!isNearCampingBasementLadder())return false;
@@ -11684,6 +11878,31 @@ export function Route40LowPolyOpening() {
       }
     };
     cabinNoteCloseActionRef.current=closeCabinNote;
+    const closeCampingBasementNote=()=>{
+      if(!bunkerNoteInspectRef.current)return;
+      bunkerNoteInspectRef.current=false;setBunkerNoteOpen(false);
+      const restorePointerLock=bunkerNotePointerLockWasActiveRef.current;
+      bunkerNotePointerLockWasActiveRef.current=false;
+      if(restorePointerLock){
+        const requestLock=(canvas as HTMLCanvasElement&{requestPointerLock?:()=>void|Promise<void>}).requestPointerLock;
+        if(requestLock){
+          try{
+            const result=requestLock.call(canvas);
+            if(result&&typeof(result as Promise<void>).catch==="function")void(result as Promise<void>).catch(()=>{pointerLockFallback=true;});
+          }catch{pointerLockFallback=true;}
+        }else pointerLockFallback=true;
+      }
+    };
+    const openCampingBasementNote=()=>{
+      if(bunkerNoteInspectRef.current||!isNearCampingBasementNote()||
+        stageRef.current!=="campingAfterMeteor"||campingPortalDimensionActive||pausedRef.current)return;
+      bunkerNotePointerLockWasActiveRef.current=document.pointerLockElement===canvas;
+      if(bunkerNotePointerLockWasActiveRef.current)document.exitPointerLock();
+      bunkerNoteInspectRef.current=true;setBunkerNoteOpen(true);
+      keys.clear();resetMobileTouchControls();
+      if(bunkerActionHintRef.current)bunkerActionHintRef.current.style.display="none";
+    };
+    bunkerNoteCloseActionRef.current=closeCampingBasementNote;
     const onKeyDown = (event: KeyboardEvent) => {
       if (!gameStartedRef.current) return;
       const key = event.key.toLowerCase();
@@ -11698,6 +11917,14 @@ export function Route40LowPolyOpening() {
         else if(key==="enter"&&!event.repeat)confirmCampingBasementCode();
         else if((key==="escape"||key==="e")&&!event.repeat)closeCampingBasementPanel();
         return;
+      }
+      if(bunkerNoteInspectRef.current){
+        event.preventDefault();event.stopPropagation();
+        if((key==="e"||key==="escape")&&!event.repeat)closeCampingBasementNote();
+        return;
+      }
+      if(bunkerConsumableActionRef.current){
+        event.preventDefault();event.stopPropagation();return;
       }
       if(cabinNoteInspectRef.current){
         event.preventDefault();event.stopPropagation();
@@ -11784,6 +12011,15 @@ export function Route40LowPolyOpening() {
       }
       if(keys.has("control")&&["w","a","s","d","r","e"].includes(key))event.preventDefault();
       if (key === "e" && !event.repeat) {
+        if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&isNearCampingBasementNote()){
+          event.preventDefault();event.stopPropagation();openCampingBasementNote();return;
+        }
+        if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&isNearCampingBasementPotato()){
+          event.preventDefault();event.stopPropagation();startCampingBasementConsumableAction("eat");return;
+        }
+        if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&isNearCampingBasementManaos()){
+          event.preventDefault();event.stopPropagation();startCampingBasementConsumableAction("drink");return;
+        }
         if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&isNearCampingLabComputer()){
           event.preventDefault();event.stopPropagation();openCampingLabComputer();return;
         }
@@ -11968,7 +12204,8 @@ export function Route40LowPolyOpening() {
     const onPointerMove = (event: PointerEvent) => {
       if((cabinExitedAfterPowerCutAt>0&&!cabinAbductionCinematicFinished)||
         (cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished))return;
-      if(cabinPhotoInspectRef.current!==null||cabinNoteInspectRef.current)return;
+      if(cabinPhotoInspectRef.current!==null||cabinNoteInspectRef.current||
+        bunkerNoteInspectRef.current||bunkerConsumableActionRef.current)return;
       if(campingAwakeningUfoStartedAt>0&&!campingAwakeningUfoFinished)return;
       if(campingForestAwakeningControlsLocked)return;
       if(stageRef.current==="campingAfterMeteor"&&campingPortalTransitionStartedAt>0)return;
@@ -12046,6 +12283,13 @@ export function Route40LowPolyOpening() {
     };
     const performMobileInteraction = () => {
       if (!gameStartedRef.current || pausedRef.current) return;
+      if(bunkerNoteInspectRef.current){closeCampingBasementNote();return;}
+      if(bunkerConsumableActionRef.current)return;
+      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive){
+        if(isNearCampingBasementNote()){openCampingBasementNote();return;}
+        if(isNearCampingBasementPotato()){startCampingBasementConsumableAction("eat");return;}
+        if(isNearCampingBasementManaos()){startCampingBasementConsumableAction("drink");return;}
+      }
       if(cabinNoteInspectRef.current){closeCabinNote();return;}
       if(activeCabinNote){openCabinNote();return;}
       if (cabinPhotoInspectRef.current !== null) {
@@ -12172,6 +12416,7 @@ export function Route40LowPolyOpening() {
     let campingBasementDoorLeftMesh:Mesh|null=null,campingBasementDoorRightMesh:Mesh|null=null;
     let campingBasementInteriorMesh:Mesh|null=null,campingBasementGeneratorOnlineMesh:Mesh|null=null,campingBasementGeneratorStandbyMesh:Mesh|null=null,campingBasementLadderHandsMesh:Mesh|null=null;
     let campingBasementLightSectorMeshes:Mesh[]=[];
+    let campingBasementFanRotorMesh:Mesh|null=null;
     let campingTreeCanopyMesh: Mesh | null = null;
     let campingWildflowersMesh: Mesh | null = null;
     let campingTreeShadowMesh: Mesh | null = null;
@@ -13657,6 +13902,7 @@ export function Route40LowPolyOpening() {
               campingBasementDoorRightMesh=createMesh(gl,buildCampingBasementDoorLeaf());
               campingBasementInteriorMesh=createMesh(gl,buildCampingBasementInterior());
               campingBasementLightSectorMeshes=[0,1,2].map(row=>createMesh(gl,buildCampingBasementLightSector(row)));
+              campingBasementFanRotorMesh=createMesh(gl,buildCampingBasementFanRotor());
               campingBasementGeneratorOnlineMesh=createMesh(gl,buildCampingBasementGeneratorOnline());
               campingBasementGeneratorStandbyMesh=createMesh(gl,buildCampingBasementGeneratorStandby());
               campingBasementLadderHandsMesh=createMesh(gl,buildCampingBasementLadderHands());
@@ -13669,7 +13915,7 @@ export function Route40LowPolyOpening() {
               console.warn("No se pudo preparar la instalación subterránea; se conserva el resto de la escena",basementMeshError);
               campingBasementEntranceMesh=null;campingBasementKeypadMesh=null;
               campingBasementDoorLeftMesh=null;campingBasementDoorRightMesh=null;campingBasementInteriorMesh=null;
-              campingBasementLightSectorMeshes=[];campingBasementGeneratorOnlineMesh=null;campingBasementGeneratorStandbyMesh=null;campingBasementLadderHandsMesh=null;
+              campingBasementLightSectorMeshes=[];campingBasementFanRotorMesh=null;campingBasementGeneratorOnlineMesh=null;campingBasementGeneratorStandbyMesh=null;campingBasementLadderHandsMesh=null;
             }
             try{
               campingCabinTrailMesh=createMesh(gl,buildCampingCabinTrail());
@@ -14249,6 +14495,22 @@ export function Route40LowPolyOpening() {
           campingPlayerX=campingBasementAnchor.x;campingPlayerZ=campingBasementAnchor.z-ladderDepth;
           onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
           if((campingBasementLadderProgress<=0.0001&&keys.has("w"))||(campingBasementLadderProgress>=0.9999&&keys.has("s"))){campingBasementLadderActive=false;onFootPitch=0;keys.delete("w");keys.delete("s");}
+        }
+        if(campingBasementConsumableActionStartedAt>0&&campingBasementConsumableAction){
+          const actionAge=now-campingBasementConsumableActionStartedAt;
+          if(campingBasementConsumableAction==="drink"&&actionAge>=610&&!campingBasementDrinkSoundPlayed){
+            campingBasementDrinkSoundPlayed=true;engineAudioRef.current?.playBunkerDrink();
+          }
+          if(campingBasementConsumableAction==="drink"&&actionAge>=2070&&!campingBasementBurpSoundPlayed){
+            campingBasementBurpSoundPlayed=true;engineAudioRef.current?.playBunkerBurp();
+          }
+          const actionDuration=campingBasementConsumableAction==="eat"?2450:3000;
+          if(actionAge>=actionDuration){
+            campingBasementConsumableActionStartedAt=0;campingBasementConsumableAction=null;
+            campingBasementDrinkSoundPlayed=false;campingBasementBurpSoundPlayed=false;
+            bunkerConsumableActionRef.current=null;setBunkerConsumableAction(null);
+            keys.clear();onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+          }
         }
         if(campingBasementGeneratorActivationStartedAt>0&&campingBasementGeneratorPoweredAt<=0){
           const holdProgress=clamp((now-campingBasementGeneratorActivationStartedAt)/3000,0,1);
@@ -14949,6 +15211,13 @@ export function Route40LowPolyOpening() {
       const bunkerWorldOriginY=campingGroundY+campingBasementBaseGround;
       const bunkerWorldOriginZ=campingOriginZ+campingBasementAnchor.z;
       const bunkerInteriorActive=stageRef.current==="campingAfterMeteor"&&campingBasementEntered&&!campingPortalDimensionActive;
+      const bunkerFanAudioWanted=bunkerInteriorActive&&!pausedRef.current&&
+        Math.hypot(campingPlayerX-CAMPING_BASEMENT_FAN_LOCAL.x,campingPlayerZ-CAMPING_BASEMENT_FAN_LOCAL.z)<9.5;
+      if(bunkerFanAudioWanted&&!campingBasementFanHumActive&&engineAudioRef.current){
+        campingBasementFanHumActive=true;engineAudioRef.current.startBunkerFan();
+      }else if(!bunkerFanAudioWanted&&campingBasementFanHumActive){
+        campingBasementFanHumActive=false;engineAudioRef.current?.stopBunkerFan();
+      }
       const bunkerGeneratorAge=campingBasementGeneratorPoweredAt>0?now-campingBasementGeneratorPoweredAt:-1;
       const bunkerPowerBlend=bunkerGeneratorAge>=0?smooth(0,5200,bunkerGeneratorAge):0;
       const bunkerLightStartTimes=[950,2600,4250] as const;
@@ -15861,6 +16130,48 @@ export function Route40LowPolyOpening() {
         projectCabinWallElement(element,viewProjection,labViewport,labRootBounds,corners,cssWidth,cssHeight);
       }
 
+      const projectBunkerFrontPanel=(element:HTMLDivElement|null,local:{x:number;y:number;z:number},width:number,height:number,cssWidth:number,cssHeight:number)=>{
+        if(!element)return;
+        const center:V3=[
+          labBunkerOrigin[0]+local.x,
+          labBunkerOrigin[1]+local.y,
+          labBunkerOrigin[2]+local.z,
+        ];
+        const normal:V3=[0,0,1];
+        if(dot(normal,sub(eye,center))<=0.025){
+          element.style.visibility="hidden";element.style.opacity="0";return;
+        }
+        const corners:CabinProjectedQuad=[
+          [center[0]-width*.5,center[1]+height*.5,center[2]],
+          [center[0]+width*.5,center[1]+height*.5,center[2]],
+          [center[0]+width*.5,center[1]-height*.5,center[2]],
+          [center[0]-width*.5,center[1]-height*.5,center[2]],
+        ];
+        projectCabinWallElement(element,viewProjection,labViewport,labRootBounds,corners,cssWidth,cssHeight);
+      };
+      const productLabelsVisible=labPicturesVisible&&
+        Math.hypot(campingPlayerX-CAMPING_BASEMENT_POTATO_LOCAL.x,campingPlayerZ-CAMPING_BASEMENT_POTATO_LOCAL.z)<12.5;
+      if(productLabelsVisible){
+        projectBunkerFrontPanel(bunkerProductLabelElementsRef.current[0]??null,
+          {x:CAMPING_BASEMENT_POTATO_LOCAL.x,y:-13.50,z:CAMPING_BASEMENT_POTATO_LOCAL.z+0.166},.43,.35,156,78);
+        projectBunkerFrontPanel(bunkerProductLabelElementsRef.current[1]??null,
+          {x:CAMPING_BASEMENT_MANAOS_LOCAL.x,y:-13.515,z:CAMPING_BASEMENT_MANAOS_LOCAL.z+0.151},.205,.235,112,78);
+      }else{
+        for(const label of bunkerProductLabelElementsRef.current){if(label){label.style.visibility="hidden";label.style.opacity="0";}}
+      }
+      if(bunkerConsumableActionRef.current==="eat"){
+        projectBunkerFrontPanel(bunkerPotatoTransferElementRef.current,
+          {x:CAMPING_BASEMENT_POTATO_LOCAL.x,y:-13.48,z:CAMPING_BASEMENT_POTATO_LOCAL.z+0.176},.34,.27,92,72);
+      }else if(bunkerPotatoTransferElementRef.current){
+        bunkerPotatoTransferElementRef.current.style.visibility="hidden";bunkerPotatoTransferElementRef.current.style.opacity="0";
+      }
+      if(bunkerConsumableActionRef.current==="drink"){
+        projectBunkerFrontPanel(bunkerManaosTransferElementRef.current,
+          {x:CAMPING_BASEMENT_MANAOS_LOCAL.x,y:-13.52,z:CAMPING_BASEMENT_MANAOS_LOCAL.z+0.158},.20,.27,76,92);
+      }else if(bunkerManaosTransferElementRef.current){
+        bunkerManaosTransferElementRef.current.style.visibility="hidden";bunkerManaosTransferElementRef.current.style.opacity="0";
+      }
+
       const injuredAlienFrame = injuredAlienFrameRef.current;
       injuredAlienFrame.visible = stageRef.current === "campingAfterMeteor" &&
         !campingPortalDimensionActive && !campingForestAwakeningSceneReady;
@@ -16032,6 +16343,17 @@ export function Route40LowPolyOpening() {
           if(campingBasementEntranceMesh)bindMesh(gl,program,campingBasementEntranceMesh,viewProjection,view,basementOrigin);
           if(campingBasementKeypadMesh)bindMesh(gl,program,campingBasementKeypadMesh,viewProjection,view,basementOrigin);
           if(campingBasementInteriorMesh)bindMesh(gl,program,campingBasementInteriorMesh,viewProjection,view,basementOrigin);
+          if(campingBasementFanRotorMesh&&bunkerInteriorActive){
+            const fanRotorModel=multiply(
+              translation(
+                bunkerWorldOriginX+CAMPING_BASEMENT_FAN_LOCAL.x,
+                bunkerWorldOriginY-13.14,
+                bunkerWorldOriginZ+CAMPING_BASEMENT_FAN_LOCAL.z+0.28,
+              ),
+              rotationZ(now*.0135),
+            );
+            bindMesh(gl,program,campingBasementFanRotorMesh,viewProjection,view,fanRotorModel);
+          }
           if(bunkerInteriorActive&&bunkerGeneratorAge>=0&&campingBasementLightSectorMeshes.length===3){
             const sectorStarts=[950,2600,4250] as const;
             gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
@@ -17905,11 +18227,20 @@ export function Route40LowPolyOpening() {
       const nearLadderBottom=campingBasementUnlocked&&Math.abs(campingPlayerX-campingBasementAnchor.x)<1.75&&basementActionDepth>=49.2&&basementActionDepth<=52.2;
       const nearBunkerGenerator=isNearCampingBasementGenerator()&&campingBasementGeneratorPoweredAt<=0;
       const nearLabComputer=isNearCampingLabComputer();
-      const bunkerActionVisible=stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&!pausedRef.current&&!cabinAbductionInProgress&&!campingBasementLadderActive&&((nearLadderTop||nearLadderBottom)||nearBunkerGenerator||nearLabComputer);
+      const nearBunkerNote=isNearCampingBasementNote();
+      const nearBunkerPotato=isNearCampingBasementPotato();
+      const nearBunkerManaos=isNearCampingBasementManaos();
+      const bunkerActionVisible=stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&!pausedRef.current&&!cabinAbductionInProgress&&!campingBasementLadderActive&&!bunkerConsumableActionRef.current&&
+        ((nearLadderTop||nearLadderBottom)||nearBunkerGenerator||nearLabComputer||nearBunkerNote||nearBunkerPotato||nearBunkerManaos);
       if(bunkerActionHintRef.current){
         bunkerActionHintRef.current.style.display=bunkerActionVisible?"flex":"none";
         if(bunkerActionHintTextRef.current)bunkerActionHintTextRef.current.textContent=
-          nearLabComputer?"E — Usar computadora":nearBunkerGenerator?"E — Encender generador":nearLadderBottom?"E para subir":"E para bajar";
+          nearBunkerNote?"E para leer nota":
+          nearBunkerPotato?"E — Comer papas":
+          nearBunkerManaos?"E — Beber":
+          nearLabComputer?"E — Usar computadora":
+          nearBunkerGenerator?"E — Encender generador":
+          nearLadderBottom?"E para subir":"E para bajar";
       }
       const basementPanelNearby=stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&cabinAbductionCinematicFinished&&
         !campingPortalDimensionActive&&!pausedRef.current&&!cabinAbductionInProgress&&
@@ -17930,13 +18261,16 @@ export function Route40LowPolyOpening() {
             : "Presiona E para entrar.";
       }
       const mobileCanInteract = stageRef.current==="campingAfterMeteor" && !pausedRef.current &&
-        (!cabinAbductionCinematicFinished||basementPanelNearby||nearLabComputer) && !cabinAbductionInProgress &&
-        cabinPhotoInspectRef.current===null && cabinNoteInspectRef.current===false &&
-        (activeCabinNote || activeCabinResearchPhoto>=0 || cabinDoorPromptVisible || nearLabComputer ||
+        (!cabinAbductionCinematicFinished||basementPanelNearby||nearLabComputer||nearBunkerNote||nearBunkerPotato||nearBunkerManaos) && !cabinAbductionInProgress &&
+        cabinPhotoInspectRef.current===null && cabinNoteInspectRef.current===false && !bunkerNoteInspectRef.current && !bunkerConsumableActionRef.current &&
+        (activeCabinNote || activeCabinResearchPhoto>=0 || cabinDoorPromptVisible || nearLabComputer||nearBunkerNote||nearBunkerPotato||nearBunkerManaos ||
           activeCampingPrompt==="takeBinoculars" || activeCampingPrompt==="takeRadio");
       if(mobileInteractButtonRef.current){
         let mobileLabel="INTERACTUAR";
-        if(activeCabinNote)mobileLabel="LEER NOTA";
+        if(nearBunkerNote)mobileLabel="LEER NOTA";
+        else if(nearBunkerPotato)mobileLabel="COMER PAPAS";
+        else if(nearBunkerManaos)mobileLabel="BEBER MANAOS";
+        else if(activeCabinNote)mobileLabel="LEER NOTA";
         else if(activeCampingPrompt==="takeBinoculars")mobileLabel="RECOGER BINOCULARES";
         else if(activeCampingPrompt==="takeRadio")mobileLabel="RECOGER RADIO";
         else if(activeCabinResearchPhoto>=0)mobileLabel="VER FOTOGRAFÍA";
@@ -18032,6 +18366,7 @@ export function Route40LowPolyOpening() {
       cowVoicePannerRef.current=null;forestFootstepsPannerRef.current=null;surgeryAlienVoicePannerRef.current=null;
       cowVoiceGraphRef.current=null;forestFootstepsGraphRef.current=null;surgeryAlienVoiceGraphRef.current=null;
       engineAudioRef.current?.setGreySignalInterference(0);
+      engineAudioRef.current?.stopBunkerFan();
       engineAudioRef.current?.setCampingAmbienceDucked(false);
       alienDimensionAmbienceStop?.();alienDimensionAmbienceStop=null;
       engineAudioRef.current?.destroy();
@@ -18140,6 +18475,7 @@ export function Route40LowPolyOpening() {
       if (campingChairMesh) gl.deleteBuffer(campingChairMesh.buffer);
       if (campingRestHandsMesh) gl.deleteBuffer(campingRestHandsMesh.buffer);
       if(campingBasementInteriorMesh)gl.deleteBuffer(campingBasementInteriorMesh.buffer);
+      if(campingBasementFanRotorMesh)gl.deleteBuffer(campingBasementFanRotorMesh.buffer);
       for(const lightSector of campingBasementLightSectorMeshes)gl.deleteBuffer(lightSector.buffer);
       if(campingBasementGeneratorOnlineMesh)gl.deleteBuffer(campingBasementGeneratorOnlineMesh.buffer);
       if(campingBasementGeneratorStandbyMesh)gl.deleteBuffer(campingBasementGeneratorStandbyMesh.buffer);
@@ -18641,6 +18977,32 @@ export function Route40LowPolyOpening() {
           58% { opacity: 1; transform: translateY(-1px) scale(1.06); text-shadow: 0 0 18px rgba(215,239,184,.62); }
           100% { opacity: 1; transform: translateY(0) scale(1); text-shadow: 0 2px 12px rgba(0,0,0,.82); }
         }
+        @keyframes bunker-eat-arm {
+          0% { transform: translate3d(13%,22%,0) rotate(10deg); opacity: 0; }
+          18% { opacity: 1; }
+          55% { transform: translate3d(-4%,-12%,0) rotate(-13deg); opacity: 1; }
+          79% { transform: translate3d(-2%,-10%,0) rotate(-8deg); opacity: 1; }
+          100% { transform: translate3d(15%,24%,0) rotate(8deg); opacity: 0; }
+        }
+        @keyframes bunker-drink-arm {
+          0% { transform: translate3d(14%,24%,0) rotate(12deg); opacity: 0; }
+          15% { opacity: 1; }
+          43% { transform: translate3d(-3%,-11%,0) rotate(-18deg); opacity: 1; }
+          70% { transform: translate3d(-5%,-14%,0) rotate(-22deg); opacity: 1; }
+          100% { transform: translate3d(15%,23%,0) rotate(10deg); opacity: 0; }
+        }
+        @keyframes bunker-chip-to-mouth {
+          0% { transform: translate3d(0,0,0) scale(1) rotate(-14deg); opacity: 1; }
+          52% { transform: translate3d(24vw,-18vh,0) scale(.72) rotate(15deg); opacity: 1; }
+          78% { transform: translate3d(27vw,-20vh,0) scale(.18) rotate(70deg); opacity: .45; }
+          100% { transform: translate3d(27vw,-20vh,0) scale(.02); opacity: 0; }
+        }
+        @keyframes bunker-bottle-to-mouth {
+          0% { transform: translate3d(0,0,0) rotate(0deg) scale(1); opacity: 1; }
+          42% { transform: translate3d(20vw,-18vh,0) rotate(-13deg) scale(.84); opacity: 1; }
+          72% { transform: translate3d(22vw,-20vh,0) rotate(-20deg) scale(.78); opacity: 1; }
+          100% { transform: translate3d(22vw,-20vh,0) rotate(-20deg) scale(.78); opacity: 0; }
+        }
       `}</style>
       <div
         ref={speedFxRef}
@@ -18831,6 +19193,34 @@ export function Route40LowPolyOpening() {
         <p className="max-w-3xl font-serif text-2xl tracking-[.015em] text-white drop-shadow-[0_3px_22px_rgba(0,0,0,.98)] sm:text-4xl">¿Qué mierda es eso?</p>
       </div>
       <div ref={campingPortalTransitionRef} className="pointer-events-none absolute inset-0 z-[120] bg-white" style={{opacity:0}} />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[30] overflow-hidden">
+        <div ref={element=>{bunkerProductLabelElementsRef.current[0]=element;}}
+          className="absolute left-0 top-0 flex flex-col items-center justify-center border-2 border-[#e7c451] bg-gradient-to-b from-[#1d4f8c] to-[#0b2c57] px-2 text-center text-white shadow-[0_2px_8px_rgba(0,0,0,.68)]"
+          style={{width:156,height:78,transformOrigin:"0 0",visibility:"hidden",opacity:0}}>
+          <span className="font-black italic tracking-[-.06em] text-[17px] leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,.85)]">PEHUAMAR</span>
+          <span className="mt-1 border-t border-[#f5d879]/70 pt-1 font-mono text-[7px] font-black tracking-[.16em] text-[#fff3be]">PAPAS CLÁSICAS</span>
+        </div>
+        <div ref={element=>{bunkerProductLabelElementsRef.current[1]=element;}}
+          className="absolute left-0 top-0 flex flex-col items-center justify-center border-2 border-[#d5a845] bg-gradient-to-b from-[#1b1d20] to-[#5b1218] px-1 text-center text-white shadow-[0_2px_8px_rgba(0,0,0,.7)]"
+          style={{width:112,height:78,transformOrigin:"0 0",visibility:"hidden",opacity:0}}>
+          <span className="font-black italic tracking-[-.06em] text-[15px] leading-none">MANAOS</span>
+          <span className="mt-1 font-mono text-[6px] font-black tracking-[.12em] text-[#f3d993]">COLA · NEGRA</span>
+        </div>
+        <div ref={bunkerPotatoTransferElementRef} className="absolute left-0 top-0 flex items-center justify-center"
+          style={{width:92,height:72,transformOrigin:"0 0",visibility:"hidden",opacity:0}}>
+          <div className="h-[14px] w-[45px] rotate-[-14deg] rounded-[45%] border border-[#9a641c] bg-gradient-to-b from-[#f6d27b] to-[#c78b35] shadow-[0_2px_5px_rgba(0,0,0,.48)]"
+            style={{animation:bunkerConsumableAction==="eat"?"bunker-chip-to-mouth 2.35s cubic-bezier(.3,.7,.24,1) both":"none"}}/>
+        </div>
+        <div ref={bunkerManaosTransferElementRef} className="absolute left-0 top-0 flex items-center justify-center"
+          style={{width:76,height:92,transformOrigin:"0 0",visibility:"hidden",opacity:0}}>
+          <div className="relative h-[78px] w-[29px] rounded-[9px_9px_7px_7px] border border-white/35 bg-gradient-to-r from-[#101419] via-[#283039] to-[#080b10] shadow-[0_4px_10px_rgba(0,0,0,.65)]"
+            style={{animation:bunkerConsumableAction==="drink"?"bunker-bottle-to-mouth 2.85s cubic-bezier(.3,.7,.24,1) both":"none"}}>
+            <div className="absolute -top-[12px] left-[8px] h-[14px] w-[13px] rounded-t-[4px] bg-[#20252c]"/>
+            <div className="absolute -top-[19px] left-[9px] h-[8px] w-[11px] rounded-t-[2px] bg-[#b72d25]"/>
+            <div className="absolute left-0 top-[28px] flex h-[23px] w-full items-center justify-center border-y border-[#d9b45b] bg-[#791c25] text-[5px] font-black text-white">M</div>
+          </div>
+        </div>
+      </div>
       <div ref={bunkerActionHintRef} className="pointer-events-none absolute inset-x-0 bottom-[18%] z-[86] hidden justify-center px-4"><div className="rounded-lg border border-cyan-200/40 bg-[#07131b]/92 px-5 py-3 font-mono text-[11px] font-black tracking-[.17em] text-cyan-50 shadow-[0_8px_32px_rgba(0,0,0,.72)] backdrop-blur-md"><span ref={bunkerActionHintTextRef}>E para bajar</span></div></div>
       <div ref={bunkerGeneratorProgressPanelRef} className="pointer-events-none absolute inset-x-0 bottom-[26%] z-[87] hidden justify-center px-5" style={{display:"none"}}><div className="w-[min(440px,92vw)] border border-cyan-100/35 bg-[#07131b]/95 p-4 shadow-[0_12px_42px_rgba(0,0,0,.78)] backdrop-blur-md"><div className="mb-2 flex items-center justify-between gap-4 font-mono text-[10px] font-black tracking-[.16em] text-cyan-50"><span>INICIANDO GENERADOR</span><span ref={bunkerGeneratorProgressTextRef}>0%</span></div><div className="h-2 overflow-hidden border border-cyan-100/25 bg-[#0b2029]"><div ref={bunkerGeneratorProgressFillRef} className="h-full w-0 bg-gradient-to-r from-cyan-500 via-sky-300 to-emerald-300 shadow-[0_0_18px_rgba(116,230,244,.65)]" /></div><p className="mt-2 font-mono text-[9px] tracking-[.14em] text-cyan-100/55">MANTENÉ E DURANTE 3 SEGUNDOS</p></div></div>
       {labComputerOpen&&(
@@ -19621,6 +20011,47 @@ export function Route40LowPolyOpening() {
               </button>
             </div>
             <p className="relative mt-3 text-center font-mono text-[8px] tracking-[.12em] text-[#657e87]">TECLADO FÍSICO: 0–9 · ENTER · RETROCESO · ESC</p>
+          </div>
+        </div>
+      )}
+      {bunkerConsumableAction&&(
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[238] overflow-hidden">
+          <div className="absolute bottom-[-7%] right-[1%] h-[42vh] w-[43vw] max-w-[520px]"
+            style={{animation:bunkerConsumableAction==="eat"?"bunker-eat-arm 2.35s cubic-bezier(.25,.75,.2,1) both":"bunker-drink-arm 2.85s cubic-bezier(.25,.75,.2,1) both"}}>
+            <div className="absolute bottom-[0] right-[-8%] h-[54%] w-[76%] rotate-[-18deg] rounded-[48%] border-t-[5px] border-[#66717a] bg-gradient-to-b from-[#333e49] via-[#202a34] to-[#101820] shadow-[0_-8px_24px_rgba(0,0,0,.5)]"/>
+            <div className="absolute bottom-[26%] right-[47%] h-[22%] w-[28%] rotate-[-28deg] rounded-[48%] border border-[#9f7059] bg-gradient-to-br from-[#e0b18f] via-[#c18d70] to-[#94634f] shadow-[0_3px_12px_rgba(0,0,0,.35)]"/>
+            <div className="absolute bottom-[34%] right-[64%] h-[7%] w-[10%] rotate-[12deg] rounded-full bg-[#e4b895] shadow-sm"/>
+          </div>
+        </div>
+      )}
+      {bunkerNoteOpen&&(
+        <div className="absolute inset-0 z-[515] flex items-center justify-center bg-[#050607]/92 px-4 py-6 backdrop-blur-[5px]"
+          role="dialog" aria-modal="true" aria-label="Nota de investigación junto a la celda">
+          <div className="relative flex max-h-[84vh] w-[min(680px,94vw)] flex-col overflow-hidden border border-[#877354] bg-[#d9cdae] p-5 shadow-[0_22px_90px_rgba(0,0,0,.94)] sm:p-8">
+            <div className="pointer-events-none absolute inset-2 border border-[#8b7858]/55"/>
+            <div className="relative mb-5 flex items-center justify-between gap-4 border-b border-[#8e795d]/60 pb-3">
+              <div>
+                <p className="font-mono text-[9px] font-black tracking-[.25em] text-[#8c2927]">DOCUMENTO RESTRINGIDO</p>
+                <h2 className="mt-1 font-mono text-[15px] font-black tracking-[.13em] text-[#403326]">REGISTRO DEL PERSONAL · CELDA 01</h2>
+              </div>
+              <span className="rotate-[-8deg] border-2 border-[#8c2927]/70 px-2 py-1 font-mono text-[8px] font-black tracking-[.15em] text-[#8c2927]">CONFIDENCIAL</span>
+            </div>
+            <div className="relative min-h-0 flex-1 overflow-y-auto px-1 py-2 sm:px-3">
+              <p className="font-serif text-[clamp(15px,2.2vw,20px)] leading-[1.85] text-[#30261d]">
+                No sé cuánto puedo aguantar esto. Esta criatura envía mensajes a sus amigos alienígenas por telequinesis. No puedo realizar ingeniería inversa de sus tecnologías todavía.
+              </p>
+              <p className="mt-5 font-serif text-[clamp(15px,2.2vw,20px)] leading-[1.8] text-[#30261d]">
+                La contraseña de la carpeta de acceso restringido de la computadora es:
+              </p>
+              <p className="mt-4 text-center font-mono text-[clamp(20px,3vw,27px)] font-black tracking-[.12em] text-[#7b2423] underline decoration-[#7b2423] decoration-2 underline-offset-[7px]">piltriquitron</p>
+            </div>
+            <div className="relative mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#8e795d]/55 pt-4">
+              <span className="font-mono text-[9px] font-bold tracking-[.12em] text-[#69563e]">REGISTRO INTERNO · NO DISTRIBUIR</span>
+              <button type="button" onClick={()=>bunkerNoteCloseActionRef.current?.()}
+                className="min-h-11 border border-[#79674e]/65 bg-[#30261c] px-6 py-2.5 font-mono text-[10px] font-black tracking-[.18em] text-[#f4e8d4] shadow-md transition hover:bg-[#493728] active:scale-95">
+                Cerrar nota
+              </button>
+            </div>
           </div>
         </div>
       )}
