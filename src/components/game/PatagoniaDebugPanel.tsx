@@ -38,7 +38,8 @@ export type DebugScenarioId =
   | "abduction-departure"
   | "basement-panel"
   | "basement-corridor"
-  | "basement-ladder";
+  | "basement-ladder"
+  | "basement-generator";
 
 export type DebugStatus = { kind: "idle" | "success" | "error" | "info"; message: string };
 
@@ -80,7 +81,8 @@ export const DEBUG_SCENARIOS: Array<{ id: DebugScenarioId; group: string; label:
   { id: "abduction-departure", group: "CAPÍTULO 5 · ABDUCCIÓN Y BUNKER", label: "Desaparición del OVNI", description: "Acceso a la fase final de aceleración y salida hacia la derecha." },
   { id: "basement-panel", group: "CAPÍTULO 5 · ABDUCCIÓN Y BUNKER", label: "Acceso al bunker / código 33", description: "Panel de acceso real con validación del código." },
   { id: "basement-corridor", group: "CAPÍTULO 5 · ABDUCCIÓN Y BUNKER", label: "Pasillo descendente", description: "Tramo medio del corredor blanco subterráneo." },
-  { id: "basement-ladder", group: "CAPÍTULO 5 · ABDUCCIÓN Y BUNKER", label: "Escalera de mano / final", description: "Final del pasillo; la escalera marca el límite del contenido actual." },
+  { id: "basement-ladder", group: "CAPÍTULO 5 · ABDUCCIÓN Y BUNKER", label: "Escalera de mano / descenso", description: "Boca superior de la escalera; prueba de bajar con S y volver con W." },
+  { id: "basement-generator", group: "CAPÍTULO 5 · ABDUCCIÓN Y BUNKER", label: "Instalación / generador", description: "Inicio de la sala profunda, oscura, con el generador distante apagado." },
 ];
 
 export const DEBUG_PENDING_ITEMS = [
