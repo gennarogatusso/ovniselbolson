@@ -11077,6 +11077,44 @@ export function Route40LowPolyOpening() {
   const radioBarsRef = useRef<HTMLDivElement | null>(null);
   const gameStartedRef = useRef(false);
   const gameVolumeRef = useRef(1);
+  const keysRef = useRef<Set<string>>(new Set());
+  const mobileWalkStickRef = useRef<MobileStick>({ x: 0, y: 0 });
+  const mobileDriveStickRef = useRef<MobileStick>({ x: 0, y: 0 });
+  const mobileWalkPointerRef = useRef<number | null>(null);
+  const mobileDrivePointerRef = useRef<number | null>(null);
+  const mobileRunPointerRef = useRef<number | null>(null);
+  const mobileCrouchPointerRef = useRef<number | null>(null);
+  const mobileThrottlePointerRef = useRef<number | null>(null);
+  const mobileBrakePointerRef = useRef<number | null>(null);
+  const mobileRunRef = useRef(false);
+  const mobileCrouchRef = useRef(false);
+  const mobileDriveThrottleRef = useRef(false);
+  const mobileDriveBrakeRef = useRef(false);
+  const [walkStickVisual, setWalkStickVisual] = useState<MobileStick>({ x: 0, y: 0 });
+  const [driveStickVisual, setDriveStickVisual] = useState<MobileStick>({ x: 0, y: 0 });
+  const [mobileRunActive, setMobileRunActive] = useState(false);
+  const [mobileCrouchActive, setMobileCrouchActive] = useState(false);
+  const [mobileThrottleActive, setMobileThrottleActive] = useState(false);
+  const [mobileBrakeActive, setMobileBrakeActive] = useState(false);
+  const [supportsTouchControls, setSupportsTouchControls] = useState(false);
+  useEffect(() => {
+    setSupportsTouchControls(
+      navigator.maxTouchPoints > 0 && window.matchMedia("(pointer: coarse)").matches,
+    );
+  }, []);
+  const resetMobileTouchControls = () => {
+    mobileWalkPointerRef.current = null; mobileDrivePointerRef.current = null;
+    mobileRunPointerRef.current = null; mobileCrouchPointerRef.current = null;
+    mobileThrottlePointerRef.current = null; mobileBrakePointerRef.current = null;
+    mobileWalkStickRef.current = { x: 0, y: 0 }; mobileDriveStickRef.current = { x: 0, y: 0 };
+    mobileRunRef.current = false; mobileCrouchRef.current = false;
+    mobileDriveThrottleRef.current = false; mobileDriveBrakeRef.current = false;
+    setWalkStickVisual({ x: 0, y: 0 }); setDriveStickVisual({ x: 0, y: 0 });
+    setMobileRunActive(false); setMobileCrouchActive(false);
+    setMobileThrottleActive(false); setMobileBrakeActive(false);
+  };
+  const stageRef = useRef<"driving" | "climbing" | "signalEncounter" | "signalAim" | "escape" | "campingFade" | "campingArrival" | "campingParked" | "campingExit" | "campingOnFoot" | "campingAssembly" | "campingResting" | "campingCinematic" | "campingAfterMeteor" | "finished" | "crashed">("driving");
+  const engineAudioRef = useRef<EngineAudio | null>(null);
   const bunkerMusicAudioRef = useRef<HTMLAudioElement|null>(null);
   const awakeningMusicAudioRef = useRef<HTMLAudioElement|null>(null);
   const bunkerCodeMusicAudioRef = useRef<HTMLAudioElement|null>(null);
