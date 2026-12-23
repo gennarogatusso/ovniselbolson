@@ -207,7 +207,7 @@ function createWallDamagePanel(origin: V3) {
 
   const crackMaterial = new THREE.LineBasicMaterial({ color: 0x171c1f, transparent: true, opacity: 0.97 });
   const paleCrackMaterial = new THREE.LineBasicMaterial({ color: 0x9ca5a5, transparent: true, opacity: 0.52 });
-  const crackPatterns = [
+  const crackPatterns: Array<Array<[number, number]>> = [
     [[0, 0], [-0.12, 0.10], [-0.19, 0.31], [-0.39, 0.43], [-0.46, 0.67]],
     [[0, 0], [0.14, 0.09], [0.25, 0.26], [0.44, 0.32], [0.60, 0.51]],
     [[0, 0], [-0.07, -0.14], [-0.22, -0.27], [-0.25, -0.49], [-0.43, -0.63]],
@@ -611,8 +611,8 @@ export function CampingBasementSkinnyBobOverlay({ frameRef, onWallImpact }: Prop
       if (currentBehavior === "walking") {
         const progress = clamp((timestamp - walkStartedAt) / Math.max(1, walkDuration), 0, 1);
         const eased = progress * progress * (3 - 2 * progress);
-        actorLocalX = mix(walkStartX, walkTargetX, eased);
-        actorLocalZ = mix(walkStartZ, walkTargetZ, eased);
+        actorLocalX = walkStartX + (walkTargetX - walkStartX) * eased;
+        actorLocalZ = walkStartZ + (walkTargetZ - walkStartZ) * eased;
         if (progress >= 1) {
           actorLocalX = walkTargetX;
           actorLocalZ = walkTargetZ;
