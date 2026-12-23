@@ -18540,7 +18540,7 @@ export function Route40LowPolyOpening() {
               <p className="font-mono text-[8px] font-bold tracking-[.23em] text-[#79a8b2]">CÓDIGO DE ACCESO</p>
               <p className="mt-2 min-h-8 font-mono text-[24px] font-black tracking-[.52em] text-[#b9f3db]">{basementPanelCode.padEnd(4,"·")}</p>
               <p className="mt-2 min-h-4 font-mono text-[9px] font-bold tracking-[.10em] text-[#9ac2c9]">{basementPanelMessage}</p>
-              {basementIsUnlocked&&<p className="mt-1 font-mono text-[8px] font-black tracking-[.16em] text-[#8ce7b8]" style={{animation:"route40-objective-complete 620ms cubic-bezier(.2,.85,.25,1.1) both"}}>ACCESO AUTORIZADO</p>
+              {basementIsUnlocked&&<p className="mt-1 font-mono text-[8px] font-black tracking-[.16em] text-[#8ce7b8]" style={{animation:"route40-objective-complete 620ms cubic-bezier(.2,.85,.25,1.1) both"}}>ACCESO AUTORIZADO</p>}
             </div>
             <div className="relative grid grid-cols-3 gap-2">
               {["1","2","3","4","5","6","7","8","9"].map(digit=>(
