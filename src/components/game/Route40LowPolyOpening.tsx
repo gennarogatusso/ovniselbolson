@@ -1711,8 +1711,8 @@ function buildCampingSaturn() {
   const blendColor = (a:V3,b:V3,t:number):V3 => [
     a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t,
   ];
-  const pale=hex("#d9cba9"),gold=hex("#c6b38c"),cream=hex("#e4d8bd");
-  const dark=hex("#8b795c"),shadow=hex("#71654f"),polar=hex("#b5aa91");
+  const pale=hex("#e7ddc8"),gold=hex("#d1b98d"),cream=hex("#f2e7d3");
+  const dark=hex("#9b7c54"),shadow=hex("#6b5840"),polar=hex("#c8bea6");
 
   // Globo esférico de alta resolución: bandas atmosféricas sutiles con variación
   // longitudinal para evitar un patrón de círculos o franjas geométricas rígidas.
@@ -1757,10 +1757,10 @@ function buildCampingSaturn() {
   // Anillos con espesor físico, caras superior e inferior, cantos y divisiones
   // inspiradas en las bandas A/B/C y la separación de Cassini.
   const ringBands:Array<[number,number,string]>=[
-    [1.17,1.30,"#8f8066"],[1.31,1.46,"#c1ae86"],[1.47,1.65,"#dfd0ad"],
-    [1.66,1.72,"#726653"],[1.73,1.92,"#c8b58d"],[1.93,2.13,"#e1d2ad"],
-    [2.14,2.22,"#99886b"],[2.23,2.42,"#c7b58f"],[2.43,2.58,"#8e8068"],
-    [2.59,2.66,"#b8a783"],
+    [1.17,1.30,"#9f8a68"],[1.31,1.46,"#d2bd94"],[1.47,1.65,"#ead9b6"],
+    [1.66,1.72,"#79654a"],[1.73,1.92,"#d8c49b"],[1.93,2.13,"#f0dfba"],
+    [2.14,2.22,"#aa926c"],[2.23,2.42,"#d7c39d"],[2.43,2.58,"#9f8d6d"],
+    [2.59,2.66,"#cbb891"],
   ];
   const ringSegments=288,halfThickness=0.018;
   for(let band=0;band<ringBands.length;band++){
@@ -1786,27 +1786,12 @@ function buildCampingSaturn() {
   return mesh;
 }
 
-function buildCampingSaturnOrbits() {
+function buildCampingSaturnGlow() {
   const mesh=new MeshBuilder();
-  const orbitSpecs=[
-    {radius:3.02,inclination:-0.61,color:"#d1c3a6"},
-    {radius:3.78,inclination:-0.12,color:"#aeb3bd"},
-    {radius:4.62,inclination:0.19,color:"#c4b28d"},
-    {radius:5.48,inclination:-0.24,color:"#a7b0bc"},
-  ];
-  const segments=192;
-  for(const orbit of orbitSpecs){
-    const tint=hex(orbit.color);
-    const point=(angle:number):V3=>[
-      Math.cos(angle)*orbit.radius,
-      Math.sin(angle)*orbit.radius*Math.sin(orbit.inclination),
-      Math.sin(angle)*orbit.radius*Math.cos(orbit.inclination),
-    ];
-    for(let i=0;i<segments;i++){
-      const a0=i/segments*Math.PI*2,a1=(i+1)/segments*Math.PI*2;
-      mesh.beam(point(a0),point(a1),0.014,tint);
-    }
-  }
+  // Capas esféricas concéntricas que forman una aureola suave alrededor del disco.
+  mesh.sphere(0,0,0,1.20,hex("#f0d9a9"),48,30);
+  mesh.sphere(0,0,0,1.36,hex("#b8d2e6"),48,30);
+  mesh.sphere(0,0,0,1.58,hex("#829fc6"),44,28);
   return mesh;
 }
 
@@ -6160,6 +6145,12 @@ function buildCampingBasementInterior() {
     mesh.beam([side*1.64,topY+0.45,topZ],[side*1.64,bottomY+0.45,bottomZ],0.035,cyan);
   }
   mesh.quad([-2.18,topY+3.0,topZ],[2.18,topY+3.0,topZ],[2.18,bottomY+3.0,bottomZ],[-2.18,bottomY+3.0,bottomZ],wallDark);
+  // Piso continuo y opaco bajo los peldaños: tapa la vista del terreno y del cielo
+  // desde cualquier punto de la bajada, sin modificar la altura ni el recorrido del jugador.
+  mesh.quad(
+    [-2.14,-4.36,topZ],[2.14,-4.36,topZ],
+    [2.14,-15.52,bottomZ],[-2.14,-15.52,bottomZ],floor,
+  );
   for(let i=0;i<=28;i++){
     const t=i/28,y=mix(topY+0.34,bottomY+0.34,t),z=mix(topZ+0.20,bottomZ-0.18,t);
     mesh.beam([-0.84,y,z],[0.84,y,z],0.065,i%4===0?steelLight:steel);
@@ -8399,6 +8390,7 @@ uniform float uBunkerSectorALightStrength;
 uniform vec3 uBunkerSectorBLightPosition;
 uniform float uBunkerSectorBLightStrength;
 uniform float uBunkerIndicatorMaterial;
+uniform float uSaturnGlowMaterial;
 varying vec3 vColor;
 varying vec3 vNormal;
 varying float vDepth;
@@ -8447,9 +8439,14 @@ void main() {
   if(groundMaterialMask>0.5&&uBasementTerrainCutout.z>0.0){
     float basementDepth=uBasementTerrainCutout.y-vWorldPosition.z;
     float basementLateral=abs(vWorldPosition.x-uBasementTerrainCutout.x);
-    bool insideShaft=basementDepth>-2.5&&basementDepth<55.5&&basementLateral<uBasementTerrainCutout.z;
-    bool insideRoom=basementDepth>=55.5&&basementDepth<96.0&&basementLateral<uBasementTerrainCutout.w;
-    if(insideShaft||insideRoom)discard;
+    // La boca superficial coincide con la plataforma de hormigón de la entrada.
+    bool insideEntrance=basementDepth>-2.5&&basementDepth<=1.8&&basementLateral<uBasementTerrainCutout.z;
+    // El resto de la rampa, pasillo y escalera se limita al ancho interior real (4.44 m).
+    // Así el recorte nunca deja una franja de terreno o cielo visible por fuera de sus paredes.
+    bool insideShaft=basementDepth>1.8&&basementDepth<55.5&&basementLateral<2.12;
+    // El recinto se recorta por dentro de sus paredes laterales y sin pasar el muro trasero.
+    bool insideRoom=basementDepth>=55.5&&basementDepth<95.35&&basementLateral<uBasementTerrainCutout.w;
+    if(insideEntrance||insideShaft||insideRoom)discard;
   }
   surfaceColor.r = max(0.0, surfaceColor.r - groundMaterialMask * 1.0);
   surfaceColor.g = max(0.0, surfaceColor.g - groundMaterialMask * 0.18);
@@ -8637,6 +8634,11 @@ void main() {
   // Acabado exterior opcional del auto: brillos metálicos y reflejos de cielo solo al explorar a pie.
   vec3 viewDirection = normalize(uCameraPosition - vWorldPosition);
   float viewFacing = max(dot(n, viewDirection), 0.0);
+  float saturnLimb = pow(1.0 - viewFacing, 2.35) * uSaturnGlowMaterial;
+  color += vec3(0.95, 0.80, 0.56) * saturnLimb * 0.82;
+  color += vec3(0.40, 0.62, 0.86) * pow(1.0 - viewFacing, 3.6) * uSaturnGlowMaterial * 0.34;
+  float saturnSpecular = pow(max(dot(reflect(-moonDirection,n),viewDirection),0.0),34.0);
+  color += vec3(1.0, 0.88, 0.66) * saturnSpecular * uSaturnGlowMaterial * 0.48;
   float moonGlint = pow(max(dot(reflect(-moonDirection, n), viewDirection), 0.0), 18.0) * night;
   color += vec3(0.14, 0.2, 0.34) * moonGlint * 0.28 * (1.0 - groundMaterialMask);
   float paintRim = pow(1.0 - viewFacing, 3.2);
@@ -11860,7 +11862,7 @@ export function Route40LowPolyOpening() {
     let campingNebulaMesh: Mesh | null = null;
     let campingMilkyWayDomeMesh: Mesh | null = null;
     let campingSaturnMesh: Mesh | null = null;
-    let campingSaturnOrbitsMesh: Mesh | null = null;
+    let campingSaturnGlowMesh: Mesh | null = null;
     let campingSaturnMoonMeshes: Mesh[] = [];
     const campingTreeShadowData: Array<{x:number;z:number;height:number}> = [];
     let lastCampingShadowProgress = -1;
@@ -12120,6 +12122,7 @@ export function Route40LowPolyOpening() {
     const bunkerSectorBPositionLocation=gl.getUniformLocation(program,"uBunkerSectorBLightPosition");
     const bunkerSectorBStrengthLocation=gl.getUniformLocation(program,"uBunkerSectorBLightStrength");
     const bunkerIndicatorMaterialLocation=gl.getUniformLocation(program,"uBunkerIndicatorMaterial");
+    const saturnGlowMaterialLocation=gl.getUniformLocation(program,"uSaturnGlowMaterial");
     const flashlightPositionLocation = gl.getUniformLocation(program, "uFlashlightPosition");
     const flashlightDirectionLocation = gl.getUniformLocation(program, "uFlashlightDirection");
     const flashlightStrengthLocation = gl.getUniformLocation(program, "uFlashlightStrength");
@@ -13759,7 +13762,7 @@ export function Route40LowPolyOpening() {
             campingNebulaMesh=createMesh(gl,buildCampingMilkyWayNebulae());
             campingMilkyWayDomeMesh=createMesh(gl,buildCampingMilkyWayDome());
             campingSaturnMesh=createMesh(gl,buildCampingSaturn());
-            campingSaturnOrbitsMesh=createMesh(gl,buildCampingSaturnOrbits());
+            campingSaturnGlowMesh=createMesh(gl,buildCampingSaturnGlow());
             campingSaturnMoonMeshes=[0,1,2,3].map(index=>createMesh(gl,buildCampingSaturnMoon(index)));
             campingSunMesh=createMesh(gl,buildCampingSun());
             campingSunGlowMesh=createMesh(gl,buildCampingSunGlow());
@@ -15562,7 +15565,7 @@ export function Route40LowPolyOpening() {
           const campingModel=translation(campingOriginX,campingGroundY,campingOriginZ);
           // Se descartan solo fragmentos de terreno etiquetados debajo del bunker; terreno exterior y colisiones no cambian.
           const showBasementCutout=stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&!campingPortalDimensionActive;
-          gl.uniform4f(basementTerrainCutoutLocation,showBasementCutout?bunkerWorldOriginX:0,showBasementCutout?bunkerWorldOriginZ:0,showBasementCutout?2.85:0,showBasementCutout?16.1:0);
+          gl.uniform4f(basementTerrainCutoutLocation,showBasementCutout?bunkerWorldOriginX:0,showBasementCutout?bunkerWorldOriginZ:0,showBasementCutout?2.86:0,showBasementCutout?15.25:0);
           gl.disable(gl.BLEND);
           gl.depthMask(true);
           bindMesh(gl,program,campingApproachMesh,viewProjection,view,campingModel);
@@ -15603,6 +15606,8 @@ export function Route40LowPolyOpening() {
         }
         const cabinSceneVisible=stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&!campingPortalDimensionActive;
         if(cabinSceneVisible){
+          // El bunker y sus puertas son superficies opacas: nunca heredan un estado de transparencia.
+          gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
           const cabinModel=translation(campingOriginX,campingGroundY,campingOriginZ);
           if(campingCabinTrailMesh)bindMesh(gl,program,campingCabinTrailMesh,viewProjection,view,cabinModel);
           if(campingCabinMesh)bindMesh(gl,program,campingCabinMesh,viewProjection,view,cabinModel);
@@ -16003,19 +16008,31 @@ export function Route40LowPolyOpening() {
           const saturnOpacity = smooth(0.82, 0.98, campingNightProgress);
           if (saturnOpacity > 0.002) {
             const saturnDirection = norm([0.42, 0.63, -0.65]);
-            const saturnPosition = add(eye, scale(saturnDirection, 466));
+            // Acercamiento moderado para que el planeta y sus anillos se lean mejor con binoculares.
+            const saturnPosition = add(eye, scale(saturnDirection, 390));
             const saturnModel = multiply(
               translation(saturnPosition[0], saturnPosition[1], saturnPosition[2]),
-              multiply(rotationAlignY(saturnDirection), rotationX(0.96)),
+              multiply(rotationAlignY(saturnDirection), multiply(rotationX(0.96), scaling(1.20,1.20,1.20))),
             );
-            // El planeta y sus anillos escriben profundidad para ocultar lunas y órbitas
-            // cuando pasan por detrás; las trayectorias permanecen visibles alrededor.
-            gl.depthMask(true);
-            bindMesh(gl, program, campingSaturnMesh, viewProjection, view, saturnModel, saturnOpacity, 0, 2);
-            gl.depthMask(false);
-            if(campingSaturnOrbitsMesh){
-              bindMesh(gl,program,campingSaturnOrbitsMesh,viewProjection,view,saturnModel,saturnOpacity*0.48,0,2);
+
+            // Aureola atmosférica: se compone detrás del disco y los anillos, sin escribir profundidad.
+            if(campingSaturnGlowMesh){
+              gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+              gl.depthMask(false);gl.disable(gl.DEPTH_TEST);
+              gl.uniform1f(saturnGlowMaterialLocation,1.15);
+              bindMesh(gl,program,campingSaturnGlowMesh,viewProjection,view,saturnModel,saturnOpacity*0.085,0,2);
+              gl.uniform1f(saturnGlowMaterialLocation,0);
+              gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
+              gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
             }
+
+            // El brillo de borde y el reflejo especular dan volumen al globo sin borrar sus bandas.
+            gl.uniform1f(saturnGlowMaterialLocation,0.72);
+            gl.depthMask(true);
+            bindMesh(gl,program,campingSaturnMesh,viewProjection,view,saturnModel,saturnOpacity,0,2);
+            gl.uniform1f(saturnGlowMaterialLocation,0);
+
+            // Solo se dibujan las lunas: sus posiciones siguen la misma órbita, pero sin líneas visibles.
             const moonOrbits=[
               {radius:3.02,inclination:-0.61,speed:0.000052,phase:0.45,size:0.125,spin:0.00021},
               {radius:3.78,inclination:-0.12,speed:-0.000039,phase:2.18,size:0.16,spin:0.00016},
@@ -16942,7 +16959,7 @@ export function Route40LowPolyOpening() {
           campingFootstepsPlaying=false;campingFootstepsStopAt=0;
         }
       }
-      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&(!campingForestAwakeningSceneReady||!campingForestAwakeningControlsLocked)&&!campingAwakeningBinocularsEquipped&&flashlightHandMesh&&!(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)){
+      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&(!campingForestAwakeningSceneReady||!campingForestAwakeningControlsLocked)&&!campingAwakeningBinocularsEquipped&&!campingBasementLadderActive&&flashlightHandMesh&&!(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)){
         postMotionBlurFlashlightHandModel=multiply(translation(flashlightHandOrigin[0],flashlightHandOrigin[1],flashlightHandOrigin[2]),multiply(flashlightBasis,rotationZ(flashlightHandSway*0.42)));
         // La mano y la linterna se dibujan después del postprocesamiento para conservar su nitidez.
         if(flashlightActive&&flashlightBeamMesh){
@@ -17676,7 +17693,7 @@ export function Route40LowPolyOpening() {
       if (campingNebulaMesh) gl.deleteBuffer(campingNebulaMesh.buffer);
       if (campingMilkyWayDomeMesh) gl.deleteBuffer(campingMilkyWayDomeMesh.buffer);
       if (campingSaturnMesh) gl.deleteBuffer(campingSaturnMesh.buffer);
-      if (campingSaturnOrbitsMesh) gl.deleteBuffer(campingSaturnOrbitsMesh.buffer);
+      if (campingSaturnGlowMesh) gl.deleteBuffer(campingSaturnGlowMesh.buffer);
       for(const moonMesh of campingSaturnMoonMeshes)gl.deleteBuffer(moonMesh.buffer);
       campingSaturnMoonMeshes=[];
       if (campingSunMesh) gl.deleteBuffer(campingSunMesh.buffer);
