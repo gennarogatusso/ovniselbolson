@@ -9559,10 +9559,17 @@ export function Route40LowPolyOpening() {
   const debugCommandRef = useRef<((command:
     | { type: "pause" | "resume" | "restart-run" }
     | { type: "teleport" | "restart-scene"; scenarioId?: DebugScenarioId }) => void) | null>(null);
-  const debugModeEnabled = import.meta.env.DEV || (typeof window !== "undefined" &&
-    (window.location.hostname.endsWith(".lovable.app") ||
-      window.location.hostname.endsWith(".lovableproject.com")) &&
-    new URLSearchParams(window.location.search).get("patagonia_debug") === "1");
+  const debugHostname = typeof window !== "undefined" ? window.location.hostname : "";
+  const debugUrlRequested = typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("patagonia_debug") === "1";
+  const isLovablePreviewHost = debugHostname.startsWith("preview--") &&
+    (debugHostname.endsWith(".lovable.app") || debugHostname.endsWith(".lovableproject.com"));
+  const isLovableHostedGame = debugHostname.endsWith(".lovable.app") ||
+    debugHostname.endsWith(".lovableproject.com");
+  // La vista previa de Lovable siempre habilita el lanzador visible.
+  // En el dominio publicado se mantiene el acceso protegido por el parámetro explícito.
+  const debugModeEnabled = import.meta.env.DEV || isLovablePreviewHost ||
+    (isLovableHostedGame && debugUrlRequested);
   useEffect(() => {
     if (!debugModeEnabled) return;
     const debugRequestedByUrl = new URLSearchParams(window.location.search).get("patagonia_debug") === "1";
@@ -9602,6 +9609,11 @@ export function Route40LowPolyOpening() {
     window.addEventListener("keydown", onDebugKeyDown, true);
     return () => window.removeEventListener("keydown", onDebugKeyDown, true);
   }, [debugModeEnabled]);
+  const openDebugPanel = () => {
+    debugPanelOpenRef.current = true;
+    setDebugPanelOpen(true);
+    debugCommandRef.current?.({ type: "pause" });
+  };
   const closeDebugPanel = () => {
     debugPanelOpenRef.current = false;
     setDebugPanelOpen(false);
@@ -18607,6 +18619,19 @@ export function Route40LowPolyOpening() {
         <div className="pointer-events-none absolute bottom-3 right-4 z-40 font-mono text-[9px] tracking-[.2em] text-white/30">
           PATAGONIA UNKNOWN · PLAY / SP
         </div>
+      )}
+      {debugModeEnabled && !debugPanelOpen && (
+        <button
+          type="button"
+          onClick={openDebugPanel}
+          aria-label="Abrir herramientas de prueba de PATAGONIA UNKNOWN"
+          aria-keyshortcuts="F2"
+          className="pointer-events-auto absolute left-3 top-3 z-[490] flex min-h-11 touch-manipulation items-center gap-2 border border-red-300/55 bg-[#090d12]/95 px-3 py-2 font-mono text-[10px] font-black tracking-[.13em] text-red-100 shadow-[0_6px_24px_rgba(0,0,0,.62)] backdrop-blur-md transition hover:border-red-200 hover:bg-[#261014] active:scale-95"
+        >
+          <span className="h-2 w-2 rounded-full bg-red-400 shadow-[0_0_9px_rgba(248,70,70,.85)]" />
+          MODO PRUEBA
+          <span className="border-l border-white/20 pl-2 text-[8px] font-semibold text-white/45">F2</span>
+        </button>
       )}
       {debugModeEnabled && (
         <PatagoniaDebugPanel
