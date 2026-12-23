@@ -58,7 +58,7 @@ type CampingBird = {
 type CampingFishJump = { x:number; z:number; direction:number; startedAt:number; duration:number };
 
 type CampingPrompt = "none" | "openTrunk" | "takeTent" | "assembleTent" | "takeToolbox" | "placeToolbox" | "collectWood" | "lightCampfire" | "openToolbox" | "takeFlashlight" | "takeMetalCase" | "sitRest" | "openRestCase" | "smoke" | "standUp" | "takeBinoculars" | "takeRadio";
-type CampingObjective = "none" | "assembleTent" | "findToolbox" | "placeToolbox" | "collectWood" | "openToolbox" | "sitRest" | "exploreImpact" | "exploreCabin" | "enterBunker" | "returnToCar";
+type CampingObjective = "none" | "assembleTent" | "findToolbox" | "placeToolbox" | "collectWood" | "openToolbox" | "sitRest" | "exploreImpact" | "exploreCabin" | "enterBunker" | "powerGenerator" | "returnToCar";
 
 const DURATION = 14.4;
 const CAMPING_METEOR_IMPACT_OFFSET_MS = 7600;
@@ -9957,6 +9957,11 @@ export function Route40LowPolyOpening() {
   const [campingPrompt, setCampingPrompt] = useState<CampingPrompt>("none");
   const [campingObjective, setCampingObjective] = useState<CampingObjective>("none");
   const [campingObjectiveVisible, setCampingObjectiveVisible] = useState(false);
+  const bunkerActionHintRef=useRef<HTMLDivElement|null>(null);
+  const bunkerActionHintTextRef=useRef<HTMLSpanElement|null>(null);
+  const bunkerGeneratorProgressPanelRef=useRef<HTMLDivElement|null>(null);
+  const bunkerGeneratorProgressFillRef=useRef<HTMLDivElement|null>(null);
+  const bunkerGeneratorProgressTextRef=useRef<HTMLSpanElement|null>(null);
   const [campingObjectiveCompleted, setCampingObjectiveCompleted] = useState(false);
   const campingObjectiveRef = useRef<CampingObjective>("none");
   const objectiveTransitionTimeoutRef = useRef<number | null>(null);
@@ -10617,6 +10622,39 @@ export function Route40LowPolyOpening() {
       const outside=Math.hypot(campingPlayerX-(campingBasementAnchor.x+2.48),campingPlayerZ-(campingBasementAnchor.z+0.62));
       const inside=Math.hypot(campingPlayerX-(campingBasementAnchor.x+1.55),campingPlayerZ-(campingBasementAnchor.z-1.28));
       return Math.min(outside,inside)<=3.25;
+    };
+    const CAMPING_BASEMENT_LADDER_TOP_DEPTH=33.05;
+    const CAMPING_BASEMENT_LADDER_BOTTOM_DEPTH=50.50;
+    const isNearCampingBasementLadder=()=>{
+      const depth=campingBasementDepthAt(campingPlayerZ),offset=Math.abs(campingPlayerX-campingBasementAnchor.x);
+      return campingBasementUnlocked&&offset<1.75&&((depth>=30.9&&depth<=33.65)||(depth>=49.2&&depth<=52.2));
+    };
+    const isNearCampingBasementGenerator=()=>{
+      const targetX=campingBasementAnchor.x;
+      const targetZ=campingBasementAnchor.z+CAMPING_BASEMENT_GENERATOR_LOCAL_Z+3.3;
+      return campingBasementEntered&&campingBasementDepthAt(campingPlayerZ)>=55&&Math.hypot(campingPlayerX-targetX,campingPlayerZ-targetZ)<=4.1;
+    };
+    const startCampingBasementLadder=()=>{
+      if(campingBasementLadderActive||!isNearCampingBasementLadder())return false;
+      const depth=campingBasementDepthAt(campingPlayerZ);
+      campingBasementLadderProgress=depth>=CAMPING_BASEMENT_LADDER_BOTTOM_DEPTH-1.2?1:0;
+      campingPlayerX=campingBasementAnchor.x;
+      campingPlayerZ=campingBasementAnchor.z-(CAMPING_BASEMENT_LADDER_TOP_DEPTH+campingBasementLadderProgress*(CAMPING_BASEMENT_LADDER_BOTTOM_DEPTH-CAMPING_BASEMENT_LADDER_TOP_DEPTH));
+      onFootYaw=0;onFootPitch=-0.24;onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+      campingBasementLadderActive=true;keys.clear();resetMobileTouchControls();
+      return true;
+    };
+    const beginCampingBasementGeneratorHold=()=>{
+      if(campingBasementGeneratorPoweredAt>0||campingBasementGeneratorActivationStartedAt>0||!isNearCampingBasementGenerator())return false;
+      campingBasementGeneratorActivationStartedAt=performance.now();campingBasementGeneratorLastUiAt=0;
+      keys.delete("w");keys.delete("a");keys.delete("s");keys.delete("d");return true;
+    };
+    const cancelCampingBasementGeneratorHold=()=>{
+      if(campingBasementGeneratorActivationStartedAt<=0||campingBasementGeneratorPoweredAt>0)return;
+      campingBasementGeneratorActivationStartedAt=0;campingBasementGeneratorLastUiAt=0;
+      if(bunkerGeneratorProgressPanelRef.current)bunkerGeneratorProgressPanelRef.current.style.display="none";
+      if(bunkerGeneratorProgressFillRef.current)bunkerGeneratorProgressFillRef.current.style.width="0%";
+      if(bunkerGeneratorProgressTextRef.current)bunkerGeneratorProgressTextRef.current.textContent="0%";
     };
     const campingAwakeningUfoPositionAt=(at:number):V3=>{
       const progress=clamp((at-campingAwakeningUfoStartedAt)/1600,0,1);
@@ -11392,6 +11430,8 @@ export function Route40LowPolyOpening() {
       }
       if(keys.has("control")&&["w","a","s","d","r","e"].includes(key))event.preventDefault();
       if (key === "e" && !event.repeat) {
+        if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&isNearCampingBasementGenerator()&&campingBasementGeneratorPoweredAt<=0){event.preventDefault();event.stopPropagation();beginCampingBasementGeneratorHold();return;}
+        if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&isNearCampingBasementLadder()){event.preventDefault();event.stopPropagation();startCampingBasementLadder();return;}
         if(stageRef.current==="campingAfterMeteor"&&activeCabinNote){
           event.preventDefault();event.stopPropagation();
           openCabinNote();
@@ -11483,8 +11523,13 @@ export function Route40LowPolyOpening() {
       if (key === "w" && (stageRef.current === "driving" || stageRef.current === "climbing") &&
         (stageRef.current === "climbing" || performance.now() - startedAt >= DURATION * 1000)) startEngineAudio();
     };
-    const onKeyUp = (event: KeyboardEvent) => { if (!pausedRef.current) keys.delete(event.key.toLowerCase()); };
+    const onKeyUp = (event: KeyboardEvent) => {
+      const key=event.key.toLowerCase();
+      if(key==="e"&&campingBasementGeneratorActivationStartedAt>0&&campingBasementGeneratorPoweredAt<=0)cancelCampingBasementGeneratorHold();
+      if (!pausedRef.current) keys.delete(key);
+    };
     const onBlur = () => {
+      cancelCampingBasementGeneratorHold();
       keys.clear();
       resetMobileTouchControls();
       engineAudioRef.current?.pauseRadio();
@@ -13830,8 +13875,29 @@ export function Route40LowPolyOpening() {
         }
       }
       if((stageRef.current==="campingOnFoot"||stageRef.current==="campingAfterMeteor")&&campingCampfireIgnitionStartedAt<=0){
+        if(campingBasementLadderActive){
+          const ladderInput=(keys.has("s")?1:0)-(keys.has("w")?1:0);
+          if(ladderInput!==0)campingBasementLadderProgress=clamp(campingBasementLadderProgress+ladderInput*dt*0.16,0,1);
+          const ladderDepth=CAMPING_BASEMENT_LADDER_TOP_DEPTH+campingBasementLadderProgress*(CAMPING_BASEMENT_LADDER_BOTTOM_DEPTH-CAMPING_BASEMENT_LADDER_TOP_DEPTH);
+          campingPlayerX=campingBasementAnchor.x;campingPlayerZ=campingBasementAnchor.z-ladderDepth;
+          onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+          if((campingBasementLadderProgress<=0.0001&&keys.has("w"))||(campingBasementLadderProgress>=0.9999&&keys.has("s"))){campingBasementLadderActive=false;onFootPitch=0;keys.delete("w");keys.delete("s");}
+        }
+        if(campingBasementGeneratorActivationStartedAt>0&&campingBasementGeneratorPoweredAt<=0){
+          const holdProgress=clamp((now-campingBasementGeneratorActivationStartedAt)/3000,0,1);
+          if(bunkerGeneratorProgressPanelRef.current)bunkerGeneratorProgressPanelRef.current.style.display="flex";
+          if(now-campingBasementGeneratorLastUiAt>=25||holdProgress>=1){campingBasementGeneratorLastUiAt=now;if(bunkerGeneratorProgressFillRef.current)bunkerGeneratorProgressFillRef.current.style.width=`${(holdProgress*100).toFixed(1)}%`;if(bunkerGeneratorProgressTextRef.current)bunkerGeneratorProgressTextRef.current.textContent=`${Math.round(holdProgress*100)}%`;}
+          if(holdProgress>=1){
+            campingBasementGeneratorPoweredAt=now;campingBasementGeneratorActivationStartedAt=0;campingBasementGeneratorLastUiAt=0;
+            if(bunkerGeneratorProgressPanelRef.current)bunkerGeneratorProgressPanelRef.current.style.display="none";
+            if(bunkerGeneratorProgressFillRef.current)bunkerGeneratorProgressFillRef.current.style.width="100%";
+            if(bunkerGeneratorProgressTextRef.current)bunkerGeneratorProgressTextRef.current.textContent="100%";
+            if(campingObjectiveRef.current==="powerGenerator")completeCampingObjective("none");
+          }
+        }
         campingCabinDoorBlend=mix(campingCabinDoorBlend,campingCabinDoorOpen?1:0,1-Math.exp(-Math.min(dt,0.05)*7.5));
         const basementDepth=campingBasementDepthAt(campingPlayerZ);
+        if(basementDepth>=55&&campingBasementEntered&&campingBasementGeneratorPoweredAt<=0&&campingObjectiveRef.current==="none")revealCampingObjective("powerGenerator");
         if(campingBasementUnlocked&&basementDepth>3.8&&!campingBasementEntered){
           campingBasementEntered=true;campingBasementDoorOpen=false;setBasementDoorIsOpen(false);
           if(campingObjectiveRef.current==="enterBunker")completeCampingObjective("none");
@@ -13879,7 +13945,7 @@ export function Route40LowPolyOpening() {
           now-cabinExitedAfterPowerCutAt<8200&&!cabinAutoWalkActive;
         const alienMovementLock=portalTransitionLock||forestGreyMovementLock||surgeryMovementLock||awakeningMovementLock||
           cabinPhotoInspectRef.current!==null||cabinNoteInspectRef.current||cabinAbductionMovementLock||
-          standUpMovementLock||alienShotSequenceMovementLock||cabinExitMovementLock;
+          standUpMovementLock||alienShotSequenceMovementLock||cabinExitMovementLock||campingBasementLadderActive||campingBasementGeneratorActivationStartedAt>0;
         const forward=cabinAutoWalkActive?cabinAutoWalkBlend:alienMovementLock?0:clamp((keys.has("w")?1:0)-(keys.has("s")?1:0)-mobileWalkStickRef.current.y,-1,1);
         const strafe=cabinAutoWalkActive?0:alienMovementLock?0:clamp((keys.has("d")?1:0)-(keys.has("a")?1:0)+mobileWalkStickRef.current.x,-1,1);
         const magnitude=Math.hypot(forward,strafe);
@@ -16522,6 +16588,12 @@ export function Route40LowPolyOpening() {
         gl.depthMask(true); gl.disable(gl.BLEND);
       }
       if(campingPortalDimensionActive&&alienDimensionFloorMesh&&alienSurgeryTableMesh&&alienSurgeryPatientMesh&&alienSurgeryGreyMesh&&alienSurgeryArmsMesh){
+      if(campingBasementLadderActive&&campingBasementLadderHandsMesh){
+        const cameraForward=norm(sub(target,eye));const cameraRight=norm(cross(cameraForward,[0,1,0]));
+        const handsPosition:V3=[eye[0]+cameraRight[0]*0.02,eye[1]-0.12+Math.sin(now*.0052)*0.018,eye[2]+cameraForward[2]*0.82];
+        const handsModel=multiply(translation(handsPosition[0],handsPosition[1],handsPosition[2]),rotationY(-onFootYaw));
+        gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);bindMesh(gl,program,campingBasementLadderHandsMesh,viewProjection,view,handsModel,0.98);gl.depthMask(true);gl.disable(gl.BLEND);
+      }
         const floorOrigin=translation(campingOriginX,campingGroundY+campingPortalFloorY,campingOriginZ);
         gl.disable(gl.BLEND);gl.depthMask(true);
         bindMesh(gl,program,alienDimensionFloorMesh,viewProjection,view,floorOrigin);
@@ -17363,6 +17435,12 @@ export function Route40LowPolyOpening() {
         Math.abs(campingPlayerZ-CAMPING_CABIN_ANCHOR.z)<3.28;
       const cabinDoorTargetZ=CAMPING_CABIN_FRONT_Z+(cabinInsideForHint?-0.72:0.82);
       const cabinDoorDistance=Math.hypot(campingPlayerX-CAMPING_CABIN_ANCHOR.x,campingPlayerZ-cabinDoorTargetZ);
+      const basementActionDepth=campingBasementDepthAt(campingPlayerZ);
+      const nearLadderTop=campingBasementUnlocked&&Math.abs(campingPlayerX-campingBasementAnchor.x)<1.75&&basementActionDepth>=30.9&&basementActionDepth<=33.65;
+      const nearLadderBottom=campingBasementUnlocked&&Math.abs(campingPlayerX-campingBasementAnchor.x)<1.75&&basementActionDepth>=49.2&&basementActionDepth<=52.2;
+      const nearBunkerGenerator=isNearCampingBasementGenerator()&&campingBasementGeneratorPoweredAt<=0;
+      const bunkerActionVisible=stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&!pausedRef.current&&!cabinAbductionInProgress&&!campingBasementLadderActive&&((nearLadderTop||nearLadderBottom)||nearBunkerGenerator);
+      if(bunkerActionHintRef.current){bunkerActionHintRef.current.style.display=bunkerActionVisible?"flex":"none";if(bunkerActionHintTextRef.current)bunkerActionHintTextRef.current.textContent=nearBunkerGenerator?"E — Encender generador":nearLadderBottom?"E para subir":"E para bajar";}
       const cabinAbductionInProgress=cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished;
       const basementPanelNearby=stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&cabinAbductionCinematicFinished&&
         !campingPortalDimensionActive&&!pausedRef.current&&!cabinAbductionInProgress&&
@@ -17591,6 +17669,9 @@ export function Route40LowPolyOpening() {
       if (campingMetalCaseLidMesh) gl.deleteBuffer(campingMetalCaseLidMesh.buffer);
       if (campingChairMesh) gl.deleteBuffer(campingChairMesh.buffer);
       if (campingRestHandsMesh) gl.deleteBuffer(campingRestHandsMesh.buffer);
+      if(campingBasementInteriorMesh)gl.deleteBuffer(campingBasementInteriorMesh.buffer);
+      if(campingBasementGeneratorOnlineMesh)gl.deleteBuffer(campingBasementGeneratorOnlineMesh.buffer);
+      if(campingBasementLadderHandsMesh)gl.deleteBuffer(campingBasementLadderHandsMesh.buffer);
       if (campingRestCaseContentsMesh) gl.deleteBuffer(campingRestCaseContentsMesh.buffer);
       if (campingRestPinchHandMesh) gl.deleteBuffer(campingRestPinchHandMesh.buffer);
       if (campingRestHerbMesh) gl.deleteBuffer(campingRestHerbMesh.buffer);
@@ -18266,6 +18347,8 @@ export function Route40LowPolyOpening() {
         <p className="max-w-3xl font-serif text-2xl tracking-[.015em] text-white drop-shadow-[0_3px_22px_rgba(0,0,0,.98)] sm:text-4xl">¿Qué mierda es eso?</p>
       </div>
       <div ref={campingPortalTransitionRef} className="pointer-events-none absolute inset-0 z-[120] bg-white" style={{opacity:0}} />
+      <div ref={bunkerActionHintRef} className="pointer-events-none absolute inset-x-0 bottom-[18%] z-[86] hidden justify-center px-4"><div className="rounded-lg border border-cyan-200/40 bg-[#07131b]/92 px-5 py-3 font-mono text-[11px] font-black tracking-[.17em] text-cyan-50 shadow-[0_8px_32px_rgba(0,0,0,.72)] backdrop-blur-md"><span ref={bunkerActionHintTextRef}>E para bajar</span></div></div>
+      <div ref={bunkerGeneratorProgressPanelRef} className="pointer-events-none absolute inset-x-0 bottom-[26%] z-[87] hidden justify-center px-5" style={{display:"none"}}><div className="w-[min(440px,92vw)] border border-cyan-100/35 bg-[#07131b]/95 p-4 shadow-[0_12px_42px_rgba(0,0,0,.78)] backdrop-blur-md"><div className="mb-2 flex items-center justify-between gap-4 font-mono text-[10px] font-black tracking-[.16em] text-cyan-50"><span>INICIANDO GENERADOR</span><span ref={bunkerGeneratorProgressTextRef}>0%</span></div><div className="h-2 overflow-hidden border border-cyan-100/25 bg-[#0b2029]"><div ref={bunkerGeneratorProgressFillRef} className="h-full w-0 bg-gradient-to-r from-cyan-500 via-sky-300 to-emerald-300 shadow-[0_0_18px_rgba(116,230,244,.65)]" /></div><p className="mt-2 font-mono text-[9px] tracking-[.14em] text-cyan-100/55">MANTENÉ E DURANTE 3 SEGUNDOS</p></div></div>
       <div ref={campingMeteorFlashRef} className="pointer-events-none absolute inset-0 z-40" style={{opacity:0,background:"radial-gradient(circle at 63% 55%, rgba(255,250,224,.98), rgba(255,151,72,.62) 28%, rgba(255,102,38,.14) 58%, transparent 78%)"}} />
       <div ref={campingMeteorFadeRef} className="pointer-events-none absolute inset-0 z-40 bg-[#020407]" style={{opacity:0}} />
       <div
@@ -18574,7 +18657,7 @@ export function Route40LowPolyOpening() {
         aria-live="polite"
       >
         <div className="inline-flex max-w-[min(540px,calc(100vw-32px))] items-center justify-center gap-3 text-center">
-          {(campingObjective==="exploreImpact"||campingObjective==="exploreCabin"||campingObjective==="enterBunker") && (<span className="shrink-0 font-mono text-[10.35px] font-bold tracking-[.25em] text-amber-100/65">{campingObjective==="exploreImpact"?"Objetivo:":"NUEVO OBJETIVO"}</span>)}
+          {(campingObjective==="exploreImpact"||campingObjective==="exploreCabin"||campingObjective==="enterBunker"||campingObjective==="powerGenerator") && (<span className="shrink-0 font-mono text-[10.35px] font-bold tracking-[.25em] text-amber-100/65">{campingObjective==="exploreImpact"?"Objetivo:":"NUEVO OBJETIVO"}</span>)}
           <span
             className={`game-objective-label min-w-0 max-w-full font-serif text-[20.7px] font-medium leading-snug tracking-[.105em] drop-shadow-[0_2px_12px_rgba(0,0,0,.82)] transition-colors duration-500 sm:text-[23px] ${campingObjectiveCompleted ? "text-[#d7efb8]" : "text-[#f4e4c9]"}`}
             style={{
@@ -18590,8 +18673,10 @@ export function Route40LowPolyOpening() {
                 : campingObjective === "exploreCabin"
                    ? "Explorar la cabaña."
                    : campingObjective === "enterBunker"
-                     ? "Encuentra el código del bunker y entra."
-               : campingObjective === "assembleTent"
+                      ? "Encuentra el código del bunker y entra."
+                      : campingObjective === "powerGenerator"
+                        ? "Enciende el generador"
+                : campingObjective === "assembleTent"
               ? "Objetivo: Armar la carpa"
               : campingObjective === "findToolbox"
                 ? "Objetivo: Buscar la caja de herramientas"
