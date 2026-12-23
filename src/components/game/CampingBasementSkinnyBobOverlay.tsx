@@ -565,13 +565,6 @@ export function CampingBasementSkinnyBobOverlay({ frameRef, onWallImpact }: Prop
       camera.lookAt(new THREE.Vector3(...state.target));
       camera.updateProjectionMatrix();
 
-      modelRoot.position.set(
-        state.bunkerOrigin[0] + CELL_X,
-        state.bunkerOrigin[1] + CELL_FLOOR_TOP - modelBaseY,
-        state.bunkerOrigin[2] + CELL_Z,
-      );
-      const playerDx = state.playerPosition[0] - modelRoot.position.x;
-      const playerDz = state.playerPosition[2] - modelRoot.position.z;
       const localPlayerX = state.playerPosition[0] - state.bunkerOrigin[0];
       const localPlayerZ = state.playerPosition[2] - state.bunkerOrigin[2];
       const outsideX = Math.max(Math.abs(localPlayerX - CELL_X) - CELL_HALF_WIDTH, 0);
@@ -581,65 +574,141 @@ export function CampingBasementSkinnyBobOverlay({ frameRef, onWallImpact }: Prop
       if (!watchingPlayer && distanceToCell <= WATCH_ENTER_DISTANCE) {
         watchingPlayer = true;
         resumeAfter = 0;
-        idleYawTarget = Math.atan2(playerDx, playerDz);
-        if (currentBehavior === "headbang") {
-          startClip(SEATED_CLIP, true);
-          currentBehavior = "seated";
+        if (currentBehavior === "seated" || currentBehavior === "sit-down") {
+          startClip(STAND_CLIP, false, 1);
+          currentBehavior = "stand-up";
+          pendingHeadbang = false;
+        } else if (currentBehavior === "standing") {
+          nearNextActionAt = timestamp + randomBetween(900, 1450);
         }
       } else if (watchingPlayer && distanceToCell >= WATCH_EXIT_DISTANCE) {
         watchingPlayer = false;
         resumeAfter = timestamp + randomBetween(1600, 2900);
         nextFarBehaviorAt = resumeAfter + randomBetween(9000, 15000);
+        pendingHeadbang = false;
         if (currentBehavior === "standing") {
           standHoldUntil = resumeAfter + randomBetween(1800, 3200);
         }
-        idleYawTarget = 0;
         nextIdleLookAt = timestamp + randomBetween(4500, 8500);
       }
 
-      if (!watchingPlayer && timestamp >= resumeAfter) {
-        if (currentBehavior === "headbang" && currentAction?.paused) {
-          startClip(SEATED_CLIP, true);
-          currentBehavior = "seated";
-          nextFarBehaviorAt = timestamp + randomBetween(13000, 21000);
-        } else if (currentBehavior === "stand-up" && currentAction?.paused) {
+      // Levantarse primero: cerca del jugador ya no se queda sentado mirando desde el suelo.
+      if (currentBehavior === "stand-up" && currentAction?.paused) {
+        if (pendingHeadbang) {
+          pendingHeadbang = false;
+          beginHeadbang(timestamp);
+        } else {
           currentBehavior = "standing";
-          standHoldUntil = watchingPlayer ? Number.POSITIVE_INFINITY : timestamp + randomBetween(3200, 5200);
-        } else if (currentBehavior === "standing" && timestamp >= standHoldUntil) {
+          if (watchingPlayer) {
+            nearNextActionAt = timestamp + randomBetween(700, 1300);
+          } else {
+            standHoldUntil = timestamp + randomBetween(3200, 5200);
+          }
+        }
+      }
+
+      // Caminar con pasos procedurales dentro de una ruta acotada de la celda.
+      if (currentBehavior === "walking") {
+        const progress = clamp((timestamp - walkStartedAt) / Math.max(1, walkDuration), 0, 1);
+        const eased = progress * progress * (3 - 2 * progress);
+        actorLocalX = mix(walkStartX, walkTargetX, eased);
+        actorLocalZ = mix(walkStartZ, walkTargetZ, eased);
+        if (progress >= 1) {
+          actorLocalX = walkTargetX;
+          actorLocalZ = walkTargetZ;
+          if (pendingHeadbang) {
+            pendingHeadbang = false;
+            startWallHeadbang(timestamp);
+          } else {
+            currentBehavior = "standing";
+            idleYawTarget = watchingPlayer
+              ? Math.atan2(state.playerPosition[0] - (state.bunkerOrigin[0] + actorLocalX), state.playerPosition[2] - (state.bunkerOrigin[2] + actorLocalZ))
+              : idleYawTarget;
+            nearNextActionAt = timestamp + randomBetween(900, 1700);
+            standHoldUntil = timestamp + randomBetween(2500, 4200);
+          }
+        }
+      }
+
+      // Cada golpe deja una nueva grieta persistente en el panel de hormigón.
+      if (currentBehavior === "headbang") {
+        if (timestamp >= nextWallImpactAt && timestamp - headbangStartedAt <= 8200) {
+          revealWallImpact();
+          nextWallImpactAt = timestamp + randomBetween(820, 1080);
+        }
+        if (currentAction?.paused) {
+          if (watchingPlayer) {
+            actorLocalX = CELL_X;
+            actorLocalZ = CELL_Z + 0.12;
+            startClip(STAND_CLIP, false, 1);
+            currentBehavior = "stand-up";
+            pendingHeadbang = false;
+          } else {
+            startClip(STAND_CLIP, false, -1);
+            currentBehavior = "sit-down";
+            nextFarBehaviorAt = timestamp + randomBetween(13000, 21000);
+          }
+        }
+      }
+
+      if (currentBehavior === "sit-down" && currentAction?.paused) {
+        startClip(SEATED_CLIP, true);
+        currentBehavior = "seated";
+        nextFarBehaviorAt = timestamp + randomBetween(11000, 17000);
+      }
+
+      if (watchingPlayer) {
+        if (currentBehavior === "standing" && timestamp >= nearNextActionAt) {
+          if (Math.random() < 0.38) beginHeadbang(timestamp);
+          else beginWalking(timestamp);
+        }
+      } else if (timestamp >= resumeAfter) {
+        if (currentBehavior === "standing" && timestamp >= standHoldUntil) {
           startClip(STAND_CLIP, false, -1);
           currentBehavior = "sit-down";
-        } else if (currentBehavior === "sit-down" && currentAction?.paused) {
-          startClip(SEATED_CLIP, true);
-          currentBehavior = "seated";
-          nextFarBehaviorAt = timestamp + randomBetween(14000, 22000);
         } else if (currentBehavior === "seated" && timestamp >= nextFarBehaviorAt) {
-          if (Math.random() < 0.38 && availableClips.has(STAND_CLIP)) {
+          if (Math.random() < 0.44 && availableClips.has(STAND_CLIP)) {
+            pendingHeadbang = false;
             startClip(STAND_CLIP, false, 1);
             currentBehavior = "stand-up";
           } else if (availableClips.has(HEADBANG_CLIP)) {
-            startClip(HEADBANG_CLIP, false, 1);
-            currentBehavior = "headbang";
+            pendingHeadbang = true;
+            startClip(STAND_CLIP, false, 1);
+            currentBehavior = "stand-up";
           } else {
             nextFarBehaviorAt = timestamp + randomBetween(9000, 15000);
           }
         }
       }
 
-      if (currentBehavior === "stand-up" && currentAction?.paused) {
-        currentBehavior = "standing";
-        standHoldUntil = watchingPlayer ? Number.POSITIVE_INFINITY : timestamp + randomBetween(3200, 5200);
-      }
-
-      if (!watchingPlayer && timestamp >= nextIdleLookAt) {
+      if (!watchingPlayer && timestamp >= nextIdleLookAt && currentBehavior === "seated") {
         idleYawTarget = randomBetween(-0.72, 0.72);
         nextIdleLookAt = timestamp + randomBetween(6500, 11000);
       }
-      if (watchingPlayer) idleYawTarget = Math.atan2(playerDx, playerDz);
+      if (currentBehavior === "headbang" || (currentBehavior === "walking" && pendingHeadbang)) {
+        idleYawTarget = Math.PI;
+      } else if (watchingPlayer && currentBehavior !== "walking") {
+        idleYawTarget = Math.atan2(
+          state.playerPosition[0] - (state.bunkerOrigin[0] + actorLocalX),
+          state.playerPosition[2] - (state.bunkerOrigin[2] + actorLocalZ),
+        );
+      }
 
       if (dt > 0) {
+        clearWalkOffsets();
         modelRoot.rotation.y += angleDifference(modelRoot.rotation.y, idleYawTarget) * (1 - Math.exp(-dt * 2.5));
         mixer.update(dt);
+        if (currentBehavior === "walking") applyWalkOffsets(dt);
+        else walkBob = 0;
       }
+
+      modelRoot.position.set(
+        state.bunkerOrigin[0] + actorLocalX,
+        state.bunkerOrigin[1] + CELL_FLOOR_TOP - modelBaseY + walkBob,
+        state.bunkerOrigin[2] + actorLocalZ,
+      );
+      const playerDx = state.playerPosition[0] - modelRoot.position.x;
+      const playerDz = state.playerPosition[2] - modelRoot.position.z;
 
       // El cuerpo gira hacia el jugador; cuello y cabeza completan la mirada sin forzar el rig.
       if (lookBones.length > 0) {
