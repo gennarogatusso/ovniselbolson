@@ -17171,8 +17171,10 @@ export function Route40LowPolyOpening() {
             mix(campingBasementLockerReturnEye[1],insideEye[1],lockerBlend),
             mix(campingBasementLockerReturnEye[2],insideEye[2],lockerBlend),
           ];
-          onFootYaw=mix(campingBasementLockerReturnYaw,LOCKER_VIEW_YAW,lockerBlend);
-          onFootPitch=mix(campingBasementLockerReturnPitch,0,lockerBlend);
+          if(!(campingBasementLockerStage==="hidden"&&labSecuritySequenceRef.current==="aftermath")){
+            onFootYaw=mix(campingBasementLockerReturnYaw,LOCKER_VIEW_YAW,lockerBlend);
+            onFootPitch=mix(campingBasementLockerReturnPitch,0,lockerBlend);
+          }
         }
         const pitchCos=Math.cos(onFootPitch);
         target=[eye[0]+Math.sin(onFootYaw)*pitchCos*26,eye[1]+Math.sin(onFootPitch)*26,eye[2]-Math.cos(onFootYaw)*pitchCos*26];
@@ -17614,7 +17616,7 @@ export function Route40LowPolyOpening() {
             labSecurityIntruderBodyMesh&&labSecurityIntruderHeadMesh){
             const approach=smooth(2050,4300,lockerCinematicAge);
             const jeffX=mix(4.15,8.75,approach),jeffZ=mix(-65.7,-72.45,approach);
-            const jeffYaw=Math.atan2(4.60,6.75);
+            const jeffYaw=Math.atan2(4.60,-6.75);
             const jeffBase=multiply(basementOrigin,multiply(translation(jeffX,-15.39,jeffZ),rotationY(jeffYaw)));
             gl.uniform1f(bunkerIndicatorMaterialLocation,0);
             bindMesh(gl,program,labSecurityIntruderBodyMesh,viewProjection,view,jeffBase);
@@ -17630,7 +17632,7 @@ export function Route40LowPolyOpening() {
           }
           if(securitySequence==="aftermath"&&campingBasementLockerStage==="idle"&&
             labSecurityIntruderBodyMesh&&labSecurityIntruderHeadMesh){
-            const corpseBase=multiply(basementOrigin,multiply(translation(9.75,-15.31,-72.75),
+            const corpseBase=multiply(basementOrigin,multiply(translation(9.75,-14.90,-72.75),
               multiply(rotationY(.12),rotationZ(Math.PI/2))));
             gl.uniform1f(bunkerIndicatorMaterialLocation,0);
             bindMesh(gl,program,labSecurityIntruderBodyMesh,viewProjection,view,corpseBase);
