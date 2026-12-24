@@ -17626,9 +17626,11 @@ export function Route40LowPolyOpening() {
             gl.uniform1f(bunkerSectorAStrengthLocation,0);
             gl.uniform1f(bunkerSectorBStrengthLocation,0);
             gl.uniform1f(bunkerIndicatorMaterialLocation,0);
+            gl.uniform1f(securityBurnMaterialLocation,.82);
             bindMesh(gl,program,labSecurityIntruderBodyMesh,viewProjection,view,jeffBase);
             bindMesh(gl,program,labSecurityIntruderHeadMesh,viewProjection,view,
               multiply(jeffBase,multiply(translation(0,1.89,0),rotationY(-.12))));
+            gl.uniform1f(securityBurnMaterialLocation,0);
             if(campingFlashlightMesh){
               const searchLight=multiply(jeffBase,multiply(translation(.72,1.03,.20),
                 multiply(rotationY(-Math.PI/2),scaling(.82,.82,.82))));
