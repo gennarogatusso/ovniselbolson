@@ -6396,6 +6396,24 @@ function buildCampingBasementInterior() {
   mesh.box([-15.35,-11.36,roomCenter],[0.38,8.55,roomLength],wallLight,steelDark);
   mesh.box([15.35,-11.36,roomCenter],[0.38,8.55,roomLength],wall,steelDark);
   mesh.box([0,-11.36,-95.15],[30.8,8.55,0.38],wallDark,steelDark);
+
+  // Fachada de cierre del laboratorio: el pasillo ya llega a una abertura central de 4.66 m.
+  // Antes solo existían las paredes laterales y la trasera; toda la fachada de entrada quedaba
+  // abierta y el recorte del terreno dejaba ver el exterior alrededor del mobiliario.
+  // Estos dos paños se solapan con las paredes laterales, el suelo y el techo existentes.
+  const roomFrontZ=roomCenter+roomLength*0.5;
+  const roomOuterHalfWidth=15.35+0.19;
+  const roomEntryHalfWidth=2.33;
+  const frontWallSpan=roomOuterHalfWidth-roomEntryHalfWidth;
+  const frontWallCenter=(roomOuterHalfWidth+roomEntryHalfWidth)*0.5;
+  const frontWallThickness=0.42;
+  mesh.box([-frontWallCenter,-11.36,roomFrontZ],[frontWallSpan,8.55,frontWallThickness],wallDark,steelDark);
+  mesh.box([frontWallCenter,-11.36,roomFrontZ],[frontWallSpan,8.55,frontWallThickness],wallDark,steelDark);
+
+  // Dintel sobre el hueco: conecta el techo elevado de la sala con el techo del pasillo.
+  // Conserva libre el paso central a nivel de suelo y evita una ranura superior al entrar.
+  mesh.box([0,-7.60,roomFrontZ],[roomEntryHalfWidth*2,0.62,frontWallThickness],wallDark,steelDark);
+
   mesh.box([0,roomCeilingY,roomCenter],[30.8,0.34,roomLength],wallDark,steelDark);
   for(const side of [-1,1]){
     mesh.box([side*2.55,-11.3,-55.0],[0.40,8.4,0.42],steel,steelDark);
