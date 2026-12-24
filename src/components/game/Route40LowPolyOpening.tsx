@@ -17618,6 +17618,13 @@ export function Route40LowPolyOpening() {
             const jeffX=mix(4.15,8.75,approach),jeffZ=mix(-65.7,-72.45,approach);
             const jeffYaw=Math.atan2(4.60,-6.75);
             const jeffBase=multiply(basementOrigin,multiply(translation(jeffX,-15.39,jeffZ),rotationY(jeffYaw)));
+            // Solo durante esta toma se permite que la silueta y su linterna reciban luz base;
+            // el resto del laboratorio continúa bajo el blackout total.
+            gl.uniform1f(bunkerBlackoutLocation,0);
+            gl.uniform1f(bunkerPowerLocation,0);
+            gl.uniform1f(bunkerGeneratorStrengthLocation,0);
+            gl.uniform1f(bunkerSectorAStrengthLocation,0);
+            gl.uniform1f(bunkerSectorBStrengthLocation,0);
             gl.uniform1f(bunkerIndicatorMaterialLocation,0);
             bindMesh(gl,program,labSecurityIntruderBodyMesh,viewProjection,view,jeffBase);
             bindMesh(gl,program,labSecurityIntruderHeadMesh,viewProjection,view,
@@ -17625,10 +17632,15 @@ export function Route40LowPolyOpening() {
             if(campingFlashlightMesh){
               const searchLight=multiply(jeffBase,multiply(translation(.72,1.03,.20),
                 multiply(rotationY(-Math.PI/2),scaling(.82,.82,.82))));
-              gl.uniform1f(bunkerIndicatorMaterialLocation,.78);
+              gl.uniform1f(bunkerIndicatorMaterialLocation,1.05);
               bindMesh(gl,program,campingFlashlightMesh,viewProjection,view,searchLight);
               gl.uniform1f(bunkerIndicatorMaterialLocation,0);
             }
+            gl.uniform1f(bunkerBlackoutLocation,labSecurityBlackout);
+            gl.uniform1f(bunkerPowerLocation,bunkerInteriorActive?bunkerPowerBlend:0);
+            gl.uniform1f(bunkerGeneratorStrengthLocation,bunkerInteriorActive&&bunkerGeneratorAge>=0?(.64+.10*Math.sin(now*.012))*bunkerPowerBlend:0);
+            gl.uniform1f(bunkerSectorAStrengthLocation,bunkerInteriorActive&&bunkerGeneratorAge>=0?smooth(950,3200,bunkerGeneratorAge)*.88:0);
+            gl.uniform1f(bunkerSectorBStrengthLocation,bunkerInteriorActive&&bunkerGeneratorAge>=0?smooth(2600,5000,bunkerGeneratorAge)*.82:0);
           }
           if(securitySequence==="aftermath"&&campingBasementLockerStage==="idle"&&
             labSecurityIntruderBodyMesh&&labSecurityIntruderHeadMesh){
@@ -21362,7 +21374,7 @@ export function Route40LowPolyOpening() {
         aria-live="polite"
       >
         <div className="inline-flex max-w-[min(540px,calc(100vw-32px))] items-center justify-center gap-3 text-center">
-          {(campingObjective==="exploreImpact"||campingObjective==="exploreCabin"||campingObjective==="enterBunker"||campingObjective==="powerGenerator"||campingObjective==="decodeComputer"||campingObjective==="hideInLocker") && (<span className={`shrink-0 font-mono text-[10.35px] font-bold tracking-[.25em] ${campingObjective==="hideInLocker"?"text-[#ff4658]":"text-amber-100/65"}`}>{campingObjective==="exploreImpact"?"Objetivo:":"NUEVO OBJETIVO"}</span>)}
+          {(campingObjective==="exploreImpact"||campingObjective==="exploreCabin"||campingObjective==="enterBunker"||campingObjective==="powerGenerator"||campingObjective==="decodeComputer"||campingObjective==="hideInLocker") && (<span className={`shrink-0 font-mono text-[10.35px] font-bold tracking-[.25em] ${campingObjective==="hideInLocker"?"text-[#ff4658]":"text-amber-100/65"}`}>{campingObjective==="hideInLocker"?"OBJETIVO:":campingObjective==="exploreImpact"?"Objetivo:":"NUEVO OBJETIVO"}</span>)}
           <span
             className={`game-objective-label min-w-0 max-w-full font-serif text-[20.7px] font-medium leading-snug tracking-[.105em] drop-shadow-[0_2px_12px_rgba(0,0,0,.82)] transition-colors duration-500 sm:text-[23px] ${campingObjective==="hideInLocker"?"text-[#ff2438] drop-shadow-[0_0_13px_rgba(255,20,45,.72)]":campingObjectiveCompleted ? "text-[#d7efb8]" : "text-[#f4e4c9]"}`}
             style={{
