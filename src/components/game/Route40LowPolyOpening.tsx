@@ -11044,6 +11044,8 @@ export function Route40LowPolyOpening() {
   const skipPrologueActionRef = useRef<(() => void) | null>(null);
   const chapterThreeTestActionRef = useRef<(() => void) | null>(null);
   const flashlightToggleActionRef = useRef<(() => void) | null>(null);
+  const jeffWeaponAimActionRef = useRef<((aiming:boolean)=>void)|null>(null);
+  const jeffWeaponFireActionRef = useRef<(()=>void)|null>(null);
   const flashlightEnabledRef = useRef(false);
   const flashlightObjectiveRevealedRef = useRef(false);
   const [flashlightEnabled, setFlashlightEnabled] = useState(false);
@@ -12017,6 +12019,15 @@ export function Route40LowPolyOpening() {
         }catch(error){console.warn("No se pudo reproducir el sonido de la SG 553",error);}
       }
     };
+    jeffWeaponAimActionRef.current=(aiming:boolean)=>{
+      const weapon=jeffSG553FrameRef.current;
+      if(!jeffWeaponCollected||!weapon.pickupComplete||weapon.bullets<=0||
+        labSecuritySequenceRef.current!=="aftermath"||campingBasementLockerStage!=="idle")return;
+      if(weapon.aiming===aiming)return;
+      weapon.aiming=aiming;
+      if(aiming)playJeffMechanicalClick();
+    };
+    jeffWeaponFireActionRef.current=fireJeffWeapon;
     const isNearCampingBasementTvRemote=()=>{
       const targetX=campingBasementAnchor.x+CAMPING_BASEMENT_TV_REMOTE_LOCAL.x;
       const targetZ=campingBasementAnchor.z+CAMPING_BASEMENT_TV_REMOTE_LOCAL.z+1.10;
@@ -13020,6 +13031,9 @@ export function Route40LowPolyOpening() {
       }
       if(keys.has("control")&&["w","a","s","d","r","e"].includes(key))event.preventDefault();
       if (key === "e" && !event.repeat) {
+        if(isNearJeffWeapon()){
+          event.preventDefault();event.stopPropagation();startJeffWeaponPickup();return;
+        }
         if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&isNearCampingBasementLocker()){
           event.preventDefault();event.stopPropagation();startCampingBasementLockerAction();return;
         }
@@ -13189,6 +13203,11 @@ export function Route40LowPolyOpening() {
     const onPointerDown = (event: PointerEvent) => {
       const lockerCanLook=campingBasementLockerStage==="hidden"&&labSecuritySequenceRef.current==="aftermath";
       if(campingBasementLockerStage!=="idle"&&!lockerCanLook){event.preventDefault();return;}
+      if(event.pointerType==="mouse"&&jeffWeaponCollected&&jeffSG553FrameRef.current.pickupComplete&&
+        labSecuritySequenceRef.current==="aftermath"){
+        if(event.button===2){event.preventDefault();jeffWeaponAimActionRef.current?.(true);}
+        else if(event.button===0){event.preventDefault();fireJeffWeapon();}
+      }
       if((cabinExitedAfterPowerCutAt>0&&!cabinAbductionCinematicFinished)||
         (cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished)){event.preventDefault();return;}
       if(campingForestAwakeningControlsLocked){event.preventDefault();return;}
@@ -13312,6 +13331,7 @@ export function Route40LowPolyOpening() {
         return;
       }
       if(campingBasementLockerStage!=="idle")return;
+      if(isNearJeffWeapon()){startJeffWeaponPickup();return;}
       if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&isNearCampingBasementLocker()){
         startCampingBasementLockerAction();return;
       }
@@ -13407,7 +13427,11 @@ export function Route40LowPolyOpening() {
     mobileBinocularZoomActionRef.current = changeMobileBinocularZoom;
     mobileRadioActionRef.current = startMobileRadioConversation;
 
-    const onPointerUp = () => { dragging = false; };
+    const onPointerUp = (event:PointerEvent) => {
+      if(event.button===2)jeffWeaponAimActionRef.current?.(false);
+      dragging=false;
+    };
+    const onContextMenu=(event:MouseEvent)=>event.preventDefault();
     const onWheel = (event:WheelEvent) => {
       if(pausedRef.current||stageRef.current!=="campingAfterMeteor"||alienShotSequenceStartedAt>0||!campingAwakeningBinocularsTaken||
         !campingAwakeningBinocularsEquipped||
@@ -13428,6 +13452,7 @@ export function Route40LowPolyOpening() {
     document.addEventListener("pointerlockchange", onPointerLockChange);
     document.addEventListener("pointerlockerror", onPointerLockError);
     canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("contextmenu",onContextMenu);
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerup", onPointerUp);
     canvas.addEventListener("pointercancel", onPointerUp);
@@ -19934,17 +19959,19 @@ export function Route40LowPolyOpening() {
       const nearLabComputer=isNearCampingLabComputer();
       const nearBunkerTvRemote=isNearCampingBasementTvRemote();
       const nearBunkerLocker=isNearCampingBasementLocker();
+      const nearJeffWeapon=isNearJeffWeapon();
       const nearBunkerNote=isNearCampingBasementNote();
       const nearBunkerPotato=isNearCampingBasementPotato();
       const nearBunkerManaos=isNearCampingBasementManaos();
       const lockerActionAllowed=campingBasementLockerStage==="idle"||
         (campingBasementLockerStage==="hidden"&&labSecuritySequenceRef.current==="aftermath");
       const bunkerActionVisible=stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&!pausedRef.current&&!cabinAbductionInProgress&&!campingBasementLadderActive&&!bunkerConsumableActionRef.current&&lockerActionAllowed&&
-        ((nearLadderTop||nearLadderBottom)||nearBunkerGenerator||nearLabComputer||nearBunkerTvRemote||nearBunkerLocker||nearBunkerNote||nearBunkerPotato||nearBunkerManaos);
+        ((nearLadderTop||nearLadderBottom)||nearBunkerGenerator||nearLabComputer||nearBunkerTvRemote||nearBunkerLocker||nearJeffWeapon||nearBunkerNote||nearBunkerPotato||nearBunkerManaos);
       if(bunkerActionHintRef.current){
         bunkerActionHintRef.current.style.display=bunkerActionVisible?"flex":"none";
         if(bunkerActionHintTextRef.current)bunkerActionHintTextRef.current.textContent=
           campingBasementLockerStage==="hidden"?"Presiona E para salir":
+          nearJeffWeapon?"Presiona E para agarrar el arma":
           nearBunkerLocker?"Presiona E para esconderte":
           nearBunkerTvRemote?"Encender TV":
           nearBunkerNote?"E para leer nota":
@@ -19974,13 +20001,14 @@ export function Route40LowPolyOpening() {
       }
       const mobileCanInteract = stageRef.current==="campingAfterMeteor" && !pausedRef.current &&
         lockerActionAllowed&&
-        (!cabinAbductionCinematicFinished||basementPanelNearby||nearLabComputer||nearBunkerTvRemote||nearBunkerLocker||nearBunkerNote||nearBunkerPotato||nearBunkerManaos) && !cabinAbductionInProgress &&
+        (!cabinAbductionCinematicFinished||basementPanelNearby||nearLabComputer||nearBunkerTvRemote||nearBunkerLocker||nearJeffWeapon||nearBunkerNote||nearBunkerPotato||nearBunkerManaos) && !cabinAbductionInProgress &&
         cabinPhotoInspectRef.current===null && cabinNoteInspectRef.current===false && !bunkerNoteInspectRef.current && !bunkerConsumableActionRef.current &&
-        (activeCabinNote || activeCabinResearchPhoto>=0 || cabinDoorPromptVisible || nearLabComputer||nearBunkerTvRemote||nearBunkerLocker||nearBunkerNote||nearBunkerPotato||nearBunkerManaos ||
+        (activeCabinNote || activeCabinResearchPhoto>=0 || cabinDoorPromptVisible || nearLabComputer||nearBunkerTvRemote||nearBunkerLocker||nearJeffWeapon||nearBunkerNote||nearBunkerPotato||nearBunkerManaos ||
           activeCampingPrompt==="takeBinoculars" || activeCampingPrompt==="takeRadio");
       if(mobileInteractButtonRef.current){
         let mobileLabel="INTERACTUAR";
         if(campingBasementLockerStage==="hidden"&&labSecuritySequenceRef.current==="aftermath")mobileLabel="Presiona E para salir";
+        else if(nearJeffWeapon)mobileLabel="Presiona E para agarrar el arma";
         else if(nearBunkerLocker)mobileLabel="Presiona E para esconderte";
         else if(nearBunkerTvRemote)mobileLabel="Encender TV";
         else if(nearBunkerNote)mobileLabel="LEER NOTA";
@@ -20128,6 +20156,7 @@ export function Route40LowPolyOpening() {
       skipPrologueActionRef.current = null;
       mobileInteractActionRef.current = null;
       mobileRadioActionRef.current = null;
+      jeffWeaponAimActionRef.current=null;jeffWeaponFireActionRef.current=null;
       mobileBinocularToggleActionRef.current = null;
       mobileBinocularZoomActionRef.current = null;
       mobilePhotoCloseActionRef.current = null;
@@ -20146,6 +20175,7 @@ export function Route40LowPolyOpening() {
       canvasResizeObserver?.disconnect();
       canvas.removeEventListener("webglcontextlost",onWebGLContextLost,false);
       canvas.removeEventListener("pointerdown", onPointerDown);
+      canvas.removeEventListener("contextmenu",onContextMenu);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);
       canvas.removeEventListener("pointercancel", onPointerUp);
@@ -21565,15 +21595,18 @@ export function Route40LowPolyOpening() {
         aria-live="polite"
       >
         <div className="inline-flex max-w-[min(540px,calc(100vw-32px))] items-center justify-center gap-3 text-center">
-          {(campingObjective==="exploreImpact"||campingObjective==="exploreCabin"||campingObjective==="enterBunker"||campingObjective==="powerGenerator"||campingObjective==="decodeComputer"||campingObjective==="hideInLocker") && (<span className={`shrink-0 font-mono text-[10.35px] font-bold tracking-[.25em] ${campingObjective==="hideInLocker"?"text-[#ff4658]":"text-amber-100/65"}`}>{campingObjective==="hideInLocker"?"OBJETIVO:":campingObjective==="exploreImpact"?"Objetivo:":"NUEVO OBJETIVO"}</span>)}
+          {(campingObjective==="exploreImpact"||campingObjective==="exploreCabin"||campingObjective==="enterBunker"||campingObjective==="powerGenerator"||campingObjective==="decodeComputer"||campingObjective==="hideInLocker"||campingObjective==="grabJeffWeapon") && (<span className={`shrink-0 font-mono text-[10.35px] font-bold tracking-[.25em] ${campingObjective==="hideInLocker"?"text-[#ff4658]":campingObjective==="grabJeffWeapon"?"text-[#bd2633]":"text-amber-100/65"}`}>{campingObjective==="hideInLocker"?"OBJETIVO:":campingObjective==="exploreImpact"?"Objetivo:":campingObjective==="grabJeffWeapon"?"NUEVO OBJETIVO:":"NUEVO OBJETIVO"}</span>)}
           <span
-            className={`game-objective-label min-w-0 max-w-full font-serif text-[20.7px] font-medium leading-snug tracking-[.105em] drop-shadow-[0_2px_12px_rgba(0,0,0,.82)] transition-colors duration-500 sm:text-[23px] ${campingObjective==="hideInLocker"?"text-[#ff2438] drop-shadow-[0_0_13px_rgba(255,20,45,.72)]":campingObjectiveCompleted ? "text-[#d7efb8]" : "text-[#f4e4c9]"}`}
+            className={`game-objective-label min-w-0 max-w-full font-serif text-[20.7px] font-medium leading-snug tracking-[.105em] drop-shadow-[0_2px_12px_rgba(0,0,0,.82)] transition-colors duration-500 sm:text-[23px] ${campingObjective==="hideInLocker"?"text-[#ff2438] drop-shadow-[0_0_13px_rgba(255,20,45,.72)]":campingObjective==="grabJeffWeapon"?"text-[#a20d1b] drop-shadow-[0_0_13px_rgba(123,0,10,.86)]":campingObjectiveCompleted ? "text-[#d7efb8]" : "text-[#f4e4c9]"}`}
             style={{
-              animation: campingObjectiveCompleted
-                ? "route40-objective-complete 620ms cubic-bezier(.2,.85,.25,1.1) both"
-                : "none",
+              animation: campingObjective==="grabJeffWeapon"
+                ? "jeffWeaponObjectiveFlicker 2.4s steps(2,end) infinite"
+                : campingObjectiveCompleted
+                  ? "route40-objective-complete 620ms cubic-bezier(.2,.85,.25,1.1) both"
+                  : "none",
             }}
           >
+            <style>{'@keyframes jeffWeaponObjectiveFlicker{0%,84%,100%{opacity:1;filter:drop-shadow(0 0 12px rgba(123,0,10,.82))}86%{opacity:.52;filter:drop-shadow(0 0 2px rgba(123,0,10,.38))}91%{opacity:.92;filter:drop-shadow(0 0 16px rgba(170,0,15,.95))}}'}</style>
             {campingObjective === "returnToCar"
               ? "OBJETIVO: VUELVE AL AUTO"
               : campingObjective === "exploreImpact"
@@ -21588,6 +21621,8 @@ export function Route40LowPolyOpening() {
                           ? "Objetivo: Descifra la clave de la Computadora."
                 : campingObjective === "hideInLocker"
                   ? "Ocultarte en el casillero."
+                : campingObjective === "grabJeffWeapon"
+                  ? "AGARRA EL ARMA DEL CADÁVER."
                 : campingObjective === "assembleTent"
               ? "Objetivo: Armar la carpa"
               : campingObjective === "findToolbox"
@@ -21611,6 +21646,13 @@ export function Route40LowPolyOpening() {
           )}
         </div>
       </div>
+      {jeffWeaponHudVisible&&(
+        <div className="pointer-events-none absolute bottom-[9%] right-[2.6%] z-[86] min-w-[128px] border border-[#70202a]/80 bg-[#090b0e]/88 px-3 py-2 text-right shadow-[0_6px_24px_rgba(0,0,0,.68)] backdrop-blur-sm">
+          <div className="font-mono text-[19px] font-black leading-none tracking-[.10em] text-[#e6e7e4] drop-shadow-[0_0_9px_rgba(255,255,255,.16)]">{jeffWeaponAmmo} BALAS</div>
+          <div className="mt-1 font-mono text-[8px] font-bold tracking-[.21em] text-[#ad3e48]">SIN CARGADORES</div>
+          <div className="mt-1 font-mono text-[7px] tracking-[.16em] text-slate-400/70">SG 553 · PATAGONIA</div>
+        </div>
+      )}
       {interactionStage === "campingParked" && (
         <div className="pointer-events-none absolute inset-x-0 bottom-[18%] z-50 flex justify-center px-5">
           <button
@@ -21671,6 +21713,23 @@ export function Route40LowPolyOpening() {
               className="grid h-11 w-11 touch-none select-none place-items-center rounded-full border border-white/55 bg-[#071018]/88 text-xl font-bold text-white shadow-[0_5px_18px_rgba(0,0,0,.6)] active:scale-95"
               aria-label="Acercar binoculares">+</button>
           </div>
+          {jeffWeaponHudVisible&&(
+            <div className="pointer-events-auto absolute bottom-[max(146px,calc(env(safe-area-inset-bottom)+138px))] right-3 flex items-center gap-2">
+              <button type="button" aria-label="Mantener para apuntar con la SG 553"
+                onPointerDown={(event)=>{event.preventDefault();event.stopPropagation();jeffWeaponAimActionRef.current?.(true);}}
+                onPointerUp={(event)=>{event.preventDefault();event.stopPropagation();jeffWeaponAimActionRef.current?.(false);}}
+                onPointerCancel={()=>jeffWeaponAimActionRef.current?.(false)}
+                onLostPointerCapture={()=>jeffWeaponAimActionRef.current?.(false)}
+                className="grid h-[56px] w-[56px] touch-none select-none place-items-center rounded-full border border-slate-200/55 bg-[#111820]/90 font-mono text-[8px] font-black tracking-[.08em] text-slate-100 shadow-[0_5px_18px_rgba(0,0,0,.55)] active:scale-95">
+                <span className="text-xl leading-none">◎</span><span>APUNTAR</span>
+              </button>
+              <button type="button" aria-label="Disparar la SG 553"
+                onPointerDown={(event)=>{event.preventDefault();event.stopPropagation();jeffWeaponFireActionRef.current?.();}}
+                className="grid h-[56px] w-[56px] touch-none select-none place-items-center rounded-full border border-[#a33a41]/65 bg-[#40151a]/90 font-mono text-[8px] font-black tracking-[.08em] text-red-100 shadow-[0_5px_18px_rgba(0,0,0,.55)] active:scale-95">
+                <span className="text-xl leading-none">●</span><span>DISPARAR</span>
+              </button>
+            </div>
+          )}
           <div className="game-foot-buttons pointer-events-auto absolute right-3 grid grid-cols-2 gap-2" style={{ bottom:"max(12px, env(safe-area-inset-bottom))" }}>
             {interactionStage==="campingAfterMeteor" && !awakeningSequenceActive && (
               <button type="button" onClick={() => flashlightToggleActionRef.current?.()} onContextMenu={(event) => event.preventDefault()}
