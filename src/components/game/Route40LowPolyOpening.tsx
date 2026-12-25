@@ -5786,7 +5786,8 @@ function buildCampingBasementLockerDoor(){
   mesh.box([0.045,2.765,1.10],[.13,2.27,2.18],steel,dark);
   mesh.box([0.045,1.56,.045],[.14,.16,.09],light,dark);
   mesh.box([0.045,1.56,2.155],[.14,.16,.09],light,dark);
-  mesh.box([0.115,1.56,1.10],[.035,.035,1.95],dark,inside);
+  // La rendija debe quedar libre a la altura exacta del POV; la barra transversal anterior
+  // cruzaba el centro óptico y tapaba la vista hacia el laboratorio.
   mesh.box([0.13,1.95,1.86],[.08,.74,.12],dark,light);
   mesh.box([0.18,1.95,1.86],[.05,.32,.045],amber,dark);
   mesh.box([0.12,3.82,1.10],[.16,.13,2.22],light,dark);
@@ -6900,8 +6901,10 @@ const CAMPING_BASEMENT_LOCKER_LOCAL={x:-14.25,z:-90.40};
 const CAMPING_BASEMENT_LOCKER_FRONT_X=CAMPING_BASEMENT_LOCKER_LOCAL.x+0.70;
 const CAMPING_BASEMENT_LOCKER_APPROACH_X=CAMPING_BASEMENT_LOCKER_FRONT_X+1.22;
 const CAMPING_BASEMENT_LOCKER_INSIDE_X=CAMPING_BASEMENT_LOCKER_FRONT_X-0.39;
-const LOCKER_VIEW_YAW=Math.atan2(10.6-CAMPING_BASEMENT_LOCKER_INSIDE_X,-(-78.0-CAMPING_BASEMENT_LOCKER_LOCAL.z));
+// La cámara apunta al centro real de la puerta de la celda, no al centro geométrico del recinto.
+const LOCKER_VIEW_YAW=Math.atan2(10.6-CAMPING_BASEMENT_LOCKER_INSIDE_X,-(-73.50-CAMPING_BASEMENT_LOCKER_LOCAL.z));
 const CAMPING_BASEMENT_LOCKER_WIDTH=2.20;
+const CAMPING_BASEMENT_JEFF_WEAPON_LOCAL={x:10.90,y:-15.19,z:-72.45} as const;
 const CAMPING_BASEMENT_LAB_COLLIDERS=[
   {x:-9.1,z:-64.0,halfX:2.38,halfZ:1.02},
   {x:-9.1,z:-75.5,halfX:2.38,halfZ:1.02},
@@ -9116,11 +9119,19 @@ void main() {
   float flashlightDiffuse = max(dot(n, -flashlightRay), 0.0);
   float flashlightLight = flashlightSpot * flashlightRange * uFlashlightStrength;
   if(uLockerFlashlightRestriction>0.5){
-    float lockerX=1.0-step(uLockerFlashlightBounds.z,abs(vWorldPosition.x-uLockerFlashlightBounds.x));
-    float lockerZ=1.0-step(uLockerFlashlightBounds.w,abs(vWorldPosition.z-uLockerFlashlightBounds.y));
-    float lockerY=step(uLockerFlashlightHeightBounds.x,vWorldPosition.y)*
-      (1.0-step(uLockerFlashlightHeightBounds.y,vWorldPosition.y));
-    flashlightLight*=lockerX*lockerZ*lockerY;
+    float doorTravelX=vWorldPosition.x-uFlashlightPosition.x;
+    float doorT=(uLockerFlashlightBounds.x-uFlashlightPosition.x)/max(abs(doorTravelX),0.0001);
+    doorT=doorTravelX>=0.0?doorT:-doorT;
+    vec3 lockerDoorHit=mix(uFlashlightPosition,vWorldPosition,clamp(doorT,0.0,1.0));
+    float horizontalOpening=1.0-smoothstep(uLockerFlashlightBounds.z*0.82,
+      uLockerFlashlightBounds.z,abs(lockerDoorHit.z-uLockerFlashlightBounds.y));
+    float verticalOpening=smoothstep(uLockerFlashlightHeightBounds.x,
+      uLockerFlashlightHeightBounds.x+0.018,lockerDoorHit.y)*
+      (1.0-smoothstep(uLockerFlashlightHeightBounds.y-0.018,
+        uLockerFlashlightHeightBounds.y,lockerDoorHit.y));
+    float rayThroughSlit=step(0.001,doorT)*(1.0-step(0.999,doorT))*
+      horizontalOpening*verticalOpening;
+    flashlightLight*=rayThroughSlit;
   }
   light += flashlightLight * (0.22 + flashlightDiffuse * 1.75);
 
@@ -10872,7 +10883,7 @@ export function Route40LowPolyOpening() {
     pickupStartedAt:0,pickupComplete:false,pickupStartPosition:[0,0,0],pickupStartYaw:0,
     shotAt:0,shotFrom:[0,0,0],shotTo:[0,0,-1],shotHit:false,impactNormal:[0,1,0],
     impactMaterial:"concrete",bullets:8,walkBlend:0,
-    dropLocalPosition:[8.85,-15.24,-73.18],dropYaw:-0.42,
+    dropLocalPosition:[CAMPING_BASEMENT_JEFF_WEAPON_LOCAL.x,CAMPING_BASEMENT_JEFF_WEAPON_LOCAL.y,CAMPING_BASEMENT_JEFF_WEAPON_LOCAL.z],dropYaw:-0.42,
   });
   const injuredAlienFrameRef = useRef<InjuredAlienSceneFrame>({
     visible: false,
@@ -11884,10 +11895,11 @@ export function Route40LowPolyOpening() {
         labSecuritySequenceRef.current!=="aftermath"||campingBasementLockerStage!=="idle"||
         jeffWeaponCollected||campingPortalDimensionActive)return false;
       const basementDepth=campingBasementDepthAt(campingPlayerZ);
-      const expectedEyeY=campingGroundY+campingBasementBaseGround-14.03;
-      const playerEyeY=skinnyBobFrameStateRef.current.eye[1];
-      return basementDepth>=55&&basementDepth<=95&&Math.abs(playerEyeY-expectedEyeY)<=2.25&&
-        Math.hypot(campingPlayerX-8.85,campingPlayerZ-(campingBasementAnchor.z-73.18))<=2.25;
+      // El arma queda en el suelo junto al cuerpo, fuera del plano de la reja frontal.
+      // No se exige una altura exacta de cámara: basta estar en el laboratorio y cerca del arma.
+      return basementDepth>=55&&basementDepth<=95&&
+        Math.hypot(campingPlayerX-CAMPING_BASEMENT_JEFF_WEAPON_LOCAL.x,
+          campingPlayerZ-(campingBasementAnchor.z+CAMPING_BASEMENT_JEFF_WEAPON_LOCAL.z))<=3.05;
     };
     const playJeffMechanicalClick=()=>{
       const audio=engineAudioRef.current,context=audio?.context,master=audio?.master;
@@ -15252,16 +15264,7 @@ export function Route40LowPolyOpening() {
               pickupStartedAt:0,pickupComplete:false,pickupStartPosition:[0,0,0],pickupStartYaw:0,
               shotAt:0,shotFrom:[0,0,0],shotTo:[0,0,-1],shotHit:false,impactNormal:[0,1,0],
               impactMaterial:"concrete",bullets:8,walkBlend:0,
-              dropLocalPosition:[8.85,-15.24,-73.18],dropYaw:-0.42,
-            };
-            setJeffWeaponHudVisible(false);setJeffWeaponAmmo(8);
-            jeffWeaponCollected=false;jeffWeaponNextShotAt=0;jeffWeaponAimBlend=0;
-            jeffSG553FrameRef.current={
-              active:false,droppedVisible:false,equipped:false,aiming:false,
-              pickupStartedAt:0,pickupComplete:false,pickupStartPosition:[0,0,0],pickupStartYaw:0,
-              shotAt:0,shotFrom:[0,0,0],shotTo:[0,0,-1],shotHit:false,impactNormal:[0,1,0],
-              impactMaterial:"concrete",bullets:8,walkBlend:0,
-              dropLocalPosition:[8.85,-15.24,-73.18],dropYaw:-0.42,
+              dropLocalPosition:[CAMPING_BASEMENT_JEFF_WEAPON_LOCAL.x,CAMPING_BASEMENT_JEFF_WEAPON_LOCAL.y,CAMPING_BASEMENT_JEFF_WEAPON_LOCAL.z],dropYaw:-0.42,
             };
             setJeffWeaponHudVisible(false);setJeffWeaponAmmo(8);
             try{
@@ -16021,6 +16024,11 @@ export function Route40LowPolyOpening() {
               if(nextBasementDepth>=55){
                 const labX=nextX-campingBasementAnchor.x,labZ=nextZ-campingBasementAnchor.z;
                 for(const fixture of CAMPING_BASEMENT_LAB_COLLIDERS){
+                  // La hoja central gira físicamente durante la cinemática. Su collider fijo
+                  // debe retirarse solo después de que la secuencia haya abierto la celda.
+                  const cellDoorIsOpen=labSecuritySequenceRef.current==="aftermath"&&
+                    fixture.x===10.6&&fixture.z===-73.5;
+                  if(cellDoorIsOpen)continue;
                   if(Math.abs(labX-fixture.x)<fixture.halfX+0.40&&
                     Math.abs(labZ-fixture.z)<fixture.halfZ+0.40)return false;
                 }
@@ -17787,8 +17795,14 @@ export function Route40LowPolyOpening() {
         ? (onFootMoving ? Math.sin(onFootStepPhase)*0.025*(0.7+onFootRunBlend*0.9) : Math.sin(now*0.0017)*0.006) : 0;
       const flashlightHandLift = stageRef.current==="campingAfterMeteor"
         ? (onFootMoving ? Math.abs(Math.sin(onFootStepPhase*2))*0.014*(0.6+onFootRunBlend) : Math.sin(now*0.00135)*0.006) : 0;
-      const flashlightHandOrigin = add(eye,add(scale(flashlightRight,0.025+flashlightHandSway),add(scale(flashlightUp,-0.055+flashlightHandLift),scale(flashlightForward,0.34))));
-      const flashlightLensPosition = add(flashlightHandOrigin,add(scale(flashlightRight,0.30),add(scale(flashlightUp,-0.33),scale(flashlightForward,1.145))));
+      const lockerPOVActive=campingBasementLockerStage!=="idle";
+      const flashlightHandOrigin = lockerPOVActive
+        ? add(eye,add(scale(flashlightRight,0.20),add(scale(flashlightUp,-0.24),scale(flashlightForward,0.06))))
+        : add(eye,add(scale(flashlightRight,0.025+flashlightHandSway),add(scale(flashlightUp,-0.055+flashlightHandLift),scale(flashlightForward,0.34))));
+      // Dentro del casillero la linterna queda detrás de la puerta, no por delante de la rendija.
+      const flashlightLensPosition = lockerPOVActive
+        ? add(eye,add(scale(flashlightForward,0.13),scale(flashlightUp,-0.018)))
+        : add(flashlightHandOrigin,add(scale(flashlightRight,0.30),add(scale(flashlightUp,-0.33),scale(flashlightForward,1.145))));
       const flashlightActive = stageRef.current==="campingAfterMeteor" && flashlightEnabledRef.current && !jeffWeaponCollected;
       const flashlightActivationBlend=flashlightActive
         ? (flashlightActivationStartedAt>0?smooth(0,460,now-flashlightActivationStartedAt):1)
@@ -17797,11 +17811,12 @@ export function Route40LowPolyOpening() {
       gl.uniform3f(flashlightDirectionLocation,flashlightForward[0],flashlightForward[1],flashlightForward[2]);
       gl.uniform1f(flashlightStrengthLocation,flashlightActivationBlend);
       const lockerLightRestricted=campingBasementLockerStage!=="idle";
+      const lockerDoorWorldX=bunkerWorldOriginX+CAMPING_BASEMENT_LOCKER_FRONT_X;
+      const lockerDoorWorldY=bunkerWorldOriginY-15.58+1.55;
       gl.uniform4f(lockerFlashlightBoundsLocation,
-        bunkerWorldOriginX+CAMPING_BASEMENT_LOCKER_LOCAL.x,
-        bunkerWorldOriginZ+CAMPING_BASEMENT_LOCKER_LOCAL.z,0.76,1.18);
-      gl.uniform2f(lockerFlashlightHeightBoundsLocation,
-        bunkerWorldOriginY-15.55,bunkerWorldOriginY-11.45);
+        lockerDoorWorldX,bunkerWorldOriginZ+CAMPING_BASEMENT_LOCKER_LOCAL.z,1.04,0);
+      // Rendija horizontal real: el haz solo puede salir si el rayo cruza su abertura.
+      gl.uniform2f(lockerFlashlightHeightBoundsLocation,lockerDoorWorldY-0.075,lockerDoorWorldY+0.075);
       gl.uniform1f(lockerFlashlightRestrictionLocation,lockerLightRestricted?1:0);
       gl.uniform3f(cameraPositionLocation, eye[0], eye[1], eye[2]);
       const identity = translation(0, 0, 0);
@@ -19367,7 +19382,7 @@ export function Route40LowPolyOpening() {
         // La mano y la linterna se dibujan después del postprocesamiento para conservar su nitidez.
         if(flashlightActive&&flashlightBeamMesh){
           postMotionBlurFlashlightBeamModel=multiply(translation(flashlightLensPosition[0],flashlightLensPosition[1],flashlightLensPosition[2]),multiply(flashlightBasis,rotationX(-Math.PI/2)));
-          postMotionBlurFlashlightBeamOpacity=0.045*flashlightActivationBlend;
+          postMotionBlurFlashlightBeamOpacity=lockerPOVActive?0.13*flashlightActivationBlend:0.045*flashlightActivationBlend;
         }
       }
       const lightVisibility = smooth(4.8, 5.65, elapsed);
