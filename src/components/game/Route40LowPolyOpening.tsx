@@ -10931,6 +10931,7 @@ type ManagedAudioTrackRef = { current: HTMLAudioElement | null };
 const AWAKENING_MUSIC_GAIN = 0.28;
 const BUNKER_CODE_MUSIC_GAIN = 0.24;
 const BUNKER_SECRET_MUSIC_GAIN = 0.30;
+const FINAL_ALIEN_FIGHT_MUSIC_GAIN = 0.42;
 
 function fadeManagedAudio(
   track: HTMLAudioElement,
@@ -11458,11 +11459,14 @@ export function Route40LowPolyOpening() {
   const bunkerMusicAudioRef = useRef<HTMLAudioElement|null>(null);
   const awakeningMusicAudioRef = useRef<HTMLAudioElement|null>(null);
   const bunkerCodeMusicAudioRef = useRef<HTMLAudioElement|null>(null);
+  const finalAlienFightMusicAudioRef = useRef<HTMLAudioElement|null>(null);
   const bunkerSecretSongUnlockedRef = useRef(false);
   const bunkerMusicFadeRef = useRef<ManagedAudioFadeState|null>(null);
   const awakeningMusicFadeRef = useRef<ManagedAudioFadeState|null>(null);
   const bunkerCodeMusicFadeRef = useRef<ManagedAudioFadeState|null>(null);
+  const finalAlienFightMusicFadeRef = useRef<ManagedAudioFadeState|null>(null);
   const bunkerMusicTargetVolumeRef = useRef(BUNKER_SECRET_MUSIC_GAIN);
+  const finalAlienFightMusicTargetVolumeRef = useRef(FINAL_ALIEN_FIGHT_MUSIC_GAIN);
   const awakeningMusicTargetVolumeRef = useRef(AWAKENING_MUSIC_GAIN);
   const bunkerCodeMusicTargetVolumeRef = useRef(BUNKER_CODE_MUSIC_GAIN);
   const updateBunkerMusicVolume = (value:number) => {
@@ -11503,6 +11507,19 @@ export function Route40LowPolyOpening() {
   };
   const stopBunkerCodeMusic = (immediate=false) => {
     stopManagedMusic(bunkerCodeMusicAudioRef,bunkerCodeMusicFadeRef,immediate,2000);
+  };
+  const updateFinalAlienFightMusicVolume = (value:number) => {
+    finalAlienFightMusicTargetVolumeRef.current = clamp(value,0,1) * FINAL_ALIEN_FIGHT_MUSIC_GAIN;
+    setManagedAudioTargetVolume(finalAlienFightMusicAudioRef.current,finalAlienFightMusicFadeRef,finalAlienFightMusicTargetVolumeRef.current);
+  };
+  const startFinalAlienFightMusic = () => {
+    finalAlienFightMusicTargetVolumeRef.current = clamp(gameVolumeRef.current,0,1) * FINAL_ALIEN_FIGHT_MUSIC_GAIN;
+    startManagedMusic(finalAlienFightMusicAudioRef,finalAlienFightMusicFadeRef,
+      "/imagens/musica%20aliens%20pelea.mp3",finalAlienFightMusicTargetVolumeRef.current,3200,
+      "No se pudo reproducir musica aliens pelea.mp3");
+  };
+  const stopFinalAlienFightMusic = (immediate=false) => {
+    stopManagedMusic(finalAlienFightMusicAudioRef,finalAlienFightMusicFadeRef,immediate,2200);
   };
   const cowVoiceAudioRef = useRef<HTMLAudioElement | null>(null);
   const cowVoicePannerRef = useRef<PannerNode | null>(null);
@@ -12394,6 +12411,7 @@ export function Route40LowPolyOpening() {
               finalAlienHuntCompletedAt=now;
               finalAlienNextSpawnAt=0;
               setFinalAlienHuntCompleted(true);
+              stopFinalAlienFightMusic();
               stopAlienShotHorrorAmbience(1.65);
               engineAudioRef.current?.setGreySignalInterference(0);
               console.info("OBJETIVO FINAL completado: 8/8 alienígenas eliminados.");
@@ -14066,6 +14084,7 @@ export function Route40LowPolyOpening() {
       finalAlienHighestSpawnedId=1;
       finalAlienNextSpawnAt=now+8500;
       setFinalAlienHuntVisible(true);
+      startFinalAlienFightMusic();
       setFinalAlienKills(0);
       setFinalAlienPlayerHealth(FINAL_ALIEN_PLAYER_MAX_HEALTH);
       setFinalAlienPlayerDead(false);
@@ -14775,6 +14794,7 @@ export function Route40LowPolyOpening() {
       finalAlienPulseStartedAt=0;finalAlienPulseX=0;finalAlienPulseZ=0;finalAlienEnemies.length=0;
       setFinalAlienHuntVisible(false);setFinalAlienKills(0);setFinalAlienPlayerHealth(FINAL_ALIEN_PLAYER_MAX_HEALTH);
       setFinalAlienPlayerDead(false);setFinalAlienHuntCompleted(false);setFinalAlienDamageFlash(false);
+      stopFinalAlienFightMusic(true);
       if(finalAlienDamageFlashTimerRef.current!==null){window.clearTimeout(finalAlienDamageFlashTimerRef.current);finalAlienDamageFlashTimerRef.current=null;}
       stopAlienShotHorrorAmbience(0);
       campingFadeStartedAt = 0;
@@ -21204,6 +21224,8 @@ export function Route40LowPolyOpening() {
       stopBunkerCodeMusic(true);
       if(bunkerCodeMusicAudioRef.current){bunkerCodeMusicAudioRef.current.removeAttribute("src");bunkerCodeMusicAudioRef.current.load();bunkerCodeMusicAudioRef.current=null;}
       stopBunkerMusic(true);
+      stopFinalAlienFightMusic(true);
+      if(finalAlienFightMusicAudioRef.current){finalAlienFightMusicAudioRef.current.removeAttribute("src");finalAlienFightMusicAudioRef.current.load();finalAlienFightMusicAudioRef.current=null;}
       if(bunkerMusicAudioRef.current){bunkerMusicAudioRef.current.pause();bunkerMusicAudioRef.current.removeAttribute("src");bunkerMusicAudioRef.current.load();bunkerMusicAudioRef.current=null;}
       bunkerTvVideo.pause();
       bunkerTvVideo.removeEventListener("ended",onBunkerTvVideoEnded);
@@ -21551,6 +21573,7 @@ export function Route40LowPolyOpening() {
                       updateBunkerMusicVolume(value);
                       updateAwakeningMusicVolume(value);
                       updateBunkerCodeMusicVolume(value);
+                       updateFinalAlienFightMusicVolume(value);
                       if(bunkerTvVideoRef.current)bunkerTvVideoRef.current.volume=value;
                       if(labComputerAutopsyVideoRef.current)labComputerAutopsyVideoRef.current.volume=value;
                     }}
@@ -21697,6 +21720,7 @@ export function Route40LowPolyOpening() {
                     updateBunkerMusicVolume(value);
                     updateAwakeningMusicVolume(value);
                     updateBunkerCodeMusicVolume(value);
+                       updateFinalAlienFightMusicVolume(value);
                       if(bunkerTvVideoRef.current)bunkerTvVideoRef.current.volume=value;
                     if(labComputerAutopsyVideoRef.current)labComputerAutopsyVideoRef.current.volume=value;
                   }}
