@@ -773,11 +773,10 @@ export function JeffSG553Overlay({ frameRef, weaponRef }: Props) {
         bunkerOrigin[2] + state.dropLocalPosition[2],
       );
       const toDrop = new THREE.Vector3().subVectors(drop, camera.position);
-      const forward = new THREE.Vector3();
-      camera.getWorldDirection(forward);
-      const inFront = toDrop.dot(forward) > 0.12;
-      const closeEnough = toDrop.length() < 18.5;
-      dropRoot.visible = state.droppedVisible && !state.equipped && closeEnough && inFront;
+      const closeEnough = toDrop.length() < 36.0;
+      // La cámara WebGL aplica su propio frustum; no ocultar el arma por un filtro de
+      // orientación adicional que podía dejarla invisible al salir mirando hacia otro lado.
+      dropRoot.visible = state.droppedVisible && !state.equipped && closeEnough;
       if (dropRoot.visible) {
         dropRoot.position.copy(drop);
         dropRoot.rotation.set(0.035, state.dropYaw, 0.10);
