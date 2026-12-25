@@ -12028,6 +12028,7 @@ export function Route40LowPolyOpening() {
     let campingAircraftFlyoverQueuedAt=0,campingAircraftFlyoverStartedAt=0,campingAircraftFlyoverPlayed=false;
     let campingAircraftFlyoverPath:MilitaryFlyoverPath|null=null;
     let finalAlienHuntStartedAt=0,finalAlienHuntCompletedAt=0,finalAlienNextSpawnAt=0,finalAlienLastKillAt=0;
+    let finalAlienHighestSpawnedId=0;
     let finalAlienPlayerDeadAt=0,finalAlienPlayerInvulnerableUntil=0,finalAlienLastDamageAt=0;
     let finalAlienPlayerHealthLocal=FINAL_ALIEN_PLAYER_MAX_HEALTH,finalAlienKillCountLocal=0;
     let finalAlienRespawnX=0,finalAlienRespawnZ=0,finalAlienRespawnYaw=0;
@@ -14051,6 +14052,156 @@ export function Route40LowPolyOpening() {
       }
       keys.clear();
       resetMobileTouchControls();
+    };
+
+    const moveFinalAlienOnTerrain=(enemy:FinalAlienEnemy,speed:number,deltaSeconds:number,playerX:number,playerZ:number)=>{
+      const direct=moveFinalAlienTowardPlayer(enemy.x,enemy.z,playerX,playerZ,speed,deltaSeconds);
+      const canOccupy=(x:number,z:number)=>{
+        if(x < -258||x > 258||z > 22||z < -524||isCampingBasementInterior(x,z))return false;
+        if(campingMountainElevation(x,z)>5.0||campingTerrainSlope(x,z)>.94)return false;
+        const riverWidth=10.4+Math.sin(x*.023)*1.25;
+        if(Math.abs(z-campingRiverCenter(x))<riverWidth&&!isCampingOnBridge(x,z))return false;
+        for(const obstacle of campingObstacles){
+          const gap=obstacle.radius+enemy.scale*.42+.34,dx=x-obstacle.x,dz=z-obstacle.z;
+          if(dx*dx+dz*dz<gap*gap)return false;
+        }
+        for(const obstacle of campingAlienObstacles){
+          const gap=obstacle.radius+enemy.scale*.42+.34,dx=x-obstacle.x,dz=z-obstacle.z;
+          if(dx*dx+dz*dz<gap*gap)return false;
+        }
+        return true;
+      };
+      if(canOccupy(direct.x,direct.z)){
+        enemy.x=direct.x;enemy.z=direct.z;enemy.yaw=direct.yaw;return;
+      }
+      const dx=playerX-enemy.x,dz=playerZ-enemy.z,length=Math.max(.001,Math.hypot(dx,dz));
+      const step=Math.min(length,speed*Math.min(.05,Math.max(0,deltaSeconds)));
+      const angle=Math.atan2(dx,-dz);
+      for(const offset of [.78,-.78,1.42,-1.42,2.05,-2.05]){
+        const yaw=angle+offset;
+        const nextX=enemy.x+Math.sin(yaw)*step,nextZ=enemy.z-Math.cos(yaw)*step;
+        if(canOccupy(nextX,nextZ)){enemy.x=nextX;enemy.z=nextZ;enemy.yaw=yaw;return;}
+      }
+      enemy.yaw=direct.yaw;
+    };
+    const updateFinalAlienHunt=(now:number,deltaSeconds:number)=>{
+      if(finalAlienHuntStartedAt<=0||finalAlienHuntCompletedAt>0)return;
+      if(finalAlienPlayerDeadAt>0){
+        if(now-finalAlienPlayerDeadAt>=2350)respawnFinalAlienPlayer(now);
+        return;
+      }
+      const livingCount=finalAlienEnemies.reduce((sum,enemy)=>sum+(isFinalAlienAlive(enemy)?1:0),0);
+      const nextId=finalAlienHighestSpawnedId+1;
+      const nextWaveUnlocked=nextId<=4||(nextId===5&&finalAlienKillCountLocal>=4)||nextId>5;
+      if(nextId<=FINAL_ALIEN_COUNT&&nextWaveUnlocked&&finalAlienNextSpawnAt>0&&now>=finalAlienNextSpawnAt&&livingCount<2){
+        const spawned=spawnFinalAlienWaveEnemy(nextId,now);
+        if(spawned){
+          finalAlienHighestSpawnedId=nextId;
+          const delay=nextId===2?9100:nextId===3?9700:nextId===4?10100:nextId===5?9000:nextId===6?8500:nextId===7?9300:0;
+          finalAlienNextSpawnAt=delay>0?now+delay:0;
+          if(nextId===2){
+            const appearance=forestGreyAppearanceAudioRef.current;
+            if(appearance){
+              appearance.loop=false;appearance.pause();
+              try{appearance.currentTime=0;}catch{}
+              void appearance.play().catch(()=>{});
+            }
+          }
+        }else{
+          finalAlienNextSpawnAt=now+950;
+        }
+      }
+      for(const enemy of finalAlienEnemies){
+        if(enemy.state==="dead")continue;
+        const spec=getFinalAlienSpec(enemy.id);
+        if(!spec)continue;
+        if(enemy.state==="dying"){
+          if(now-enemy.dyingAt>=FINAL_ALIEN_DEATH_HOLD_MS)enemy.state="dead";
+          continue;
+        }
+        const distance=Math.hypot(campingPlayerX-enemy.x,campingPlayerZ-enemy.z);
+        enemy.yaw=Math.atan2(campingPlayerX-enemy.x,-(campingPlayerZ-enemy.z));
+        if(enemy.state==="hit"){
+          if(now-enemy.stateStartedAt<270)continue;
+          enemy.state="chase";enemy.stateStartedAt=now;
+        }
+        if(enemy.state==="peek"){
+          if(now-enemy.stateStartedAt>=1320){enemy.state="chase";enemy.stateStartedAt=now;}
+          else continue;
+        }
+        if(enemy.state==="approach"){
+          if(now-enemy.stateStartedAt>=660){enemy.state="chase";enemy.stateStartedAt=now;}
+        }
+        if(enemy.state==="telegraph"){
+          if(now-enemy.stateStartedAt>=spec.windupMs){
+            enemy.state="attack";enemy.stateStartedAt=now;enemy.attackResolved=false;
+          }
+          continue;
+        }
+        if(enemy.state==="attack"){
+          const attackAge=now-enemy.stateStartedAt;
+          if(enemy.behavior==="charger"||enemy.behavior==="ambusher"||enemy.behavior==="final-boss"){
+            const dashSpeed=spec.speed*(enemy.behavior==="final-boss"?2.25:2.9);
+            moveFinalAlienOnTerrain(enemy,dashSpeed,deltaSeconds,campingPlayerX,campingPlayerZ);
+          }
+          if(!enemy.attackResolved&&attackAge>=155){
+            enemy.attackResolved=true;
+            const targetError=Math.hypot(campingPlayerX-enemy.attackTargetX,campingPlayerZ-enemy.attackTargetZ);
+            const currentDistance=Math.hypot(campingPlayerX-enemy.x,campingPlayerZ-enemy.z);
+            let hitRadius=2.7;
+            if(enemy.behavior==="hover-laser")hitRadius=2.85;
+            else if(enemy.behavior==="pulse-hunter")hitRadius=3.75;
+            else if(enemy.behavior==="final-boss")hitRadius=3.15;
+            if(enemy.behavior==="pulse-hunter"){
+              finalAlienPulseStartedAt=now;
+              finalAlienPulseX=enemy.attackTargetX;
+              finalAlienPulseZ=enemy.attackTargetZ;
+            }
+            if(targetError<=hitRadius&&(
+              enemy.behavior==="hover-laser"||enemy.behavior==="pulse-hunter"||
+              currentDistance<=spec.attackRange+1.55
+            )){
+              damageFinalAlienPlayer(spec.damage,now);
+            }
+          }
+          const attackDuration=enemy.behavior==="hover-laser"?590:enemy.behavior==="pulse-hunter"?620:
+            enemy.behavior==="charger"?550:enemy.behavior==="ambusher"?390:enemy.behavior==="final-boss"?590:390;
+          if(attackAge>=attackDuration){
+            enemy.state="recover";enemy.stateStartedAt=now;enemy.lastAttackAt=now;
+            enemy.nextAttackAt=now+spec.cooldownMs;
+          }
+          continue;
+        }
+        if(enemy.state==="recover"){
+          if(now-enemy.stateStartedAt<610)continue;
+          enemy.state="chase";enemy.stateStartedAt=now;
+        }
+        if(enemy.behavior==="hover-laser"){
+          if(distance>17.5)moveFinalAlienOnTerrain(enemy,spec.speed,deltaSeconds,campingPlayerX,campingPlayerZ);
+        }else if(enemy.behavior==="pulse-hunter"){
+          if(distance>spec.attackRange-1.8)moveFinalAlienOnTerrain(enemy,spec.speed,deltaSeconds,campingPlayerX,campingPlayerZ);
+        }else{
+          let speed=spec.speed;
+          if(enemy.behavior==="ambusher"&&distance<11)speed*=1.18;
+          if(enemy.behavior==="final-boss"&&distance<13)speed*=1.12;
+          moveFinalAlienOnTerrain(enemy,speed,deltaSeconds,campingPlayerX,campingPlayerZ);
+        }
+        const attackDistance=enemy.behavior==="ambusher"?Math.min(spec.attackRange+6.2,8.4):spec.attackRange;
+        const canAttack=enemy.behavior==="hover-laser"||enemy.behavior==="pulse-hunter"
+          ?distance<=spec.attackRange
+          :distance<=attackDistance;
+        if(canAttack&&now>=enemy.nextAttackAt){
+          enemy.state="telegraph";
+          enemy.stateStartedAt=now;
+          enemy.attackTargetX=campingPlayerX;
+          enemy.attackTargetZ=campingPlayerZ;
+          enemy.attackResolved=false;
+        }
+      }
+      for(let index=finalAlienEnemies.length-1;index>=0;index--){
+        const enemy=finalAlienEnemies[index]!;
+        if(enemy.state==="dead"&&now-enemy.dyingAt>22000)finalAlienEnemies.splice(index,1);
+      }
     };
     let lastCampingShadowProgress = -1;
     let campingSunMesh: Mesh | null = null;
