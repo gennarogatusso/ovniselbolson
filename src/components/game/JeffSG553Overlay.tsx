@@ -414,7 +414,6 @@ function createSg553Model(materials: ReturnType<typeof buildSg553Materials>) {
   for (const z of [-0.22, 0.012]) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.004, 8, 24), m.steel);
     ring.position.set(0, 0.207, z);
-    ring.rotation.y = Math.PI / 2;
     rifle.add(ring);
   }
 
@@ -697,7 +696,7 @@ export function JeffSG553Overlay({ frameRef, weaponRef }: Props) {
         depthWrite: false,
       }),
     );
-    flashOuter.rotation.x = Math.PI / 2;
+    flashOuter.rotation.x = -Math.PI / 2;
     muzzleFlash.add(flashCore, flashOuter);
     muzzleFlash.position.copy(model.muzzle);
     muzzleFlash.visible = false;
@@ -835,8 +834,8 @@ export function JeffSG553Overlay({ frameRef, weaponRef }: Props) {
         const baseX = 0.35 + Math.sin(timestamp * 0.0017) * state.walkBlend * 0.012;
         const baseY = -0.30 + Math.sin(timestamp * 0.0034) * state.walkBlend * 0.010;
         const baseZ = -0.83;
-        const aimX = 0.02;
-        const aimY = -0.245;
+        const aimX = 0.0;
+        const aimY = -0.11;
         const aimZ = -0.75;
         const recoilAge = state.shotAt > 0 ? timestamp - state.shotAt : 9999;
         const recoil = recoilAge < 280 ? Math.exp(-recoilAge / 88) : 0;
@@ -847,8 +846,8 @@ export function JeffSG553Overlay({ frameRef, weaponRef }: Props) {
         );
         viewRoot.rotation.set(
           -0.015 - recoil * 0.082,
-          -0.07 + Math.sin(timestamp * 0.0011) * state.walkBlend * 0.014,
-          -0.035 + Math.cos(timestamp * 0.0018) * state.walkBlend * 0.012,
+          THREE.MathUtils.lerp(-0.07,0,aimBlend) + Math.sin(timestamp * 0.0011) * state.walkBlend * 0.014,
+          THREE.MathUtils.lerp(-0.035,0,aimBlend) + Math.cos(timestamp * 0.0018) * state.walkBlend * 0.012,
         );
         muzzleFlash.visible = state.equipped && state.shotAt > 0 && timestamp - state.shotAt < 78;
         if (muzzleFlash.visible) {
@@ -929,7 +928,7 @@ export function JeffSG553Overlay({ frameRef, weaponRef }: Props) {
           line.geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
           (line.material as THREE.LineBasicMaterial).opacity = (1 - progress) * 0.84;
         }
-        effect.decalMaterial.opacity = 0.62 * (1 - smooth01(age / 8.0));
+        effect.decalMaterial.opacity = 0.62 * (1 - smooth01(age / 1.0));
       }
 
       renderer.render(scene, camera);
