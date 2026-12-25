@@ -6902,8 +6902,9 @@ const CAMPING_BASEMENT_LOCKER_LOCAL={x:-14.25,z:-90.40};
 const CAMPING_BASEMENT_LOCKER_FRONT_X=CAMPING_BASEMENT_LOCKER_LOCAL.x+0.70;
 const CAMPING_BASEMENT_LOCKER_APPROACH_X=CAMPING_BASEMENT_LOCKER_FRONT_X+1.22;
 const CAMPING_BASEMENT_LOCKER_INSIDE_X=CAMPING_BASEMENT_LOCKER_FRONT_X-0.39;
-// La cámara apunta al centro real de la puerta de la celda, no al centro geométrico del recinto.
-const LOCKER_VIEW_YAW=Math.atan2(10.6-CAMPING_BASEMENT_LOCKER_INSIDE_X,-(-73.50-CAMPING_BASEMENT_LOCKER_LOCAL.z));
+// La cara frontal del casillero está en +X y comparte el centro Z con el interior.
+ // Mirar perpendicularmente hacia esa cara alinea el POV con la abertura real.
+const LOCKER_VIEW_YAW=Math.atan2(CAMPING_BASEMENT_LOCKER_FRONT_X-CAMPING_BASEMENT_LOCKER_INSIDE_X,0);
 const CAMPING_BASEMENT_LOCKER_WIDTH=2.20;
 const CAMPING_BASEMENT_JEFF_WEAPON_LOCAL={x:10.90,y:-15.19,z:-72.45} as const;
 const CAMPING_BASEMENT_LAB_COLLIDERS=[
@@ -13309,11 +13310,6 @@ export function Route40LowPolyOpening() {
     const onPointerDown = (event: PointerEvent) => {
       const lockerCanLook=campingBasementLockerStage==="hidden"&&labSecuritySequenceRef.current==="aftermath";
       if(campingBasementLockerStage!=="idle"&&!lockerCanLook){event.preventDefault();return;}
-      if(event.pointerType==="mouse"&&(jeffWeaponCollected||jeffWeaponOwnedRef.current)&&jeffSG553FrameRef.current.pickupComplete&&
-        isJeffWeaponGameplayStage()){
-        if(event.button===2){event.preventDefault();jeffWeaponAimActionRef.current?.(true);}
-        else if(event.button===0){event.preventDefault();fireJeffWeapon();}
-      }
       if((cabinExitedAfterPowerCutAt>0&&!cabinAbductionCinematicFinished)||
         (cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished)){event.preventDefault();return;}
       if(campingForestAwakeningControlsLocked){event.preventDefault();return;}
@@ -13342,6 +13338,21 @@ export function Route40LowPolyOpening() {
       } else {
         try { canvas.setPointerCapture(event.pointerId); } catch { /* Captura táctil opcional */ }
       }
+    };
+    // Mouse Events notifican cada botón por separado, incluso cuando otro botón ya está presionado.
+    // Esto permite disparar con el izquierdo mientras el derecho mantiene activa la mira.
+    const onMouseDown = (event: MouseEvent) => {
+      if (event.button !== 0 && event.button !== 2) return;
+      if (!(jeffWeaponCollected || jeffWeaponOwnedRef.current) ||
+        !jeffSG553FrameRef.current.pickupComplete || !isJeffWeaponGameplayStage() ||
+        campingBasementLockerStage !== "idle") return;
+      event.preventDefault();
+      if (event.button === 2) jeffWeaponAimActionRef.current?.(true);
+      else fireJeffWeapon();
+    };
+    // Mouseup libera el apuntado aunque el otro botón siga presionado.
+    const onMouseUp = (event: MouseEvent) => {
+      if (event.button === 2) jeffWeaponAimActionRef.current?.(false);
     };
     const onPointerMove = (event: PointerEvent) => {
       const lockerCanLook=campingBasementLockerStage==="hidden"&&labSecuritySequenceRef.current==="aftermath";
@@ -13533,8 +13544,7 @@ export function Route40LowPolyOpening() {
     mobileBinocularZoomActionRef.current = changeMobileBinocularZoom;
     mobileRadioActionRef.current = startMobileRadioConversation;
 
-    const onPointerUp = (event:PointerEvent) => {
-      if(event.button===2)jeffWeaponAimActionRef.current?.(false);
+    const onPointerUp = () => {
       dragging=false;
     };
     const onContextMenu=(event:MouseEvent)=>event.preventDefault();
@@ -13558,6 +13568,8 @@ export function Route40LowPolyOpening() {
     document.addEventListener("pointerlockchange", onPointerLockChange);
     document.addEventListener("pointerlockerror", onPointerLockError);
     canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("mouseup", onMouseUp);
     canvas.addEventListener("contextmenu",onContextMenu);
     canvas.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
@@ -20315,6 +20327,8 @@ export function Route40LowPolyOpening() {
       canvasResizeObserver?.disconnect();
       canvas.removeEventListener("webglcontextlost",onWebGLContextLost,false);
       canvas.removeEventListener("pointerdown", onPointerDown);
+      canvas.removeEventListener("mousedown", onMouseDown);
+      window.removeEventListener("mouseup", onMouseUp);
       canvas.removeEventListener("contextmenu",onContextMenu);
       canvas.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
