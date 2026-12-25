@@ -18935,7 +18935,9 @@ export function Route40LowPolyOpening() {
         const aircraftFade=1-smooth(0.91,1.0,flyoverProgress);
         if(flyoverProgress<1&&aircraftFade>0.002){
           if(campingB2AircraftMesh){
-            bindMesh(gl,program,campingB2AircraftMesh,viewProjection,view,aircraftModel(formation.center,bank),aircraftFade);
+            // 172 ft de envergadura x 69 ft de longitud: mantener la proporción real del B-2.
+            const b2Model=multiply(aircraftModel(formation.center,bank),scaling(1,1,1.44));
+            bindMesh(gl,program,campingB2AircraftMesh,viewProjection,view,b2Model,aircraftFade);
           }
           if(campingEscortAircraftMesh){
             bindMesh(gl,program,campingEscortAircraftMesh,viewProjection,view,aircraftModel(formation.left,bank*1.18),aircraftFade);
