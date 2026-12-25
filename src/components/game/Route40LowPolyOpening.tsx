@@ -21203,6 +21203,8 @@ export function Route40LowPolyOpening() {
       if(bunkerTvProgram)gl.deleteProgram(bunkerTvProgram);
       if(labComputerAutopsyWarningTimerRef.current!==null){window.clearTimeout(labComputerAutopsyWarningTimerRef.current);labComputerAutopsyWarningTimerRef.current=null;}
       if(labComputerAutopsyVideoRef.current){labComputerAutopsyVideoRef.current.pause();labComputerAutopsyVideoRef.current.removeAttribute("src");labComputerAutopsyVideoRef.current.load();}
+      if(finalAlienDamageFlashTimerRef.current!==null){window.clearTimeout(finalAlienDamageFlashTimerRef.current);finalAlienDamageFlashTimerRef.current=null;}
+      stopAlienShotHorrorAmbience(0);
       engineAudioRef.current?.destroy();
       engineAudioRef.current = null;
       pausedRef.current = false;
@@ -22733,6 +22735,66 @@ export function Route40LowPolyOpening() {
           )}
         </div>
       </div>
+      {finalAlienHuntVisible&&(
+        <>
+          <style>{`
+            @keyframes final-hunt-title-enter {
+              0% { opacity: 0; transform: translate3d(0,-18px,0) scale(.94); filter: blur(8px); }
+              65% { opacity: 1; transform: translate3d(0,2px,0) scale(1.025); filter: blur(0); }
+              100% { opacity: 1; transform: translate3d(0,0,0) scale(1); filter: blur(0); }
+            }
+            @keyframes final-hunt-gold-shimmer {
+              0%,100% { text-shadow: 0 0 7px rgba(255,195,72,.24), 0 2px 18px rgba(0,0,0,.95); }
+              50% { text-shadow: 0 0 18px rgba(255,213,112,.62), 0 0 34px rgba(195,133,36,.30), 0 2px 18px rgba(0,0,0,.95); }
+            }
+            @keyframes final-hunt-red-pulse {
+              0%,100% { opacity: .92; text-shadow: 0 0 8px rgba(255,25,45,.28); }
+              50% { opacity: 1; text-shadow: 0 0 15px rgba(255,30,55,.72); }
+            }
+          `}</style>
+          <div className="pointer-events-none absolute inset-x-0 top-[4.2%] z-[112] flex justify-center px-3">
+            <div className="min-w-[245px] border border-[#b98a3b]/65 bg-[#090c12]/55 px-5 py-2 text-center shadow-[0_7px_32px_rgba(0,0,0,.58)] backdrop-blur-[3px]"
+              style={{animation:"final-hunt-title-enter 1.2s cubic-bezier(.18,.82,.22,1) both"}}>
+              <div className="font-serif text-[clamp(18px,2.4vw,31px)] font-black tracking-[.19em] text-transparent"
+                style={{backgroundImage:"linear-gradient(180deg,#fff0b5 0%,#e7bd61 38%,#b37a27 70%,#f5d994 100%)",backgroundClip:"text",WebkitBackgroundClip:"text",animation:"final-hunt-gold-shimmer 3.2s ease-in-out infinite"}}>
+                OBJETIVO FINAL:
+              </div>
+              <div className="mt-1 font-mono text-[clamp(10px,1.1vw,13px)] font-black uppercase tracking-[.16em] text-[#ff4656]"
+                style={{animation:"final-hunt-red-pulse 1.9s ease-in-out infinite"}}>
+                Asesina a los Aliens {finalAlienKills}/{FINAL_ALIEN_COUNT}
+              </div>
+              {finalAlienHuntCompleted&&(
+                <div className="mt-1 font-mono text-[9px] font-black tracking-[.23em] text-[#f5d27d]">OBJETIVO COMPLETADO</div>
+              )}
+            </div>
+          </div>
+          <div className="pointer-events-none absolute left-[2.8%] top-[13.2%] z-[108] w-[min(190px,34vw)] border border-[#6d6b75]/70 bg-[#080c12]/78 px-3 py-2 shadow-[0_5px_24px_rgba(0,0,0,.55)] backdrop-blur-sm">
+            <div className="mb-1 flex items-center justify-between font-mono text-[8px] font-black tracking-[.16em] text-[#d4d7dd]">
+              <span>ESTADO VITAL</span>
+              <span className={finalAlienPlayerHealth<=30?"text-red-400":"text-[#b7c3c7]"}>{finalAlienPlayerHealth}/100</span>
+            </div>
+            <div className="h-[5px] overflow-hidden bg-[#24232b]">
+              <div className="h-full transition-[width] duration-200"
+                style={{width:finalAlienPlayerHealth+"%",background:finalAlienPlayerHealth<=30?"linear-gradient(90deg,#741722,#ef4555)":"linear-gradient(90deg,#477d65,#b2d18a)"}}/>
+            </div>
+          </div>
+          <div className="pointer-events-none absolute inset-0 z-[94] transition-opacity duration-150"
+            style={{opacity:finalAlienDamageFlash?.44:0,background:"radial-gradient(ellipse at 50% 48%,rgba(82,0,120,.08) 0%,rgba(92,14,121,.20) 44%,rgba(45,0,39,.72) 100%)"}}/>
+          {finalAlienPlayerDead&&(
+            <div className="pointer-events-none absolute inset-0 z-[610] flex items-center justify-center bg-[#05040a]/85 px-5 backdrop-blur-[2px]">
+              <div className="w-full max-w-md border border-[#87458e]/55 bg-[#0d0915]/90 px-7 py-8 text-center shadow-[0_0_65px_rgba(110,32,144,.28)]">
+                <div className="font-mono text-[10px] font-bold tracking-[.35em] text-[#bd78c9]">PATAGONIA UNKNOWN</div>
+                <div className="mt-4 font-serif text-3xl font-black tracking-[.14em] text-[#e6c6ec]">SEÑAL PERDIDA</div>
+                <div className="mt-3 font-mono text-[10px] tracking-[.18em] text-white/55">REANIMANDO AL OPERADOR...</div>
+                <div className="mx-auto mt-6 h-[2px] w-40 overflow-hidden bg-white/10">
+                  <div className="h-full w-full origin-left animate-pulse bg-[#ad63c7]"/>
+                </div>
+                <div className="mt-5 font-mono text-[9px] tracking-[.12em] text-white/35">EL OBJETIVO Y LAS BAJAS SE CONSERVAN</div>
+              </div>
+            </div>
+          )}
+        </>
+      )}
       {jeffWeaponHudVisible&&(
         <div className="pointer-events-none absolute bottom-[9%] right-[2.6%] z-[86] min-w-[145px] border border-[#70202a]/80 bg-[#090b0e]/88 px-3 py-2 text-right shadow-[0_6px_24px_rgba(0,0,0,.68)] backdrop-blur-sm">
           <div className="font-mono text-[19px] font-black leading-none tracking-[.10em] text-[#e6e7e4] drop-shadow-[0_0_9px_rgba(255,255,255,.16)]">{jeffWeaponAmmo} / {jeffWeaponReserve}</div>
