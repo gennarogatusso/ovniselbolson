@@ -11924,7 +11924,7 @@ export function Route40LowPolyOpening() {
       const recoilAge=jeffSG553FrameRef.current.shotAt>0
         ?performance.now()-jeffSG553FrameRef.current.shotAt:9999;
       const recoil=recoilAge<280?Math.exp(-recoilAge/88):0;
-      const rootX=0.35*(1-aimBlend)+0.02*aimBlend+recoil*.012;
+      const rootX=0.35*(1-aimBlend)+0.0*aimBlend+recoil*.012;
       const rootY=-0.30*(1-aimBlend)-0.11*aimBlend-recoil*.035;
       const rootZ=-0.83*(1-aimBlend)-0.75*aimBlend+recoil*.045;
       const muzzleX=rootX;
