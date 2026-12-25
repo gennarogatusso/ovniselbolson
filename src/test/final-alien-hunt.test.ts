@@ -54,8 +54,8 @@ describe("Patagonia final alien hunt", () => {
 
   it("keeps the fifth alien hittable at its hovering height", () => {
     const enemy = createFinalAlienEnemy(5, 0, -12, 1000)!;
-    const groundedRay = intersectFinalAlienShot([0, 6.1, 0], [0, 0, -1], 30, enemy, 0);
-    const hoverRay = intersectFinalAlienShot([0, 6.1, 0], [0, 0, -1], 30, enemy, 4.5);
+    const groundedRay = intersectFinalAlienShot([0, 8.1, 0], [0, 0, -1], 30, enemy, 0);
+    const hoverRay = intersectFinalAlienShot([0, 8.1, 0], [0, 0, -1], 30, enemy, 4.5);
     expect(groundedRay).toBeNull();
     expect(hoverRay).not.toBeNull();
   });
