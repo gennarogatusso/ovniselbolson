@@ -22,6 +22,9 @@ export type JeffSG553FrameState = {
   impactNormal: V3;
   impactMaterial: JeffWeaponImpactMaterial;
   bullets: number;
+  reserve: number;
+  reloading: boolean;
+  reloadStartedAt: number;
   walkBlend: number;
   dropLocalPosition: V3;
   dropYaw: number;
@@ -637,7 +640,7 @@ function createScopeOverlay() {
       uniform float uFade;
       uniform float uRadius;
       void main() {
-        vec2 p = (vUv - vec2(0.5)) * vec2(uAspect * 0.82, 1.0);
+        vec2 p = (vUv - vec2(0.5)) * vec2(uAspect, 1.0);
         float d = length(p);
         float edge = smoothstep(uRadius - 0.012, uRadius + 0.012, d);
         gl_FragColor = vec4(vec3(0.002, 0.003, 0.005), edge * uFade);
@@ -651,7 +654,8 @@ function createScopeOverlay() {
   scene.add(mask);
 
   const housing = new THREE.Group();
-  housing.scale.x = 1.22;
+  // El aro óptico conserva proporciones circulares; las alas laterales ya aportan
+  // el ancho extra de la carcasa sin deformar el lente.
   scene.add(housing);
   const black = new THREE.MeshStandardMaterial({
     color: 0x121719, roughness: 0.38, metalness: 0.82,
@@ -764,11 +768,9 @@ function createScopeOverlay() {
   reticleGeometry.setAttribute("position",new THREE.Float32BufferAttribute(reticlePositions,3));
   const reticleMaterial=new THREE.LineBasicMaterial({color:0x080b0d,transparent:true,opacity:0,depthTest:false,depthWrite:false});
   const reticle=new THREE.LineSegments(reticleGeometry,reticleMaterial);
-  reticle.scale.x=1.22;
   scene.add(reticle);
   const centerMaterial=new THREE.MeshBasicMaterial({color:0x06090b,transparent:true,opacity:0,depthTest:false,depthWrite:false});
   const centerDot=new THREE.Mesh(new THREE.CircleGeometry(0.014,20),centerMaterial);
-  centerDot.scale.x=1.22;
   centerDot.position.set(0,0,0.18);
   scene.add(centerDot);
 
