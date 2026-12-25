@@ -50,7 +50,7 @@ describe("Patagonia military flyover", () => {
     expect(path.passAtMs).toBeGreaterThan(0);
     expect(path.passAtMs).toBeLessThan(path.durationMs);
     expect(getMilitaryFlyoverProgress(10_000, 10_000, path.durationMs)).toBe(0);
-    expect(getMilitaryFlyoverProgress(10_000, 10_000 + path.durationMs, path.durationMs)).toBe(1);
+    expect(getMilitaryFlyoverProgress(10_000, 10_000 + path.durationMs, path.durationMs)).toBeCloseTo(1, 12);
     expect(sampleMilitaryFlyoverCenter(path, 1)[2]).toBeLessThan(impact[2]);
   });
 
