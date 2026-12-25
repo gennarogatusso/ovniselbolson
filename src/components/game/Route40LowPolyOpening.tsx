@@ -11883,7 +11883,11 @@ export function Route40LowPolyOpening() {
       if(!campingBasementEntered||stageRef.current!=="campingAfterMeteor"||
         labSecuritySequenceRef.current!=="aftermath"||campingBasementLockerStage!=="idle"||
         jeffWeaponCollected||campingPortalDimensionActive)return false;
-      return Math.hypot(campingPlayerX-8.85,campingPlayerZ-(campingBasementAnchor.z-73.18))<=2.25;
+      const basementDepth=campingBasementDepthAt(campingPlayerZ);
+      const expectedEyeY=campingGroundY+campingBasementBaseGround-14.03;
+      const playerEyeY=skinnyBobFrameStateRef.current.eye[1];
+      return basementDepth>=55&&basementDepth<=95&&Math.abs(playerEyeY-expectedEyeY)<=2.25&&
+        Math.hypot(campingPlayerX-8.85,campingPlayerZ-(campingBasementAnchor.z-73.18))<=2.25;
     };
     const playJeffMechanicalClick=()=>{
       const audio=engineAudioRef.current,context=audio?.context,master=audio?.master;
@@ -21705,6 +21709,7 @@ export function Route40LowPolyOpening() {
         <div className="pointer-events-none absolute bottom-[9%] right-[2.6%] z-[86] min-w-[128px] border border-[#70202a]/80 bg-[#090b0e]/88 px-3 py-2 text-right shadow-[0_6px_24px_rgba(0,0,0,.68)] backdrop-blur-sm">
           <div className="font-mono text-[19px] font-black leading-none tracking-[.10em] text-[#e6e7e4] drop-shadow-[0_0_9px_rgba(255,255,255,.16)]">{jeffWeaponAmmo} BALAS</div>
           <div className="mt-1 font-mono text-[8px] font-bold tracking-[.21em] text-[#ad3e48]">SIN CARGADORES</div>
+          <div className="mt-1 font-mono text-[7px] tracking-[.10em] text-slate-300/75">RMB APUNTAR · LMB DISPARAR</div>
           <div className="mt-1 font-mono text-[7px] tracking-[.16em] text-slate-400/70">SG 553 · PATAGONIA</div>
         </div>
       )}
