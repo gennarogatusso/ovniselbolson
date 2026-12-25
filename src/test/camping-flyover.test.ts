@@ -6,6 +6,7 @@ import {
   createMilitaryFlyoverPath,
   getMilitaryFlyoverProgress,
   getMilitaryFlyoverShockEnvelope,
+  sampleMilitaryFlyoverCenter,
   sampleMilitaryFlyoverFormation,
 } from "../components/game/camping-flyover";
 
