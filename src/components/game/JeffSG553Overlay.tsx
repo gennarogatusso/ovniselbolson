@@ -640,7 +640,9 @@ function createScopeOverlay() {
       uniform float uFade;
       uniform float uRadius;
       void main() {
-        vec2 p = (vUv - vec2(0.5)) * vec2(uAspect, 1.0);
+        // UV a unidades de pantalla: el diámetro del hueco coincide con el lente
+        // de 0.842 unidades y permanece circular en cualquier relación de aspecto.
+        vec2 p = (vUv - vec2(0.5)) * vec2(uAspect * 2.0, 2.0);
         float d = length(p);
         float edge = smoothstep(uRadius - 0.012, uRadius + 0.012, d);
         gl_FragColor = vec4(vec3(0.002, 0.003, 0.005), edge * uFade);
