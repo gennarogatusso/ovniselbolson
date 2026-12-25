@@ -16896,6 +16896,11 @@ export function Route40LowPolyOpening() {
           if(flyoverAudio){
             try{
               flyoverAudio.pause();flyoverAudio.currentTime=0;flyoverAudio.playbackRate=1.06;
+              const flyoverGain=supersonicCraftGraphRef.current?.gain;
+              if(flyoverGain){
+                flyoverGain.gain.setTargetAtTime(clamp(gameVolumeRef.current*0.88,0,0.88),
+                  aircraftAudioEngine.context.currentTime,0.055);
+              }
               if(aircraftAudioEngine.context.state!=="running")void aircraftAudioEngine.context.resume().catch(()=>{});
               void flyoverAudio.play().catch(error=>console.warn("No se pudo reproducir supersonic craft.mp3",error));
             }catch(error){console.warn("No se pudo iniciar el audio del sobrevuelo",error);}
@@ -18920,7 +18925,8 @@ export function Route40LowPolyOpening() {
         const flyoverAge=now-campingAircraftFlyoverStartedAt;
         const flyoverProgress=getMilitaryFlyoverProgress(campingAircraftFlyoverStartedAt,now,path.durationMs);
         const formation=sampleMilitaryFlyoverFormation(path,flyoverProgress);
-        const planeYaw=Math.atan2(path.direction[0],-path.direction[2]);
+        // Los modelos miran hacia -Z; el signo inverso al yaw de cámara alinea el morro con la ruta.
+        const planeYaw=Math.atan2(-path.direction[0],-path.direction[2]);
         const bank=Math.sin(flyoverProgress*Math.PI)*0.014;
         const aircraftModel=(position:readonly [number,number,number],roll:number)=>multiply(
           translation(campingOriginX+position[0],campingGroundY+position[1],campingOriginZ+position[2]),
