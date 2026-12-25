@@ -12356,7 +12356,7 @@ export function Route40LowPolyOpening() {
     const reloadJeffWeapon=()=>{
       const weapon=jeffSG553FrameRef.current;
       if(!(jeffWeaponCollected||jeffWeaponOwnedRef.current)||!weapon.pickupComplete||weapon.reloading||
-        weapon.bullets>=8||weapon.reserve<=0||pausedRef.current||
+        weapon.bullets>=8||weapon.reserve<=0||pausedRef.current||finalAlienPlayerDeadAt>0||
         !isJeffWeaponGameplayStage()||campingBasementLockerStage!=="idle")return;
       weapon.reloading=true;weapon.reloadStartedAt=performance.now();weapon.aiming=false;
       jeffWeaponAimBlend=0;playJeffMechanicalClick();
@@ -12364,7 +12364,7 @@ export function Route40LowPolyOpening() {
     const fireJeffWeapon=()=>{
       const weapon=jeffSG553FrameRef.current,now=performance.now();
       if(!(jeffWeaponCollected||jeffWeaponOwnedRef.current)||!weapon.pickupComplete||weapon.reloading||
-        weapon.bullets<=0||now<jeffWeaponNextShotAt||pausedRef.current||
+        weapon.bullets<=0||now<jeffWeaponNextShotAt||pausedRef.current||finalAlienPlayerDeadAt>0||
         !isJeffWeaponGameplayStage()||campingBasementLockerStage!=="idle")return;
       jeffWeaponNextShotAt=now+145;weapon.bullets=Math.max(0,weapon.bullets-1);weapon.shotAt=now;
       setJeffWeaponAmmo(weapon.bullets);
@@ -22787,7 +22787,7 @@ export function Route40LowPolyOpening() {
             </div>
           </div>
           <div className="pointer-events-none absolute inset-0 z-[94] transition-opacity duration-150"
-            style={{opacity:finalAlienDamageFlash ? .44 : 0,background:"radial-gradient(ellipse at 50% 48%,rgba(82,0,120,.08) 0%,rgba(92,14,121,.20) 44%,rgba(45,0,39,.72) 100%)"}}/>
+            style={{opacity:finalAlienDamageFlash ? .58 : 0,background:"radial-gradient(circle at 13% 27%,rgba(190,112,255,.72) 0%,rgba(131,49,192,.42) 1.2%,transparent 5%),radial-gradient(circle at 86% 32%,rgba(199,135,255,.76) 0%,rgba(113,39,165,.42) 1%,transparent 4.5%),radial-gradient(circle at 73% 76%,rgba(179,92,224,.62) 0%,rgba(110,35,151,.35) 1.1%,transparent 5.5%),radial-gradient(circle at 31% 82%,rgba(208,153,255,.50) 0%,rgba(123,45,168,.30) 1%,transparent 4%),radial-gradient(ellipse at 50% 48%,rgba(82,0,120,.08) 0%,rgba(92,14,121,.20) 44%,rgba(45,0,39,.72) 100%)",filter:"blur(.2px)"}}/>
           {finalAlienPlayerDead&&(
             <div className="pointer-events-none absolute inset-0 z-[610] flex items-center justify-center bg-[#05040a]/85 px-5 backdrop-blur-[2px]">
               <div className="w-full max-w-md border border-[#87458e]/55 bg-[#0d0915]/90 px-7 py-8 text-center shadow-[0_0_65px_rgba(110,32,144,.28)]">
