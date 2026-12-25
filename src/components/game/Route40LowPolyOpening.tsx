@@ -3,6 +3,7 @@ import { Route40Opening as CanvasFallback } from "./Route40Opening";
 import { AlienJumpscareOverlay, type AlienShotSequenceState, type AlienShotCameraState } from "./AlienJumpscareOverlay";
 import { CampingInjuredAlienOverlay, type InjuredAlienSceneFrame } from "./CampingInjuredAlienOverlay";
 import { CampingBasementSkinnyBobOverlay, type SkinnyBobFrameState } from "./CampingBasementSkinnyBobOverlay";
+import { JeffSG553Overlay, type JeffSG553FrameState } from "./JeffSG553Overlay";
 import { PatagoniaDebugPanel, DEBUG_SCENARIOS, type DebugScenarioId, type DebugStatus } from "./PatagoniaDebugPanel";
 
 type MobileStick = { x: number; y: number };
@@ -59,7 +60,7 @@ type CampingBird = {
 type CampingFishJump = { x:number; z:number; direction:number; startedAt:number; duration:number };
 
 type CampingPrompt = "none" | "openTrunk" | "takeTent" | "assembleTent" | "takeToolbox" | "placeToolbox" | "collectWood" | "lightCampfire" | "openToolbox" | "takeFlashlight" | "takeMetalCase" | "sitRest" | "openRestCase" | "smoke" | "standUp" | "takeBinoculars" | "takeRadio";
-type CampingObjective = "none" | "assembleTent" | "findToolbox" | "placeToolbox" | "collectWood" | "openToolbox" | "sitRest" | "exploreImpact" | "exploreCabin" | "enterBunker" | "powerGenerator" | "decodeComputer" | "hideInLocker" | "returnToCar";
+type CampingObjective = "none" | "assembleTent" | "findToolbox" | "placeToolbox" | "collectWood" | "openToolbox" | "sitRest" | "exploreImpact" | "exploreCabin" | "enterBunker" | "powerGenerator" | "decodeComputer" | "hideInLocker" | "grabJeffWeapon" | "returnToCar";
 
 const DURATION = 14.4;
 const CAMPING_METEOR_IMPACT_OFFSET_MS = 7600;
@@ -5762,16 +5763,6 @@ function buildLabSecurityIntruderHead(){
   }
   return mesh;
 }
-function buildLabSecurityWeapon(){
-  const mesh=new MeshBuilder(),gun=hex("#171d21"),steel=hex("#536168"),edge=hex("#87959b");
-  mesh.box([0,0.18,0],[0.68,0.14,0.16],gun,steel);
-  mesh.beam([0.23,0.20,0],[0.58,0.20,0],0.055,edge);
-  mesh.box([-0.18,0.085,0.015],[0.16,0.24,0.14],gun,steel);
-  mesh.beam([-0.18,0.015,0.015],[-0.08,-0.12,0.015],0.085,gun);
-  mesh.box([0.06,0.27,0],[0.30,0.045,0.12],steel,gun);
-  return mesh;
-}
-
 function buildLabSecurityFuelCan(){
   const mesh=new MeshBuilder(),red=hex("#55201d"),redLight=hex("#7d342a"),black=hex("#171819");
   const metal=hex("#948775"),label=hex("#252321"),mark=hex("#d1a365");
@@ -8969,6 +8960,9 @@ uniform float uGreySkinMaterial;
 uniform float uCampingNightProgress;
 uniform float uCampingSkyPass;
 uniform vec4 uBasementTerrainCutout;
+uniform vec4 uLockerFlashlightBounds;
+uniform vec2 uLockerFlashlightHeightBounds;
+uniform float uLockerFlashlightRestriction;
 uniform vec3 uBunkerRoomOrigin;
 uniform float uBunkerPower;
 uniform vec3 uBunkerGeneratorPosition;
@@ -9029,14 +9023,12 @@ void main() {
   if(groundMaterialMask>0.5&&uBasementTerrainCutout.z>0.0){
     float basementDepth=uBasementTerrainCutout.y-vWorldPosition.z;
     float basementLateral=abs(vWorldPosition.x-uBasementTerrainCutout.x);
-    // La boca superficial coincide con la plataforma de hormigón de la entrada.
+    // Solo se abre la huella de la plataforma y el tramo inicial de rampa que sobresale
+    // por encima de la superficie del valle. El túnel y el laboratorio permanecen enterrados:
+    // conservar allí el terreno elimina el agujero oscuro que se veía desde el exterior.
     bool insideEntrance=basementDepth>-2.5&&basementDepth<=1.8&&basementLateral<uBasementTerrainCutout.z;
-    // El recorte pasa por fuera de la cara exterior de los muros sólidos de la rampa y escalera,
-    // evitando franjas de terreno visibles en las juntas y laterales.
-    bool insideShaft=basementDepth>1.8&&basementDepth<55.5&&basementLateral<2.76;
-    // El recinto se recorta ligeramente por fuera de la cara exterior de sus paredes perimetrales.
-    bool insideRoom=basementDepth>=55.5&&basementDepth<95.35&&basementLateral<uBasementTerrainCutout.w;
-    if(insideEntrance||insideShaft||insideRoom)discard;
+    bool insideShaft=basementDepth>1.8&&basementDepth<15.6&&basementLateral<uBasementTerrainCutout.w;
+    if(insideEntrance||insideShaft)discard;
   }
   surfaceColor.r = max(0.0, surfaceColor.r - groundMaterialMask * 1.0);
   surfaceColor.g = max(0.0, surfaceColor.g - groundMaterialMask * 0.18);
@@ -9123,6 +9115,13 @@ void main() {
   float flashlightRange = 1.0 - smoothstep(2.0, 42.0, flashlightDistance);
   float flashlightDiffuse = max(dot(n, -flashlightRay), 0.0);
   float flashlightLight = flashlightSpot * flashlightRange * uFlashlightStrength;
+  if(uLockerFlashlightRestriction>0.5){
+    float lockerX=1.0-step(uLockerFlashlightBounds.z,abs(vWorldPosition.x-uLockerFlashlightBounds.x));
+    float lockerZ=1.0-step(uLockerFlashlightBounds.w,abs(vWorldPosition.z-uLockerFlashlightBounds.y));
+    float lockerY=step(uLockerFlashlightHeightBounds.x,vWorldPosition.y)*
+      (1.0-step(uLockerFlashlightHeightBounds.y,vWorldPosition.y));
+    flashlightLight*=lockerX*lockerZ*lockerY;
+  }
   light += flashlightLight * (0.22 + flashlightDiffuse * 1.75);
 
   vec3 daylightTone = mix(vec3(1.08, 0.95, 0.86), vec3(1.14, 0.84, 0.67), goldenHour * 0.72);
@@ -10868,6 +10867,13 @@ export function Route40LowPolyOpening() {
     bunkerOrigin: [0, 0, 0],
     playerPosition: [0, 0, 0],
   });
+  const jeffSG553FrameRef = useRef<JeffSG553FrameState>({
+    active:false,droppedVisible:false,equipped:false,aiming:false,
+    pickupStartedAt:0,pickupComplete:false,pickupStartPosition:[0,0,0],pickupStartYaw:0,
+    shotAt:0,shotFrom:[0,0,0],shotTo:[0,0,-1],shotHit:false,impactNormal:[0,1,0],
+    impactMaterial:"concrete",bullets:8,walkBlend:0,
+    dropLocalPosition:[8.85,-15.24,-73.18],dropYaw:-0.42,
+  });
   const injuredAlienFrameRef = useRef<InjuredAlienSceneFrame>({
     visible: false,
     position: [0, 0, 0],
@@ -11044,6 +11050,8 @@ export function Route40LowPolyOpening() {
   const [flashlightHintVisible, setFlashlightHintVisible] = useState(false);
   const [campingPrompt, setCampingPrompt] = useState<CampingPrompt>("none");
   const [campingObjective, setCampingObjective] = useState<CampingObjective>("none");
+  const [jeffWeaponHudVisible,setJeffWeaponHudVisible]=useState(false);
+  const [jeffWeaponAmmo,setJeffWeaponAmmo]=useState(8);
   const [campingObjectiveVisible, setCampingObjectiveVisible] = useState(false);
   const bunkerActionHintRef=useRef<HTMLDivElement|null>(null);
   const bunkerActionHintTextRef=useRef<HTMLSpanElement|null>(null);
@@ -11705,9 +11713,9 @@ export function Route40LowPolyOpening() {
     let campingBasementEntered=false,campingBasementPanelActive=false,campingBasementPanelCodeBuffer="";
     let campingBasementLockerStage:"idle"|"entering"|"hidden"|"exiting"="idle";
     let campingBasementLockerStartedAt=0,campingBasementLockerPlayerSnapped=false;
+    let jeffWeaponCollected=false,jeffWeaponNextShotAt=0,jeffWeaponAimBlend=0;
     let campingBasementLockerReturnX=0,campingBasementLockerReturnZ=0;
     let campingBasementLockerReturnYaw=0,campingBasementLockerReturnPitch=0;
-    let campingBasementLockerFlashlightWasOn=false;
     let campingBasementLockerReturnEye:V3=[0,0,0];
     let campingBasementLockerEntryEye:V3=[0,0,0];
     let bunkerInterferenceNextAt=0,bunkerInterferenceStartedAt=0,bunkerInterferenceDuration=0,bunkerInterferenceLastFlickerAt=0;
@@ -11849,7 +11857,6 @@ export function Route40LowPolyOpening() {
       }
       if(securityStage!=="idle"&&securityStage!=="searchLocker")return;
       if(campingBasementLockerStage!=="idle"||!isNearCampingBasementLocker())return;
-      campingBasementLockerFlashlightWasOn=flashlightEnabledRef.current;
       flashlightEnabledRef.current=false;setFlashlightEnabled(false);flashlightActivationStartedAt=0;
       campingAwakeningBinocularsEquipped=false;campingAwakeningBinocularsZoomTarget=2;
       campingBasementLockerReturnX=campingPlayerX;campingBasementLockerReturnZ=campingPlayerZ;
@@ -11866,6 +11873,149 @@ export function Route40LowPolyOpening() {
       if(document.pointerLockElement===canvas)document.exitPointerLock();
       keys.clear();resetMobileTouchControls();onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;
       if(bunkerActionHintRef.current)bunkerActionHintRef.current.style.display="none";
+    };
+    const isNearJeffWeapon=()=>{
+      if(!campingBasementEntered||stageRef.current!=="campingAfterMeteor"||
+        labSecuritySequenceRef.current!=="aftermath"||campingBasementLockerStage!=="idle"||
+        jeffWeaponCollected||campingPortalDimensionActive)return false;
+      return Math.hypot(campingPlayerX-8.85,campingPlayerZ-(campingBasementAnchor.z-73.18))<=2.25;
+    };
+    const playJeffMechanicalClick=()=>{
+      const audio=engineAudioRef.current,context=audio?.context,master=audio?.master;
+      if(!context||!master||context.state==="closed")return;
+      if(context.state!=="running")void context.resume().catch(()=>{});
+      const at=context.currentTime;
+      try{
+        const oscillator=context.createOscillator(),band=context.createBiquadFilter(),gain=context.createGain();
+        oscillator.type="triangle";oscillator.frequency.setValueAtTime(780,at);
+        oscillator.frequency.exponentialRampToValueAtTime(250,at+.075);
+        band.type="bandpass";band.frequency.value=1050;band.Q.value=1.4;
+        gain.gain.setValueAtTime(.0001,at);gain.gain.linearRampToValueAtTime(.048,at+.006);
+        gain.gain.exponentialRampToValueAtTime(.0001,at+.105);
+        oscillator.connect(band);band.connect(gain);gain.connect(master);
+        oscillator.onended=()=>{try{oscillator.disconnect();band.disconnect();gain.disconnect();}catch{}};
+        oscillator.start(at);oscillator.stop(at+.11);
+      }catch(error){console.warn("No se pudo reproducir el clic mecánico de la SG 553",error);}
+    };
+    const traceJeffWeaponShot=()=>{
+      const cameraState=skinnyBobFrameStateRef.current,eye=cameraState.eye,target=cameraState.target;
+      const dx=target[0]-eye[0],dy=target[1]-eye[1],dz=target[2]-eye[2];
+      const length=Math.max(.001,Math.hypot(dx,dy,dz));
+      const direction:V3=[dx/length,dy/length,dz/length];
+      const rightX=direction[2],rightZ=-direction[0],rightLength=Math.max(.001,Math.hypot(rightX,rightZ));
+      const start:V3=[
+        eye[0]+direction[0]*.55+(rightX/rightLength)*.19,
+        eye[1]+direction[1]*.55-.13,
+        eye[2]+direction[2]*.55+(rightZ/rightLength)*.19,
+      ];
+      const origin=[campingOriginX,campingGroundY,campingOriginZ];
+      const bunkerX=campingBasementAnchor.x,bunkerZ=campingBasementAnchor.z;
+      let previousY=start[1];
+      const maxDistance=115,stepDistance=.16;
+      for(let distance=.10;distance<=maxDistance;distance+=stepDistance){
+        const point:V3=[
+          start[0]+direction[0]*distance,start[1]+direction[1]*distance,start[2]+direction[2]*distance,
+        ];
+        const localX=point[0]-origin[0],localZ=point[2]-origin[2];
+        let inBunker=false,normal:V3|undefined;
+        if(campingBasementEntered){
+          const relativeX=localX-bunkerX,depth=bunkerZ-localZ;
+          const localY=point[1]-origin[1]-campingBasementBaseGround;
+          if(depth>=55.5&&depth<=95.5){
+            inBunker=true;
+            if(Math.abs(relativeX)>=15.16&&localY>=-15.58&&localY<=-7.15)normal=[-Math.sign(relativeX),0,0];
+            else if(depth>=95.15&&Math.abs(relativeX)<=15.35&&localY>=-15.58&&localY<=-7.15)normal=[0,0,1];
+            else if(localY<=-15.58&&Math.abs(relativeX)<=15.35&&depth<95.15)normal=[0,1,0];
+            else if(localY>=-7.15&&Math.abs(relativeX)<=15.35&&depth<95.15)normal=[0,-1,0];
+          }else if(depth>=18&&depth<55.5){
+            inBunker=true;
+            if(Math.abs(relativeX)>=2.11&&point[1]<origin[1]+campingBasementBaseGround-0.68)normal=[-Math.sign(relativeX||1),0,0];
+          }
+        }
+        if(inBunker&&normal)return {from:start,to:point,hit:true,normal,material:"concrete" as const};
+        if(!inBunker){
+          const terrainY=origin[1]+campingGroundHeight(localX,localZ);
+          if(point[1]<=terrainY+.012&&previousY>terrainY-.18){
+            const hX=campingGroundHeight(localX+.18,localZ)-campingGroundHeight(localX-.18,localZ);
+            const hZ=campingGroundHeight(localX,localZ+.18)-campingGroundHeight(localX,localZ-.18);
+            const magnitude=Math.max(.001,Math.hypot(hX/.36,1,hZ/.36));
+            return {from:start,to:point,hit:true,
+              normal:[-(hX/.36)/magnitude,1/magnitude,-(hZ/.36)/magnitude] as V3,
+              material:"soil" as const};
+          }
+        }
+        previousY=point[1];
+      }
+      const miss:V3=[start[0]+direction[0]*maxDistance,start[1]+direction[1]*maxDistance,start[2]+direction[2]*maxDistance];
+      return {from:start,to:miss,hit:false,normal:[0,1,0] as V3,material:"concrete" as const};
+    };
+    const startJeffWeaponPickup=()=>{
+      if(!isNearJeffWeapon()||jeffWeaponCollected)return;
+      const weapon=jeffSG553FrameRef.current;
+      jeffWeaponCollected=true;weapon.droppedVisible=false;weapon.equipped=true;weapon.aiming=false;
+      weapon.pickupStartedAt=performance.now();weapon.pickupComplete=false;
+      weapon.pickupStartPosition=[
+        campingOriginX+campingBasementAnchor.x+weapon.dropLocalPosition[0],
+        campingGroundY+campingBasementBaseGround+weapon.dropLocalPosition[1],
+        campingOriginZ+campingBasementAnchor.z+weapon.dropLocalPosition[2],
+      ];
+      weapon.pickupStartYaw=weapon.dropYaw;weapon.bullets=8;
+      setJeffWeaponAmmo(8);setJeffWeaponHudVisible(true);revealCampingObjective("none");
+      keys.clear();resetMobileTouchControls();
+    };
+    const fireJeffWeapon=()=>{
+      const weapon=jeffSG553FrameRef.current,now=performance.now();
+      if(!jeffWeaponCollected||!weapon.pickupComplete||weapon.bullets<=0||now<jeffWeaponNextShotAt||
+        pausedRef.current||stageRef.current!=="campingAfterMeteor"||
+        labSecuritySequenceRef.current!=="aftermath"||campingBasementLockerStage!=="idle")return;
+      jeffWeaponNextShotAt=now+145;weapon.bullets=Math.max(0,weapon.bullets-1);weapon.shotAt=now;
+      setJeffWeaponAmmo(weapon.bullets);
+      const shot=traceJeffWeaponShot();
+      weapon.shotFrom=shot.from;weapon.shotTo=shot.to;weapon.shotHit=shot.hit;
+      weapon.impactNormal=shot.normal;weapon.impactMaterial=shot.material;
+      const audio=engineAudioRef.current,context=audio?.context,master=audio?.master;
+      if(context&&master&&context.state!=="closed"){
+        if(context.state!=="running")void context.resume().catch(()=>{});
+        try{
+          const buffer=crossRifleShotAudioBufferRef.current;
+          const fallback=context.createBuffer(1,Math.floor(context.sampleRate*.27),context.sampleRate);
+          if(!buffer){
+            const samples=fallback.getChannelData(0);
+            for(let index=0;index<samples.length;index++)samples[index]=(Math.random()*2-1)*Math.pow(1-index/samples.length,2.8);
+          }
+          const source=context.createBufferSource(),panner=context.createPanner();
+          source.buffer=buffer??fallback;panner.panningModel="HRTF";panner.distanceModel="inverse";
+          panner.refDistance=2.6;panner.maxDistance=95;panner.rolloffFactor=.36;
+          panner.positionX.setValueAtTime(shot.from[0],context.currentTime);
+          panner.positionY.setValueAtTime(shot.from[1],context.currentTime);
+          panner.positionZ.setValueAtTime(shot.from[2],context.currentTime);
+          const dry=context.createGain();dry.gain.value=1.65;
+          const compressor=context.createDynamicsCompressor();
+          compressor.threshold.value=-20;compressor.knee.value=7;compressor.ratio.value=5;
+          compressor.attack.value=.002;compressor.release.value=.38;
+          const delay=context.createDelay(1.1),filter=context.createBiquadFilter(),echo=context.createGain();
+          delay.delayTime.value=.29;filter.type="lowpass";filter.frequency.value=1450;echo.gain.value=.23;
+          source.connect(panner);panner.connect(dry);dry.connect(compressor);compressor.connect(master);
+          panner.connect(delay);delay.connect(filter);filter.connect(echo);echo.connect(master);
+          source.onended=()=>{try{source.disconnect();panner.disconnect();dry.disconnect();compressor.disconnect();delay.disconnect();filter.disconnect();echo.disconnect();}catch{}};
+          source.start(context.currentTime);
+          source.stop(context.currentTime+(buffer?Math.min(2.8,Math.max(.2,buffer.duration)):.27));
+          if(shot.hit){
+            const impact=context.createOscillator(),impactFilter=context.createBiquadFilter(),impactGain=context.createGain();
+            impact.type=shot.material==="metal"?"triangle":"sine";
+            impact.frequency.setValueAtTime(shot.material==="metal"?1850:shot.material==="wood"?430:260,context.currentTime);
+            impact.frequency.exponentialRampToValueAtTime(shot.material==="metal"?470:90,context.currentTime+.18);
+            impactFilter.type="bandpass";impactFilter.frequency.value=shot.material==="metal"?1200:shot.material==="wood"?510:320;
+            impactFilter.Q.value=shot.material==="metal"?2.2:.85;
+            impactGain.gain.setValueAtTime(.0001,context.currentTime);
+            impactGain.gain.linearRampToValueAtTime(shot.material==="metal"?.065:.045,context.currentTime+.006);
+            impactGain.gain.exponentialRampToValueAtTime(.0001,context.currentTime+.22);
+            impact.connect(impactFilter);impactFilter.connect(impactGain);impactGain.connect(master);
+            impact.onended=()=>{try{impact.disconnect();impactFilter.disconnect();impactGain.disconnect();}catch{}};
+            impact.start(context.currentTime);impact.stop(context.currentTime+.23);
+          }
+        }catch(error){console.warn("No se pudo reproducir el sonido de la SG 553",error);}
+      }
     };
     const isNearCampingBasementTvRemote=()=>{
       const targetX=campingBasementAnchor.x+CAMPING_BASEMENT_TV_REMOTE_LOCAL.x;
@@ -12744,6 +12894,9 @@ export function Route40LowPolyOpening() {
 
       const key = event.key.toLowerCase();
       const securityStage=labSecuritySequenceRef.current;
+      if(campingBasementLockerStage==="hidden"&&key==="f"&&!event.repeat){
+        event.preventDefault();event.stopPropagation();flashlightToggleActionRef.current?.();return;
+      }
       if(securityStage==="alert"){
         event.preventDefault();event.stopPropagation();
         if(key==="e"&&!event.repeat)labSecurityOpenCameraActionRef.current?.();
@@ -13295,7 +13448,6 @@ export function Route40LowPolyOpening() {
     let labSecurityIntruderBodyMesh:Mesh|null=null;
     let labSecurityIntruderHeadMesh:Mesh|null=null;
     let labSecurityFuelCanMesh:Mesh|null=null;
-    let labSecurityWeaponMesh:Mesh|null=null;
     let labSecurityCameraFramebuffer:WebGLFramebuffer|null=null;
     let labSecurityCameraTexture:WebGLTexture|null=null;
     let labSecurityCameraDepth:WebGLRenderbuffer|null=null;
@@ -13515,7 +13667,6 @@ export function Route40LowPolyOpening() {
         labSecurityIntruderBodyMesh=createMesh(gl,buildLabSecurityIntruderBody());
         labSecurityIntruderHeadMesh=createMesh(gl,buildLabSecurityIntruderHead());
         labSecurityFuelCanMesh=createMesh(gl,buildLabSecurityFuelCan());
-        labSecurityWeaponMesh=createMesh(gl,buildLabSecurityWeapon());
         labSecurityCabinFireMesh=createMesh(gl,buildLabSecurityCabinFire());
         labSecurityCabinSmokeMesh=createMesh(gl,buildLabSecurityCabinSmoke());
       }catch(securityIntruderSetupError){
@@ -13523,8 +13674,7 @@ export function Route40LowPolyOpening() {
         if(labSecurityIntruderBodyMesh)gl.deleteBuffer(labSecurityIntruderBodyMesh.buffer);
         if(labSecurityIntruderHeadMesh)gl.deleteBuffer(labSecurityIntruderHeadMesh.buffer);
         if(labSecurityFuelCanMesh)gl.deleteBuffer(labSecurityFuelCanMesh.buffer);
-        if(labSecurityWeaponMesh)gl.deleteBuffer(labSecurityWeaponMesh.buffer);
-        labSecurityIntruderBodyMesh=null;labSecurityIntruderHeadMesh=null;labSecurityFuelCanMesh=null;labSecurityWeaponMesh=null;
+        labSecurityIntruderBodyMesh=null;labSecurityIntruderHeadMesh=null;labSecurityFuelCanMesh=null;
       }
       setMotionBlurAvailable(!mobileRenderTarget && motionBlurPipeline !== null);
 
@@ -13686,6 +13836,9 @@ export function Route40LowPolyOpening() {
     const meteorLightPositionLocation = gl.getUniformLocation(program, "uMeteorLightPosition");
     const meteorLightStrengthLocation = gl.getUniformLocation(program, "uMeteorLightStrength");
     const basementTerrainCutoutLocation=gl.getUniformLocation(program,"uBasementTerrainCutout");
+    const lockerFlashlightBoundsLocation=gl.getUniformLocation(program,"uLockerFlashlightBounds");
+    const lockerFlashlightHeightBoundsLocation=gl.getUniformLocation(program,"uLockerFlashlightHeightBounds");
+    const lockerFlashlightRestrictionLocation=gl.getUniformLocation(program,"uLockerFlashlightRestriction");
     const bunkerRoomOriginLocation=gl.getUniformLocation(program,"uBunkerRoomOrigin");
     const bunkerPowerLocation=gl.getUniformLocation(program,"uBunkerPower");
     const bunkerGeneratorPositionLocation=gl.getUniformLocation(program,"uBunkerGeneratorPosition");
@@ -14749,11 +14902,9 @@ export function Route40LowPolyOpening() {
         }
         if(lockerAge>=1480){
           campingBasementLockerStage="idle";keys.clear();
-          if(campingBasementLockerFlashlightWasOn){
-            flashlightEnabledRef.current=true;setFlashlightEnabled(true);
-            flashlightActivationStartedAt=now;
+          if(labSecuritySequenceRef.current==="aftermath"&&!jeffWeaponCollected){
+            revealCampingObjective("grabJeffWeapon");
           }
-          campingBasementLockerFlashlightWasOn=false;
         }
       }
       if(campingBasementLockerStage!=="idle"){
@@ -15012,6 +15163,24 @@ export function Route40LowPolyOpening() {
             campingApproachMesh=createMesh(gl,buildCampingApproach(campingObstacles,campingTreeShadowData,treeCanopyBuilder));
             campingBasementAnchor=findCampingBasementAnchor(campingObstacles);
             campingBasementBaseGround=campingGroundHeight(campingBasementAnchor.x,campingBasementAnchor.z);
+            jeffWeaponCollected=false;jeffWeaponNextShotAt=0;jeffWeaponAimBlend=0;
+            jeffSG553FrameRef.current={
+              active:false,droppedVisible:false,equipped:false,aiming:false,
+              pickupStartedAt:0,pickupComplete:false,pickupStartPosition:[0,0,0],pickupStartYaw:0,
+              shotAt:0,shotFrom:[0,0,0],shotTo:[0,0,-1],shotHit:false,impactNormal:[0,1,0],
+              impactMaterial:"concrete",bullets:8,walkBlend:0,
+              dropLocalPosition:[8.85,-15.24,-73.18],dropYaw:-0.42,
+            };
+            setJeffWeaponHudVisible(false);setJeffWeaponAmmo(8);
+            jeffWeaponCollected=false;jeffWeaponNextShotAt=0;jeffWeaponAimBlend=0;
+            jeffSG553FrameRef.current={
+              active:false,droppedVisible:false,equipped:false,aiming:false,
+              pickupStartedAt:0,pickupComplete:false,pickupStartPosition:[0,0,0],pickupStartYaw:0,
+              shotAt:0,shotFrom:[0,0,0],shotTo:[0,0,-1],shotHit:false,impactNormal:[0,1,0],
+              impactMaterial:"concrete",bullets:8,walkBlend:0,
+              dropLocalPosition:[8.85,-15.24,-73.18],dropYaw:-0.42,
+            };
+            setJeffWeaponHudVisible(false);setJeffWeaponAmmo(8);
             try{
               campingBasementEntranceMesh=createMesh(gl,buildCampingBasementEntrance());
               campingBasementKeypadMesh=createMesh(gl,buildCampingBasementKeypad());
@@ -17180,6 +17349,7 @@ export function Route40LowPolyOpening() {
         target=[eye[0]+Math.sin(onFootYaw)*pitchCos*26,eye[1]+Math.sin(onFootPitch)*26,eye[2]-Math.cos(onFootYaw)*pitchCos*26];
         fov=mix(70*Math.PI/180,57*Math.PI/180,lockerBlend);
       }
+      if(jeffWeaponCollected)fov=mix(fov,58*Math.PI/180,jeffWeaponAimBlend);
       const projection = perspective(fov, width / height, 0.1, 520);
       const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
       const cameraLean=onFootMoving?onFootCameraLean:0;
@@ -17208,6 +17378,19 @@ export function Route40LowPolyOpening() {
         bunkerOrigin: [bunkerWorldOriginX, bunkerWorldOriginY, bunkerWorldOriginZ],
         playerPosition: [campingOriginX + campingPlayerX, eye[1], campingOriginZ + campingPlayerZ],
       };
+      const jeffWeaponFrame=jeffSG553FrameRef.current;
+      jeffWeaponFrame.active=stageRef.current==="campingAfterMeteor"&&
+        labSecuritySequenceRef.current==="aftermath"&&campingBasementEntered;
+      jeffWeaponFrame.droppedVisible=jeffWeaponFrame.active&&!jeffWeaponCollected&&
+        campingBasementLockerStage==="idle";
+      jeffWeaponFrame.equipped=jeffWeaponCollected;
+      jeffWeaponFrame.walkBlend=onFootMoving?Math.max(.35,onFootRunBlend):0;
+      const weaponAimTarget=jeffWeaponCollected&&jeffWeaponFrame.pickupComplete&&jeffWeaponFrame.aiming?1:0;
+      jeffWeaponAimBlend+=(weaponAimTarget-jeffWeaponAimBlend)*(1-Math.exp(-dt*10.5));
+      if(jeffWeaponCollected&&jeffWeaponFrame.shotAt>0){
+        const recoilAge=now-jeffWeaponFrame.shotAt;
+        if(recoilAge<220)target[1]+=Math.exp(-recoilAge/72)*.12;
+      }
 
       const cabinResearchActive=stageRef.current==="campingAfterMeteor"&&
         sniperRadioConversationFinishedAt>0&&!campingPortalDimensionActive&&!pausedRef.current&&
@@ -17529,6 +17712,13 @@ export function Route40LowPolyOpening() {
       gl.uniform3f(flashlightPositionLocation,flashlightLensPosition[0],flashlightLensPosition[1],flashlightLensPosition[2]);
       gl.uniform3f(flashlightDirectionLocation,flashlightForward[0],flashlightForward[1],flashlightForward[2]);
       gl.uniform1f(flashlightStrengthLocation,flashlightActivationBlend);
+      const lockerLightRestricted=campingBasementLockerStage!=="idle";
+      gl.uniform4f(lockerFlashlightBoundsLocation,
+        bunkerWorldOriginX+CAMPING_BASEMENT_LOCKER_LOCAL.x,
+        bunkerWorldOriginZ+CAMPING_BASEMENT_LOCKER_LOCAL.z,0.76,1.18);
+      gl.uniform2f(lockerFlashlightHeightBoundsLocation,
+        bunkerWorldOriginY-15.55,bunkerWorldOriginY-11.45);
+      gl.uniform1f(lockerFlashlightRestrictionLocation,lockerLightRestricted?1:0);
       gl.uniform3f(cameraPositionLocation, eye[0], eye[1], eye[2]);
       const identity = translation(0, 0, 0);
       if(campingStage){
@@ -17536,7 +17726,11 @@ export function Route40LowPolyOpening() {
           const campingModel=translation(campingOriginX,campingGroundY,campingOriginZ);
           // Se descartan solo fragmentos de terreno etiquetados debajo del bunker; terreno exterior y colisiones no cambian.
           const showBasementCutout=stageRef.current==="campingAfterMeteor"&&sniperRadioConversationFinishedAt>0&&!campingPortalDimensionActive;
-          gl.uniform4f(basementTerrainCutoutLocation,showBasementCutout?bunkerWorldOriginX:0,showBasementCutout?bunkerWorldOriginZ:0,showBasementCutout?2.95:0,showBasementCutout?15.96:0);
+          gl.uniform4f(basementTerrainCutoutLocation,
+            showBasementCutout?bunkerWorldOriginX:0,
+            showBasementCutout?bunkerWorldOriginZ:0,
+            showBasementCutout?2.88:0,
+            showBasementCutout?2.53:0);
           gl.disable(gl.BLEND);
           gl.depthMask(true);
           bindMesh(gl,program,campingApproachMesh,viewProjection,view,campingModel);
@@ -17652,11 +17846,6 @@ export function Route40LowPolyOpening() {
             bindMesh(gl,program,labSecurityIntruderBodyMesh,viewProjection,view,corpseBase);
             bindMesh(gl,program,labSecurityIntruderHeadMesh,viewProjection,view,
               multiply(corpseBase,multiply(translation(0,1.89,0),rotationY(.10))));
-            if(labSecurityWeaponMesh){
-              const weaponModel=multiply(basementOrigin,multiply(translation(8.85,-15.27,-73.18),
-                multiply(rotationY(-.42),scaling(1.05,1.05,1.05))));
-              bindMesh(gl,program,labSecurityWeaponMesh,viewProjection,view,weaponModel);
-            }
           }
           if(campingBasementLockerDoorMesh){
             let lockerDoorBlend=0;
@@ -20101,7 +20290,6 @@ export function Route40LowPolyOpening() {
       if(labSecurityIntruderBodyMesh)gl.deleteBuffer(labSecurityIntruderBodyMesh.buffer);
       if(labSecurityIntruderHeadMesh)gl.deleteBuffer(labSecurityIntruderHeadMesh.buffer);
       if(labSecurityFuelCanMesh)gl.deleteBuffer(labSecurityFuelCanMesh.buffer);
-      if(labSecurityWeaponMesh)gl.deleteBuffer(labSecurityWeaponMesh.buffer);
       labSecurityAlertTriggerRef.current=null;labSecurityOpenCameraActionRef.current=null;
       if(labSecurityCabinFireMesh)gl.deleteBuffer(labSecurityCabinFireMesh.buffer);
       if(labSecurityCabinSmokeMesh)gl.deleteBuffer(labSecurityCabinSmokeMesh.buffer);
@@ -20446,6 +20634,7 @@ export function Route40LowPolyOpening() {
         aria-label="Cinemática 3D low poly de PATAGONIA UNKNOWN: un auto atraviesa una carretera patagónica entre pinos geométricos y montañas."
       />
       <CampingBasementSkinnyBobOverlay frameRef={skinnyBobFrameStateRef} onWallImpact={() => engineAudioRef.current?.playSkinnyBobWallImpact()} />
+      <JeffSG553Overlay frameRef={skinnyBobFrameStateRef} weaponRef={jeffSG553FrameRef} />
       <CampingInjuredAlienOverlay frameRef={injuredAlienFrameRef} />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[29] overflow-hidden">
         {CAMPING_BASEMENT_PICTURE_FRAMES.map((picture,index)=>(
