@@ -13031,6 +13031,22 @@ export function Route40LowPolyOpening() {
       campingDawnStartedAt = shiftTimer(campingDawnStartedAt);
       campingAircraftFlyoverQueuedAt=shiftTimer(campingAircraftFlyoverQueuedAt);
       campingAircraftFlyoverStartedAt=shiftTimer(campingAircraftFlyoverStartedAt);
+      finalAlienHuntStartedAt=shiftTimer(finalAlienHuntStartedAt);
+      finalAlienHuntCompletedAt=shiftTimer(finalAlienHuntCompletedAt);
+      finalAlienNextSpawnAt=shiftTimer(finalAlienNextSpawnAt);
+      finalAlienLastKillAt=shiftTimer(finalAlienLastKillAt);
+      finalAlienPlayerDeadAt=shiftTimer(finalAlienPlayerDeadAt);
+      finalAlienPlayerInvulnerableUntil=shiftTimer(finalAlienPlayerInvulnerableUntil);
+      finalAlienLastDamageAt=shiftTimer(finalAlienLastDamageAt);
+      finalAlienPulseStartedAt=shiftTimer(finalAlienPulseStartedAt);
+      for(const enemy of finalAlienEnemies){
+        enemy.spawnedAt=shiftTimer(enemy.spawnedAt);
+        enemy.stateStartedAt=shiftTimer(enemy.stateStartedAt);
+        enemy.nextAttackAt=shiftTimer(enemy.nextAttackAt);
+        enemy.lastAttackAt=shiftTimer(enemy.lastAttackAt);
+        enemy.hitAt=shiftTimer(enemy.hitAt);
+        enemy.dyingAt=shiftTimer(enemy.dyingAt);
+      }
       campingRestFinishedAt = shiftTimer(campingRestFinishedAt);
       nitroStartedAt = shiftTimer(nitroStartedAt);
       nitroCooldownUntil = shiftTimer(nitroCooldownUntil);
@@ -14668,6 +14684,15 @@ export function Route40LowPolyOpening() {
       campingDawnProgress = 0;
       campingDawnStartedAt = 0;
       campingAircraftFlyoverQueuedAt=0;campingAircraftFlyoverStartedAt=0;campingAircraftFlyoverPlayed=false;campingAircraftFlyoverPath=null;
+      finalAlienHuntStartedAt=0;finalAlienHuntCompletedAt=0;finalAlienNextSpawnAt=0;finalAlienLastKillAt=0;finalAlienHighestSpawnedId=0;
+      finalAlienPlayerDeadAt=0;finalAlienPlayerInvulnerableUntil=0;finalAlienLastDamageAt=0;
+      finalAlienPlayerHealthLocal=FINAL_ALIEN_PLAYER_MAX_HEALTH;finalAlienKillCountLocal=0;
+      finalAlienRespawnX=0;finalAlienRespawnZ=0;finalAlienRespawnYaw=0;
+      finalAlienPulseStartedAt=0;finalAlienPulseX=0;finalAlienPulseZ=0;finalAlienEnemies.length=0;
+      setFinalAlienHuntVisible(false);setFinalAlienKills(0);setFinalAlienPlayerHealth(FINAL_ALIEN_PLAYER_MAX_HEALTH);
+      setFinalAlienPlayerDead(false);setFinalAlienHuntCompleted(false);setFinalAlienDamageFlash(false);
+      if(finalAlienDamageFlashTimerRef.current!==null){window.clearTimeout(finalAlienDamageFlashTimerRef.current);finalAlienDamageFlashTimerRef.current=null;}
+      stopAlienShotHorrorAmbience(0);
       campingFadeStartedAt = 0;
       campingTrunkOpenedAt = 0;
       campingTentAssemblyStartedAt = 0;
@@ -16600,7 +16625,8 @@ export function Route40LowPolyOpening() {
           now-cabinExitedAfterPowerCutAt<8200&&!cabinAutoWalkActive;
         const alienMovementLock=portalTransitionLock||forestGreyMovementLock||surgeryMovementLock||awakeningMovementLock||
           cabinPhotoInspectRef.current!==null||cabinNoteInspectRef.current||cabinAbductionMovementLock||
-          standUpMovementLock||alienShotSequenceMovementLock||cabinExitMovementLock||campingBasementLadderActive||campingBasementGeneratorActivationStartedAt>0;
+          standUpMovementLock||alienShotSequenceMovementLock||cabinExitMovementLock||campingBasementLadderActive||
+          campingBasementGeneratorActivationStartedAt>0||finalAlienPlayerDeadAt>0;
         const forward=cabinAutoWalkActive?cabinAutoWalkBlend:alienMovementLock?0:clamp((keys.has("w")?1:0)-(keys.has("s")?1:0)-mobileWalkStickRef.current.y,-1,1);
         const strafe=cabinAutoWalkActive?0:alienMovementLock?0:clamp((keys.has("d")?1:0)-(keys.has("a")?1:0)+mobileWalkStickRef.current.x,-1,1);
         const magnitude=Math.hypot(forward,strafe);
@@ -17243,7 +17269,13 @@ export function Route40LowPolyOpening() {
             console.warn("supersonic craft.mp3 todavía no está disponible para el sobrevuelo");
           }
         }
+        if(finalAlienHuntStartedAt<=0&&campingAircraftFlyoverPlayed&&campingAircraftFlyoverPath&&
+          now>=campingAircraftFlyoverStartedAt+campingAircraftFlyoverPath.durationMs+520&&
+          !campingBasementEntered&&stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive){
+          startFinalAlienHunt(now);
+        }
       }
+      updateFinalAlienHunt(now,dt);
       const meteorSequenceAge=campingMeteorSequenceStartedAt>0?now-campingMeteorSequenceStartedAt:-1;
       const meteorImpactAge=meteorSequenceAge-CAMPING_METEOR_IMPACT_OFFSET_MS;
       const meteorImpactWorld:V3=[campingOriginX+campingMeteorImpactLocalX,campingGroundY+campingGroundHeight(campingMeteorImpactLocalX,campingMeteorImpactLocalZ),campingOriginZ+campingMeteorImpactLocalZ];
