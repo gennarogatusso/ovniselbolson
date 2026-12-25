@@ -139,13 +139,13 @@ export function moveFinalAlienTowardPlayer(
   const dz = playerZ - z;
   const distance = Math.hypot(dx, dz);
   if (distance < 0.0001 || !Number.isFinite(distance)) {
-    return { x, z, yaw: Math.atan2(dx, -dz), distance };
+    return { x, z, yaw: Math.atan2(dx, dz), distance };
   }
   const step = Math.min(distance, Math.max(0, speed) * Math.min(0.05, Math.max(0, deltaSeconds)));
   return {
     x: x + (dx / distance) * step,
     z: z + (dz / distance) * step,
-    yaw: Math.atan2(dx, -dz),
+    yaw: Math.atan2(dx, dz),
     distance,
   };
 }
