@@ -12494,13 +12494,14 @@ export function Route40LowPolyOpening() {
     };
     const toggleFlashlight = () => {
       if (stageRef.current !== "campingAfterMeteor" || campingForestAwakeningControlsLocked) return;
-      if(campingBasementLockerStage==="hidden")campingBasementLockerFlashlightTouched=true;
+      const insideLocker=campingBasementLockerStage==="hidden";
+      if(insideLocker)campingBasementLockerFlashlightTouched=true;
       const next = !flashlightEnabledRef.current;
       flashlightEnabledRef.current = next;
       flashlightActivationStartedAt=next?performance.now():0;
       setFlashlightEnabled(next);
       setFlashlightHintVisible(false);
-      if (next && !flashlightObjectiveRevealedRef.current) {
+      if (next && !insideLocker && !flashlightObjectiveRevealedRef.current) {
         flashlightObjectiveRevealedRef.current = true;
         revealCampingObjective("exploreImpact");
       }
