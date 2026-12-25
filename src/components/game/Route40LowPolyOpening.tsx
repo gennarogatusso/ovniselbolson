@@ -5,6 +5,12 @@ import { CampingInjuredAlienOverlay, type InjuredAlienSceneFrame } from "./Campi
 import { CampingBasementSkinnyBobOverlay, type SkinnyBobFrameState } from "./CampingBasementSkinnyBobOverlay";
 import { JeffSG553Overlay, type JeffSG553FrameState, type JeffWeaponImpactMaterial } from "./JeffSG553Overlay";
 import { PatagoniaDebugPanel, DEBUG_SCENARIOS, type DebugScenarioId, type DebugStatus } from "./PatagoniaDebugPanel";
+import {
+  getCampingAuroraOpacity,
+  getCampingDawnNightProgress,
+  getCampingDawnProgress,
+  getCampingSunAbovePeakOffset,
+} from "./camping-dawn";
 
 type MobileStick = { x: number; y: number };
 type TouchPointerRef = { current: number | null };
@@ -1697,6 +1703,54 @@ function buildCampingMilkyWayDome() {
         point(angle0, offset1),
         white,
       );
+    }
+  }
+  return mesh;
+}
+
+function buildCampingAuroraCurtains() {
+  const mesh = new MeshBuilder();
+  const radius = 470.8;
+  const columns = 128;
+  const rows = 14;
+  const white = hex("#ffffff");
+  const layers = [
+    { base: 0.11, top: 0.69, phase: 0.35, wave: 0.052 },
+    { base: 0.18, top: 0.83, phase: 2.25, wave: 0.071 },
+    { base: 0.075, top: 0.56, phase: 4.15, wave: 0.043 },
+  ];
+  const point = (azimuth: number, altitude: number): V3 => [
+    Math.sin(azimuth) * Math.cos(altitude) * radius,
+    Math.sin(altitude) * radius,
+    -Math.cos(azimuth) * Math.cos(altitude) * radius,
+  ];
+
+  // Tres cortinas esféricas superpuestas rodean la bóveda completa para que sigan
+  // presentes al girar la cámara. El shader anima pliegues y filamentos, no tarjetas.
+  for (const layer of layers) {
+    const waveAt = (azimuth: number) =>
+      Math.sin(azimuth * 2.7 + layer.phase) * layer.wave +
+      Math.sin(azimuth * 6.1 - layer.phase * 1.6) * layer.wave * 0.34;
+    for (let column = 0; column < columns; column++) {
+      const az0 = (column / columns) * Math.PI * 2;
+      const az1 = ((column + 1) / columns) * Math.PI * 2;
+      const wave0 = waveAt(az0);
+      const wave1 = waveAt(az1);
+      const base0 = layer.base + wave0 * 0.30;
+      const base1 = layer.base + wave1 * 0.30;
+      const top0 = layer.top + wave0;
+      const top1 = layer.top + wave1;
+      for (let row = 0; row < rows; row++) {
+        const t0 = row / rows;
+        const t1 = (row + 1) / rows;
+        mesh.quad(
+          point(az0, mix(base0, top0, t0)),
+          point(az1, mix(base1, top1, t0)),
+          point(az1, mix(base1, top1, t1)),
+          point(az0, mix(base0, top0, t1)),
+          white,
+        );
+      }
     }
   }
   return mesh;
@@ -8963,6 +9017,7 @@ uniform float uAlienWormMaterial;
 uniform float uCowMaterial;
 uniform float uGreySkinMaterial;
 uniform float uCampingNightProgress;
+uniform float uCampingDawnProgress;
 uniform float uCampingSkyPass;
 uniform vec4 uBasementTerrainCutout;
 uniform vec4 uLockerFlashlightBounds;
@@ -9339,6 +9394,11 @@ void main() {
     color = mix(vColor, nightSky, night);
     vec3 sunsetHaze = vec3(0.30, 0.085, 0.035) * pow(horizon, 1.7) * (1.0 - night) * 0.42;
     color += sunsetHaze;
+    float dawn = clamp(uCampingDawnProgress, 0.0, 1.0);
+    float orangeHorizon = pow(horizon, 2.15);
+    float roseHaze = pow(horizon, 1.35) * (1.0 - orangeHorizon);
+    color += vec3(0.55, 0.13, 0.065) * orangeHorizon * dawn * 0.34;
+    color += vec3(0.32, 0.105, 0.22) * roseHaze * dawn * 0.22;
   } else if (uCampingSkyPass > 1.5 && uCampingSkyPass < 2.5) {
     color = vColor;
   } else if (uCampingSkyPass > 2.5 && uCampingSkyPass < 3.5) {
@@ -9406,6 +9466,41 @@ void main() {
       0.0,
       0.66
     );
+  } else if (uCampingSkyPass > 6.5 && uCampingSkyPass < 7.5) {
+    // Cortinas australes: campos esféricos 3D con ondas lentas, pliegues verticales
+    // y rayos finos. El tiempo es continuo y determinista para evitar parpadeos.
+    vec3 direction = normalize(vLocalPosition);
+    float azimuth = atan(direction.x, -direction.z);
+    float altitude = asin(clamp(direction.y, -1.0, 1.0));
+    float broad = valueNoise(vec2(azimuth * 4.1 + uTime * 0.024, altitude * 7.8 - uTime * 0.016));
+    float medium = valueNoise(vec2(azimuth * 15.0 - uTime * 0.041, altitude * 20.0 + uTime * 0.021));
+    float foldPhase = azimuth * 25.0 +
+      sin(azimuth * 4.2 + uTime * 0.036) * 2.15 + altitude * 7.2 - uTime * 0.061;
+    float foldWave = 0.5 + 0.5 * sin(foldPhase);
+    float curtainFold = pow(max(0.0, foldWave), 2.25);
+    float rayPhase = azimuth * 58.0 +
+      sin(azimuth * 8.5 + uTime * 0.027) * 1.55 + altitude * 9.5 - uTime * 0.047;
+    float fineRays = pow(max(0.0, 0.5 + 0.5 * sin(rayPhase)), 13.0);
+    float lowerFade = smoothstep(0.085, 0.16, altitude);
+    float upperFade = 1.0 - smoothstep(0.65, 0.87, altitude);
+    float envelope = lowerFade * upperFade;
+    float slowPulse = 0.88 + 0.12 * sin(uTime * 0.12 + azimuth * 2.3);
+    float strength = (0.14 + curtainFold * 0.37 + fineRays * 0.22) *
+      (0.60 + broad * 0.40) * (0.76 + medium * 0.24) * slowPulse;
+
+    float spectrum = 0.5 + 0.5 * sin(azimuth * 1.65 + altitude * 2.6 + uTime * 0.012);
+    float roseShift = 0.5 + 0.5 * sin(azimuth * 1.08 - altitude * 2.1 - uTime * 0.009);
+    vec3 green = vec3(0.075, 0.88, 0.40);
+    vec3 turquoise = vec3(0.045, 0.66, 0.88);
+    vec3 violet = vec3(0.37, 0.15, 0.80);
+    vec3 pink = vec3(0.90, 0.31, 0.63);
+    vec3 greenCurtain = mix(green, turquoise, spectrum);
+    vec3 violetCurtain = mix(violet, pink, roseShift);
+    float violetBlend = smoothstep(0.42, 0.94, roseShift) * 0.58;
+    vec3 auroraColor = mix(greenCurtain, violetCurtain, violetBlend);
+    auroraColor = mix(auroraColor, vec3(0.54, 0.96, 0.83), curtainFold * 0.16);
+    color = auroraColor * (0.46 + curtainFold * 0.60 + fineRays * 0.24);
+    campingSkyAlpha = clamp(envelope * strength, 0.0, 0.58);
   }
   vec3 highlights = max(color - vec3(0.52, 0.56, 0.62), vec3(0.0));
   color += highlights * 0.18;
@@ -11769,7 +11864,7 @@ export function Route40LowPolyOpening() {
     let cabinAbductionHumStop:(()=>void)|null=null;
     let onFootRunBlend=0,onFootStepPhase=0,onFootMoving=false,onFootCrouchBlend=0,onFootCameraLean=0;
     let lastGrassStepIndex=0;
-    let campingPlayerStartX=0,campingPlayerStartZ=0,campingMaxExploreDistance=0,campingNightProgress=0;
+    let campingPlayerStartX=0,campingPlayerStartZ=0,campingMaxExploreDistance=0,campingNightProgress=0,campingDawnProgress=0;
     let campingTrunkOpenedAt=0,campingTentAssemblyStartedAt=0;
     let campingTentTaken=false,campingTentCarried=false,campingTentPlaced=false;
     let campingTentX=0,campingTentZ=0;
@@ -11780,7 +11875,7 @@ export function Route40LowPolyOpening() {
     let campingToolboxOpened=false,campingFlashlightTaken=false,campingMetalCaseTaken=false;
     let flashlightActivationStartedAt=0;
     let campingChairPlaced=false,campingChairX=0,campingChairZ=0,campingChairYaw=0;
-    let campingRestStartedAt=0,campingSunsetStartedAt=0,campingRestFinishedAt=0,campingRestStartEye:V3=[0,0,0],campingRestSeatEye:V3=[0,0,0];
+    let campingRestStartedAt=0,campingSunsetStartedAt=0,campingRestFinishedAt=0,campingDawnStartedAt=0,campingRestStartEye:V3=[0,0,0],campingRestSeatEye:V3=[0,0,0];
     let campingMeteorSequenceStartedAt=0,campingMeteorImpactLocalX=66,campingMeteorImpactLocalZ=-198;
     let campingAfterMeteorStartedAt=0;
     let campingAfterMeteorCameraStartEye:V3=[0,0,0],campingAfterMeteorCameraStartTarget:V3=[0,0,0];
@@ -12775,6 +12870,7 @@ export function Route40LowPolyOpening() {
       surgeryJumpscareRecoveryStartedAt=shiftTimer(surgeryJumpscareRecoveryStartedAt);
       campingSmokeStartedAt = shiftTimer(campingSmokeStartedAt);
       campingSunsetStartedAt = shiftTimer(campingSunsetStartedAt);
+      campingDawnStartedAt = shiftTimer(campingDawnStartedAt);
       campingRestFinishedAt = shiftTimer(campingRestFinishedAt);
       nitroStartedAt = shiftTimer(nitroStartedAt);
       nitroCooldownUntil = shiftTimer(nitroCooldownUntil);
@@ -13628,6 +13724,7 @@ export function Route40LowPolyOpening() {
     let campingFishSplashZ = 0;
     let campingNightBirdNextAt=0;
     let campingSkyMesh: Mesh | null = null;
+    let campingAuroraMesh: Mesh | null = null;
     let campingStarsMesh: Mesh | null = null;
     let campingCloudsMesh: Mesh | null = null;
     let campingNebulaMesh: Mesh | null = null;
@@ -14098,6 +14195,8 @@ export function Route40LowPolyOpening() {
       campingPlayerStartZ = -48;
       campingMaxExploreDistance = 0;
       campingNightProgress = 0;
+      campingDawnProgress = 0;
+      campingDawnStartedAt = 0;
       campingFadeStartedAt = 0;
       campingTrunkOpenedAt = 0;
       campingTentAssemblyStartedAt = 0;
@@ -14127,6 +14226,7 @@ export function Route40LowPolyOpening() {
       campingRestStartedAt = 0;
       campingSunsetStartedAt = 0;
       campingRestFinishedAt = 0;
+      campingDawnStartedAt = 0;
       campingRestStartEye = [0, 0, 0];
       campingRestSeatEye = [0, 0, 0];
       campingRestStartYaw = 0;
@@ -15787,6 +15887,7 @@ export function Route40LowPolyOpening() {
             campingRiverGlintsMesh=createMesh(gl,buildCampingRiverGlints());
             campingRiverWavesMesh=createMesh(gl,buildCampingRiverWaves());
             campingSkyMesh=createMesh(gl,buildCampingSkyDome());
+            campingAuroraMesh=createMesh(gl,buildCampingAuroraCurtains());
             campingStarsMesh=createMesh(gl,buildCampingStarfield());
             campingCloudsMesh=createMesh(gl,buildCampingSunsetClouds());
             campingNebulaMesh=createMesh(gl,buildCampingMilkyWayNebulae());
@@ -15972,7 +16073,11 @@ export function Route40LowPolyOpening() {
         }
         if(campingBasementEntered&&basementDepth< -1.5){
           campingBasementEntered=false;
-          if(jeffWeaponCollected&&campingObjectiveRef.current==="exitBunker")completeCampingObjective("none");
+          if(jeffWeaponCollected&&campingObjectiveRef.current==="exitBunker"){
+            completeCampingObjective("none");
+            // La transición nace al cruzar completamente al exterior, nunca dentro del búnker.
+            if(campingDawnStartedAt<=0)campingDawnStartedAt=now;
+          }
           if(!bunkerSecretSongUnlockedRef.current){stopBunkerCodeMusic();stopBunkerMusic();}
         }
         campingBasementDoorBlend=mix(campingBasementDoorBlend,campingBasementDoorOpen?1:0,1-Math.exp(-Math.min(dt,0.05)*2.05));
@@ -16623,6 +16728,11 @@ export function Route40LowPolyOpening() {
         }else{
           campingNightProgress=0;
         }
+        campingDawnProgress=campingDawnStartedAt>0
+          ?getCampingDawnProgress(campingDawnStartedAt,now):0;
+        if(campingDawnStartedAt>0){
+          campingNightProgress=getCampingDawnNightProgress(campingDawnProgress);
+        }
       }
       const meteorSequenceAge=campingMeteorSequenceStartedAt>0?now-campingMeteorSequenceStartedAt:-1;
       const meteorImpactAge=meteorSequenceAge-CAMPING_METEOR_IMPACT_OFFSET_MS;
@@ -16661,11 +16771,12 @@ export function Route40LowPolyOpening() {
       gl.uniform1f(fogFarLocation,campingPortalDimensionActive?220.0:campingStage?470.0:238.0);
       gl.uniform3f(
         fogLocation,
-        campingPortalDimensionActive?1:campingStage?mix(0.34,0.035,campingNightProgress):0.57,
-        campingPortalDimensionActive?1:campingStage?mix(0.30,0.055,campingNightProgress):0.36,
-        campingPortalDimensionActive?1:campingStage?mix(0.38,0.105,campingNightProgress):0.32,
+        campingPortalDimensionActive?1:campingStage?mix(mix(0.34,0.035,campingNightProgress),0.24,campingDawnProgress):0.57,
+        campingPortalDimensionActive?1:campingStage?mix(mix(0.30,0.055,campingNightProgress),0.13,campingDawnProgress):0.36,
+        campingPortalDimensionActive?1:campingStage?mix(mix(0.38,0.105,campingNightProgress),0.19,campingDawnProgress):0.32,
       );
       gl.uniform1f(gl.getUniformLocation(program,"uCampingNightProgress"),campingStage?campingNightProgress:0);
+      gl.uniform1f(gl.getUniformLocation(program,"uCampingDawnProgress"),campingStage?campingDawnProgress:0);
       const bunkerWorldOriginX=campingOriginX+campingBasementAnchor.x;
       const bunkerWorldOriginY=campingGroundY+campingBasementBaseGround;
       const bunkerWorldOriginZ=campingOriginZ+campingBasementAnchor.z;
@@ -18499,6 +18610,13 @@ export function Route40LowPolyOpening() {
         if (campingStarsMesh && starOpacity > 0.002) {
           bindMesh(gl, program, campingStarsMesh, viewProjection, view, skyAnchor, starOpacity, 0, keepOriginalMeteorSky ? 2 : 5);
         }
+        const auroraOpacity = campingDawnStartedAt>0
+          ?getCampingAuroraOpacity(campingDawnProgress):0;
+        if(!keepOriginalMeteorSky&&campingAuroraMesh&&auroraOpacity>0.004){
+          gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+          bindMesh(gl,program,campingAuroraMesh,viewProjection,view,skyAnchor,auroraOpacity,0,7);
+          gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+        }
         if (!keepOriginalMeteorSky && campingSaturnMesh) {
           const saturnOpacity = smooth(0.82, 0.98, campingNightProgress);
           if (saturnOpacity > 0.002) {
@@ -18565,7 +18683,7 @@ export function Route40LowPolyOpening() {
           campingOriginZ - 420,
         ];
         const peakVector=sub(piltriPeakTarget,eye);
-        const sunAbovePeak=mix(55,-115,campingNightProgress);
+        const sunAbovePeak=getCampingSunAbovePeakOffset(campingNightProgress);
         const sunDirection=norm([
           peakVector[0],
           peakVector[1]+sunAbovePeak,
@@ -20366,6 +20484,7 @@ export function Route40LowPolyOpening() {
       if (campingFishRippleMesh) gl.deleteBuffer(campingFishRippleMesh.buffer);
       if (campingFishSplashMesh) gl.deleteBuffer(campingFishSplashMesh.buffer);
       if (campingSkyMesh) gl.deleteBuffer(campingSkyMesh.buffer);
+      if (campingAuroraMesh) gl.deleteBuffer(campingAuroraMesh.buffer);
       if (campingStarsMesh) gl.deleteBuffer(campingStarsMesh.buffer);
       if (campingCloudsMesh) gl.deleteBuffer(campingCloudsMesh.buffer);
       if (campingNebulaMesh) gl.deleteBuffer(campingNebulaMesh.buffer);
