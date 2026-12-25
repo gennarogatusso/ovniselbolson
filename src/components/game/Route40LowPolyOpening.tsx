@@ -11979,6 +11979,7 @@ export function Route40LowPolyOpening() {
     const startJeffWeaponPickup=()=>{
       if(!isNearJeffWeapon()||jeffWeaponCollected)return;
       const weapon=jeffSG553FrameRef.current;
+      flashlightEnabledRef.current=false;setFlashlightEnabled(false);flashlightActivationStartedAt=0;
       jeffWeaponCollected=true;weapon.droppedVisible=false;weapon.equipped=true;weapon.aiming=false;
       weapon.pickupStartedAt=performance.now();weapon.pickupComplete=false;
       weapon.pickupStartPosition=[
@@ -12495,7 +12496,7 @@ export function Route40LowPolyOpening() {
       setStage("campingCinematic");
     };
     const toggleFlashlight = () => {
-      if (stageRef.current !== "campingAfterMeteor" || campingForestAwakeningControlsLocked) return;
+      if (stageRef.current !== "campingAfterMeteor" || campingForestAwakeningControlsLocked || jeffWeaponCollected) return;
       const insideLocker=campingBasementLockerStage==="hidden";
       if(insideLocker)campingBasementLockerFlashlightTouched=true;
       const next = !flashlightEnabledRef.current;
@@ -17762,7 +17763,7 @@ export function Route40LowPolyOpening() {
         ? (onFootMoving ? Math.abs(Math.sin(onFootStepPhase*2))*0.014*(0.6+onFootRunBlend) : Math.sin(now*0.00135)*0.006) : 0;
       const flashlightHandOrigin = add(eye,add(scale(flashlightRight,0.025+flashlightHandSway),add(scale(flashlightUp,-0.055+flashlightHandLift),scale(flashlightForward,0.34))));
       const flashlightLensPosition = add(flashlightHandOrigin,add(scale(flashlightRight,0.30),add(scale(flashlightUp,-0.33),scale(flashlightForward,1.145))));
-      const flashlightActive = stageRef.current==="campingAfterMeteor" && flashlightEnabledRef.current;
+      const flashlightActive = stageRef.current==="campingAfterMeteor" && flashlightEnabledRef.current && !jeffWeaponCollected;
       const flashlightActivationBlend=flashlightActive
         ? (flashlightActivationStartedAt>0?smooth(0,460,now-flashlightActivationStartedAt):1)
         : 0;
@@ -19335,7 +19336,7 @@ export function Route40LowPolyOpening() {
           campingFootstepsPlaying=false;campingFootstepsStopAt=0;
         }
       }
-      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive&&(!campingForestAwakeningSceneReady||!campingForestAwakeningControlsLocked)&&!campingAwakeningBinocularsEquipped&&!campingBasementLadderActive&&flashlightHandMesh&&!(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)){
+      if(stageRef.current==="campingAfterMeteor"&&!jeffWeaponCollected&&!campingPortalDimensionActive&&(!campingForestAwakeningSceneReady||!campingForestAwakeningControlsLocked)&&!campingAwakeningBinocularsEquipped&&!campingBasementLadderActive&&flashlightHandMesh&&!(campingForestGreyCinematicStartedAt>0&&!campingForestGreyCinematicFinished)){
         postMotionBlurFlashlightHandModel=multiply(translation(flashlightHandOrigin[0],flashlightHandOrigin[1],flashlightHandOrigin[2]),multiply(flashlightBasis,rotationZ(flashlightHandSway*0.42)));
         // La mano y la linterna se dibujan después del postprocesamiento para conservar su nitidez.
         if(flashlightActive&&flashlightBeamMesh){
@@ -21763,7 +21764,7 @@ export function Route40LowPolyOpening() {
             </div>
           )}
           <div className="game-foot-buttons pointer-events-auto absolute right-3 grid grid-cols-2 gap-2" style={{ bottom:"max(12px, env(safe-area-inset-bottom))" }}>
-            {interactionStage==="campingAfterMeteor" && !awakeningSequenceActive && (
+            {interactionStage==="campingAfterMeteor" && !awakeningSequenceActive && !jeffWeaponHudVisible && (
               <button type="button" onClick={() => flashlightToggleActionRef.current?.()} onContextMenu={(event) => event.preventDefault()}
                 className={flashlightEnabled ? "grid h-[60px] w-[60px] touch-none select-none place-items-center rounded-full border border-amber-100 bg-amber-100/30 font-mono text-[9px] font-black text-amber-50 shadow-[0_5px_22px_rgba(0,0,0,.55)] transition active:scale-95" : "grid h-[60px] w-[60px] touch-none select-none place-items-center rounded-full border border-amber-100/65 bg-[#101820]/90 font-mono text-[9px] font-black text-white shadow-[0_5px_22px_rgba(0,0,0,.55)] transition active:scale-95"}
                 style={{ touchAction: "none" }} aria-label={flashlightEnabled ? "Apagar linterna" : "Encender linterna"} aria-pressed={flashlightEnabled}>
