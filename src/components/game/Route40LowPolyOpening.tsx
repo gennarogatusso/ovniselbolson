@@ -12998,7 +12998,7 @@ export function Route40LowPolyOpening() {
 
       const key = event.key.toLowerCase();
       const securityStage=labSecuritySequenceRef.current;
-      if(campingBasementLockerStage==="hidden"&&key==="f"&&!event.repeat){
+      if(campingBasementLockerStage==="hidden"&&securityStage==="aftermath"&&key==="f"&&!event.repeat){
         event.preventDefault();event.stopPropagation();flashlightToggleActionRef.current?.();return;
       }
       if(securityStage==="alert"){
