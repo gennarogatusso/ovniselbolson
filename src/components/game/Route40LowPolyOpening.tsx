@@ -13988,7 +13988,7 @@ export function Route40LowPolyOpening() {
       if(!Number.isFinite(x)||!Number.isFinite(z)||x < -258||x > 258||z > 22||z < -524)return false;
       if(isCampingBasementInterior(x,z)||campingMountainElevation(x,z)>5.0||campingTerrainSlope(x,z)>.92)return false;
       const riverWidth=10.4+Math.sin(x*.023)*1.25;
-      if(Math.abs(z-campingRiverCenter(x))<riverWidth&&!isCampingOnBridge(x,z))return false;
+      if(isCampingOnBridge(x,z)||Math.abs(z-campingRiverCenter(x))<riverWidth)return false;
       for(const obstacle of campingObstacles){
         const gap=obstacle.radius+clearance;
         const dx=x-obstacle.x,dz=z-obstacle.z;
@@ -14149,7 +14149,7 @@ export function Route40LowPolyOpening() {
         if(x < -258||x > 258||z > 22||z < -524||isCampingBasementInterior(x,z))return false;
         if(campingMountainElevation(x,z)>5.0||campingTerrainSlope(x,z)>.94)return false;
         const riverWidth=10.4+Math.sin(x*.023)*1.25;
-        if(Math.abs(z-campingRiverCenter(x))<riverWidth&&!isCampingOnBridge(x,z))return false;
+        if(isCampingOnBridge(x,z)||Math.abs(z-campingRiverCenter(x))<riverWidth)return false;
         for(const obstacle of campingObstacles){
           const gap=obstacle.radius+enemy.scale*.42+.34,dx=x-obstacle.x,dz=z-obstacle.z;
           if(dx*dx+dz*dz<gap*gap)return false;
@@ -14233,7 +14233,8 @@ export function Route40LowPolyOpening() {
             const dashSpeed=spec.speed*(enemy.behavior==="final-boss"?2.25:2.9);
             moveFinalAlienOnTerrain(enemy,dashSpeed,deltaSeconds,campingPlayerX,campingPlayerZ);
           }
-          if(!enemy.attackResolved&&attackAge>=155){
+          const attackResolveAt=enemy.behavior==="ambusher"?230:155;
+          if(!enemy.attackResolved&&attackAge>=attackResolveAt){
             enemy.attackResolved=true;
             const targetError=Math.hypot(campingPlayerX-enemy.attackTargetX,campingPlayerZ-enemy.attackTargetZ);
             const currentDistance=Math.hypot(campingPlayerX-enemy.x,campingPlayerZ-enemy.z);
@@ -14246,9 +14247,10 @@ export function Route40LowPolyOpening() {
               finalAlienPulseX=enemy.attackTargetX;
               finalAlienPulseZ=enemy.attackTargetZ;
             }
+            const contactRadius=enemy.behavior==="ambusher"?spec.attackRange+3.8:spec.attackRange+1.55;
             if(targetError<=hitRadius&&(
               enemy.behavior==="hover-laser"||enemy.behavior==="pulse-hunter"||
-              currentDistance<=spec.attackRange+1.55
+              currentDistance<=contactRadius
             )){
               damageFinalAlienPlayer(spec.damage,now);
             }
@@ -14285,6 +14287,9 @@ export function Route40LowPolyOpening() {
           enemy.attackTargetX=campingPlayerX;
           enemy.attackTargetZ=campingPlayerZ;
           enemy.attackResolved=false;
+          if(enemy.behavior==="hover-laser"||enemy.behavior==="pulse-hunter"||enemy.behavior==="final-boss"){
+            playAlienTechnologyPulse(engineAudioRef.current?.context,engineAudioRef.current?.master);
+          }
         }
       }
       for(let index=finalAlienEnemies.length-1;index>=0;index--){
@@ -20134,9 +20139,12 @@ export function Route40LowPolyOpening() {
           const fallSign=enemy.hitDirection[0]>=0?1:-1;
           const deathTilt=fall*Math.PI*.43*fallSign;
           const deathLower=Math.sin(fall*1.1)*1.59*enemy.scale*.48;
+          const hitKick=enemy.state==="hit"?(1-smooth(0,270,now-enemy.stateStartedAt))*.22:0;
           const footAnchor=1.59*enemy.scale;
           const alienModel=multiply(
-            translation(campingOriginX+enemy.x,groundY+footAnchor+hover-deathLower,campingOriginZ+enemy.z),
+            translation(campingOriginX+enemy.x+enemy.hitDirection[0]*hitKick,
+              groundY+footAnchor+hover-deathLower,
+              campingOriginZ+enemy.z+enemy.hitDirection[2]*hitKick),
             multiply(
               rotationY(enemy.yaw),
               multiply(rotationZ(peekLean+runLean+attackLean+deathTilt),
