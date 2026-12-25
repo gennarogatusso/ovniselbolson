@@ -779,6 +779,9 @@ function createScopeOverlay() {
   const setOpacity=(opacity:number)=>{
     maskMaterial.uniforms.uFade.value=opacity;
     housingMaterials.forEach(material=>{material.opacity=opacity;});
+    // El lente es vidrio con un reflejo frío tenue: mantiene visible el mundo real
+    // y nunca se convierte en una placa opaca sobre la imagen ampliada.
+    lens.opacity=opacity*0.055;
     reticleMaterials.forEach(material=>{material.opacity=opacity;});
     housing.visible=opacity>0.01;
     reticle.visible=opacity>0.01;
