@@ -72,7 +72,7 @@ export const FINAL_ALIEN_PLAYER_MAX_HEALTH = 100;
 export const FINAL_ALIEN_SPECS: readonly FinalAlienSpec[] = [
   { id: 1, name: "Grey", behavior: "tree-stalker", scale: 0.78, health: 1, speed: 1.45, damage: 19, attackRange: 1.85, cooldownMs: 2_100, windupMs: 520, pressureRadius: 22, hoverHeight: 0, ranged: false, spawnDelayMs: 0 },
   { id: 2, name: "Hunter", behavior: "hunter", scale: 1.00, health: 1, speed: 2.15, damage: 24, attackRange: 1.95, cooldownMs: 1_850, windupMs: 460, pressureRadius: 25, hoverHeight: 0, ranged: false, spawnDelayMs: 1_350 },
-  { id: 3, name: "Runner", behavior: "runner", scale: 1.08, health: 1, speed: 5.4, damage: 31, attackRange: 1.95, cooldownMs: 1_700, windupMs: 300, pressureRadius: 29, hoverHeight: 0, ranged: false, spawnDelayMs: 1_500 },
+  { id: 3, name: "Runner", behavior: "runner", scale: 1.08, health: 1, speed: 7.25, damage: 31, attackRange: 1.95, cooldownMs: 1_700, windupMs: 300, pressureRadius: 29, hoverHeight: 0, ranged: false, spawnDelayMs: 1_500 },
   { id: 4, name: "Charger", behavior: "charger", scale: 1.20, health: 2, speed: 2.55, damage: 32, attackRange: 2.05, cooldownMs: 2_500, windupMs: 540, pressureRadius: 31, hoverHeight: 0, ranged: false, spawnDelayMs: 1_650 },
   { id: 5, name: "The Tall One", behavior: "hover-laser", scale: 1.72, health: 2, speed: 1.15, damage: 34, attackRange: 36, cooldownMs: 3_450, windupMs: 1_050, pressureRadius: 38, hoverHeight: 4.5, ranged: true, spawnDelayMs: 1_900 },
   { id: 6, name: "Ambusher", behavior: "ambusher", scale: 1.34, health: 2, speed: 3.85, damage: 35, attackRange: 2.05, cooldownMs: 2_050, windupMs: 330, pressureRadius: 32, hoverHeight: 0, ranged: false, spawnDelayMs: 1_550 },
