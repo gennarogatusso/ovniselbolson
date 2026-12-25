@@ -20184,7 +20184,7 @@ export function Route40LowPolyOpening() {
             if(attackAge>240||enemy.state==="attack"){
               const source:V3=[
                 campingOriginX+enemy.x,
-                groundY+footAnchor+hover+3.3*enemy.scale,
+                groundY+footAnchor+hover+1.42*enemy.scale,
                 campingOriginZ+enemy.z,
               ];
               const targetX=enemy.attackTargetX,targetZ=enemy.attackTargetZ;
