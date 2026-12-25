@@ -16,6 +16,7 @@ describe("Patagonia final alien hunt", () => {
   it("defines eight distinct, progressively threatening encounters", () => {
     expect(FINAL_ALIEN_COUNT).toBe(8);
     expect(FINAL_ALIEN_SPECS.map((spec) => spec.id)).toEqual([1,2,3,4,5,6,7,8]);
+    expect(FINAL_ALIEN_SPECS[2]?.speed).toBeGreaterThan(6.375);
     expect(FINAL_ALIEN_SPECS[2]?.speed).toBeGreaterThan(FINAL_ALIEN_SPECS[1]?.speed ?? 0);
     expect(FINAL_ALIEN_SPECS[4]?.hoverHeight).toBeGreaterThan(0);
     expect(FINAL_ALIEN_SPECS[7]?.health).toBeGreaterThan(FINAL_ALIEN_SPECS[0]?.health ?? 0);
@@ -49,6 +50,14 @@ describe("Patagonia final alien hunt", () => {
     enemy.state = "dead";
     enemy.hp = 0;
     expect(intersectFinalAlienShot([0, 1.6, 0], [0, 0, -1], 30, enemy, 0)).toBeNull();
+  });
+
+  it("keeps the fifth alien hittable at its hovering height", () => {
+    const enemy = createFinalAlienEnemy(5, 0, -12, 1000)!;
+    const groundedRay = intersectFinalAlienShot([0, 6.1, 0], [0, 0, -1], 30, enemy, 0);
+    const hoverRay = intersectFinalAlienShot([0, 6.1, 0], [0, 0, -1], 30, enemy, 4.5);
+    expect(groundedRay).toBeNull();
+    expect(hoverRay).not.toBeNull();
   });
 
   it("counts each kill once and prevents corpses from taking more damage", () => {
