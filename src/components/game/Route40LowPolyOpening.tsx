@@ -20,6 +20,20 @@ import {
   sampleMilitaryFlyoverFormation,
   type MilitaryFlyoverPath,
 } from "./camping-flyover";
+import {
+  FINAL_ALIEN_COUNT,
+  FINAL_ALIEN_DEATH_HOLD_MS,
+  FINAL_ALIEN_PLAYER_MAX_HEALTH,
+  applyFinalAlienBullet,
+  createFinalAlienEnemy,
+  getFinalAlienHuntPressure,
+  getFinalAlienSpawnRingPoint,
+  getFinalAlienSpec,
+  intersectFinalAlienShot,
+  isFinalAlienAlive,
+  moveFinalAlienTowardPlayer,
+  type FinalAlienEnemy,
+} from "./final-alien-hunt";
 
 type MobileStick = { x: number; y: number };
 type TouchPointerRef = { current: number | null };
@@ -11285,6 +11299,13 @@ export function Route40LowPolyOpening() {
   const [jeffWeaponHudVisible,setJeffWeaponHudVisible]=useState(false);
   const [jeffWeaponAmmo,setJeffWeaponAmmo]=useState(8);
   const [jeffWeaponReserve,setJeffWeaponReserve]=useState(24);
+  const [finalAlienHuntVisible,setFinalAlienHuntVisible]=useState(false);
+  const [finalAlienKills,setFinalAlienKills]=useState(0);
+  const [finalAlienPlayerHealth,setFinalAlienPlayerHealth]=useState(FINAL_ALIEN_PLAYER_MAX_HEALTH);
+  const [finalAlienPlayerDead,setFinalAlienPlayerDead]=useState(false);
+  const [finalAlienHuntCompleted,setFinalAlienHuntCompleted]=useState(false);
+  const [finalAlienDamageFlash,setFinalAlienDamageFlash]=useState(false);
+  const finalAlienDamageFlashTimerRef=useRef<number|null>(null);
   const [campingObjectiveVisible, setCampingObjectiveVisible] = useState(false);
   const bunkerActionHintRef=useRef<HTMLDivElement|null>(null);
   const bunkerActionHintTextRef=useRef<HTMLSpanElement|null>(null);
@@ -12006,6 +12027,12 @@ export function Route40LowPolyOpening() {
     let campingRestStartedAt=0,campingSunsetStartedAt=0,campingRestFinishedAt=0,campingDawnStartedAt=0,campingRestStartEye:V3=[0,0,0],campingRestSeatEye:V3=[0,0,0];
     let campingAircraftFlyoverQueuedAt=0,campingAircraftFlyoverStartedAt=0,campingAircraftFlyoverPlayed=false;
     let campingAircraftFlyoverPath:MilitaryFlyoverPath|null=null;
+    let finalAlienHuntStartedAt=0,finalAlienHuntCompletedAt=0,finalAlienNextSpawnAt=0,finalAlienLastKillAt=0;
+    let finalAlienPlayerDeadAt=0,finalAlienPlayerInvulnerableUntil=0,finalAlienLastDamageAt=0;
+    let finalAlienPlayerHealthLocal=FINAL_ALIEN_PLAYER_MAX_HEALTH,finalAlienKillCountLocal=0;
+    let finalAlienRespawnX=0,finalAlienRespawnZ=0,finalAlienRespawnYaw=0;
+    let finalAlienPulseStartedAt=0,finalAlienPulseX=0,finalAlienPulseZ=0;
+    const finalAlienEnemies:FinalAlienEnemy[]=[];
     let campingMeteorSequenceStartedAt=0,campingMeteorImpactLocalX=66,campingMeteorImpactLocalZ=-198;
     let campingAfterMeteorStartedAt=0;
     let campingAfterMeteorCameraStartEye:V3=[0,0,0],campingAfterMeteorCameraStartTarget:V3=[0,0,0];
@@ -13868,6 +13895,163 @@ export function Route40LowPolyOpening() {
     let campingSaturnGlowMesh: Mesh | null = null;
     let campingSaturnMoonMeshes: Mesh[] = [];
     const campingTreeShadowData: Array<{x:number;z:number;height:number}> = [];
+
+    const isFinalAlienSpawnPointSafe=(x:number,z:number,clearance=1.15)=>{
+      if(!Number.isFinite(x)||!Number.isFinite(z)||x < -258||x > 258||z > 22||z < -524)return false;
+      if(isCampingBasementInterior(x,z)||campingMountainElevation(x,z)>5.0||campingTerrainSlope(x,z)>.92)return false;
+      const riverWidth=10.4+Math.sin(x*.023)*1.25;
+      if(Math.abs(z-campingRiverCenter(x))<riverWidth&&!isCampingOnBridge(x,z))return false;
+      for(const obstacle of campingObstacles){
+        const gap=obstacle.radius+clearance;
+        const dx=x-obstacle.x,dz=z-obstacle.z;
+        if(dx*dx+dz*dz<gap*gap)return false;
+      }
+      for(const obstacle of campingAlienObstacles){
+        const gap=obstacle.radius+clearance;
+        const dx=x-obstacle.x,dz=z-obstacle.z;
+        if(dx*dx+dz*dz<gap*gap)return false;
+      }
+      return true;
+    };
+    const findFinalAlienSpawnPosition=(id:number):readonly [number,number]=>{
+      if(id===1){
+        const tree=campingTreeShadowData
+          .filter(candidate=>{
+            const distance=Math.hypot(candidate.x-campingPlayerX,candidate.z-campingPlayerZ);
+            return candidate.height>=5.5&&distance>=10&&distance<=38;
+          })
+          .sort((a,b)=>Math.hypot(a.x-campingPlayerX,a.z-campingPlayerZ)-Math.hypot(b.x-campingPlayerX,b.z-campingPlayerZ))[0];
+        if(tree){
+          const dx=tree.x-campingPlayerX,dz=tree.z-campingPlayerZ,length=Math.max(.001,Math.hypot(dx,dz));
+          const fx=dx/length,fz=dz/length,sx=-fz,sz=fx;
+          for(const lateral of [1.05,-1.05,1.85,-1.85,0,2.45,-2.45]){
+            const x=tree.x+fx*2.15+sx*lateral,z=tree.z+fz*2.15+sz*lateral;
+            if(isFinalAlienSpawnPointSafe(x,z,.72))return [x,z];
+          }
+        }
+      }
+      for(let attempt=0;attempt<56;attempt++){
+        const [x,z]=getFinalAlienSpawnRingPoint(id,campingPlayerX,campingPlayerZ,attempt);
+        const minDistance=id===6?13:15;
+        if(Math.hypot(x-campingPlayerX,z-campingPlayerZ)>=minDistance&&
+          isFinalAlienSpawnPointSafe(x,z,1.12))return [x,z];
+      }
+      for(let attempt=0;attempt<32;attempt++){
+        const angle=(id*2.399+attempt*.71),radius=34+attempt*.72;
+        const x=campingPlayerX+Math.cos(angle)*radius,z=campingPlayerZ+Math.sin(angle)*radius;
+        if(isFinalAlienSpawnPointSafe(x,z,.82))return [x,z];
+      }
+      const fallbackX=campingPlayerX+Math.sin(onFootYaw)*15;
+      const fallbackZ=campingPlayerZ-Math.cos(onFootYaw)*15;
+      return isFinalAlienSpawnPointSafe(fallbackX,fallbackZ,.45)?[fallbackX,fallbackZ]:[campingPlayerX,campingPlayerZ];
+    };
+    const spawnFinalAlienWaveEnemy=(id:number,now:number)=>{
+      if(finalAlienEnemies.some(enemy=>enemy.id===id))return null;
+      const [x,z]=findFinalAlienSpawnPosition(id);
+      const enemy=createFinalAlienEnemy(id,x,z,now);
+      if(!enemy)return null;
+      enemy.yaw=Math.atan2(campingPlayerX-x,-(campingPlayerZ-z));
+      enemy.nextAttackAt=now+(id===1?2450:1200);
+      finalAlienEnemies.push(enemy);
+      return enemy;
+    };
+    const startFinalAlienHunt=(now:number)=>{
+      if(finalAlienHuntStartedAt>0||finalAlienHuntCompletedAt>0||campingBasementEntered||
+        stageRef.current!=="campingAfterMeteor"||campingPortalDimensionActive)return;
+      finalAlienHuntStartedAt=now;
+      finalAlienPlayerHealthLocal=FINAL_ALIEN_PLAYER_MAX_HEALTH;
+      finalAlienKillCountLocal=0;
+      finalAlienNextSpawnAt=0;
+      finalAlienLastKillAt=0;
+      finalAlienPlayerDeadAt=0;
+      finalAlienPlayerInvulnerableUntil=now+900;
+      finalAlienLastDamageAt=0;
+      finalAlienPulseStartedAt=0;
+      finalAlienEnemies.length=0;
+      finalAlienRespawnX=campingPlayerX;
+      finalAlienRespawnZ=campingPlayerZ;
+      finalAlienRespawnYaw=onFootYaw;
+      spawnFinalAlienWaveEnemy(1,now);
+      setFinalAlienHuntVisible(true);
+      setFinalAlienKills(0);
+      setFinalAlienPlayerHealth(FINAL_ALIEN_PLAYER_MAX_HEALTH);
+      setFinalAlienPlayerDead(false);
+      setFinalAlienHuntCompleted(false);
+      setFinalAlienDamageFlash(false);
+      revealCampingObjective("none");
+      startAlienShotHorrorAmbience();
+      const appearanceAudio=forestGreyAppearanceAudioRef.current;
+      if(appearanceAudio){
+        appearanceAudio.loop=false;
+        appearanceAudio.pause();
+        try{appearanceAudio.currentTime=0;}catch{}
+        appearanceAudio.volume=clamp(gameVolumeRef.current*.86,0,.88);
+        void appearanceAudio.play().catch(error=>console.warn("No se pudo reproducir el sonido del primer alienígena del objetivo final",error));
+      }
+      console.info("OBJETIVO FINAL iniciado: cacería de ocho alienígenas.");
+    };
+    const flashFinalAlienDamage=()=>{
+      setFinalAlienDamageFlash(true);
+      if(finalAlienDamageFlashTimerRef.current!==null)window.clearTimeout(finalAlienDamageFlashTimerRef.current);
+      finalAlienDamageFlashTimerRef.current=window.setTimeout(()=>{
+        setFinalAlienDamageFlash(false);
+        finalAlienDamageFlashTimerRef.current=null;
+      },460);
+    };
+    const damageFinalAlienPlayer=(amount:number,now:number)=>{
+      if(finalAlienHuntStartedAt<=0||finalAlienPlayerDeadAt>0||now<finalAlienPlayerInvulnerableUntil)return false;
+      finalAlienPlayerHealthLocal=Math.max(0,finalAlienPlayerHealthLocal-Math.max(1,amount));
+      finalAlienLastDamageAt=now;
+      finalAlienPlayerInvulnerableUntil=now+720;
+      setFinalAlienPlayerHealth(finalAlienPlayerHealthLocal);
+      flashFinalAlienDamage();
+      if(finalAlienPlayerHealthLocal<=0){
+        finalAlienPlayerDeadAt=now;
+        setFinalAlienPlayerDead(true);
+        jeffSG553FrameRef.current.aiming=false;
+        jeffWeaponAimBlend=0;
+        keys.clear();
+        resetMobileTouchControls();
+        onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+        if(document.pointerLockElement===canvas)document.exitPointerLock();
+      }
+      return true;
+    };
+    const respawnFinalAlienPlayer=(now:number)=>{
+      campingPlayerX=finalAlienRespawnX;
+      campingPlayerZ=finalAlienRespawnZ;
+      campingPlayerStartX=campingPlayerX;
+      campingPlayerStartZ=campingPlayerZ;
+      campingMaxExploreDistance=0;
+      onFootYaw=finalAlienRespawnYaw;
+      onFootPitch=-.055;
+      onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;onFootStepPhase=0;
+      finalAlienPlayerHealthLocal=FINAL_ALIEN_PLAYER_MAX_HEALTH;
+      finalAlienPlayerDeadAt=0;
+      finalAlienPlayerInvulnerableUntil=now+2100;
+      finalAlienLastDamageAt=now;
+      setFinalAlienPlayerHealth(FINAL_ALIEN_PLAYER_MAX_HEALTH);
+      setFinalAlienPlayerDead(false);
+      const weapon=jeffSG553FrameRef.current;
+      jeffWeaponCollected=true;jeffWeaponOwnedRef.current=true;
+      weapon.active=true;weapon.equipped=true;weapon.aiming=false;weapon.pickupComplete=true;
+      weapon.droppedVisible=false;weapon.reloading=false;
+      weapon.bullets=Math.max(8,weapon.bullets);
+      weapon.reserve=Math.max(24,weapon.reserve);
+      setJeffWeaponAmmo(weapon.bullets);
+      setJeffWeaponReserve(weapon.reserve);
+      setJeffWeaponHudVisible(true);
+      for(const enemy of finalAlienEnemies){
+        if(!isFinalAlienAlive(enemy))continue;
+        enemy.x=enemy.spawnX;enemy.z=enemy.spawnZ;
+        enemy.hp=enemy.maxHp;enemy.state="approach";enemy.stateStartedAt=now;
+        enemy.nextAttackAt=now+1750;enemy.lastAttackAt=0;enemy.attackResolved=false;
+        enemy.hitAt=0;enemy.dyingAt=0;
+        enemy.yaw=Math.atan2(campingPlayerX-enemy.x,-(campingPlayerZ-enemy.z));
+      }
+      keys.clear();
+      resetMobileTouchControls();
+    };
     let lastCampingShadowProgress = -1;
     let campingSunMesh: Mesh | null = null;
     let campingSunGlowMesh: Mesh | null = null;
