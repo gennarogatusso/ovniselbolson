@@ -11,6 +11,15 @@ import {
   getCampingDawnProgress,
   getCampingSunAbovePeakOffset,
 } from "./camping-dawn";
+import {
+  CAMPING_FLYOVER_START_DELAY_MS,
+  createMilitaryFlyoverPath,
+  getMilitaryFlyoverProgress,
+  getMilitaryFlyoverShockEnvelope,
+  sampleMilitaryFlyoverCenter,
+  sampleMilitaryFlyoverFormation,
+  type MilitaryFlyoverPath,
+} from "./camping-flyover";
 
 type MobileStick = { x: number; y: number };
 type TouchPointerRef = { current: number | null };
@@ -1752,6 +1761,106 @@ function buildCampingAuroraCurtains() {
         );
       }
     }
+  }
+  return mesh;
+}
+
+function buildCampingB2Spirit() {
+  const mesh = new MeshBuilder();
+  const shell = hex("#111820");
+  const alternate = hex("#19232b");
+  const leadingEdge = hex("#34404a");
+  const panel = hex("#0a1016");
+  const exhaust = hex("#050a0e");
+  const canopy = hex("#26323a");
+  const rightHalf:Array<[number,number,number]>=[
+    [0,0.22,-10.45],[2.1,0.24,-9.25],[4.65,0.28,-7.55],
+    [8.55,0.27,-5.05],[13.55,0.20,-2.78],[23.75,0.10,-0.18],
+    [26.0,0.055,1.62],[23.85,0.075,2.58],[18.30,0.11,1.84],
+    [14.72,0.15,3.72],[10.72,0.19,2.80],[7.25,0.22,4.34],
+    [4.18,0.24,3.32],[2.18,0.25,4.12],[0,0.24,3.55],
+  ];
+  const outline:Array<[number,number,number]>=[
+    ...rightHalf,
+    ...rightHalf.slice(1,-1).reverse().map(([x,y,z])=>[-x,y,z] as [number,number,number]),
+  ];
+  const facetCenter:V3=[0,0.25,-0.18];
+  for(let i=0;i<outline.length;i++){
+    const a=outline[i]!,b=outline[(i+1)%outline.length]!;
+    mesh.triangle(facetCenter,[a[0],a[1],a[2]],[b[0],b[1],b[2]],
+      i%4===0?alternate:i%3===0?leadingEdge:shell);
+  }
+  for(let i=0;i<outline.length;i++){
+    const a=outline[i]!,b=outline[(i+1)%outline.length]!;
+    mesh.beam([a[0],a[1]-0.055,a[2]],[b[0],b[1]-0.055,b[2]],0.075,leadingEdge);
+  }
+  // Flattened central body is blended into the wing rather than a separate fuselage.
+  mesh.ellipsoid(0,0.22,-0.72,3.18,0.28,7.95,shell,18,8);
+  mesh.ellipsoid(0,0.405,-8.05,0.63,0.075,1.22,canopy,12,6);
+  mesh.beam([-0.55,0.40,-8.88],[0.55,0.40,-8.88],0.045,leadingEdge);
+  // Four recessed dorsal engine-intake panels, kept very dark.
+  for(const side of [-1,1]){
+    for(const offset of [2.00,3.72]){
+      mesh.box([side*offset,0.315,-3.45],[0.78,0.035,2.05],panel,exhaust);
+      mesh.beam([side*offset-0.36,0.345,-4.36],[side*offset+0.36,0.345,-4.36],0.035,leadingEdge);
+    }
+    mesh.box([side*2.45,0.205,2.62],[1.38,0.06,0.90],exhaust,panel);
+    mesh.beam([side*4.8,0.24,-4.9],[side*12.9,0.17,-2.95],0.045,leadingEdge);
+    mesh.beam([side*4.2,0.23,2.55],[side*10.7,0.18,3.05],0.04,leadingEdge);
+  }
+  mesh.beam([-3.8,0.30,-1.8],[-15.3,0.22,-0.8],0.035,panel);
+  mesh.beam([3.8,0.30,-1.8],[15.3,0.22,-0.8],0.035,panel);
+  mesh.beam([-3.8,0.31,1.7],[-10.2,0.23,2.32],0.035,panel);
+  mesh.beam([3.8,0.31,1.7],[10.2,0.23,2.32],0.035,panel);
+  return mesh;
+}
+
+function buildCampingEscortFighter() {
+  const mesh=new MeshBuilder();
+  const shell=hex("#11171d"),alternate=hex("#1b252d"),edge=hex("#35414a");
+  const dark=hex("#070c11"),canopy=hex("#26343f");
+  const center:V3=[0,0.12,-0.35];
+  const rightHalf:Array<[number,number,number]>=[
+    [0,0.18,-9.25],[1.05,0.20,-7.20],[2.15,0.19,-3.55],
+    [7.55,0.08,1.18],[7.05,0.08,3.05],[3.12,0.14,2.25],
+    [2.05,0.18,6.72],[0,0.18,7.62],
+  ];
+  const outline:Array<[number,number,number]>=[
+    ...rightHalf,
+    ...rightHalf.slice(1,-1).reverse().map(([x,y,z])=>[-x,y,z] as [number,number,number]),
+  ];
+  for(let i=0;i<outline.length;i++){
+    const a=outline[i]!,b=outline[(i+1)%outline.length]!;
+    mesh.triangle(center,[a[0],a[1],a[2]],[b[0],b[1],b[2]],i%4===0?alternate:shell);
+  }
+  for(let i=0;i<outline.length;i++){
+    const a=outline[i]!,b=outline[(i+1)%outline.length]!;
+    mesh.beam([a[0],a[1]-0.06,a[2]],[b[0],b[1]-0.06,b[2]],0.065,edge);
+  }
+  mesh.ellipsoid(0,0.16,-0.25,0.78,0.40,8.45,shell,16,8);
+  mesh.ellipsoid(0,0.49,-4.45,0.48,0.20,1.83,canopy,14,7);
+  mesh.ellipsoid(0,0.12,6.45,0.88,0.22,1.15,dark,12,6);
+  mesh.quad([-3.15,0.18,4.55],[3.15,0.18,4.55],[2.30,0.18,6.18],[-2.30,0.18,6.18],alternate);
+  for(const side of [-1,1]){
+    const x=side*1.28;
+    mesh.triangle([x,0.18,2.95],[x+side*1.18,2.25,6.72],[x+side*1.04,0.18,6.95],shell);
+    mesh.triangle([x,0.18,2.95],[x+side*1.18,2.25,6.72],[x,0.18,6.95],alternate);
+    mesh.beam([side*2.2,0.21,-2.85],[side*6.95,0.13,1.02],0.045,edge);
+    mesh.box([side*0.78,0.24,5.9],[0.42,0.08,1.24],dark);
+  }
+  mesh.beam([-0.46,0.52,-5.85],[0.46,0.52,-5.85],0.035,edge);
+  return mesh;
+}
+
+function buildCampingFlyoverPressureWave() {
+  const mesh=new MeshBuilder();
+  const segments=56;
+  const inner=28.8,outer=30.0;
+  const color=hex("#aab8c0");
+  for(let i=0;i<segments;i++){
+    const a0=i/segments*Math.PI*2,a1=(i+1)/segments*Math.PI*2;
+    const point=(angle:number,radius:number):V3=>[Math.cos(angle)*radius,Math.sin(angle)*radius,0];
+    mesh.quad(point(a0,inner),point(a1,inner),point(a1,outer),point(a0,outer),color);
   }
   return mesh;
 }
@@ -11347,6 +11456,9 @@ export function Route40LowPolyOpening() {
   const cowVoiceAudioRef = useRef<HTMLAudioElement | null>(null);
   const cowVoicePannerRef = useRef<PannerNode | null>(null);
   const cowVoiceGraphRef = useRef<{source:MediaElementAudioSourceNode|null;gain:GainNode|null}|null>(null);
+  const supersonicCraftAudioRef = useRef<HTMLAudioElement|null>(null);
+  const supersonicCraftPannerRef = useRef<PannerNode|null>(null);
+  const supersonicCraftGraphRef = useRef<{source:MediaElementAudioSourceNode|null;gain:GainNode|null}|null>(null);
   const forestFootstepsAudioRef = useRef<HTMLAudioElement | null>(null);
   const forestFootstepsPannerRef = useRef<PannerNode | null>(null);
   const forestFootstepsGraphRef = useRef<{source:MediaElementAudioSourceNode|null;gain:GainNode|null}|null>(null);
@@ -11443,6 +11555,22 @@ export function Route40LowPolyOpening() {
       surgeryAlienVoiceAudioRef.current=graph.element;
       surgeryAlienVoicePannerRef.current=graph.panner;
       surgeryAlienVoiceGraphRef.current={source:graph.source,gain:graph.gain};
+    }
+    if(!supersonicCraftAudioRef.current){
+      const graph=createSpatialMedia("/imagens/supersonic%20craft.mp3",0.88);
+      graph.element.loop=false;
+      graph.element.volume=1;
+      graph.element.preload="auto";
+      graph.element.addEventListener("ended",()=>{graph.element.pause();});
+      if(graph.panner){
+        graph.panner.refDistance=58;
+        graph.panner.maxDistance=1800;
+        graph.panner.rolloffFactor=0.72;
+      }
+      supersonicCraftAudioRef.current=graph.element;
+      supersonicCraftPannerRef.current=graph.panner;
+      supersonicCraftGraphRef.current={source:graph.source,gain:graph.gain};
+      graph.element.load();
     }
     // El MP3 original se analiza durante el inicio del juego. Como dura varios minutos,
     // se localizará su fragmento más intenso de 3 segundos sin editar el archivo fuente.
@@ -11876,6 +12004,8 @@ export function Route40LowPolyOpening() {
     let flashlightActivationStartedAt=0;
     let campingChairPlaced=false,campingChairX=0,campingChairZ=0,campingChairYaw=0;
     let campingRestStartedAt=0,campingSunsetStartedAt=0,campingRestFinishedAt=0,campingDawnStartedAt=0,campingRestStartEye:V3=[0,0,0],campingRestSeatEye:V3=[0,0,0];
+    let campingAircraftFlyoverQueuedAt=0,campingAircraftFlyoverStartedAt=0,campingAircraftFlyoverPlayed=false;
+    let campingAircraftFlyoverPath:MilitaryFlyoverPath|null=null;
     let campingMeteorSequenceStartedAt=0,campingMeteorImpactLocalX=66,campingMeteorImpactLocalZ=-198;
     let campingAfterMeteorStartedAt=0;
     let campingAfterMeteorCameraStartEye:V3=[0,0,0],campingAfterMeteorCameraStartTarget:V3=[0,0,0];
@@ -12871,6 +13001,8 @@ export function Route40LowPolyOpening() {
       campingSmokeStartedAt = shiftTimer(campingSmokeStartedAt);
       campingSunsetStartedAt = shiftTimer(campingSunsetStartedAt);
       campingDawnStartedAt = shiftTimer(campingDawnStartedAt);
+      campingAircraftFlyoverQueuedAt=shiftTimer(campingAircraftFlyoverQueuedAt);
+      campingAircraftFlyoverStartedAt=shiftTimer(campingAircraftFlyoverStartedAt);
       campingRestFinishedAt = shiftTimer(campingRestFinishedAt);
       nitroStartedAt = shiftTimer(nitroStartedAt);
       nitroCooldownUntil = shiftTimer(nitroCooldownUntil);
@@ -13724,6 +13856,9 @@ export function Route40LowPolyOpening() {
     let campingFishSplashZ = 0;
     let campingNightBirdNextAt=0;
     let campingSkyMesh: Mesh | null = null;
+    let campingB2AircraftMesh:Mesh|null=null;
+    let campingEscortAircraftMesh:Mesh|null=null;
+    let campingFlyoverPressureWaveMesh:Mesh|null=null;
     let campingAuroraMesh: Mesh | null = null;
     let campingStarsMesh: Mesh | null = null;
     let campingCloudsMesh: Mesh | null = null;
@@ -14197,6 +14332,7 @@ export function Route40LowPolyOpening() {
       campingNightProgress = 0;
       campingDawnProgress = 0;
       campingDawnStartedAt = 0;
+      campingAircraftFlyoverQueuedAt=0;campingAircraftFlyoverStartedAt=0;campingAircraftFlyoverPlayed=false;campingAircraftFlyoverPath=null;
       campingFadeStartedAt = 0;
       campingTrunkOpenedAt = 0;
       campingTentAssemblyStartedAt = 0;
@@ -14227,6 +14363,7 @@ export function Route40LowPolyOpening() {
       campingSunsetStartedAt = 0;
       campingRestFinishedAt = 0;
       campingDawnStartedAt = 0;
+      campingAircraftFlyoverQueuedAt=0;campingAircraftFlyoverStartedAt=0;campingAircraftFlyoverPlayed=false;campingAircraftFlyoverPath=null;
       campingRestStartEye = [0, 0, 0];
       campingRestSeatEye = [0, 0, 0];
       campingRestStartYaw = 0;
@@ -15887,6 +16024,9 @@ export function Route40LowPolyOpening() {
             campingRiverGlintsMesh=createMesh(gl,buildCampingRiverGlints());
             campingRiverWavesMesh=createMesh(gl,buildCampingRiverWaves());
             campingSkyMesh=createMesh(gl,buildCampingSkyDome());
+            campingB2AircraftMesh=createMesh(gl,buildCampingB2Spirit());
+            campingEscortAircraftMesh=createMesh(gl,buildCampingEscortFighter());
+            campingFlyoverPressureWaveMesh=createMesh(gl,buildCampingFlyoverPressureWave());
             campingAuroraMesh=createMesh(gl,buildCampingAuroraCurtains());
             campingStarsMesh=createMesh(gl,buildCampingStarfield());
             campingCloudsMesh=createMesh(gl,buildCampingSunsetClouds());
@@ -16076,7 +16216,10 @@ export function Route40LowPolyOpening() {
           if(jeffWeaponCollected&&campingObjectiveRef.current==="exitBunker"){
             completeCampingObjective("none");
             // La transición nace al cruzar completamente al exterior, nunca dentro del búnker.
-            if(campingDawnStartedAt<=0)campingDawnStartedAt=now;
+            if(campingDawnStartedAt<=0){
+              campingDawnStartedAt=now;
+              campingAircraftFlyoverQueuedAt=now+CAMPING_FLYOVER_START_DELAY_MS;
+            }
           }
           if(!bunkerSecretSongUnlockedRef.current){stopBunkerCodeMusic();stopBunkerMusic();}
         }
@@ -16733,6 +16876,33 @@ export function Route40LowPolyOpening() {
         if(campingDawnStartedAt>0){
           campingNightProgress=getCampingDawnNightProgress(campingDawnProgress);
         }
+        if(campingAircraftFlyoverQueuedAt>0&&!campingAircraftFlyoverPlayed&&
+          now>=campingAircraftFlyoverQueuedAt&&!campingBasementEntered&&
+          stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive){
+          const playerGround:V3=[
+            campingPlayerX,campingGroundHeight(campingPlayerX,campingPlayerZ),campingPlayerZ,
+          ];
+          const impactGround:V3=[
+            campingMeteorImpactLocalX,
+            campingGroundHeight(campingMeteorImpactLocalX,campingMeteorImpactLocalZ),
+            campingMeteorImpactLocalZ,
+          ];
+          campingAircraftFlyoverPath=createMilitaryFlyoverPath(playerGround,impactGround);
+          campingAircraftFlyoverStartedAt=now;
+          campingAircraftFlyoverPlayed=true;
+          campingAircraftFlyoverQueuedAt=0;
+          const aircraftAudioEngine=ensureEngineAudio();
+          const flyoverAudio=supersonicCraftAudioRef.current;
+          if(flyoverAudio){
+            try{
+              flyoverAudio.pause();flyoverAudio.currentTime=0;flyoverAudio.playbackRate=1.06;
+              if(aircraftAudioEngine.context.state!=="running")void aircraftAudioEngine.context.resume().catch(()=>{});
+              void flyoverAudio.play().catch(error=>console.warn("No se pudo reproducir supersonic craft.mp3",error));
+            }catch(error){console.warn("No se pudo iniciar el audio del sobrevuelo",error);}
+          }else{
+            console.warn("supersonic craft.mp3 todavía no está disponible para el sobrevuelo");
+          }
+        }
       }
       const meteorSequenceAge=campingMeteorSequenceStartedAt>0?now-campingMeteorSequenceStartedAt:-1;
       const meteorImpactAge=meteorSequenceAge-CAMPING_METEOR_IMPACT_OFFSET_MS;
@@ -16749,12 +16919,15 @@ export function Route40LowPolyOpening() {
       }
       gl.uniform3f(meteorLightPositionLocation,meteorLightWorldPosition[0],meteorLightWorldPosition[1],meteorLightWorldPosition[2]);
       gl.uniform1f(meteorLightStrengthLocation,meteorLightStrength);
+      const flyoverWindPulse=campingAircraftFlyoverStartedAt>0&&campingAircraftFlyoverPath
+        ?getMilitaryFlyoverShockEnvelope(now-campingAircraftFlyoverStartedAt,campingAircraftFlyoverPath.passAtMs):0;
       const campingWindStrength = campingStage
         ? clamp(
             0.92
               + Math.sin(elapsed * 0.23 + 0.7) * 0.17
               + Math.sin(elapsed * 0.61 + 1.9) * 0.15
-              + Math.pow(Math.max(0, Math.sin(elapsed * 0.17 - 1.1)), 5) * 0.42,
+              + Math.pow(Math.max(0, Math.sin(elapsed * 0.17 - 1.1)), 5) * 0.42
+              + flyoverWindPulse*0.46,
             0.48,
             1.45,
           )
@@ -17629,14 +17802,27 @@ export function Route40LowPolyOpening() {
         if(recoilAge<220)target[1]+=Math.exp(-recoilAge/72)*.12;
       }
       if(jeffWeaponCollected||jeffWeaponOwnedRef.current)fov=mix(fov,24*Math.PI/180,jeffWeaponAimBlend);
+      const flyoverCameraEnvelope=campingAircraftFlyoverStartedAt>0&&campingAircraftFlyoverPath
+        ?getMilitaryFlyoverShockEnvelope(now-campingAircraftFlyoverStartedAt,campingAircraftFlyoverPath.passAtMs):0;
+      const flyoverCameraSide=Math.sin(now*0.084)*0.085*flyoverCameraEnvelope;
+      const flyoverCameraLift=Math.sin(now*0.109+0.8)*0.055*flyoverCameraEnvelope;
+      if(flyoverCameraEnvelope>0.001){
+        eye=[eye[0]+flyoverCameraSide,eye[1]+flyoverCameraLift,eye[2]];
+        target=[target[0]+flyoverCameraSide*0.42,target[1]+flyoverCameraLift*0.36,target[2]];
+      }
       const projection = perspective(fov, width / height, 0.1, 520);
       const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
       const cameraLean=onFootMoving?onFootCameraLean:0;
       const scareViewYaw=surgeryJumpscareTurnStartedAt>0?surgeryJumpscarePlayerStartYaw+Math.PI:onFootYaw;
-      const cameraUp: V3 = awakeningCameraUp??[
+      const baseCameraUp:V3 = awakeningCameraUp??[
         Math.sin(now * 0.021) * shake * 0.16 + runRoll + cameraLean + Math.cos(scareViewYaw)*surgeryCameraRoll,
         1,
         Math.sin(now * 0.017) * shake * 0.12 - runRoll + Math.sin(scareViewYaw)*surgeryCameraRoll,
+      ];
+      const cameraUp:V3=[
+        baseCameraUp[0]+Math.sin(now*0.071)*0.018*flyoverCameraEnvelope,
+        baseCameraUp[1],
+        baseCameraUp[2]+Math.cos(now*0.093)*0.016*flyoverCameraEnvelope,
       ];
       if(alienShotSequenceStartedAt>0||(cabinAbductionCinematicStartedAt>0&&!cabinAbductionCinematicFinished)){
         alienShotCameraStateRef.current={eye:[eye[0],eye[1],eye[2]],target:[target[0],target[1],target[2]],up:[cameraUp[0],cameraUp[1],cameraUp[2]],fov:fov*180/Math.PI,aspect:width/height};
@@ -18729,6 +18915,61 @@ export function Route40LowPolyOpening() {
         bindMesh(gl, program, skyMesh, viewProjection, view, identity);
       }
 
+      if(campingStage&&campingAircraftFlyoverStartedAt>0&&campingAircraftFlyoverPath){
+        const path=campingAircraftFlyoverPath;
+        const flyoverAge=now-campingAircraftFlyoverStartedAt;
+        const flyoverProgress=getMilitaryFlyoverProgress(campingAircraftFlyoverStartedAt,now,path.durationMs);
+        const formation=sampleMilitaryFlyoverFormation(path,flyoverProgress);
+        const planeYaw=Math.atan2(path.direction[0],-path.direction[2]);
+        const bank=Math.sin(flyoverProgress*Math.PI)*0.014;
+        const aircraftModel=(position:V3,roll:number)=>multiply(
+          translation(campingOriginX+position[0],campingGroundY+position[1],campingOriginZ+position[2]),
+          multiply(rotationY(planeYaw),rotationZ(roll)),
+        );
+        const aircraftFade=1-smooth(0.91,1.0,flyoverProgress);
+        if(flyoverProgress<1&&aircraftFade>0.002){
+          if(campingB2AircraftMesh){
+            bindMesh(gl,program,campingB2AircraftMesh,viewProjection,view,aircraftModel(formation.center,bank),aircraftFade);
+          }
+          if(campingEscortAircraftMesh){
+            bindMesh(gl,program,campingEscortAircraftMesh,viewProjection,view,aircraftModel(formation.left,bank*1.18),aircraftFade);
+            bindMesh(gl,program,campingEscortAircraftMesh,viewProjection,view,aircraftModel(formation.right,-bank*1.18),aircraftFade);
+          }
+        }
+        const audioEngine=engineAudioRef.current,flyoverAudio=supersonicCraftAudioRef.current;
+        if(audioEngine&&flyoverAudio&&flyoverProgress<1){
+          const bomberWorld:V3=[
+            campingOriginX+formation.center[0],
+            campingGroundY+formation.center[1],
+            campingOriginZ+formation.center[2],
+          ];
+          setSpatialAudioPosition(supersonicCraftPannerRef.current,bomberWorld,audioEngine.context);
+          if(!flyoverAudio.paused){
+            const toPlayer:V3=[eye[0]-bomberWorld[0],eye[1]-bomberWorld[1],eye[2]-bomberWorld[2]];
+            const playerDistance=Math.max(1,Math.hypot(toPlayer[0],toPlayer[1],toPlayer[2]));
+            const radialTowardPlayer=(path.direction[0]*toPlayer[0]+path.direction[2]*toPlayer[2])/playerDistance;
+            const speed=path.totalDistance/(path.durationMs/1000);
+            const dopplerRate=1+clamp(radialTowardPlayer*speed/343*0.13,-0.11,0.11);
+            try{flyoverAudio.playbackRate=dopplerRate;}catch{}
+          }
+        }
+        const pressureAge=flyoverAge-path.passAtMs-185;
+        if(campingFlyoverPressureWaveMesh&&pressureAge>=0&&pressureAge<780){
+          const pressureProgress=clamp(pressureAge/780,0,1);
+          const passCenter=sampleMilitaryFlyoverCenter(path,path.passAtMs/path.durationMs);
+          const pressureModel=multiply(
+            translation(campingOriginX+passCenter[0],campingGroundY+passCenter[1],campingOriginZ+passCenter[2]),
+            multiply(rotationY(planeYaw),scaling(1+pressureProgress*0.92,1+pressureProgress*0.92,1)),
+          );
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+          gl.depthMask(false);
+          bindMesh(gl,program,campingFlyoverPressureWaveMesh,viewProjection,view,pressureModel,
+            0.13*(1-pressureProgress)*(1-pressureProgress));
+          gl.depthMask(true);
+          gl.disable(gl.BLEND);
+        }
+      }
       if(stageRef.current==="campingCinematic"&&campingMeteorSequenceStartedAt>0){
         const cinematicAge=now-campingMeteorSequenceStartedAt;
         const impactWorld:V3=[campingOriginX+campingMeteorImpactLocalX,campingGroundY+campingGroundHeight(campingMeteorImpactLocalX,campingMeteorImpactLocalZ),campingOriginZ+campingMeteorImpactLocalZ];
@@ -20368,16 +20609,16 @@ export function Route40LowPolyOpening() {
       stopAlienShotHorrorAmbience(0);
       try{surgeryJumpscareInterferenceAudioRef.current?.stop();}catch{}surgeryJumpscareInterferenceAudioRef.current=null;
       surgeryJumpscareAudioBufferRef.current=null;surgeryJumpscareAudioSliceRef.current=null;surgeryJumpscareAudioLoadingRef.current=false;
-      for(const media of [cowVoiceAudioRef.current,forestFootstepsAudioRef.current,forestGreyAppearanceAudioRef.current,surgeryAlienVoiceAudioRef.current]){
+      for(const media of [cowVoiceAudioRef.current,forestFootstepsAudioRef.current,forestGreyAppearanceAudioRef.current,surgeryAlienVoiceAudioRef.current,supersonicCraftAudioRef.current]){
         if(media){media.pause();media.removeAttribute("src");media.load();}
       }
-      for(const graph of [cowVoiceGraphRef.current,forestFootstepsGraphRef.current,surgeryAlienVoiceGraphRef.current]){
+      for(const graph of [cowVoiceGraphRef.current,forestFootstepsGraphRef.current,surgeryAlienVoiceGraphRef.current,supersonicCraftGraphRef.current]){
         try{graph?.source?.disconnect();graph?.gain?.disconnect();}catch{}
       }
-      try{cowVoicePannerRef.current?.disconnect();forestFootstepsPannerRef.current?.disconnect();surgeryAlienVoicePannerRef.current?.disconnect();}catch{}
-      cowVoiceAudioRef.current=null;forestFootstepsAudioRef.current=null;forestGreyAppearanceAudioRef.current=null;surgeryAlienVoiceAudioRef.current=null;
-      cowVoicePannerRef.current=null;forestFootstepsPannerRef.current=null;surgeryAlienVoicePannerRef.current=null;
-      cowVoiceGraphRef.current=null;forestFootstepsGraphRef.current=null;surgeryAlienVoiceGraphRef.current=null;
+      try{cowVoicePannerRef.current?.disconnect();forestFootstepsPannerRef.current?.disconnect();surgeryAlienVoicePannerRef.current?.disconnect();supersonicCraftPannerRef.current?.disconnect();}catch{}
+      cowVoiceAudioRef.current=null;forestFootstepsAudioRef.current=null;forestGreyAppearanceAudioRef.current=null;surgeryAlienVoiceAudioRef.current=null;supersonicCraftAudioRef.current=null;
+      cowVoicePannerRef.current=null;forestFootstepsPannerRef.current=null;surgeryAlienVoicePannerRef.current=null;supersonicCraftPannerRef.current=null;
+      cowVoiceGraphRef.current=null;forestFootstepsGraphRef.current=null;surgeryAlienVoiceGraphRef.current=null;supersonicCraftGraphRef.current=null;
       engineAudioRef.current?.setGreySignalInterference(0);
       engineAudioRef.current?.stopBunkerFan();
       engineAudioRef.current?.setCampingAmbienceDucked(false);
@@ -20484,6 +20725,9 @@ export function Route40LowPolyOpening() {
       if (campingFishRippleMesh) gl.deleteBuffer(campingFishRippleMesh.buffer);
       if (campingFishSplashMesh) gl.deleteBuffer(campingFishSplashMesh.buffer);
       if (campingSkyMesh) gl.deleteBuffer(campingSkyMesh.buffer);
+      if (campingB2AircraftMesh) gl.deleteBuffer(campingB2AircraftMesh.buffer);
+      if (campingEscortAircraftMesh) gl.deleteBuffer(campingEscortAircraftMesh.buffer);
+      if (campingFlyoverPressureWaveMesh) gl.deleteBuffer(campingFlyoverPressureWaveMesh.buffer);
       if (campingAuroraMesh) gl.deleteBuffer(campingAuroraMesh.buffer);
       if (campingStarsMesh) gl.deleteBuffer(campingStarsMesh.buffer);
       if (campingCloudsMesh) gl.deleteBuffer(campingCloudsMesh.buffer);
