@@ -20145,7 +20145,7 @@ export function Route40LowPolyOpening() {
           );
           gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.depthMask(true);
           bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,alienModel,
-            enemy.state==="peek"?.96:1);
+            enemy.state==="peek" ? .96 : 1);
 
           const bloodAt=enemy.dyingAt>0?enemy.dyingAt:enemy.hitAt;
           const bloodAge=bloodAt>0?now-bloodAt:9999;
@@ -20154,7 +20154,7 @@ export function Route40LowPolyOpening() {
             if(bloodOpacity>.01){
               const hitModel=multiply(
                 translation(enemy.hitPosition[0],enemy.hitPosition[1],enemy.hitPosition[2]),
-                multiply(rotationAlignY(norm(enemy.hitDirection)),scaling(.95,.78,.95)),
+                multiply(rotationAlignY(norm([enemy.hitDirection[0],enemy.hitDirection[1],enemy.hitDirection[2]])),scaling(.95,.78,.95)),
               );
               gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
               bindMesh(gl,program,finalAlienVioletBloodMesh,viewProjection,view,hitModel,bloodOpacity);
@@ -22779,7 +22779,7 @@ export function Route40LowPolyOpening() {
             </div>
           </div>
           <div className="pointer-events-none absolute inset-0 z-[94] transition-opacity duration-150"
-            style={{opacity:finalAlienDamageFlash?.44:0,background:"radial-gradient(ellipse at 50% 48%,rgba(82,0,120,.08) 0%,rgba(92,14,121,.20) 44%,rgba(45,0,39,.72) 100%)"}}/>
+            style={{opacity:finalAlienDamageFlash ? .44 : 0,background:"radial-gradient(ellipse at 50% 48%,rgba(82,0,120,.08) 0%,rgba(92,14,121,.20) 44%,rgba(45,0,39,.72) 100%)"}}/>
           {finalAlienPlayerDead&&(
             <div className="pointer-events-none absolute inset-0 z-[610] flex items-center justify-center bg-[#05040a]/85 px-5 backdrop-blur-[2px]">
               <div className="w-full max-w-md border border-[#87458e]/55 bg-[#0d0915]/90 px-7 py-8 text-center shadow-[0_0_65px_rgba(110,32,144,.28)]">
