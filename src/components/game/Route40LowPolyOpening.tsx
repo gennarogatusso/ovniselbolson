@@ -12195,7 +12195,7 @@ export function Route40LowPolyOpening() {
         oscillator.start(at);oscillator.stop(at+.11);
       }catch(error){console.warn("No se pudo reproducir el clic mecánico de la SG 553",error);}
     };
-    const traceJeffWeaponShot=():{from:V3;to:V3;hit:boolean;normal:V3;material:JeffWeaponImpactMaterial}=>{
+    const traceJeffWeaponShot=():{from:V3;to:V3;hit:boolean;normal:V3;material:JeffWeaponImpactMaterial;enemyId?:number}=>{
       const cameraState=skinnyBobFrameStateRef.current,eye=cameraState.eye,target=cameraState.target;
       const dx=target[0]-eye[0],dy=target[1]-eye[1],dz=target[2]-eye[2];
       const length=Math.max(.001,Math.hypot(dx,dy,dz));
@@ -12232,7 +12232,21 @@ export function Route40LowPolyOpening() {
       const bunkerX=campingBasementAnchor.x,bunkerZ=campingBasementAnchor.z;
       let previousY=start[1];
       const maxDistance=115,stepDistance=.16;
+      let nearestAlienHit:{id:number;distance:number;point:V3}|null=null;
+      for(const enemy of finalAlienEnemies){
+        if(!isFinalAlienAlive(enemy))continue;
+        const worldEnemy={...enemy,x:campingOriginX+enemy.x,z:campingOriginZ+enemy.z};
+        const enemyGround=campingGroundY+campingGroundHeight(enemy.x,enemy.z);
+        const capsuleHit=intersectFinalAlienShot(start,direction,maxDistance,worldEnemy,enemyGround);
+        if(capsuleHit&&(!nearestAlienHit||capsuleHit.distance<nearestAlienHit.distance)){
+          nearestAlienHit={id:enemy.id,distance:capsuleHit.distance,
+            point:[capsuleHit.point[0],capsuleHit.point[1],capsuleHit.point[2]]};
+        }
+      }
       for(let distance=.10;distance<=maxDistance;distance+=stepDistance){
+        if(nearestAlienHit&&distance>=nearestAlienHit.distance-.075){
+          return {from:start,to:nearestAlienHit.point,hit:true,normal:[0,1,0],material:"soil",enemyId:nearestAlienHit.id};
+        }
         const point:V3=[
           start[0]+direction[0]*distance,start[1]+direction[1]*distance,start[2]+direction[2]*distance,
         ];
@@ -12327,6 +12341,32 @@ export function Route40LowPolyOpening() {
       const shot=traceJeffWeaponShot();
       weapon.shotFrom=shot.from;weapon.shotTo=shot.to;weapon.shotHit=shot.hit;
       weapon.impactNormal=shot.normal;weapon.impactMaterial=shot.material;
+      if(shot.enemyId!==undefined&&finalAlienHuntStartedAt>0&&finalAlienHuntCompletedAt<=0){
+        const enemy=finalAlienEnemies.find(candidate=>candidate.id===shot.enemyId);
+        if(enemy&&isFinalAlienAlive(enemy)){
+          const killed=applyFinalAlienBullet(enemy,now,shot.to,direction);
+          if(killed){
+            finalAlienKillCountLocal=Math.min(FINAL_ALIEN_COUNT,finalAlienKillCountLocal+1);
+            finalAlienLastKillAt=now;
+            setFinalAlienKills(finalAlienKillCountLocal);
+            const nextId=finalAlienHighestSpawnedId+1;
+            const nextSpec=getFinalAlienSpec(nextId);
+            const nextUnlocked=nextId<=4||(nextId===5&&finalAlienKillCountLocal>=4)||nextId>5;
+            if(nextId<=FINAL_ALIEN_COUNT&&nextUnlocked&&nextSpec){
+              const due=now+nextSpec.spawnDelayMs;
+              finalAlienNextSpawnAt=finalAlienNextSpawnAt>0?Math.min(finalAlienNextSpawnAt,due):due;
+            }
+            if(finalAlienKillCountLocal>=FINAL_ALIEN_COUNT){
+              finalAlienHuntCompletedAt=now;
+              finalAlienNextSpawnAt=0;
+              setFinalAlienHuntCompleted(true);
+              stopAlienShotHorrorAmbience(1.65);
+              engineAudioRef.current?.setGreySignalInterference(0);
+              console.info("OBJETIVO FINAL completado: 8/8 alienígenas eliminados.");
+            }
+          }
+        }
+      }
       const audio=engineAudioRef.current,context=audio?.context,master=audio?.master;
       if(context&&master&&context.state!=="closed"){
         if(context.state!=="running")void context.resume().catch(()=>{});
