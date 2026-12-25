@@ -11922,11 +11922,6 @@ export function Route40LowPolyOpening() {
           start[0]+direction[0]*distance,start[1]+direction[1]*distance,start[2]+direction[2]*distance,
         ];
         const localX=point[0]-origin[0],localZ=point[2]-origin[2];
-        let inBunker=false,normal:V3|undefined,impactMaterial:JeffWeaponImpactMaterial="concrete";
-        if(campingBasementEntered){
-          const relativeX=localX-bunkerX,depth=bunkerZ-localZ;
-          const localY=point[1]-origin[1]-campingBasementBaseGround;
-        let cabinImpactNormal:V3|undefined;
         const cabinX=localX-CAMPING_CABIN_ANCHOR.x,cabinZ=localZ-CAMPING_CABIN_ANCHOR.z;
         const cabinHeight=point[1]-origin[1]-campingGroundHeight(CAMPING_CABIN_ANCHOR.x,CAMPING_CABIN_ANCHOR.z);
         const onCabinWall=cabinHeight>.12&&cabinHeight<4.25&&(
@@ -11934,7 +11929,7 @@ export function Route40LowPolyOpening() {
           (Math.abs(Math.abs(cabinZ)-3.50)<.13&&Math.abs(cabinX)<3.43)
         );
         if(onCabinWall){
-          cabinImpactNormal=Math.abs(Math.abs(cabinX)-3.43)<.13
+          const cabinImpactNormal:V3=Math.abs(Math.abs(cabinX)-3.43)<.13
             ?[-Math.sign(cabinX),0,0]:[0,0,-Math.sign(cabinZ)];
           return {from:start,to:point,hit:true,normal:cabinImpactNormal,material:"wood"};
         }
@@ -11948,13 +11943,20 @@ export function Route40LowPolyOpening() {
               normal=[0,0,Math.sign(depth-90)||1];impactMaterial="metal";
             }else if(Math.abs(Math.abs(relativeX)-7.4)<.18&&Math.abs(depth-73.5)<4.4&&localY>=-15.58&&localY<=-7.55){
               normal=[-Math.sign(relativeX),0,0];impactMaterial="metal";
-            }else if(Math.abs(relativeX)>=15.16&&localY>=-15.58&&localY<=-7.15)normal=[-Math.sign(relativeX),0,0];
-            else if(depth>=95.15&&Math.abs(relativeX)<=15.35&&localY>=-15.58&&localY<=-7.15)normal=[0,0,1];
-            else if(localY<=-15.58&&Math.abs(relativeX)<=15.35&&depth<95.15)normal=[0,1,0];
-            else if(localY>=-7.15&&Math.abs(relativeX)<=15.35&&depth<95.15)normal=[0,-1,0];
+            }else if(Math.abs(relativeX)>=15.16&&localY>=-15.58&&localY<=-7.15){
+              normal=[-Math.sign(relativeX),0,0];
+            }else if(depth>=95.15&&Math.abs(relativeX)<=15.35&&localY>=-15.58&&localY<=-7.15){
+              normal=[0,0,1];
+            }else if(localY<=-15.58&&Math.abs(relativeX)<=15.35&&depth<95.15){
+              normal=[0,1,0];
+            }else if(localY>=-7.15&&Math.abs(relativeX)<=15.35&&depth<95.15){
+              normal=[0,-1,0];
+            }
           }else if(depth>=18&&depth<55.5){
             inBunker=true;
-            if(Math.abs(relativeX)>=2.11&&point[1]<origin[1]+campingBasementBaseGround-0.68)normal=[-Math.sign(relativeX||1),0,0];
+            if(Math.abs(relativeX)>=2.11&&point[1]<origin[1]+campingBasementBaseGround-0.68){
+              normal=[-Math.sign(relativeX||1),0,0];
+            }
           }
         }
         if(inBunker&&normal)return {from:start,to:point,hit:true,normal,material:impactMaterial};
