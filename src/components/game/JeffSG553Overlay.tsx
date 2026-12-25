@@ -386,36 +386,12 @@ function createSg553Model(materials: ReturnType<typeof buildSg553Materials>) {
     ], z, z + 0.009, m.steel, 0.0018);
   }
 
-  // Módulo óptico compacto con montura, anillos, campana y lente tintada.
+  // Montura baja del accesorio. La mira óptica compacta anterior se retira:
+  // el visor telescópico completo ahora se representa como una óptica 3D en el POV.
   addProfile(rifle, [
-    [-0.046, 0.128], [-0.040, 0.160], [0.040, 0.160],
-    [0.046, 0.128], [0.036, 0.119], [-0.036, 0.119],
-  ], -0.165, -0.045, m.darkSteel, 0.003);
-  addProfile(rifle, [
-    [-0.028, 0.152], [-0.020, 0.182], [0.020, 0.182],
-    [0.028, 0.152],
-  ], -0.150, -0.058, m.blackSteel, 0.002);
-  addLathedBarrel(rifle, [
-    [0.0, -0.135], [0.027, -0.135], [0.031, -0.119],
-    [0.025, -0.092], [0.020, -0.074], [0.0, -0.074],
-  ], [0, 0.207, -0.103], m.blackSteel, 18);
-  addLathedBarrel(rifle, [
-    [0.0, -0.117], [0.034, -0.117], [0.039, -0.090],
-    [0.032, -0.065], [0.026, -0.052], [0.0, -0.052],
-  ], [0, 0.207, -0.103], m.darkSteel, 18);
-  addLathedBarrel(rifle, [
-    [0.0, -0.008], [0.028, -0.008], [0.028, 0.008],
-    [0.0, 0.008],
-  ], [0, 0.207, -0.226], m.lens, 18);
-  addLathedBarrel(rifle, [
-    [0.0, -0.008], [0.029, -0.008], [0.029, 0.008],
-    [0.0, 0.008],
-  ], [0, 0.207, 0.020], m.lens, 18);
-  for (const z of [-0.22, 0.012]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.004, 8, 24), m.steel);
-    ring.position.set(0, 0.207, z);
-    rifle.add(ring);
-  }
+    [-0.044, 0.128], [-0.038, 0.153], [0.038, 0.153],
+    [0.044, 0.128], [0.032, 0.118], [-0.032, 0.118],
+  ], -0.16, -0.045, m.darkSteel, 0.003);
 
   // Culata plegable, carriles de apoyo y cantonera de goma con estrías.
   addProfile(rifle, [
@@ -626,6 +602,195 @@ function createImpactEffect(
   return { root, particleLines, particleVelocities, createdAt, decalMaterial };
 }
 
+function createScopeOverlay() {
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera(-1.78, 1.78, 1, -1, 0.01, 20);
+  camera.position.set(0, 0, 10);
+  camera.lookAt(0, 0, 0);
+  scene.add(new THREE.AmbientLight(0xcbd5dc, 1.35));
+  const key = new THREE.DirectionalLight(0xe4ebef, 1.75);
+  key.position.set(-2.2, 3.2, 4.0);
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(0x8b9ca4, 1.2);
+  rim.position.set(2.8, -1.4, 2.0);
+  scene.add(rim);
+
+  const maskMaterial = new THREE.ShaderMaterial({
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    uniforms: {
+      uAspect: { value: 16 / 9 },
+      uFade: { value: 0 },
+      uRadius: { value: 0.855 },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec2 vUv;
+      uniform float uAspect;
+      uniform float uFade;
+      uniform float uRadius;
+      void main() {
+        vec2 p = (vUv - vec2(0.5)) * vec2(uAspect * 0.82, 1.0);
+        float d = length(p);
+        float edge = smoothstep(uRadius - 0.012, uRadius + 0.012, d);
+        gl_FragColor = vec4(vec3(0.002, 0.003, 0.005), edge * uFade);
+      }
+    `,
+  });
+  const mask = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), maskMaterial);
+  mask.scale.x = 16 / 9;
+  mask.position.z = -0.25;
+  mask.renderOrder = 0;
+  scene.add(mask);
+
+  const housing = new THREE.Group();
+  housing.scale.x = 1.22;
+  scene.add(housing);
+  const black = new THREE.MeshStandardMaterial({
+    color: 0x121719, roughness: 0.38, metalness: 0.82,
+    transparent: true, opacity: 0, depthWrite: false,
+  });
+  const dark = new THREE.MeshStandardMaterial({
+    color: 0x2a3338, roughness: 0.30, metalness: 0.88,
+    transparent: true, opacity: 0, depthWrite: false,
+  });
+  const edge = new THREE.MeshStandardMaterial({
+    color: 0x65737a, roughness: 0.24, metalness: 0.92,
+    transparent: true, opacity: 0, depthWrite: false,
+  });
+  const lens = new THREE.MeshBasicMaterial({
+    color: 0x9bb4c3, transparent: true, opacity: 0,
+    depthWrite: false, side: THREE.DoubleSide,
+  });
+  const lamp = new THREE.MeshStandardMaterial({
+    color: 0xffbd43, emissive: 0xff9a22, emissiveIntensity: 1.75,
+    roughness: 0.22, metalness: 0.12,
+    transparent: true, opacity: 0, depthWrite: false,
+  });
+  const lampGlow = new THREE.MeshBasicMaterial({
+    color: 0xffa62c, transparent: true, opacity: 0, depthWrite: false,
+  });
+
+  const addRing = (radius:number,tube:number,z:number,material:THREE.Material,radial=18,segments=120) => {
+    const mesh = new THREE.Mesh(new THREE.TorusGeometry(radius,tube,radial,segments),material);
+    mesh.position.z=z;
+    housing.add(mesh);
+    return mesh;
+  };
+  addRing(0.925,0.078,-0.005,black,22,144);
+  addRing(0.925,0.056,0.045,dark,18,144);
+  addRing(0.866,0.026,0.092,black,16,128);
+  addRing(0.842,0.012,0.112,edge,12,128);
+  const lensDisc = new THREE.Mesh(new THREE.CircleGeometry(0.842,128),lens);
+  lensDisc.position.z=0.098;
+  housing.add(lensDisc);
+
+  const addRoundedPanel = (x:number,y:number,width:number,height:number,z:number,depth:number,material:THREE.Material) => {
+    const r=Math.min(0.12,height*0.24,width*0.22);
+    const shape=new THREE.Shape();
+    shape.moveTo(-width/2+r,-height/2);
+    shape.lineTo(width/2-r,-height/2);
+    shape.quadraticCurveTo(width/2,-height/2,width/2,-height/2+r);
+    shape.lineTo(width/2,height/2-r);
+    shape.quadraticCurveTo(width/2,height/2,width/2-r,height/2);
+    shape.lineTo(-width/2+r,height/2);
+    shape.quadraticCurveTo(-width/2,height/2,-width/2,height/2-r);
+    shape.lineTo(-width/2,-height/2+r);
+    shape.quadraticCurveTo(-width/2,-height/2,-width/2+r,-height/2);
+    const geometry=new THREE.ExtrudeGeometry(shape,{
+      depth,steps:1,bevelEnabled:true,bevelSegments:3,bevelSize:0.025,bevelThickness:0.025,curveSegments:8,
+    });
+    const mesh=new THREE.Mesh(geometry,material);
+    mesh.position.set(x,y,z);
+    housing.add(mesh);
+    return mesh;
+  };
+  for(const side of [-1,1]){
+    addRoundedPanel(side*1.20,0,0.88,0.72,-0.035,0.18,black);
+    addRoundedPanel(side*1.20,0,0.73,0.53,0.155,0.045,dark);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.115,0.13,0.105,32,1,false),black);
+    cap.rotation.x=Math.PI/2;
+    cap.position.set(side*1.56,0,0.075);
+    housing.add(cap);
+    const lampHousing = new THREE.Mesh(new THREE.BoxGeometry(0.115,0.285,0.085),black);
+    lampHousing.position.set(side*1.015,0.015,0.245);
+    housing.add(lampHousing);
+    const glow = new THREE.Mesh(new THREE.BoxGeometry(0.070,0.225,0.028),lampGlow);
+    glow.position.set(side*1.015,0.015,0.296);
+    housing.add(glow);
+    const lightPanel = new THREE.Mesh(new THREE.BoxGeometry(0.045,0.185,0.018),lamp);
+    lightPanel.position.set(side*1.015,0.015,0.315);
+    housing.add(lightPanel);
+  }
+  addRoundedPanel(0,0.965,0.52,0.18,-0.02,0.24,black);
+  addRoundedPanel(0,-0.965,0.52,0.18,-0.02,0.24,black);
+  const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.145,0.17,0.23,36),black);
+  turret.rotation.x=Math.PI/2;
+  turret.position.set(0,0.92,0.06);
+  housing.add(turret);
+  const turretCap = new THREE.Mesh(new THREE.CylinderGeometry(0.105,0.12,0.04,32),dark);
+  turretCap.rotation.x=Math.PI/2;
+  turretCap.position.set(0,1.055,0.06);
+  housing.add(turretCap);
+  for(let screw=0;screw<10;screw++){
+    const angle=screw*Math.PI*2/10;
+    const bolt=new THREE.Mesh(new THREE.SphereGeometry(0.018,10,8),edge);
+    bolt.position.set(Math.cos(angle)*0.925,Math.sin(angle)*0.925,0.145);
+    housing.add(bolt);
+  }
+
+  const reticlePositions:number[]=[];
+  const addLine=(x1:number,y1:number,x2:number,y2:number)=>{
+    reticlePositions.push(x1,y1,0.175,x2,y2,0.175);
+  };
+  addLine(-0.72,0,-0.035,0);addLine(0.035,0,0.72,0);
+  addLine(0,-0.69,0,-0.035);addLine(0,0.035,0,0.69);
+  for(let tick=1;tick<=7;tick++){
+    const p=tick*0.085;
+    const h= tick%2===0 ? 0.035 : 0.022;
+    addLine(-p,-h,-p,h);addLine(p,-h,p,h);
+    addLine(-h,-p,h,-p);addLine(-h,p,h,p);
+  }
+  addLine(-0.028,-0.028,0.028,0.028);
+  addLine(-0.028,0.028,0.028,-0.028);
+  const reticleGeometry=new THREE.BufferGeometry();
+  reticleGeometry.setAttribute("position",new THREE.Float32BufferAttribute(reticlePositions,3));
+  const reticleMaterial=new THREE.LineBasicMaterial({color:0x080b0d,transparent:true,opacity:0,depthTest:false,depthWrite:false});
+  const reticle=new THREE.LineSegments(reticleGeometry,reticleMaterial);
+  reticle.scale.x=1.22;
+  scene.add(reticle);
+  const centerMaterial=new THREE.MeshBasicMaterial({color:0x06090b,transparent:true,opacity:0,depthTest:false,depthWrite:false});
+  const centerDot=new THREE.Mesh(new THREE.CircleGeometry(0.014,20),centerMaterial);
+  centerDot.scale.x=1.22;
+  centerDot.position.set(0,0,0.18);
+  scene.add(centerDot);
+
+  const reticleMaterials:THREE.Material[]=[reticleMaterial,centerMaterial];
+  const housingMaterials:THREE.Material[]=[black,dark,edge,lens,lamp,lampGlow];
+  const setOpacity=(opacity:number)=>{
+    maskMaterial.uniforms.uFade.value=opacity;
+    housingMaterials.forEach(material=>{material.opacity=opacity;});
+    reticleMaterials.forEach(material=>{material.opacity=opacity;});
+    housing.visible=opacity>0.01;
+    reticle.visible=opacity>0.01;
+    centerDot.visible=opacity>0.01;
+  };
+  return {scene,camera,mask,maskMaterial,setOpacity,dispose:()=>{
+    scene.traverse((object:any)=>{
+      if(object.geometry)object.geometry.dispose();
+    });
+    [...housingMaterials,...reticleMaterials].forEach(material=>material.dispose());
+    maskMaterial.dispose();
+  }};
+}
+
 export function JeffSG553Overlay({ frameRef, weaponRef }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -660,11 +825,12 @@ export function JeffSG553Overlay({ frameRef, weaponRef }: Props) {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.06;
-    renderer.autoClear = true;
+    renderer.autoClear = false;
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(66, 16 / 9, 0.045, 520);
     scene.add(camera);
+    const scopeOverlay=createScopeOverlay();
 
     const hemi = new THREE.HemisphereLight(0xd6e1e7, 0x20282c, 1.42);
     scene.add(hemi);
@@ -765,6 +931,14 @@ export function JeffSG553Overlay({ frameRef, weaponRef }: Props) {
       camera.lookAt(new THREE.Vector3(...cameraState.target));
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld(true);
+      const scopeAspect=width/height;
+      scopeOverlay.camera.left=-scopeAspect;
+      scopeOverlay.camera.right=scopeAspect;
+      scopeOverlay.camera.top=1;
+      scopeOverlay.camera.bottom=-1;
+      scopeOverlay.camera.updateProjectionMatrix();
+      scopeOverlay.mask.scale.x=scopeAspect;
+      scopeOverlay.maskMaterial.uniforms.uAspect.value=scopeAspect;
 
       const bunkerOrigin = cameraState.bunkerOrigin;
       const drop = new THREE.Vector3(
@@ -836,15 +1010,17 @@ export function JeffSG553Overlay({ frameRef, weaponRef }: Props) {
         const aimX = 0.0;
         const aimY = -0.11;
         const aimZ = -0.75;
+        const reloadAge=state.reloading?timestamp-state.reloadStartedAt:0;
+        const reloadBlend=state.reloading?Math.sin(smooth01(reloadAge/1350)*Math.PI):0;
         const recoilAge = state.shotAt > 0 ? timestamp - state.shotAt : 9999;
         const recoil = recoilAge < 280 ? Math.exp(-recoilAge / 88) : 0;
         viewRoot.position.set(
           THREE.MathUtils.lerp(baseX, aimX, aimBlend) + recoil * 0.012,
-          THREE.MathUtils.lerp(baseY, aimY, aimBlend) - recoil * 0.035,
-          THREE.MathUtils.lerp(baseZ, aimZ, aimBlend) + recoil * 0.045,
+          THREE.MathUtils.lerp(baseY, aimY, aimBlend) - recoil * 0.035 - reloadBlend*0.19,
+          THREE.MathUtils.lerp(baseZ, aimZ, aimBlend) + recoil * 0.045 + reloadBlend*0.10,
         );
         viewRoot.rotation.set(
-          -0.015 - recoil * 0.082,
+          -0.015 - recoil * 0.082 + reloadBlend*0.20,
           THREE.MathUtils.lerp(-0.07,0,aimBlend) + Math.sin(timestamp * 0.0011) * state.walkBlend * 0.014,
           THREE.MathUtils.lerp(-0.035,0,aimBlend) + Math.cos(timestamp * 0.0018) * state.walkBlend * 0.012,
         );
@@ -930,7 +1106,13 @@ export function JeffSG553Overlay({ frameRef, weaponRef }: Props) {
         effect.decalMaterial.opacity = 0.62 * (1 - smooth01(age / 1.0));
       }
 
+      scopeOverlay.setOpacity(aimBlend);
+      renderer.clear(true,true,true);
       renderer.render(scene, camera);
+      if(aimBlend>0.015){
+        renderer.clearDepth();
+        renderer.render(scopeOverlay.scene,scopeOverlay.camera);
+      }
     };
 
     frame = window.requestAnimationFrame(render);
@@ -949,6 +1131,7 @@ export function JeffSG553Overlay({ frameRef, weaponRef }: Props) {
       });
       materials.textures.forEach((texture) => texture.dispose());
       materials.materials.forEach((material) => material.dispose());
+      scopeOverlay.dispose();
       renderer.dispose();
     };
   }, [frameRef, weaponRef]);
