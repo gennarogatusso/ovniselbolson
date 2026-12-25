@@ -11715,6 +11715,7 @@ export function Route40LowPolyOpening() {
     let campingBasementEntered=false,campingBasementPanelActive=false,campingBasementPanelCodeBuffer="";
     let campingBasementLockerStage:"idle"|"entering"|"hidden"|"exiting"="idle";
     let campingBasementLockerStartedAt=0,campingBasementLockerPlayerSnapped=false;
+    let campingBasementLockerFlashlightWasOn=false,campingBasementLockerFlashlightTouched=false;
     let jeffWeaponCollected=false,jeffWeaponNextShotAt=0,jeffWeaponAimBlend=0;
     let campingBasementLockerReturnX=0,campingBasementLockerReturnZ=0;
     let campingBasementLockerReturnYaw=0,campingBasementLockerReturnPitch=0;
@@ -11859,6 +11860,8 @@ export function Route40LowPolyOpening() {
       }
       if(securityStage!=="idle"&&securityStage!=="searchLocker")return;
       if(campingBasementLockerStage!=="idle"||!isNearCampingBasementLocker())return;
+      campingBasementLockerFlashlightWasOn=flashlightEnabledRef.current;
+      campingBasementLockerFlashlightTouched=false;
       flashlightEnabledRef.current=false;setFlashlightEnabled(false);flashlightActivationStartedAt=0;
       campingAwakeningBinocularsEquipped=false;campingAwakeningBinocularsZoomTarget=2;
       campingBasementLockerReturnX=campingPlayerX;campingBasementLockerReturnZ=campingPlayerZ;
@@ -12471,6 +12474,7 @@ export function Route40LowPolyOpening() {
     };
     const toggleFlashlight = () => {
       if (stageRef.current !== "campingAfterMeteor" || campingForestAwakeningControlsLocked) return;
+      if(campingBasementLockerStage==="hidden")campingBasementLockerFlashlightTouched=true;
       const next = !flashlightEnabledRef.current;
       flashlightEnabledRef.current = next;
       flashlightActivationStartedAt=next?performance.now():0;
@@ -14927,6 +14931,10 @@ export function Route40LowPolyOpening() {
         }
         if(lockerAge>=1480){
           campingBasementLockerStage="idle";keys.clear();
+          if(campingBasementLockerFlashlightWasOn&&!campingBasementLockerFlashlightTouched&&!flashlightEnabledRef.current){
+            flashlightEnabledRef.current=true;setFlashlightEnabled(true);flashlightActivationStartedAt=now;
+          }
+          campingBasementLockerFlashlightWasOn=false;campingBasementLockerFlashlightTouched=false;
           if(labSecuritySequenceRef.current==="aftermath"&&!jeffWeaponCollected){
             revealCampingObjective("grabJeffWeapon");
           }
@@ -17374,6 +17382,13 @@ export function Route40LowPolyOpening() {
         target=[eye[0]+Math.sin(onFootYaw)*pitchCos*26,eye[1]+Math.sin(onFootPitch)*26,eye[2]-Math.cos(onFootYaw)*pitchCos*26];
         fov=mix(70*Math.PI/180,57*Math.PI/180,lockerBlend);
       }
+      const aimWeaponFrame=jeffSG553FrameRef.current;
+      const weaponAimTarget=jeffWeaponCollected&&aimWeaponFrame.pickupComplete&&aimWeaponFrame.aiming?1:0;
+      jeffWeaponAimBlend+=(weaponAimTarget-jeffWeaponAimBlend)*(1-Math.exp(-dt*10.5));
+      if(jeffWeaponCollected&&aimWeaponFrame.shotAt>0){
+        const recoilAge=now-aimWeaponFrame.shotAt;
+        if(recoilAge<220)target[1]+=Math.exp(-recoilAge/72)*.12;
+      }
       if(jeffWeaponCollected)fov=mix(fov,58*Math.PI/180,jeffWeaponAimBlend);
       const projection = perspective(fov, width / height, 0.1, 520);
       const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
@@ -17410,12 +17425,6 @@ export function Route40LowPolyOpening() {
         campingBasementLockerStage==="idle";
       jeffWeaponFrame.equipped=jeffWeaponCollected;
       jeffWeaponFrame.walkBlend=onFootMoving?Math.max(.35,onFootRunBlend):0;
-      const weaponAimTarget=jeffWeaponCollected&&jeffWeaponFrame.pickupComplete&&jeffWeaponFrame.aiming?1:0;
-      jeffWeaponAimBlend+=(weaponAimTarget-jeffWeaponAimBlend)*(1-Math.exp(-dt*10.5));
-      if(jeffWeaponCollected&&jeffWeaponFrame.shotAt>0){
-        const recoilAge=now-jeffWeaponFrame.shotAt;
-        if(recoilAge<220)target[1]+=Math.exp(-recoilAge/72)*.12;
-      }
 
       const cabinResearchActive=stageRef.current==="campingAfterMeteor"&&
         sniperRadioConversationFinishedAt>0&&!campingPortalDimensionActive&&!pausedRef.current&&
