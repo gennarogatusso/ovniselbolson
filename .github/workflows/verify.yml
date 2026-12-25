@@ -27,8 +27,8 @@ jobs:
       # no oculte si Vite puede generar la vista previa de producción.
       - name: Production build
         run: bun run build
-      - name: Verify Patagonia dawn progression
-        run: bunx vitest run src/test/camping-dawn.test.ts
+      - name: Verify Patagonia dawn and military flyover
+        run: bunx vitest run src/test/camping-dawn.test.ts src/test/camping-flyover.test.ts
       # El proyecto ya tiene diagnósticos TypeScript heredados; se conservan visibles,
       # pero no bloquean el build de producción mientras se corrigen por separado.
       - name: TypeScript check (non-blocking legacy diagnostics)
