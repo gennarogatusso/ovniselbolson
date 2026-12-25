@@ -30,7 +30,7 @@ describe("Patagonia final alien hunt", () => {
   });
 
   it("raises interference with proximity and combines pressure from multiple aliens", () => {
-    const far = createFinalAlienEnemy(2, 0, 40, 1000)!;
+    const far = createFinalAlienEnemy(2, 0, 20, 1000)!;
     const near = createFinalAlienEnemy(3, 0, 5, 1000)!;
     const pressureFar = getFinalAlienHuntPressure([far], 0, 0);
     const pressureNear = getFinalAlienHuntPressure([near], 0, 0);
