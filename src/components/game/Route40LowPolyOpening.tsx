@@ -18922,7 +18922,7 @@ export function Route40LowPolyOpening() {
         const formation=sampleMilitaryFlyoverFormation(path,flyoverProgress);
         const planeYaw=Math.atan2(path.direction[0],-path.direction[2]);
         const bank=Math.sin(flyoverProgress*Math.PI)*0.014;
-        const aircraftModel=(position:V3,roll:number)=>multiply(
+        const aircraftModel=(position:readonly [number,number,number],roll:number)=>multiply(
           translation(campingOriginX+position[0],campingGroundY+position[1],campingOriginZ+position[2]),
           multiply(rotationY(planeYaw),rotationZ(roll)),
         );
