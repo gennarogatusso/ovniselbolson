@@ -1879,6 +1879,36 @@ function buildCampingFlyoverPressureWave() {
   return mesh;
 }
 
+function buildFinalAlienVioletBlood() {
+  const mesh=new MeshBuilder();
+  const dark=hex("#46136f"),violet=hex("#833bd0"),light=hex("#c18aff");
+  mesh.ellipsoid(0,0,0,.42,.13,.31,dark,12,7);
+  mesh.ellipsoid(.28,.035,-.08,.25,.09,.22,violet,10,6);
+  mesh.ellipsoid(-.22,.045,.12,.22,.075,.16,light,9,6);
+  for(let i=0;i<8;i++){
+    const angle=i*2.399;
+    const radius=.32+(i%3)*.09;
+    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
+    mesh.triangle([x,0.04,z],[x+Math.cos(angle)*.19,.08,z+Math.sin(angle)*.19],
+      [x-Math.sin(angle)*.075,.025,z+Math.cos(angle)*.075],i%2?violet:light);
+  }
+  return mesh;
+}
+
+function buildFinalAlienVioletLaser() {
+  const mesh=new MeshBuilder();
+  mesh.beam([0,0,0],[0,1,0],.145,hex("#6c23c5"));
+  mesh.beam([0,0,0],[0,1,0],.046,hex("#e3caff"));
+  return mesh;
+}
+
+function buildFinalAlienPulseRing() {
+  const mesh=new MeshBuilder();
+  mesh.torusXY(0,0,0,1,.065,hex("#7533bd"));
+  mesh.torusXY(0,0,.015,.88,.018,hex("#c18aff"));
+  return mesh;
+}
+
 function buildCampingSaturn() {
   const mesh = new MeshBuilder();
   const radius = 1.13;
@@ -12339,12 +12369,13 @@ export function Route40LowPolyOpening() {
       jeffWeaponNextShotAt=now+145;weapon.bullets=Math.max(0,weapon.bullets-1);weapon.shotAt=now;
       setJeffWeaponAmmo(weapon.bullets);
       const shot=traceJeffWeaponShot();
+      const shotDirection:V3=norm([shot.to[0]-shot.from[0],shot.to[1]-shot.from[1],shot.to[2]-shot.from[2]]);
       weapon.shotFrom=shot.from;weapon.shotTo=shot.to;weapon.shotHit=shot.hit;
       weapon.impactNormal=shot.normal;weapon.impactMaterial=shot.material;
       if(shot.enemyId!==undefined&&finalAlienHuntStartedAt>0&&finalAlienHuntCompletedAt<=0){
         const enemy=finalAlienEnemies.find(candidate=>candidate.id===shot.enemyId);
         if(enemy&&isFinalAlienAlive(enemy)){
-          const killed=applyFinalAlienBullet(enemy,now,shot.to,direction);
+          const killed=applyFinalAlienBullet(enemy,now,shot.to,shotDirection);
           if(killed){
             finalAlienKillCountLocal=Math.min(FINAL_ALIEN_COUNT,finalAlienKillCountLocal+1);
             finalAlienLastKillAt=now;
@@ -14029,6 +14060,8 @@ export function Route40LowPolyOpening() {
       finalAlienRespawnZ=campingPlayerZ;
       finalAlienRespawnYaw=onFootYaw;
       spawnFinalAlienWaveEnemy(1,now);
+      finalAlienHighestSpawnedId=1;
+      finalAlienNextSpawnAt=now+8500;
       setFinalAlienHuntVisible(true);
       setFinalAlienKills(0);
       setFinalAlienPlayerHealth(FINAL_ALIEN_PLAYER_MAX_HEALTH);
@@ -14304,6 +14337,9 @@ export function Route40LowPolyOpening() {
     let campingAbductionUfoMesh:Mesh|null=null,campingAbductionBeamMesh:Mesh|null=null,campingAbductionGroundRingMesh:Mesh|null=null;
     let campingAbductionSpeedTrailMesh:Mesh|null=null;
     let campingGreyAlienMesh: Mesh | null = null;
+    let finalAlienVioletBloodMesh:Mesh|null=null;
+    let finalAlienVioletLaserMesh:Mesh|null=null;
+    let finalAlienPulseRingMesh:Mesh|null=null;
     let campingPortalRingMesh:Mesh|null=null;
     let campingPortalApertureMesh:Mesh|null=null,campingPortalGlowMesh:Mesh|null=null;
     let campingForestDeadExplorerMesh:Mesh|null=null,campingForestBinocularsMesh:Mesh|null=null,campingForestRadioMesh:Mesh|null=null;
@@ -16392,6 +16428,17 @@ export function Route40LowPolyOpening() {
               campingAlienVaporMesh=createMesh(gl,buildCampingAlienVapor());
                const greyAlienBase=buildCampingGreyAlien();
                campingGreyAlienMesh=createMesh(gl,greyAlienBase);
+               try{
+                 finalAlienVioletBloodMesh=createMesh(gl,buildFinalAlienVioletBlood());
+                 finalAlienVioletLaserMesh=createMesh(gl,buildFinalAlienVioletLaser());
+                 finalAlienPulseRingMesh=createMesh(gl,buildFinalAlienPulseRing());
+               }catch(finalAlienEffectMeshError){
+                 console.warn("No se pudieron preparar algunos efectos violetas del objetivo final",finalAlienEffectMeshError);
+                 for(const mesh of [finalAlienVioletBloodMesh,finalAlienVioletLaserMesh,finalAlienPulseRingMesh]){
+                   if(mesh)gl.deleteBuffer(mesh.buffer);
+                 }
+                 finalAlienVioletBloodMesh=null;finalAlienVioletLaserMesh=null;finalAlienPulseRingMesh=null;
+               }
                campingPortalRingMesh=createMesh(gl,buildCampingPortalRing());
                campingPortalApertureMesh=createMesh(gl,buildCampingPortalAperture());
                campingPortalGlowMesh=createMesh(gl,buildCampingPortalGlow());
@@ -21223,6 +21270,9 @@ export function Route40LowPolyOpening() {
       if(alienSurgeryFieldMesh)gl.deleteBuffer(alienSurgeryFieldMesh.buffer);
         if(surgeryJumpscareRig)for(const mesh of Object.values(surgeryJumpscareRig))gl.deleteBuffer(mesh.buffer);
       if (campingGreyAlienMesh) gl.deleteBuffer(campingGreyAlienMesh.buffer);
+      if(finalAlienVioletBloodMesh)gl.deleteBuffer(finalAlienVioletBloodMesh.buffer);
+      if(finalAlienVioletLaserMesh)gl.deleteBuffer(finalAlienVioletLaserMesh.buffer);
+      if(finalAlienPulseRingMesh)gl.deleteBuffer(finalAlienPulseRingMesh.buffer);
       if (campingAshFlakeMesh) gl.deleteBuffer(campingAshFlakeMesh.buffer);
       if (campingMeteorShockwaveMesh) gl.deleteBuffer(campingMeteorShockwaveMesh.buffer);
       if (campingPlacedTentMesh) gl.deleteBuffer(campingPlacedTentMesh.buffer);
