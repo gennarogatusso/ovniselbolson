@@ -163,7 +163,9 @@ export function getFinalAlienHuntPressure(
     const distance = Math.hypot(enemy.x - playerX, enemy.z - playerZ);
     const threat = 1 - smoothstep(distance, 2.2, spec.pressureRadius);
     const weight = enemy.behavior === "hover-laser" || enemy.behavior === "pulse-hunter" ? 0.92 : 1;
-    remaining *= 1 - Math.max(0, Math.min(0.96, threat * weight));
+    // Leave headroom so simultaneous nearby aliens compound instead of saturating at one enemy.
+    const contribution = Math.max(0, Math.min(0.78, threat * weight * 0.74));
+    remaining *= 1 - contribution;
   }
   return Math.max(0, Math.min(1, 1 - remaining));
 }
