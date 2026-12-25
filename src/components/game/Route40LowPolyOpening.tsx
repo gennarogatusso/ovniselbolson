@@ -11908,13 +11908,21 @@ export function Route40LowPolyOpening() {
     const isNearJeffWeapon=()=>{
       if(!campingBasementEntered||stageRef.current!=="campingAfterMeteor"||
         labSecuritySequenceRef.current!=="aftermath"||campingBasementLockerStage!=="idle"||
-        jeffWeaponCollected||campingPortalDimensionActive)return false;
+        jeffWeaponCollected||jeffWeaponOwnedRef.current||campingPortalDimensionActive)return false;
       const basementDepth=campingBasementDepthAt(campingPlayerZ);
       // El arma queda en el suelo junto al cuerpo, fuera del plano de la reja frontal.
       // No se exige una altura exacta de cámara: basta estar en el laboratorio y cerca del arma.
       return basementDepth>=55&&basementDepth<=95&&
         Math.hypot(campingPlayerX-(campingBasementAnchor.x+CAMPING_BASEMENT_JEFF_WEAPON_LOCAL.x),
           campingPlayerZ-(campingBasementAnchor.z+CAMPING_BASEMENT_JEFF_WEAPON_LOCAL.z))<=3.05;
+    };
+    // El arma pertenece al protagonista durante todas las fases jugables de la secuencia
+    // del camping, no solamente mientras el contador espacial diga que está dentro del búnker.
+    const isJeffWeaponGameplayStage=()=>{
+      const current=stageRef.current;
+      return current==="campingAfterMeteor"||current==="campingOnFoot"||
+        current==="campingExit"||current==="campingAssembly"||
+        current==="campingResting"||current==="campingCinematic";
     };
     const playJeffMechanicalClick=()=>{
       const audio=engineAudioRef.current,context=audio?.context,master=audio?.master;
@@ -12049,17 +12057,17 @@ export function Route40LowPolyOpening() {
     };
     const reloadJeffWeapon=()=>{
       const weapon=jeffSG553FrameRef.current;
-      if(!jeffWeaponCollected||!weapon.pickupComplete||weapon.reloading||
+      if(!(jeffWeaponCollected||jeffWeaponOwnedRef.current)||!weapon.pickupComplete||weapon.reloading||
         weapon.bullets>=8||weapon.reserve<=0||pausedRef.current||
-        stageRef.current!=="campingAfterMeteor"||campingBasementLockerStage!=="idle")return;
+        !isJeffWeaponGameplayStage()||campingBasementLockerStage!=="idle")return;
       weapon.reloading=true;weapon.reloadStartedAt=performance.now();weapon.aiming=false;
       jeffWeaponAimBlend=0;playJeffMechanicalClick();
     };
     const fireJeffWeapon=()=>{
       const weapon=jeffSG553FrameRef.current,now=performance.now();
-      if(!jeffWeaponCollected||!weapon.pickupComplete||weapon.reloading||weapon.bullets<=0||now<jeffWeaponNextShotAt||
-        pausedRef.current||stageRef.current!=="campingAfterMeteor"||
-        campingBasementLockerStage!=="idle")return;
+      if(!(jeffWeaponCollected||jeffWeaponOwnedRef.current)||!weapon.pickupComplete||weapon.reloading||
+        weapon.bullets<=0||now<jeffWeaponNextShotAt||pausedRef.current||
+        !isJeffWeaponGameplayStage()||campingBasementLockerStage!=="idle")return;
       jeffWeaponNextShotAt=now+145;weapon.bullets=Math.max(0,weapon.bullets-1);weapon.shotAt=now;
       setJeffWeaponAmmo(weapon.bullets);
       const shot=traceJeffWeaponShot();
@@ -12111,8 +12119,8 @@ export function Route40LowPolyOpening() {
     };
     jeffWeaponAimActionRef.current=(aiming:boolean)=>{
       const weapon=jeffSG553FrameRef.current;
-      if(!jeffWeaponCollected||!weapon.pickupComplete||weapon.reloading||
-        stageRef.current!=="campingAfterMeteor"||campingBasementLockerStage!=="idle")return;
+      if(!(jeffWeaponCollected||jeffWeaponOwnedRef.current)||!weapon.pickupComplete||weapon.reloading||
+        !isJeffWeaponGameplayStage()||campingBasementLockerStage!=="idle")return;
       if(weapon.aiming===aiming)return;
       weapon.aiming=aiming;
       if(aiming)playJeffMechanicalClick();
@@ -13221,7 +13229,7 @@ export function Route40LowPolyOpening() {
         }
       }
       if(key==="control"&&(stageRef.current==="campingOnFoot"||stageRef.current==="campingAfterMeteor")){event.preventDefault();keys.add("control");return;}
-      if(key==="r"&&!event.repeat&&jeffWeaponCollected){
+      if(key==="r"&&!event.repeat&&(jeffWeaponCollected||jeffWeaponOwnedRef.current)){
         event.preventDefault();event.stopPropagation();reloadJeffWeapon();return;
       }
       if (key === "r" && !event.repeat) {
@@ -13248,6 +13256,8 @@ export function Route40LowPolyOpening() {
     };
     const onBlur = () => {
       cancelCampingBasementGeneratorHold();
+      jeffSG553FrameRef.current.aiming=false;
+      jeffWeaponAimBlend=0;
       keys.clear();
       resetMobileTouchControls();
       engineAudioRef.current?.pauseRadio();
@@ -13299,8 +13309,8 @@ export function Route40LowPolyOpening() {
     const onPointerDown = (event: PointerEvent) => {
       const lockerCanLook=campingBasementLockerStage==="hidden"&&labSecuritySequenceRef.current==="aftermath";
       if(campingBasementLockerStage!=="idle"&&!lockerCanLook){event.preventDefault();return;}
-      if(event.pointerType==="mouse"&&jeffWeaponCollected&&jeffSG553FrameRef.current.pickupComplete&&
-        stageRef.current==="campingAfterMeteor"){
+      if(event.pointerType==="mouse"&&(jeffWeaponCollected||jeffWeaponOwnedRef.current)&&jeffSG553FrameRef.current.pickupComplete&&
+        isJeffWeaponGameplayStage()){
         if(event.button===2){event.preventDefault();jeffWeaponAimActionRef.current?.(true);}
         else if(event.button===0){event.preventDefault();fireJeffWeapon();}
       }
@@ -13550,8 +13560,8 @@ export function Route40LowPolyOpening() {
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("contextmenu",onContextMenu);
     canvas.addEventListener("pointermove", onPointerMove);
-    canvas.addEventListener("pointerup", onPointerUp);
-    canvas.addEventListener("pointercancel", onPointerUp);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
     window.addEventListener("wheel",onWheel,{passive:false});
     let worldMesh: Mesh | null = null;
     let destinationSignMesh: Mesh | null = null;
@@ -14996,7 +15006,8 @@ export function Route40LowPolyOpening() {
       const frameDurationMs = previousFrame > 0 ? Math.max(0,now-previousFrame) : 16.67;
       const dt = clamp(frameDurationMs / 1000, 0, 0.05);
       previousFrame = now;
-      if(jeffWeaponCollected){
+      if(jeffWeaponCollected||jeffWeaponOwnedRef.current){
+        jeffWeaponCollected=true;
         const weapon=jeffSG553FrameRef.current;
         if(weapon.pickupComplete&&!jeffWeaponPickupObjectiveShownRef.current){
           jeffWeaponPickupObjectiveShownRef.current=true;
@@ -17488,13 +17499,13 @@ export function Route40LowPolyOpening() {
         fov=mix(70*Math.PI/180,40*Math.PI/180,lockerBlend);
       }
       const aimWeaponFrame=jeffSG553FrameRef.current;
-      const weaponAimTarget=jeffWeaponCollected&&aimWeaponFrame.pickupComplete&&aimWeaponFrame.aiming?1:0;
+      const weaponAimTarget=(jeffWeaponCollected||jeffWeaponOwnedRef.current)&&aimWeaponFrame.pickupComplete&&aimWeaponFrame.aiming?1:0;
       jeffWeaponAimBlend+=(weaponAimTarget-jeffWeaponAimBlend)*(1-Math.exp(-dt*10.5));
       if(jeffWeaponCollected&&aimWeaponFrame.shotAt>0){
         const recoilAge=now-aimWeaponFrame.shotAt;
         if(recoilAge<220)target[1]+=Math.exp(-recoilAge/72)*.12;
       }
-      if(jeffWeaponCollected)fov=mix(fov,24*Math.PI/180,jeffWeaponAimBlend);
+      if(jeffWeaponCollected||jeffWeaponOwnedRef.current)fov=mix(fov,24*Math.PI/180,jeffWeaponAimBlend);
       const projection = perspective(fov, width / height, 0.1, 520);
       const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
       const cameraLean=onFootMoving?onFootCameraLean:0;
@@ -17524,13 +17535,14 @@ export function Route40LowPolyOpening() {
         playerPosition: [campingOriginX + campingPlayerX, eye[1], campingOriginZ + campingPlayerZ],
       };
       const jeffWeaponFrame=jeffSG553FrameRef.current;
-      jeffWeaponFrame.active=stageRef.current==="campingAfterMeteor"&&(
-        jeffWeaponCollected||
+      const weaponOwned=jeffWeaponCollected||jeffWeaponOwnedRef.current;
+      jeffWeaponFrame.active=isJeffWeaponGameplayStage()&&(
+        weaponOwned||
         (labSecuritySequenceRef.current==="aftermath"&&campingBasementEntered)
       );
-      jeffWeaponFrame.droppedVisible=jeffWeaponFrame.active&&!jeffWeaponCollected&&
+      jeffWeaponFrame.droppedVisible=jeffWeaponFrame.active&&!weaponOwned&&
         campingBasementLockerStage==="idle";
-      jeffWeaponFrame.equipped=jeffWeaponCollected;
+      jeffWeaponFrame.equipped=weaponOwned;
       jeffWeaponFrame.walkBlend=onFootMoving?Math.max(.35,onFootRunBlend):0;
 
       const cabinResearchActive=stageRef.current==="campingAfterMeteor"&&
@@ -20305,8 +20317,8 @@ export function Route40LowPolyOpening() {
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("contextmenu",onContextMenu);
       canvas.removeEventListener("pointermove", onPointerMove);
-      canvas.removeEventListener("pointerup", onPointerUp);
-      canvas.removeEventListener("pointercancel", onPointerUp);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
       window.removeEventListener("wheel",onWheel);
       document.removeEventListener("pointerlockchange", onPointerLockChange);
       document.removeEventListener("pointerlockerror", onPointerLockError);
