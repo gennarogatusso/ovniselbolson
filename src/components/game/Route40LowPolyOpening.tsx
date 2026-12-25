@@ -21859,6 +21859,11 @@ export function Route40LowPolyOpening() {
                 className="grid h-[56px] w-[56px] touch-none select-none place-items-center rounded-full border border-[#a33a41]/65 bg-[#40151a]/90 font-mono text-[8px] font-black tracking-[.08em] text-red-100 shadow-[0_5px_18px_rgba(0,0,0,.55)] active:scale-95">
                 <span className="text-xl leading-none">●</span><span>DISPARAR</span>
               </button>
+              <button type="button" aria-label="Recargar la SG 553"
+                onPointerDown={(event)=>{event.preventDefault();event.stopPropagation();jeffWeaponReloadActionRef.current?.();}}
+                className="grid h-[56px] w-[56px] touch-none select-none place-items-center rounded-full border border-amber-200/50 bg-[#29251c]/90 font-mono text-[8px] font-black tracking-[.08em] text-amber-100 shadow-[0_5px_18px_rgba(0,0,0,.55)] active:scale-95">
+                <span className="text-xl leading-none">↻</span><span>RECARGAR</span>
+              </button>
             </div>
           )}
           <div className="game-foot-buttons pointer-events-auto absolute right-3 grid grid-cols-2 gap-2" style={{ bottom:"max(12px, env(safe-area-inset-bottom))" }}>
