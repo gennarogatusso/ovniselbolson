@@ -11898,7 +11898,7 @@ export function Route40LowPolyOpening() {
       // El arma queda en el suelo junto al cuerpo, fuera del plano de la reja frontal.
       // No se exige una altura exacta de cámara: basta estar en el laboratorio y cerca del arma.
       return basementDepth>=55&&basementDepth<=95&&
-        Math.hypot(campingPlayerX-CAMPING_BASEMENT_JEFF_WEAPON_LOCAL.x,
+        Math.hypot(campingPlayerX-(campingBasementAnchor.x+CAMPING_BASEMENT_JEFF_WEAPON_LOCAL.x),
           campingPlayerZ-(campingBasementAnchor.z+CAMPING_BASEMENT_JEFF_WEAPON_LOCAL.z))<=3.05;
     };
     const playJeffMechanicalClick=()=>{
