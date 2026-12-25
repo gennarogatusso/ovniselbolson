@@ -6,7 +6,6 @@ import {
   createMilitaryFlyoverPath,
   getMilitaryFlyoverProgress,
   getMilitaryFlyoverShockEnvelope,
-  sampleMilitaryFlyoverCenter,
   sampleMilitaryFlyoverFormation,
 } from "../components/game/camping-flyover";
 
@@ -41,7 +40,7 @@ describe("Patagonia military flyover", () => {
     expect(
       (formation.left[0] - formation.center[0]) * (formation.right[0] - formation.center[0]) +
       (formation.left[2] - formation.center[2]) * (formation.right[2] - formation.center[2]),
-    ).toBeCloseTo(-CAMPING_FLYOVER_FORMATION_SPACING ** 2, 4);
+    ).toBeCloseTo(-(CAMPING_FLYOVER_FORMATION_SPACING ** 2), 4);
   });
 
   it("crosses overhead quickly and continues beyond the impact point", () => {
