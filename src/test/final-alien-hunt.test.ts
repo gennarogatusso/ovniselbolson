@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import {
+  FINAL_ALIEN_COUNT,
+  FINAL_ALIEN_PLAYER_MAX_HEALTH,
+  FINAL_ALIEN_SPECS,
+  applyFinalAlienBullet,
+  createFinalAlienEnemy,
+  getFinalAlienHuntPressure,
+  getFinalAlienSpawnRingPoint,
+  intersectFinalAlienShot,
+  isFinalAlienAlive,
+  moveFinalAlienTowardPlayer,
+} from "../components/game/final-alien-hunt";
+
+describe("Patagonia final alien hunt", () => {
+  it("defines eight distinct, progressively threatening encounters", () => {
+    expect(FINAL_ALIEN_COUNT).toBe(8);
+    expect(FINAL_ALIEN_SPECS.map((spec) => spec.id)).toEqual([1,2,3,4,5,6,7,8]);
+    expect(FINAL_ALIEN_SPECS[2]?.speed).toBeGreaterThan(FINAL_ALIEN_SPECS[1]?.speed ?? 0);
+    expect(FINAL_ALIEN_SPECS[4]?.hoverHeight).toBeGreaterThan(0);
+    expect(FINAL_ALIEN_SPECS[7]?.health).toBeGreaterThan(FINAL_ALIEN_SPECS[0]?.health ?? 0);
+    expect(FINAL_ALIEN_PLAYER_MAX_HEALTH).toBe(100);
+  });
+
+  it("moves pursuers toward the player without stepping farther than their speed", () => {
+    const moved = moveFinalAlienTowardPlayer(0, 0, 10, 0, 5, 0.05);
+    expect(moved.x).toBeCloseTo(0.25, 6);
+    expect(moved.z).toBeCloseTo(0, 6);
+    expect(moved.yaw).toBeCloseTo(Math.PI / 2, 6);
+  });
+
+  it("raises interference with proximity and combines pressure from multiple aliens", () => {
+    const far = createFinalAlienEnemy(2, 0, 40, 1000)!;
+    const near = createFinalAlienEnemy(3, 0, 5, 1000)!;
+    const pressureFar = getFinalAlienHuntPressure([far], 0, 0);
+    const pressureNear = getFinalAlienHuntPressure([near], 0, 0);
+    const pressureCombined = getFinalAlienHuntPressure([far, near], 0, 0);
+    expect(pressureNear).toBeGreaterThan(pressureFar);
+    expect(pressureCombined).toBeGreaterThan(pressureNear);
+  });
+
+  it("registers accurate SG 553 capsule hits and ignores off-axis or dead aliens", () => {
+    const enemy = createFinalAlienEnemy(1, 0, -12, 1000)!;
+    const hit = intersectFinalAlienShot([0, 1.6, 0], [0, 0, -1], 30, enemy, 0);
+    expect(hit).not.toBeNull();
+    expect(hit?.distance).toBeGreaterThan(0);
+    const miss = intersectFinalAlienShot([5, 1.6, 0], [0, 0, -1], 30, enemy, 0);
+    expect(miss).toBeNull();
+    enemy.state = "dead";
+    enemy.hp = 0;
+    expect(intersectFinalAlienShot([0, 1.6, 0], [0, 0, -1], 30, enemy, 0)).toBeNull();
+  });
+
+  it("counts each kill once and prevents corpses from taking more damage", () => {
+    const enemy = createFinalAlienEnemy(4, 3, -4, 1000)!;
+    expect(applyFinalAlienBullet(enemy, 1200, [3, 2, -4], [0, 0, -1])).toBe(false);
+    expect(enemy.hp).toBe(1);
+    expect(applyFinalAlienBullet(enemy, 1400, [3, 2, -4], [0, 0, -1])).toBe(true);
+    expect(enemy.state).toBe("dying");
+    expect(isFinalAlienAlive(enemy)).toBe(false);
+    expect(applyFinalAlienBullet(enemy, 1600, [3, 2, -4], [0, 0, -1])).toBe(false);
+    expect(enemy.hp).toBe(0);
+  });
+
+  it("produces deterministic, separated spawn points around the player", () => {
+    const one = getFinalAlienSpawnRingPoint(2, 10, -20, 0);
+    const two = getFinalAlienSpawnRingPoint(2, 10, -20, 1);
+    expect(Math.hypot(one[0] - 10, one[1] + 20)).toBeGreaterThan(18);
+    expect(Math.hypot(two[0] - one[0], two[1] - one[1])).toBeGreaterThan(3);
+  });
+});
