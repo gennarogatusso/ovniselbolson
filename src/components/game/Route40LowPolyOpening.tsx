@@ -18269,6 +18269,14 @@ export function Route40LowPolyOpening() {
         eye=[eye[0]+flyoverCameraSide,eye[1]+flyoverCameraLift,eye[2]];
         target=[target[0]+flyoverCameraSide*0.42,target[1]+flyoverCameraLift*0.36,target[2]];
       }
+      const alienDamageAge=finalAlienLastDamageAt>0?now-finalAlienLastDamageAt:-1;
+      const alienHitShake=alienDamageAge>=0&&alienDamageAge<420?(1-smooth(0,420,alienDamageAge))*.105:0;
+      if(alienHitShake>.001){
+        const impactSide=Math.sin(now*.081)*alienHitShake;
+        const impactLift=Math.cos(now*.096)*alienHitShake*.62;
+        eye=[eye[0]+impactSide,eye[1]+impactLift,eye[2]];
+        target=[target[0]+impactSide*.38,target[1]+impactLift*.32,target[2]];
+      }
       const projection = perspective(fov, width / height, 0.1, 520);
       const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
       const cameraLean=onFootMoving?onFootCameraLean:0;
@@ -20109,6 +20117,97 @@ export function Route40LowPolyOpening() {
         }
       }
 
+
+      if(finalAlienHuntStartedAt>0&&!campingPortalDimensionActive&&campingGreyAlienMesh){
+        for(const enemy of finalAlienEnemies){
+          const spec=getFinalAlienSpec(enemy.id);
+          if(!spec)continue;
+          const corpseAge=enemy.dyingAt>0?now-enemy.dyingAt:-1;
+          if(enemy.state==="dead"&&corpseAge>22000)continue;
+          const groundY=campingGroundY+campingGroundHeight(enemy.x,enemy.z);
+          const hover=spec.hoverHeight>0?spec.hoverHeight+Math.sin(now*.0024+enemy.phase)*.42:0;
+          const fall=corpseAge>=0?smooth(0,850,corpseAge):0;
+          const breath=1+Math.sin(now*.0021+enemy.phase)*.012;
+          const peekLean=enemy.state==="peek"?.17*(1-smooth(760,1300,now-enemy.stateStartedAt)):0;
+          const runLean=enemy.state==="chase"||enemy.state==="approach"?.045+.025*Math.sin(now*.018+enemy.phase):0;
+          const attackLean=enemy.state==="telegraph"?.085:enemy.state==="attack"?-.13:0;
+          const fallSign=enemy.hitDirection[0]>=0?1:-1;
+          const deathTilt=fall*Math.PI*.43*fallSign;
+          const deathLower=Math.sin(fall*1.1)*1.59*enemy.scale*.48;
+          const footAnchor=1.59*enemy.scale;
+          const alienModel=multiply(
+            translation(campingOriginX+enemy.x,groundY+footAnchor+hover-deathLower,campingOriginZ+enemy.z),
+            multiply(
+              rotationY(enemy.yaw),
+              multiply(rotationZ(peekLean+runLean+attackLean+deathTilt),
+                scaling(enemy.scale,enemy.scale*breath,enemy.scale)),
+            ),
+          );
+          gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.depthMask(true);
+          bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,alienModel,
+            enemy.state==="peek"?.96:1);
+
+          const bloodAt=enemy.dyingAt>0?enemy.dyingAt:enemy.hitAt;
+          const bloodAge=bloodAt>0?now-bloodAt:9999;
+          if(finalAlienVioletBloodMesh&&bloodAge>=0&&bloodAge<760){
+            const bloodOpacity=(1-smooth(390,760,bloodAge))*(enemy.dyingAt>0?.96:.78);
+            if(bloodOpacity>.01){
+              const hitModel=multiply(
+                translation(enemy.hitPosition[0],enemy.hitPosition[1],enemy.hitPosition[2]),
+                multiply(rotationAlignY(norm(enemy.hitDirection)),scaling(.95,.78,.95)),
+              );
+              gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+              bindMesh(gl,program,finalAlienVioletBloodMesh,viewProjection,view,hitModel,bloodOpacity);
+              const floorModel=multiply(
+                translation(campingOriginX+enemy.x,groundY+.055,campingOriginZ+enemy.z),
+                scaling(.86,.15,.72),
+              );
+              bindMesh(gl,program,finalAlienVioletBloodMesh,viewProjection,view,floorModel,bloodOpacity*.68);
+              gl.depthMask(true);gl.disable(gl.BLEND);
+            }
+          }
+
+          if(finalAlienVioletLaserMesh&&enemy.behavior==="hover-laser"&&
+            (enemy.state==="telegraph"||enemy.state==="attack")){
+            const attackAge=now-enemy.stateStartedAt;
+            if(attackAge>240||enemy.state==="attack"){
+              const source:V3=[
+                campingOriginX+enemy.x,
+                groundY+footAnchor+hover+3.3*enemy.scale,
+                campingOriginZ+enemy.z,
+              ];
+              const targetX=enemy.attackTargetX,targetZ=enemy.attackTargetZ;
+              const target:V3=[
+                campingOriginX+targetX,
+                campingGroundY+campingGroundHeight(targetX,targetZ)+.20,
+                campingOriginZ+targetZ,
+              ];
+              const beamVector=sub(target,source),beamLength=Math.max(.001,Math.hypot(...beamVector));
+              const beamDirection=norm(beamVector);
+              const beamModel=multiply(translation(source[0],source[1],source[2]),
+                multiply(rotationAlignY(beamDirection),scaling(1,beamLength,1)));
+              const laserOpacity=enemy.state==="telegraph"
+                ?(.20+.16*smooth(240,spec.windupMs,attackAge)):.91;
+              gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+              bindMesh(gl,program,finalAlienVioletLaserMesh,viewProjection,view,beamModel,laserOpacity);
+              gl.depthMask(true);gl.disable(gl.BLEND);
+            }
+          }
+        }
+        const pulseAge=finalAlienPulseStartedAt>0?now-finalAlienPulseStartedAt:-1;
+        if(finalAlienPulseRingMesh&&pulseAge>=0&&pulseAge<1120){
+          const progress=clamp(pulseAge/1120,0,1);
+          const ringGround=campingGroundY+campingGroundHeight(finalAlienPulseX,finalAlienPulseZ)+.075;
+          const ringModel=multiply(
+            translation(campingOriginX+finalAlienPulseX,ringGround,campingOriginZ+finalAlienPulseZ),
+            multiply(rotationX(Math.PI/2),scaling(1.2+progress*5.2,1.2+progress*5.2,1)),
+          );
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+          bindMesh(gl,program,finalAlienPulseRingMesh,viewProjection,view,ringModel,.78*(1-progress));
+          gl.depthMask(true);gl.disable(gl.BLEND);
+        }
+      }
+
       if(stageRef.current==="campingAfterMeteor"&&cabinAbductionCinematicStartedAt>0&&
         !cabinAbductionCinematicFinished&&campingAbductionUfoMesh){
         const age=now-cabinAbductionCinematicStartedAt;
@@ -20762,6 +20861,10 @@ export function Route40LowPolyOpening() {
           const recovery=1-smooth(2050,2900,greyAge);
           greySignalStrength=clamp(Math.max(turnShock,visiblePresence+eyePulse,hidePulse)*recovery,0,0.94);
         }
+      }
+      if(finalAlienHuntStartedAt>0&&finalAlienHuntCompletedAt<=0&&!finalAlienPlayerDeadAt){
+        const huntPressure=getFinalAlienHuntPressure(finalAlienEnemies,campingPlayerX,campingPlayerZ);
+        greySignalStrength=Math.max(greySignalStrength,huntPressure*.96);
       }
       const signalStrength=Math.max(magneticStrength,greySignalStrength);
       const interferenceFlicker=Math.pow(Math.max(0,Math.sin(now*0.037+Math.sin(now*0.009)*1.8)),11);
