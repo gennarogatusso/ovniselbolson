@@ -12266,7 +12266,10 @@ export function Route40LowPolyOpening() {
       for(const enemy of finalAlienEnemies){
         if(!isFinalAlienAlive(enemy))continue;
         const worldEnemy={...enemy,x:campingOriginX+enemy.x,z:campingOriginZ+enemy.z};
-        const enemyGround=campingGroundY+campingGroundHeight(enemy.x,enemy.z);
+        const enemySpec=getFinalAlienSpec(enemy.id);
+        const enemyHover=enemySpec?.hoverHeight??0;
+        const hoverBob=enemyHover>0?Math.sin(performance.now()*.0024+enemy.phase)*.42:0;
+        const enemyGround=campingGroundY+campingGroundHeight(enemy.x,enemy.z)+enemyHover+hoverBob;
         const capsuleHit=intersectFinalAlienShot(start,direction,maxDistance,worldEnemy,enemyGround);
         if(capsuleHit&&(!nearestAlienHit||capsuleHit.distance<nearestAlienHit.distance)){
           nearestAlienHit={id:enemy.id,distance:capsuleHit.distance,
