@@ -11907,11 +11907,33 @@ export function Route40LowPolyOpening() {
       const dx=target[0]-eye[0],dy=target[1]-eye[1],dz=target[2]-eye[2];
       const length=Math.max(.001,Math.hypot(dx,dy,dz));
       const direction:V3=[dx/length,dy/length,dz/length];
-      const rightX=direction[2],rightZ=-direction[0],rightLength=Math.max(.001,Math.hypot(rightX,rightZ));
+      const cameraUp=cameraState.up;
+      const rightRaw:V3=[
+        direction[1]*cameraUp[2]-direction[2]*cameraUp[1],
+        direction[2]*cameraUp[0]-direction[0]*cameraUp[2],
+        direction[0]*cameraUp[1]-direction[1]*cameraUp[0],
+      ];
+      const rightLength=Math.max(.001,Math.hypot(...rightRaw));
+      const right:V3=[rightRaw[0]/rightLength,rightRaw[1]/rightLength,rightRaw[2]/rightLength];
+      const up:V3=[
+        right[1]*direction[2]-right[2]*direction[1],
+        right[2]*direction[0]-right[0]*direction[2],
+        right[0]*direction[1]-right[1]*direction[0],
+      ];
+      const aimBlend=clamp(jeffWeaponAimBlend,0,1);
+      const recoilAge=jeffSG553FrameRef.current.shotAt>0
+        ?performance.now()-jeffSG553FrameRef.current.shotAt:9999;
+      const recoil=recoilAge<280?Math.exp(-recoilAge/88):0;
+      const rootX=0.35*(1-aimBlend)+0.02*aimBlend+recoil*.012;
+      const rootY=-0.30*(1-aimBlend)-0.11*aimBlend-recoil*.035;
+      const rootZ=-0.83*(1-aimBlend)-0.75*aimBlend+recoil*.045;
+      const muzzleX=rootX;
+      const muzzleY=rootY+0.040*0.52;
+      const muzzleForward=-(rootZ-0.978*0.52);
       const start:V3=[
-        eye[0]+direction[0]*.55+(rightX/rightLength)*.19,
-        eye[1]+direction[1]*.55-.13,
-        eye[2]+direction[2]*.55+(rightZ/rightLength)*.19,
+        eye[0]+right[0]*muzzleX+up[0]*muzzleY+direction[0]*muzzleForward,
+        eye[1]+right[1]*muzzleX+up[1]*muzzleY+direction[1]*muzzleForward,
+        eye[2]+right[2]*muzzleX+up[2]*muzzleY+direction[2]*muzzleForward,
       ];
       const origin:V3=[campingOriginX,campingGroundY,campingOriginZ];
       const bunkerX=campingBasementAnchor.x,bunkerZ=campingBasementAnchor.z;
@@ -17788,7 +17810,7 @@ export function Route40LowPolyOpening() {
             showBasementCutout?bunkerWorldOriginX:0,
             showBasementCutout?bunkerWorldOriginZ:0,
             showBasementCutout?2.88:0,
-            showBasementCutout?2.53:0);
+            showBasementCutout?2.68:0);
           gl.disable(gl.BLEND);
           gl.depthMask(true);
           bindMesh(gl,program,campingApproachMesh,viewProjection,view,campingModel);
