@@ -14038,7 +14038,7 @@ export function Route40LowPolyOpening() {
       const [x,z]=findFinalAlienSpawnPosition(id);
       const enemy=createFinalAlienEnemy(id,x,z,now);
       if(!enemy)return null;
-      enemy.yaw=Math.atan2(campingPlayerX-x,-(campingPlayerZ-z));
+      enemy.yaw=Math.atan2(campingPlayerX-x,campingPlayerZ-z);
       enemy.nextAttackAt=now+(id===1?2450:1200);
       finalAlienEnemies.push(enemy);
       return enemy;
@@ -14137,7 +14137,7 @@ export function Route40LowPolyOpening() {
         enemy.hp=enemy.maxHp;enemy.state="approach";enemy.stateStartedAt=now;
         enemy.nextAttackAt=now+1750;enemy.lastAttackAt=0;enemy.attackResolved=false;
         enemy.hitAt=0;enemy.dyingAt=0;
-        enemy.yaw=Math.atan2(campingPlayerX-enemy.x,-(campingPlayerZ-enemy.z));
+        enemy.yaw=Math.atan2(campingPlayerX-enemy.x,campingPlayerZ-enemy.z);
       }
       keys.clear();
       resetMobileTouchControls();
@@ -14169,7 +14169,7 @@ export function Route40LowPolyOpening() {
       for(const offset of [.78,-.78,1.42,-1.42,2.05,-2.05]){
         const yaw=angle+offset;
         const nextX=enemy.x+Math.sin(yaw)*step,nextZ=enemy.z-Math.cos(yaw)*step;
-        if(canOccupy(nextX,nextZ)){enemy.x=nextX;enemy.z=nextZ;enemy.yaw=yaw;return;}
+        if(canOccupy(nextX,nextZ)){enemy.x=nextX;enemy.z=nextZ;enemy.yaw=Math.atan2(Math.sin(yaw),-Math.cos(yaw));return;}
       }
       enemy.yaw=direct.yaw;
     };
@@ -14209,7 +14209,7 @@ export function Route40LowPolyOpening() {
           continue;
         }
         const distance=Math.hypot(campingPlayerX-enemy.x,campingPlayerZ-enemy.z);
-        enemy.yaw=Math.atan2(campingPlayerX-enemy.x,-(campingPlayerZ-enemy.z));
+        enemy.yaw=Math.atan2(campingPlayerX-enemy.x,campingPlayerZ-enemy.z);
         if(enemy.state==="hit"){
           if(now-enemy.stateStartedAt<270)continue;
           enemy.state="chase";enemy.stateStartedAt=now;
@@ -20128,9 +20128,9 @@ export function Route40LowPolyOpening() {
           const hover=spec.hoverHeight>0?spec.hoverHeight+Math.sin(now*.0024+enemy.phase)*.42:0;
           const fall=corpseAge>=0?smooth(0,850,corpseAge):0;
           const breath=1+Math.sin(now*.0021+enemy.phase)*.012;
-          const peekLean=enemy.state==="peek"?.17*(1-smooth(760,1300,now-enemy.stateStartedAt)):0;
-          const runLean=enemy.state==="chase"||enemy.state==="approach"?.045+.025*Math.sin(now*.018+enemy.phase):0;
-          const attackLean=enemy.state==="telegraph"?.085:enemy.state==="attack"?-.13:0;
+          const peekLean=enemy.state==="peek" ? .17*(1-smooth(760,1300,now-enemy.stateStartedAt)) : 0;
+          const runLean=enemy.state==="chase"||enemy.state==="approach" ? .045+.025*Math.sin(now*.018+enemy.phase) : 0;
+          const attackLean=enemy.state==="telegraph" ? .085 : enemy.state==="attack" ? -.13 : 0;
           const fallSign=enemy.hitDirection[0]>=0?1:-1;
           const deathTilt=fall*Math.PI*.43*fallSign;
           const deathLower=Math.sin(fall*1.1)*1.59*enemy.scale*.48;
@@ -20150,7 +20150,7 @@ export function Route40LowPolyOpening() {
           const bloodAt=enemy.dyingAt>0?enemy.dyingAt:enemy.hitAt;
           const bloodAge=bloodAt>0?now-bloodAt:9999;
           if(finalAlienVioletBloodMesh&&bloodAge>=0&&bloodAge<760){
-            const bloodOpacity=(1-smooth(390,760,bloodAge))*(enemy.dyingAt>0?.96:.78);
+            const bloodOpacity=(1-smooth(390,760,bloodAge))*(enemy.dyingAt>0 ? .96 : .78);
             if(bloodOpacity>.01){
               const hitModel=multiply(
                 translation(enemy.hitPosition[0],enemy.hitPosition[1],enemy.hitPosition[2]),
