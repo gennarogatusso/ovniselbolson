@@ -914,10 +914,16 @@ export function JeffSG553Overlay({ frameRef, weaponRef }: Props) {
       const state = weaponRef.current;
       if (!state.active) {
         canvas.style.visibility = "hidden";
+        viewRoot.visible = false;
+        dropRoot.visible = false;
         renderer.clear(true, true, true);
         return;
       }
       canvas.style.visibility = "visible";
+      // La referencia equipada es la fuente de verdad: el viewmodel no depende del estado
+      // del objeto tirado ni de efectos temporales de disparo/impacto.
+      viewRoot.visible = state.equipped;
+      if (state.equipped) dropRoot.visible = false;
 
       if (timestamp - lastFrameAt < 1000 / 60) return;
       const dt = lastFrameAt > 0 ? Math.min((timestamp - lastFrameAt) / 1000, 0.05) : 1 / 60;
@@ -958,6 +964,7 @@ export function JeffSG553Overlay({ frameRef, weaponRef }: Props) {
       // La cámara WebGL aplica su propio frustum; no ocultar el arma por un filtro de
       // orientación adicional que podía dejarla invisible al salir mirando hacia otro lado.
       dropRoot.visible = state.droppedVisible && !state.equipped && closeEnough;
+      if (state.equipped) viewRoot.visible = true;
       if (dropRoot.visible) {
         dropRoot.position.copy(drop);
         dropRoot.rotation.set(0.035, state.dropYaw, 0.10);
