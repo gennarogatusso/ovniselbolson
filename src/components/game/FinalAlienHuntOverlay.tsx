@@ -15,6 +15,7 @@ export type FinalAlienHuntActorFrame = {
   behavior: FinalAlienBehavior;
   state: FinalAlienState;
   stateStartedAt: number;
+  walkPlaybackRate: number;
   hitAt: number;
   hitDirection: FinalAlienVec3;
   dyingAt: number;
@@ -350,6 +351,10 @@ export function FinalAlienHuntOverlay({ preload, frameRef }: Props) {
 
           const desiredClip = getDesiredClip(enemy);
           setActorClip(actor, desiredClip);
+          if(actor.activeAction){
+            actor.activeAction.setEffectiveTimeScale(desiredClip==="Alien_Walk"?
+              Math.max(.82,Math.min(2.05,enemy.walkPlaybackRate)):1);
+          }
           actor.mixer.update(delta);
 
           const localGroundY = frame.groundHeightAt?.(enemy.x, enemy.z) ?? 0;
