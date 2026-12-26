@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Route40Opening as CanvasFallback } from "./Route40Opening";
 import { AlienJumpscareOverlay, type AlienShotSequenceState, type AlienShotCameraState } from "./AlienJumpscareOverlay";
+import { FinalAlienHuntOverlay, type FinalAlienHuntSceneFrame } from "./FinalAlienHuntOverlay";
 import { CampingInjuredAlienOverlay, type InjuredAlienSceneFrame } from "./CampingInjuredAlienOverlay";
 import { CampingBasementSkinnyBobOverlay, type SkinnyBobFrameState } from "./CampingBasementSkinnyBobOverlay";
 import { JeffSG553Overlay, type JeffSG553FrameState, type JeffWeaponImpactMaterial } from "./JeffSG553Overlay";
@@ -23,10 +24,12 @@ import {
 import {
   FINAL_ALIEN_COUNT,
   FINAL_ALIEN_DEATH_HOLD_MS,
+  FINAL_ALIEN_HOVER_RECOVERY_MS,
   FINAL_ALIEN_PLAYER_MAX_HEALTH,
   applyFinalAlienBullet,
   createFinalAlienEnemy,
   getFinalAlienHuntPressure,
+  getFinalAlienHoverProgress,
   getFinalAlienSpawnRingPoint,
   getFinalAlienSpec,
   intersectFinalAlienShot,
@@ -1895,10 +1898,54 @@ function buildFinalAlienVioletBlood() {
   return mesh;
 }
 
-function buildFinalAlienVioletLaser() {
+function buildFinalAlienGreenLaser() {
   const mesh=new MeshBuilder();
-  mesh.beam([0,0,0],[0,1,0],.145,hex("#6c23c5"));
-  mesh.beam([0,0,0],[0,1,0],.046,hex("#e3caff"));
+  mesh.beam([0,0,0],[0,1,0],.235,hex("#14f36a"));
+  mesh.beam([0,0,0],[0,1,0],.092,hex("#9dffc2"));
+  mesh.beam([0,0,0],[0,1,0],.034,hex("#f3fff7"));
+  return mesh;
+}
+
+function buildFinalAlienGreenCharge() {
+  const mesh=new MeshBuilder();
+  mesh.ellipsoid(0,0,0,.24,.24,.24,hex("#35ff86"),14,9);
+  mesh.torusXY(0,0,.018,.39,.026,hex("#a5ffc9"));
+  mesh.torusXY(0,0,-.012,.30,.016,hex("#e5fff0"));
+  return mesh;
+}
+
+function buildFinalAlienWind() {
+  const mesh=new MeshBuilder();
+  const colors=["#2cff78","#8dffb6","#caffdf","#3ddf77"];
+  for(let index=0;index<38;index++){
+    const angle=index*2.399963229728653;
+    const progress=index/38;
+    const y=.10+progress*2.92;
+    const radius=.48+.19*Math.sin(progress*Math.PI*2.3);
+    const x=Math.cos(angle)*radius;
+    const z=Math.sin(angle)*radius;
+    const size=.018+(index%5)*.006;
+    mesh.ellipsoid(x,y,z,size,size*(1.1+(index%3)*.18),size,hex(colors[index%colors.length]),7,5);
+  }
+  for(let strand=0;strand<7;strand++){
+    const startAngle=strand*Math.PI*2/7;
+    for(let segment=0;segment<4;segment++){
+      const t0=segment/4,t1=(segment+1)/4;
+      const point=(t:number):V3=>{
+        const angle=startAngle+t*Math.PI*1.55;
+        const radius=.43+.16*Math.sin(t*Math.PI*2+startAngle);
+        return [Math.cos(angle)*radius,.18+t*2.72,Math.sin(angle)*radius];
+      };
+      mesh.beam(point(t0),point(t1),.012,hex(strand%2===0?"#56ff96":"#b7ffd0"));
+    }
+  }
+  return mesh;
+}
+
+function buildFinalAlienLiftRing() {
+  const mesh=new MeshBuilder();
+  mesh.torusXY(0,0,0,.82,.038,hex("#21f879"));
+  mesh.torusXY(0,0,.025,.64,.018,hex("#bdffd5"));
   return mesh;
 }
 
@@ -9163,6 +9210,8 @@ uniform vec3 uAbductionLightPosition;
 uniform float uAbductionLightStrength;
 uniform vec3 uMeteorLightPosition;
 uniform float uMeteorLightStrength;
+uniform vec3 uFinalAlienGreenLightPosition;
+uniform float uFinalAlienGreenLightStrength;
 uniform float uVehicleFinish;
 uniform float uAlienDiscMaterial;
 uniform float uOpacity;
@@ -9448,6 +9497,12 @@ void main() {
   float meteorDiffuse = max(dot(n, fromMeteorLight / max(meteorDistance, 0.001)), 0.0);
   color += surfaceColor * vec3(1.0, 0.38, 0.14) * meteorFalloff * (0.28 + meteorDiffuse * 1.05);
   color += vec3(1.0, 0.26, 0.075) * meteorFalloff * 0.045;
+  vec3 fromFinalAlienGreen = uFinalAlienGreenLightPosition - vWorldPosition;
+  float finalAlienGreenDistance = length(fromFinalAlienGreen);
+  float finalAlienGreenFalloff = (1.0 - smoothstep(1.2, 25.0, finalAlienGreenDistance)) * uFinalAlienGreenLightStrength;
+  float finalAlienGreenDiffuse = max(dot(n, fromFinalAlienGreen / max(finalAlienGreenDistance, 0.001)), 0.0);
+  color += surfaceColor * vec3(0.10, 1.0, 0.34) * finalAlienGreenFalloff * (0.24 + finalAlienGreenDiffuse * 1.10) * 1.7;
+  color += vec3(0.08, 1.0, 0.30) * finalAlienGreenFalloff * 0.12;
   float emissive = smoothstep(0.70, 0.96, max(max(surfaceColor.r, surfaceColor.g), surfaceColor.b));
   color += surfaceColor * emissive * 0.28;
 
@@ -11164,6 +11219,10 @@ export function Route40LowPolyOpening() {
     alienObstacles: [],
     groundHeightAt: null,
   });
+  const finalAlienHuntFrameRef = useRef<FinalAlienHuntSceneFrame>({
+    visible:false,enemies:[],projection:null,view:null,deltaSeconds:0,frameId:0,
+    origin:[0,0],treeOccluders:[],groundHeightAt:null,
+  });
   const titleRef = useRef<HTMLDivElement | null>(null);
   const npcDialogueRef = useRef<HTMLDivElement | null>(null);
   const npcDialogueTextRef = useRef<HTMLSpanElement | null>(null);
@@ -12280,12 +12339,14 @@ export function Route40LowPolyOpening() {
       let previousY=start[1];
       const maxDistance=115,stepDistance=.16;
       let nearestAlienHit:{id:number;distance:number;point:V3}|null=null;
+      const shotNow=performance.now();
       for(const enemy of finalAlienEnemies){
         if(!isFinalAlienAlive(enemy))continue;
         const worldEnemy={...enemy,x:campingOriginX+enemy.x,z:campingOriginZ+enemy.z};
         const enemySpec=getFinalAlienSpec(enemy.id);
-        const enemyHover=enemySpec?.hoverHeight??0;
-        const hoverBob=enemyHover>0?Math.sin(performance.now()*.0024+enemy.phase)*.42:0;
+        const hoverProgress=getFinalAlienHoverProgress(enemy,shotNow);
+        const enemyHover=(enemySpec?.hoverHeight??0)*hoverProgress;
+        const hoverBob=hoverProgress>0?Math.sin(shotNow*.0024+enemy.phase)*.12*hoverProgress:0;
         const enemyGround=campingGroundY+campingGroundHeight(enemy.x,enemy.z)+enemyHover+hoverBob;
         const capsuleHit=intersectFinalAlienShot(start,direction,maxDistance,worldEnemy,enemyGround);
         if(capsuleHit&&(!nearestAlienHit||capsuleHit.distance<nearestAlienHit.distance)){
@@ -14286,7 +14347,7 @@ export function Route40LowPolyOpening() {
           continue;
         }
         if(enemy.state==="recover"){
-          if(now-enemy.stateStartedAt<610)continue;
+          if(now-enemy.stateStartedAt<FINAL_ALIEN_HOVER_RECOVERY_MS)continue;
           enemy.state="chase";enemy.stateStartedAt=now;
         }
         if(enemy.behavior==="hover-laser"){
@@ -14365,7 +14426,10 @@ export function Route40LowPolyOpening() {
     let campingAbductionSpeedTrailMesh:Mesh|null=null;
     let campingGreyAlienMesh: Mesh | null = null;
     let finalAlienVioletBloodMesh:Mesh|null=null;
-    let finalAlienVioletLaserMesh:Mesh|null=null;
+    let finalAlienGreenLaserMesh:Mesh|null=null;
+    let finalAlienGreenChargeMesh:Mesh|null=null;
+    let finalAlienWindMesh:Mesh|null=null;
+    let finalAlienLiftRingMesh:Mesh|null=null;
     let finalAlienPulseRingMesh:Mesh|null=null;
     let campingPortalRingMesh:Mesh|null=null;
     let campingPortalApertureMesh:Mesh|null=null,campingPortalGlowMesh:Mesh|null=null;
@@ -14664,6 +14728,8 @@ export function Route40LowPolyOpening() {
     const abductionLightStrengthLocation=gl.getUniformLocation(program,"uAbductionLightStrength");
     const meteorLightPositionLocation = gl.getUniformLocation(program, "uMeteorLightPosition");
     const meteorLightStrengthLocation = gl.getUniformLocation(program, "uMeteorLightStrength");
+    const finalAlienGreenLightPositionLocation=gl.getUniformLocation(program,"uFinalAlienGreenLightPosition");
+    const finalAlienGreenLightStrengthLocation=gl.getUniformLocation(program,"uFinalAlienGreenLightStrength");
     const basementTerrainCutoutLocation=gl.getUniformLocation(program,"uBasementTerrainCutout");
     const lockerFlashlightBoundsLocation=gl.getUniformLocation(program,"uLockerFlashlightBounds");
     const lockerFlashlightHeightBoundsLocation=gl.getUniformLocation(program,"uLockerFlashlightHeightBounds");
@@ -16458,14 +16524,18 @@ export function Route40LowPolyOpening() {
                campingGreyAlienMesh=createMesh(gl,greyAlienBase);
                try{
                  finalAlienVioletBloodMesh=createMesh(gl,buildFinalAlienVioletBlood());
-                 finalAlienVioletLaserMesh=createMesh(gl,buildFinalAlienVioletLaser());
+                 finalAlienGreenLaserMesh=createMesh(gl,buildFinalAlienGreenLaser());
+                  finalAlienGreenChargeMesh=createMesh(gl,buildFinalAlienGreenCharge());
+                  finalAlienWindMesh=createMesh(gl,buildFinalAlienWind());
+                  finalAlienLiftRingMesh=createMesh(gl,buildFinalAlienLiftRing());
                  finalAlienPulseRingMesh=createMesh(gl,buildFinalAlienPulseRing());
                }catch(finalAlienEffectMeshError){
-                 console.warn("No se pudieron preparar algunos efectos violetas del objetivo final",finalAlienEffectMeshError);
-                 for(const mesh of [finalAlienVioletBloodMesh,finalAlienVioletLaserMesh,finalAlienPulseRingMesh]){
+                 console.warn("No se pudieron preparar los efectos del combate alienígena final",finalAlienEffectMeshError);
+                 for(const mesh of [finalAlienVioletBloodMesh,finalAlienGreenLaserMesh,finalAlienGreenChargeMesh,finalAlienWindMesh,finalAlienLiftRingMesh,finalAlienPulseRingMesh]){
                    if(mesh)gl.deleteBuffer(mesh.buffer);
                  }
-                 finalAlienVioletBloodMesh=null;finalAlienVioletLaserMesh=null;finalAlienPulseRingMesh=null;
+                 finalAlienVioletBloodMesh=null;finalAlienGreenLaserMesh=null;finalAlienGreenChargeMesh=null;
+                  finalAlienWindMesh=null;finalAlienLiftRingMesh=null;finalAlienPulseRingMesh=null;
                }
                campingPortalRingMesh=createMesh(gl,buildCampingPortalRing());
                campingPortalApertureMesh=createMesh(gl,buildCampingPortalAperture());
@@ -17406,6 +17476,30 @@ export function Route40LowPolyOpening() {
       }
       gl.uniform3f(meteorLightPositionLocation,meteorLightWorldPosition[0],meteorLightWorldPosition[1],meteorLightWorldPosition[2]);
       gl.uniform1f(meteorLightStrengthLocation,meteorLightStrength);
+      let finalAlienGreenLightPosition:V3=[campingOriginX,campingGroundY+2,campingOriginZ];
+      let finalAlienGreenLightStrength=0;
+      if(finalAlienHuntStartedAt>0&&!campingPortalDimensionActive){
+        for(const enemy of finalAlienEnemies){
+          if(enemy.behavior!=="hover-laser"||
+            (enemy.state!=="telegraph"&&enemy.state!=="attack"))continue;
+          const spec=getFinalAlienSpec(enemy.id);
+          if(!spec)continue;
+          const hoverProgress=getFinalAlienHoverProgress(enemy,now);
+          const charge=enemy.state==="attack"?1:
+            clamp((now-enemy.stateStartedAt)/Math.max(1,spec.windupMs),0,1);
+          const strength=enemy.state==="attack"?1.42:.12+charge*1.12;
+          if(strength<=finalAlienGreenLightStrength)continue;
+          finalAlienGreenLightStrength=strength;
+          finalAlienGreenLightPosition=[
+            campingOriginX+enemy.x,
+            campingGroundY+campingGroundHeight(enemy.x,enemy.z)+spec.hoverHeight*hoverProgress+2.55,
+            campingOriginZ+enemy.z,
+          ];
+        }
+      }
+      gl.uniform3f(finalAlienGreenLightPositionLocation,
+        finalAlienGreenLightPosition[0],finalAlienGreenLightPosition[1],finalAlienGreenLightPosition[2]);
+      gl.uniform1f(finalAlienGreenLightStrengthLocation,finalAlienGreenLightStrength);
       const flyoverWindPulse=campingAircraftFlyoverStartedAt>0&&campingAircraftFlyoverPath
         ?getMilitaryFlyoverShockEnvelope(now-campingAircraftFlyoverStartedAt,campingAircraftFlyoverPath.passAtMs):0;
       const campingWindStrength = campingStage
@@ -18305,6 +18399,18 @@ export function Route40LowPolyOpening() {
         eye=[eye[0]+impactSide,eye[1]+impactLift,eye[2]];
         target=[target[0]+impactSide*.38,target[1]+impactLift*.32,target[2]];
       }
+      const levitatingThreat=finalAlienEnemies.find(enemy=>enemy.behavior==="hover-laser"&&
+        (enemy.state==="telegraph"||enemy.state==="attack"));
+      if(levitatingThreat){
+        const threatSpec=getFinalAlienSpec(levitatingThreat.id);
+        const charge=levitatingThreat.state==="attack"?1:
+          clamp((now-levitatingThreat.stateStartedAt)/Math.max(1,threatSpec?.windupMs??1),0,1);
+        const vibration=.006+charge*.028+(levitatingThreat.state==="attack"?.012:0);
+        const shakeX=Math.sin(now*.092+levitatingThreat.phase)*vibration;
+        const shakeY=Math.cos(now*.127+levitatingThreat.phase)*vibration*.56;
+        eye=[eye[0]+shakeX,eye[1]+shakeY,eye[2]];
+        target=[target[0]+shakeX*.48,target[1]+shakeY*.35,target[2]];
+      }
       const projection = perspective(fov, width / height, 0.1, 520);
       const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
       const cameraLean=onFootMoving?onFootCameraLean:0;
@@ -18594,6 +18700,31 @@ export function Route40LowPolyOpening() {
       injuredAlienFrame.view = view;
       injuredAlienFrame.deltaSeconds = dt;
       injuredAlienFrame.frameId += 1;
+
+      const finalHuntFrame=finalAlienHuntFrameRef.current;
+      finalHuntFrame.visible=finalAlienHuntStartedAt>0&&
+        stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive;
+      finalHuntFrame.enemies=finalHuntFrame.visible?finalAlienEnemies.map(enemy=>{
+        const spec=getFinalAlienSpec(enemy.id);
+        const hoverProgress=getFinalAlienHoverProgress(enemy,now);
+        const hoverBase=(spec?.hoverHeight??0)*hoverProgress;
+        const hoverBob=hoverProgress>0?Math.sin(now*.0024+enemy.phase)*.12*hoverProgress:0;
+        return {
+          id:enemy.id,x:enemy.x,z:enemy.z,yaw:enemy.yaw,behavior:enemy.behavior,state:enemy.state,
+          stateStartedAt:enemy.stateStartedAt,
+          walkPlaybackRate:spec?Math.max(.82,Math.min(2.05,spec.speed/2.35)):1,
+          hitAt:enemy.hitAt,hitDirection:enemy.hitDirection,
+          dyingAt:enemy.dyingAt,hoverY:hoverBase+hoverBob,
+        };
+      }):[];
+      finalHuntFrame.origin=[campingOriginX,campingOriginZ];
+      finalHuntFrame.treeOccluders=campingTreeShadowData;
+      finalHuntFrame.groundHeightAt=(localX,localZ)=>
+        campingGroundY+campingGroundHeight(localX,localZ);
+      finalHuntFrame.projection=projection;
+      finalHuntFrame.view=view;
+      finalHuntFrame.deltaSeconds=dt;
+      finalHuntFrame.frameId+=1;
       let motionBlurInverseForFrame: Float32Array | null = null;
       let motionBlurLagViewProjection: Float32Array | null = null;
       let motionBlurFallbackVelocity: [number, number] = [0, 0];
@@ -20146,37 +20277,56 @@ export function Route40LowPolyOpening() {
       }
 
 
-      if(finalAlienHuntStartedAt>0&&!campingPortalDimensionActive&&campingGreyAlienMesh){
+      if(finalAlienHuntStartedAt>0&&!campingPortalDimensionActive){
         for(const enemy of finalAlienEnemies){
           const spec=getFinalAlienSpec(enemy.id);
           if(!spec)continue;
           const corpseAge=enemy.dyingAt>0?now-enemy.dyingAt:-1;
           if(enemy.state==="dead"&&corpseAge>22000)continue;
           const groundY=campingGroundY+campingGroundHeight(enemy.x,enemy.z);
-          const hover=spec.hoverHeight>0?spec.hoverHeight+Math.sin(now*.0024+enemy.phase)*.42:0;
-          const fall=corpseAge>=0?smooth(0,850,corpseAge):0;
-          const breath=1+Math.sin(now*.0021+enemy.phase)*.012;
-          const peekLean=enemy.state==="peek" ? .17*(1-smooth(760,1300,now-enemy.stateStartedAt)) : 0;
-          const runLean=enemy.state==="chase"||enemy.state==="approach" ? .045+.025*Math.sin(now*.018+enemy.phase) : 0;
-          const attackLean=enemy.state==="telegraph" ? .085 : enemy.state==="attack" ? -.13 : 0;
-          const fallSign=enemy.hitDirection[0]>=0?1:-1;
-          const deathTilt=fall*Math.PI*.43*fallSign;
-          const deathLower=Math.sin(fall*1.1)*1.59*enemy.scale*.48;
-          const hitKick=enemy.state==="hit"?(1-smooth(0,270,now-enemy.stateStartedAt))*.22:0;
-          const footAnchor=1.59*enemy.scale;
-          const alienModel=multiply(
-            translation(campingOriginX+enemy.x+enemy.hitDirection[0]*hitKick,
-              groundY+footAnchor+hover-deathLower,
-              campingOriginZ+enemy.z+enemy.hitDirection[2]*hitKick),
-            multiply(
-              rotationY(enemy.yaw),
-              multiply(rotationZ(peekLean+runLean+attackLean+deathTilt),
-                scaling(enemy.scale,enemy.scale*breath,enemy.scale)),
-            ),
-          );
-          gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.depthMask(true);
-          bindMesh(gl,program,campingGreyAlienMesh,viewProjection,view,alienModel,
-            enemy.state==="peek" ? .96 : 1);
+          const hoverProgress=getFinalAlienHoverProgress(enemy,now);
+          const hover=spec.hoverHeight*hoverProgress+
+            (hoverProgress>0?Math.sin(now*.0024+enemy.phase)*.12*hoverProgress:0);
+          const worldX=campingOriginX+enemy.x,worldZ=campingOriginZ+enemy.z;
+          const chargeProgress=enemy.state==="attack"?1:
+            enemy.state==="telegraph"?clamp((now-enemy.stateStartedAt)/Math.max(1,spec.windupMs),0,1):0;
+
+          if(enemy.behavior==="hover-laser"&&hoverProgress>.01){
+            if(finalAlienWindMesh){
+              const windSpin=now*.0017+enemy.phase;
+              const windModel=multiply(translation(worldX,groundY+hover,worldZ),
+                multiply(rotationY(windSpin),scaling(1,1,1)));
+              gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+              bindMesh(gl,program,finalAlienWindMesh,viewProjection,view,windModel,.48+.28*hoverProgress);
+              gl.depthMask(true);gl.disable(gl.BLEND);
+            }
+            if(finalAlienLiftRingMesh){
+              const ringPulse=.88+.12*Math.sin(now*.008+enemy.phase);
+              const ringModel=multiply(translation(worldX,groundY+.055,worldZ),
+                multiply(rotationX(Math.PI/2),
+                  multiply(rotationZ(now*.0008),scaling(.78+hoverProgress*.46,.78+hoverProgress*.46,1))));
+              gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+              bindMesh(gl,program,finalAlienLiftRingMesh,viewProjection,view,ringModel,
+                (.34+.38*hoverProgress)*ringPulse);
+              gl.depthMask(true);gl.disable(gl.BLEND);
+            }
+            if(finalAlienGreenChargeMesh&&(enemy.state==="telegraph"||enemy.state==="attack")){
+              const source:V3=[
+                worldX+Math.sin(enemy.yaw)*.25,
+                groundY+hover+2.52,
+                worldZ+Math.cos(enemy.yaw)*.25,
+              ];
+              const pulse=.90+.10*Math.sin(now*.021+enemy.phase);
+              const chargeModel=multiply(translation(source[0],source[1],source[2]),
+                multiply(rotationY(enemy.yaw),
+                  multiply(rotationZ(now*.0018+enemy.phase),scaling((.62+chargeProgress*.48)*pulse,
+                    (.62+chargeProgress*.48)*pulse,(.62+chargeProgress*.48)*pulse))));
+              gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+              bindMesh(gl,program,finalAlienGreenChargeMesh,viewProjection,view,chargeModel,
+                .30+chargeProgress*.62);
+              gl.depthMask(true);gl.disable(gl.BLEND);
+            }
+          }
 
           const bloodAt=enemy.dyingAt>0?enemy.dyingAt:enemy.hitAt;
           const bloodAge=bloodAt>0?now-bloodAt:9999;
@@ -20198,31 +20348,26 @@ export function Route40LowPolyOpening() {
             }
           }
 
-          if(finalAlienVioletLaserMesh&&enemy.behavior==="hover-laser"&&
-            (enemy.state==="telegraph"||enemy.state==="attack")){
-            const attackAge=now-enemy.stateStartedAt;
-            if(attackAge>240||enemy.state==="attack"){
-              const source:V3=[
-                campingOriginX+enemy.x,
-                groundY+footAnchor+hover+1.42*enemy.scale,
-                campingOriginZ+enemy.z,
-              ];
-              const targetX=enemy.attackTargetX,targetZ=enemy.attackTargetZ;
-              const target:V3=[
-                campingOriginX+targetX,
-                campingGroundY+campingGroundHeight(targetX,targetZ)+.20,
-                campingOriginZ+targetZ,
-              ];
-              const beamVector=sub(target,source),beamLength=Math.max(.001,Math.hypot(...beamVector));
-              const beamDirection=norm(beamVector);
-              const beamModel=multiply(translation(source[0],source[1],source[2]),
-                multiply(rotationAlignY(beamDirection),scaling(1,beamLength,1)));
-              const laserOpacity=enemy.state==="telegraph"
-                ?(.20+.16*smooth(240,spec.windupMs,attackAge)):.91;
-              gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
-              bindMesh(gl,program,finalAlienVioletLaserMesh,viewProjection,view,beamModel,laserOpacity);
-              gl.depthMask(true);gl.disable(gl.BLEND);
-            }
+          if(finalAlienGreenLaserMesh&&enemy.behavior==="hover-laser"&&enemy.state==="attack"){
+            const source:V3=[
+              worldX+Math.sin(enemy.yaw)*.25,
+              groundY+hover+2.52,
+              worldZ+Math.cos(enemy.yaw)*.25,
+            ];
+            const targetX=enemy.attackTargetX,targetZ=enemy.attackTargetZ;
+            const target:V3=[
+              campingOriginX+targetX,
+              campingGroundY+campingGroundHeight(targetX,targetZ)+.20,
+              campingOriginZ+targetZ,
+            ];
+            const beamVector=sub(target,source),beamLength=Math.max(.001,Math.hypot(...beamVector));
+            const beamDirection=norm(beamVector);
+            const beamModel=multiply(translation(source[0],source[1],source[2]),
+              multiply(rotationAlignY(beamDirection),scaling(1,beamLength,1)));
+            const laserPulse=.94+.06*Math.sin(now*.026+enemy.phase);
+            gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+            bindMesh(gl,program,finalAlienGreenLaserMesh,viewProjection,view,beamModel,laserPulse);
+            gl.depthMask(true);gl.disable(gl.BLEND);
           }
         }
         const pulseAge=finalAlienPulseStartedAt>0?now-finalAlienPulseStartedAt:-1;
@@ -21409,7 +21554,10 @@ export function Route40LowPolyOpening() {
         if(surgeryJumpscareRig)for(const mesh of Object.values(surgeryJumpscareRig))gl.deleteBuffer(mesh.buffer);
       if (campingGreyAlienMesh) gl.deleteBuffer(campingGreyAlienMesh.buffer);
       if(finalAlienVioletBloodMesh)gl.deleteBuffer(finalAlienVioletBloodMesh.buffer);
-      if(finalAlienVioletLaserMesh)gl.deleteBuffer(finalAlienVioletLaserMesh.buffer);
+      if(finalAlienGreenLaserMesh)gl.deleteBuffer(finalAlienGreenLaserMesh.buffer);
+       if(finalAlienGreenChargeMesh)gl.deleteBuffer(finalAlienGreenChargeMesh.buffer);
+       if(finalAlienWindMesh)gl.deleteBuffer(finalAlienWindMesh.buffer);
+       if(finalAlienLiftRingMesh)gl.deleteBuffer(finalAlienLiftRingMesh.buffer);
       if(finalAlienPulseRingMesh)gl.deleteBuffer(finalAlienPulseRingMesh.buffer);
       if (campingAshFlakeMesh) gl.deleteBuffer(campingAshFlakeMesh.buffer);
       if (campingMeteorShockwaveMesh) gl.deleteBuffer(campingMeteorShockwaveMesh.buffer);
@@ -21788,6 +21936,7 @@ export function Route40LowPolyOpening() {
       <CampingBasementSkinnyBobOverlay frameRef={skinnyBobFrameStateRef} onWallImpact={() => engineAudioRef.current?.playSkinnyBobWallImpact()} />
       <JeffSG553Overlay frameRef={skinnyBobFrameStateRef} weaponRef={jeffSG553FrameRef} />
       <CampingInjuredAlienOverlay frameRef={injuredAlienFrameRef} />
+      <FinalAlienHuntOverlay preload={interactionStage==="campingAfterMeteor"} frameRef={finalAlienHuntFrameRef} />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[29] overflow-hidden">
         {CAMPING_BASEMENT_PICTURE_FRAMES.map((picture,index)=>(
           <div key={picture.src} ref={element=>{labResearchPictureElementsRef.current[index]=element;}}

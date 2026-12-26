@@ -68,6 +68,30 @@ export type FinalAlienVec3 = readonly [number, number, number];
 export const FINAL_ALIEN_COUNT = 8;
 export const FINAL_ALIEN_DEATH_HOLD_MS = 1_650;
 export const FINAL_ALIEN_PLAYER_MAX_HEALTH = 100;
+/** Same visual scale used by the original sniper-cross encounter. */
+export const FINAL_ALIEN_VISUAL_SCALE = 0.96;
+export const FINAL_ALIEN_HITBOX_HEIGHT = FINAL_ALIEN_VISUAL_SCALE * 3.15;
+export const FINAL_ALIEN_HOVER_RECOVERY_MS = 610;
+
+/** Smooth levitation envelope shared by the renderer, hit testing and camera effects. */
+export function getFinalAlienHoverProgress(enemy: FinalAlienEnemy, now: number): number {
+  const spec = getFinalAlienSpec(enemy.id);
+  if (!spec || enemy.behavior !== "hover-laser" || spec.hoverHeight <= 0) return 0;
+  const age = Math.max(0, now - enemy.stateStartedAt);
+  if (enemy.state === "telegraph") {
+    return smoothstep(age, 0, Math.max(1, spec.windupMs * 0.86));
+  }
+  if (enemy.state === "attack") return 1;
+  if (enemy.state === "recover") {
+    return 1 - smoothstep(age, 0, FINAL_ALIEN_HOVER_RECOVERY_MS);
+  }
+  if (enemy.state === "hit" || enemy.state === "dying" || enemy.state === "dead") {
+    const hitAge = Math.max(0, now - enemy.hitAt);
+    const dropDuration = enemy.state === "hit" ? 270 : 520;
+    return 1 - smoothstep(hitAge, 0, dropDuration);
+  }
+  return 0;
+}
 
 export const FINAL_ALIEN_SPECS: readonly FinalAlienSpec[] = [
   { id: 1, name: "Grey", behavior: "tree-stalker", scale: 0.78, health: 1, speed: 1.45, damage: 19, attackRange: 1.85, cooldownMs: 2_100, windupMs: 520, pressureRadius: 22, hoverHeight: 0, ranged: false, spawnDelayMs: 0 },
@@ -184,9 +208,12 @@ export function intersectFinalAlienShot(
   groundY: number,
 ): { distance: number; point: FinalAlienVec3 } | null {
   if (!isFinalAlienAlive(enemy) || !Number.isFinite(maxDistance) || maxDistance <= 0) return null;
-  const radius = Math.max(0.34, enemy.scale * 0.49);
-  const bottom = groundY + enemy.scale * 0.28;
-  const top = groundY + enemy.scale * 4.05;
+  // Final enemies now share the original sniper-cross GLB at one consistent scale.
+  // Keep the hitscan capsule aligned to that visible body instead of the old procedural
+  // per-enemy scale, which made the former final boss hittable far above its silhouette.
+  const radius = Math.max(0.34, FINAL_ALIEN_VISUAL_SCALE * 0.49);
+  const bottom = groundY + 0.08;
+  const top = groundY + FINAL_ALIEN_HITBOX_HEIGHT;
   const step = 0.12;
   const length = Math.sqrt(direction[0] ** 2 + direction[1] ** 2 + direction[2] ** 2);
   if (length < 0.0001) return null;
