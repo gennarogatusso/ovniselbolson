@@ -72,6 +72,16 @@ describe("Patagonia final alien hunt", () => {
     enemy.stateStartedAt = 4000;
     expect(getFinalAlienHoverProgress(enemy, 4305)).toBeCloseTo(0.5, 6);
     expect(getFinalAlienHoverProgress(enemy, 4610)).toBe(0);
+
+    enemy.state = "hit";
+    enemy.stateStartedAt = 5000;
+    enemy.hitAt = 5000;
+    expect(getFinalAlienHoverProgress(enemy, 5135)).toBeCloseTo(0.5, 6);
+    expect(getFinalAlienHoverProgress(enemy, 5270)).toBe(0);
+    enemy.state = "dying";
+    enemy.hitAt = 6000;
+    expect(getFinalAlienHoverProgress(enemy, 6260)).toBeCloseTo(0.5, 6);
+    expect(getFinalAlienHoverProgress(enemy, 6520)).toBe(0);
   });
 
   it("keeps the fifth alien hittable at its hovering height", () => {
