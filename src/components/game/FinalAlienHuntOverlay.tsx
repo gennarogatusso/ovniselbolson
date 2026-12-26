@@ -376,6 +376,7 @@ export function FinalAlienHuntOverlay({ preload, frameRef }: Props) {
           const impulseZ = hitLength > 0.08 ? hitDirection[2] / hitLength * recoil : 0;
 
           actor.root.position.set(worldX + impulseX, localGroundY + enemy.hoverY, worldZ + impulseZ);
+          actor.contactShadow.position.y = 0.008 - enemy.hoverY;
           actor.root.rotation.set(0, yaw, 0);
           actor.root.scale.setScalar(1);
           actor.contactShadow.material.opacity = isDead ? 0.28 : 0.32 * (1 - Math.min(0.82, enemy.hoverY * 0.13));
