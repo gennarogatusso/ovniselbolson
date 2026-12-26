@@ -17476,6 +17476,30 @@ export function Route40LowPolyOpening() {
       }
       gl.uniform3f(meteorLightPositionLocation,meteorLightWorldPosition[0],meteorLightWorldPosition[1],meteorLightWorldPosition[2]);
       gl.uniform1f(meteorLightStrengthLocation,meteorLightStrength);
+      let finalAlienGreenLightPosition:V3=[campingOriginX,campingGroundY+2,campingOriginZ];
+      let finalAlienGreenLightStrength=0;
+      if(finalAlienHuntStartedAt>0&&!campingPortalDimensionActive){
+        for(const enemy of finalAlienEnemies){
+          if(enemy.behavior!=="hover-laser"||
+            (enemy.state!=="telegraph"&&enemy.state!=="attack"))continue;
+          const spec=getFinalAlienSpec(enemy.id);
+          if(!spec)continue;
+          const hoverProgress=getFinalAlienHoverProgress(enemy,now);
+          const charge=enemy.state==="attack"?1:
+            clamp((now-enemy.stateStartedAt)/Math.max(1,spec.windupMs),0,1);
+          const strength=enemy.state==="attack"?1.42:.12+charge*1.12;
+          if(strength<=finalAlienGreenLightStrength)continue;
+          finalAlienGreenLightStrength=strength;
+          finalAlienGreenLightPosition=[
+            campingOriginX+enemy.x,
+            campingGroundY+campingGroundHeight(enemy.x,enemy.z)+spec.hoverHeight*hoverProgress+2.55,
+            campingOriginZ+enemy.z,
+          ];
+        }
+      }
+      gl.uniform3f(finalAlienGreenLightPositionLocation,
+        finalAlienGreenLightPosition[0],finalAlienGreenLightPosition[1],finalAlienGreenLightPosition[2]);
+      gl.uniform1f(finalAlienGreenLightStrengthLocation,finalAlienGreenLightStrength);
       const flyoverWindPulse=campingAircraftFlyoverStartedAt>0&&campingAircraftFlyoverPath
         ?getMilitaryFlyoverShockEnvelope(now-campingAircraftFlyoverStartedAt,campingAircraftFlyoverPath.passAtMs):0;
       const campingWindStrength = campingStage
