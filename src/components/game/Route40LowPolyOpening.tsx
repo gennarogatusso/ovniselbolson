@@ -21934,7 +21934,7 @@ export function Route40LowPolyOpening() {
       <CampingBasementSkinnyBobOverlay frameRef={skinnyBobFrameStateRef} onWallImpact={() => engineAudioRef.current?.playSkinnyBobWallImpact()} />
       <JeffSG553Overlay frameRef={skinnyBobFrameStateRef} weaponRef={jeffSG553FrameRef} />
       <CampingInjuredAlienOverlay frameRef={injuredAlienFrameRef} />
-      <FinalAlienHuntOverlay preload={interactionStage.startsWith("camping")} frameRef={finalAlienHuntFrameRef} />
+      <FinalAlienHuntOverlay preload={interactionStage==="campingAfterMeteor"} frameRef={finalAlienHuntFrameRef} />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[29] overflow-hidden">
         {CAMPING_BASEMENT_PICTURE_FRAMES.map((picture,index)=>(
           <div key={picture.src} ref={element=>{labResearchPictureElementsRef.current[index]=element;}}
