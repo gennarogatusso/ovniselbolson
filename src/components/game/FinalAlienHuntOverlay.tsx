@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 // @ts-ignore -- SkeletonUtils is required to give each skinned clone its own skeleton.
 import { clone as cloneSkeleton } from "three/addons/utils/SkeletonUtils.js";
-import type { FinalAlienBehavior, FinalAlienState, FinalAlienVec3 } from "./final-alien-hunt";
+import { FINAL_ALIEN_VISUAL_SCALE, type FinalAlienBehavior, type FinalAlienState, type FinalAlienVec3 } from "./final-alien-hunt";
 
 export type FinalAlienHuntActorFrame = {
   id: number;
@@ -53,7 +53,7 @@ type ActorRuntime = {
 type Point3 = [number, number, number];
 
 const ALIEN_MODEL_URL = "/imagens/alien_jumpscare3.glb?v=edbfd57058b199fd887acfbb815773348ae3be0e";
-const ALIEN_REFERENCE_SCALE = 0.96;
+const ALIEN_REFERENCE_SCALE = FINAL_ALIEN_VISUAL_SCALE;
 const ANIMATION_FADE_SECONDS = 0.16;
 const REQUIRED_CLIPS = ["Alien_Idle", "Alien_Walk", "Alien_Attack", "Alien_Grab", "Alien_HitByBullet"];
 
