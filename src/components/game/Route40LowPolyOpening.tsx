@@ -20292,7 +20292,7 @@ export function Route40LowPolyOpening() {
           if(enemy.behavior==="hover-laser"&&hoverProgress>.01){
             if(finalAlienWindMesh){
               const windSpin=now*.0017+enemy.phase;
-              const windModel=multiply(translation(worldX,groundY,worldZ),
+              const windModel=multiply(translation(worldX,groundY+hover,worldZ),
                 multiply(rotationY(windSpin),scaling(1,1,1)));
               gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
               bindMesh(gl,program,finalAlienWindMesh,viewProjection,view,windModel,.48+.28*hoverProgress);
