@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Route40Opening as CanvasFallback } from "./Route40Opening";
 import { AlienJumpscareOverlay, type AlienShotSequenceState, type AlienShotCameraState } from "./AlienJumpscareOverlay";
+import { FinalAlienHuntOverlay, type FinalAlienHuntSceneFrame } from "./FinalAlienHuntOverlay";
 import { CampingInjuredAlienOverlay, type InjuredAlienSceneFrame } from "./CampingInjuredAlienOverlay";
 import { CampingBasementSkinnyBobOverlay, type SkinnyBobFrameState } from "./CampingBasementSkinnyBobOverlay";
 import { JeffSG553Overlay, type JeffSG553FrameState, type JeffWeaponImpactMaterial } from "./JeffSG553Overlay";
@@ -23,10 +24,12 @@ import {
 import {
   FINAL_ALIEN_COUNT,
   FINAL_ALIEN_DEATH_HOLD_MS,
+  FINAL_ALIEN_HOVER_RECOVERY_MS,
   FINAL_ALIEN_PLAYER_MAX_HEALTH,
   applyFinalAlienBullet,
   createFinalAlienEnemy,
   getFinalAlienHuntPressure,
+  getFinalAlienHoverProgress,
   getFinalAlienSpawnRingPoint,
   getFinalAlienSpec,
   intersectFinalAlienShot,
@@ -11164,6 +11167,10 @@ export function Route40LowPolyOpening() {
     alienObstacles: [],
     groundHeightAt: null,
   });
+  const finalAlienHuntFrameRef = useRef<FinalAlienHuntSceneFrame>({
+    visible:false,enemies:[],projection:null,view:null,deltaSeconds:0,frameId:0,
+    origin:[0,0],treeOccluders:[],groundHeightAt:null,
+  });
   const titleRef = useRef<HTMLDivElement | null>(null);
   const npcDialogueRef = useRef<HTMLDivElement | null>(null);
   const npcDialogueTextRef = useRef<HTMLSpanElement | null>(null);
@@ -12280,12 +12287,14 @@ export function Route40LowPolyOpening() {
       let previousY=start[1];
       const maxDistance=115,stepDistance=.16;
       let nearestAlienHit:{id:number;distance:number;point:V3}|null=null;
+      const shotNow=performance.now();
       for(const enemy of finalAlienEnemies){
         if(!isFinalAlienAlive(enemy))continue;
         const worldEnemy={...enemy,x:campingOriginX+enemy.x,z:campingOriginZ+enemy.z};
         const enemySpec=getFinalAlienSpec(enemy.id);
-        const enemyHover=enemySpec?.hoverHeight??0;
-        const hoverBob=enemyHover>0?Math.sin(performance.now()*.0024+enemy.phase)*.42:0;
+        const hoverProgress=getFinalAlienHoverProgress(enemy,shotNow);
+        const enemyHover=(enemySpec?.hoverHeight??0)*hoverProgress;
+        const hoverBob=hoverProgress>0?Math.sin(shotNow*.0024+enemy.phase)*.12*hoverProgress:0;
         const enemyGround=campingGroundY+campingGroundHeight(enemy.x,enemy.z)+enemyHover+hoverBob;
         const capsuleHit=intersectFinalAlienShot(start,direction,maxDistance,worldEnemy,enemyGround);
         if(capsuleHit&&(!nearestAlienHit||capsuleHit.distance<nearestAlienHit.distance)){
@@ -14286,7 +14295,7 @@ export function Route40LowPolyOpening() {
           continue;
         }
         if(enemy.state==="recover"){
-          if(now-enemy.stateStartedAt<610)continue;
+          if(now-enemy.stateStartedAt<FINAL_ALIEN_HOVER_RECOVERY_MS)continue;
           enemy.state="chase";enemy.stateStartedAt=now;
         }
         if(enemy.behavior==="hover-laser"){
@@ -18305,6 +18314,18 @@ export function Route40LowPolyOpening() {
         eye=[eye[0]+impactSide,eye[1]+impactLift,eye[2]];
         target=[target[0]+impactSide*.38,target[1]+impactLift*.32,target[2]];
       }
+      const levitatingThreat=finalAlienEnemies.find(enemy=>enemy.behavior==="hover-laser"&&
+        (enemy.state==="telegraph"||enemy.state==="attack"));
+      if(levitatingThreat){
+        const threatSpec=getFinalAlienSpec(levitatingThreat.id);
+        const charge=levitatingThreat.state==="attack"?1:
+          clamp((now-levitatingThreat.stateStartedAt)/Math.max(1,threatSpec?.windupMs??1),0,1);
+        const vibration=.006+charge*.028+(levitatingThreat.state==="attack"?.012:0);
+        const shakeX=Math.sin(now*.092+levitatingThreat.phase)*vibration;
+        const shakeY=Math.cos(now*.127+levitatingThreat.phase)*vibration*.56;
+        eye=[eye[0]+shakeX,eye[1]+shakeY,eye[2]];
+        target=[target[0]+shakeX*.48,target[1]+shakeY*.35,target[2]];
+      }
       const projection = perspective(fov, width / height, 0.1, 520);
       const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
       const cameraLean=onFootMoving?onFootCameraLean:0;
@@ -18594,6 +18615,29 @@ export function Route40LowPolyOpening() {
       injuredAlienFrame.view = view;
       injuredAlienFrame.deltaSeconds = dt;
       injuredAlienFrame.frameId += 1;
+
+      const finalHuntFrame=finalAlienHuntFrameRef.current;
+      finalHuntFrame.visible=finalAlienHuntStartedAt>0&&
+        stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive;
+      finalHuntFrame.enemies=finalHuntFrame.visible?finalAlienEnemies.map(enemy=>{
+        const spec=getFinalAlienSpec(enemy.id);
+        const hoverProgress=getFinalAlienHoverProgress(enemy,now);
+        const hoverBase=(spec?.hoverHeight??0)*hoverProgress;
+        const hoverBob=hoverProgress>0?Math.sin(now*.0024+enemy.phase)*.12*hoverProgress:0;
+        return {
+          id:enemy.id,x:enemy.x,z:enemy.z,yaw:enemy.yaw,behavior:enemy.behavior,state:enemy.state,
+          stateStartedAt:enemy.stateStartedAt,hitAt:enemy.hitAt,hitDirection:enemy.hitDirection,
+          dyingAt:enemy.dyingAt,hoverY:hoverBase+hoverBob,
+        };
+      }):[];
+      finalHuntFrame.origin=[campingOriginX,campingOriginZ];
+      finalHuntFrame.treeOccluders=campingTreeShadowData;
+      finalHuntFrame.groundHeightAt=(localX,localZ)=>
+        campingGroundY+campingGroundHeight(localX,localZ);
+      finalHuntFrame.projection=projection;
+      finalHuntFrame.view=view;
+      finalHuntFrame.deltaSeconds=dt;
+      finalHuntFrame.frameId+=1;
       let motionBlurInverseForFrame: Float32Array | null = null;
       let motionBlurLagViewProjection: Float32Array | null = null;
       let motionBlurFallbackVelocity: [number, number] = [0, 0];
@@ -21788,6 +21832,7 @@ export function Route40LowPolyOpening() {
       <CampingBasementSkinnyBobOverlay frameRef={skinnyBobFrameStateRef} onWallImpact={() => engineAudioRef.current?.playSkinnyBobWallImpact()} />
       <JeffSG553Overlay frameRef={skinnyBobFrameStateRef} weaponRef={jeffSG553FrameRef} />
       <CampingInjuredAlienOverlay frameRef={injuredAlienFrameRef} />
+      <FinalAlienHuntOverlay preload={interactionStage.startsWith("camping")} frameRef={finalAlienHuntFrameRef} />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[29] overflow-hidden">
         {CAMPING_BASEMENT_PICTURE_FRAMES.map((picture,index)=>(
           <div key={picture.src} ref={element=>{labResearchPictureElementsRef.current[index]=element;}}
