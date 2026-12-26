@@ -1898,10 +1898,54 @@ function buildFinalAlienVioletBlood() {
   return mesh;
 }
 
-function buildFinalAlienVioletLaser() {
+function buildFinalAlienGreenLaser() {
   const mesh=new MeshBuilder();
-  mesh.beam([0,0,0],[0,1,0],.145,hex("#6c23c5"));
-  mesh.beam([0,0,0],[0,1,0],.046,hex("#e3caff"));
+  mesh.beam([0,0,0],[0,1,0],.235,hex("#14f36a"));
+  mesh.beam([0,0,0],[0,1,0],.092,hex("#9dffc2"));
+  mesh.beam([0,0,0],[0,1,0],.034,hex("#f3fff7"));
+  return mesh;
+}
+
+function buildFinalAlienGreenCharge() {
+  const mesh=new MeshBuilder();
+  mesh.ellipsoid(0,0,0,.24,.24,.24,hex("#35ff86"),14,9);
+  mesh.torusXY(0,0,.018,.39,.026,hex("#a5ffc9"));
+  mesh.torusXY(0,0,-.012,.30,.016,hex("#e5fff0"));
+  return mesh;
+}
+
+function buildFinalAlienWind() {
+  const mesh=new MeshBuilder();
+  const colors=["#2cff78","#8dffb6","#caffdf","#3ddf77"];
+  for(let index=0;index<38;index++){
+    const angle=index*2.399963229728653;
+    const progress=index/38;
+    const y=.10+progress*2.92;
+    const radius=.48+.19*Math.sin(progress*Math.PI*2.3);
+    const x=Math.cos(angle)*radius;
+    const z=Math.sin(angle)*radius;
+    const size=.018+(index%5)*.006;
+    mesh.ellipsoid(x,y,z,size,size*(1.1+(index%3)*.18),size,hex(colors[index%colors.length]),7,5);
+  }
+  for(let strand=0;strand<7;strand++){
+    const startAngle=strand*Math.PI*2/7;
+    for(let segment=0;segment<4;segment++){
+      const t0=segment/4,t1=(segment+1)/4;
+      const point=(t:number):V3=>{
+        const angle=startAngle+t*Math.PI*1.55;
+        const radius=.43+.16*Math.sin(t*Math.PI*2+startAngle);
+        return [Math.cos(angle)*radius,.18+t*2.72,Math.sin(angle)*radius];
+      };
+      mesh.beam(point(t0),point(t1),.012,hex(strand%2===0?"#56ff96":"#b7ffd0"));
+    }
+  }
+  return mesh;
+}
+
+function buildFinalAlienLiftRing() {
+  const mesh=new MeshBuilder();
+  mesh.torusXY(0,0,0,.82,.038,hex("#21f879"));
+  mesh.torusXY(0,0,.025,.64,.018,hex("#bdffd5"));
   return mesh;
 }
 
@@ -9166,6 +9210,8 @@ uniform vec3 uAbductionLightPosition;
 uniform float uAbductionLightStrength;
 uniform vec3 uMeteorLightPosition;
 uniform float uMeteorLightStrength;
+uniform vec3 uFinalAlienGreenLightPosition;
+uniform float uFinalAlienGreenLightStrength;
 uniform float uVehicleFinish;
 uniform float uAlienDiscMaterial;
 uniform float uOpacity;
@@ -9451,6 +9497,12 @@ void main() {
   float meteorDiffuse = max(dot(n, fromMeteorLight / max(meteorDistance, 0.001)), 0.0);
   color += surfaceColor * vec3(1.0, 0.38, 0.14) * meteorFalloff * (0.28 + meteorDiffuse * 1.05);
   color += vec3(1.0, 0.26, 0.075) * meteorFalloff * 0.045;
+  vec3 fromFinalAlienGreen = uFinalAlienGreenLightPosition - vWorldPosition;
+  float finalAlienGreenDistance = length(fromFinalAlienGreen);
+  float finalAlienGreenFalloff = (1.0 - smoothstep(1.2, 25.0, finalAlienGreenDistance)) * uFinalAlienGreenLightStrength;
+  float finalAlienGreenDiffuse = max(dot(n, fromFinalAlienGreen / max(finalAlienGreenDistance, 0.001)), 0.0);
+  color += surfaceColor * vec3(0.10, 1.0, 0.34) * finalAlienGreenFalloff * (0.24 + finalAlienGreenDiffuse * 1.10) * 1.7;
+  color += vec3(0.08, 1.0, 0.30) * finalAlienGreenFalloff * 0.12;
   float emissive = smoothstep(0.70, 0.96, max(max(surfaceColor.r, surfaceColor.g), surfaceColor.b));
   color += surfaceColor * emissive * 0.28;
 
@@ -14374,7 +14426,10 @@ export function Route40LowPolyOpening() {
     let campingAbductionSpeedTrailMesh:Mesh|null=null;
     let campingGreyAlienMesh: Mesh | null = null;
     let finalAlienVioletBloodMesh:Mesh|null=null;
-    let finalAlienVioletLaserMesh:Mesh|null=null;
+    let finalAlienGreenLaserMesh:Mesh|null=null;
+    let finalAlienGreenChargeMesh:Mesh|null=null;
+    let finalAlienWindMesh:Mesh|null=null;
+    let finalAlienLiftRingMesh:Mesh|null=null;
     let finalAlienPulseRingMesh:Mesh|null=null;
     let campingPortalRingMesh:Mesh|null=null;
     let campingPortalApertureMesh:Mesh|null=null,campingPortalGlowMesh:Mesh|null=null;
@@ -14673,6 +14728,8 @@ export function Route40LowPolyOpening() {
     const abductionLightStrengthLocation=gl.getUniformLocation(program,"uAbductionLightStrength");
     const meteorLightPositionLocation = gl.getUniformLocation(program, "uMeteorLightPosition");
     const meteorLightStrengthLocation = gl.getUniformLocation(program, "uMeteorLightStrength");
+    const finalAlienGreenLightPositionLocation=gl.getUniformLocation(program,"uFinalAlienGreenLightPosition");
+    const finalAlienGreenLightStrengthLocation=gl.getUniformLocation(program,"uFinalAlienGreenLightStrength");
     const basementTerrainCutoutLocation=gl.getUniformLocation(program,"uBasementTerrainCutout");
     const lockerFlashlightBoundsLocation=gl.getUniformLocation(program,"uLockerFlashlightBounds");
     const lockerFlashlightHeightBoundsLocation=gl.getUniformLocation(program,"uLockerFlashlightHeightBounds");
@@ -16467,14 +16524,18 @@ export function Route40LowPolyOpening() {
                campingGreyAlienMesh=createMesh(gl,greyAlienBase);
                try{
                  finalAlienVioletBloodMesh=createMesh(gl,buildFinalAlienVioletBlood());
-                 finalAlienVioletLaserMesh=createMesh(gl,buildFinalAlienVioletLaser());
+                 finalAlienGreenLaserMesh=createMesh(gl,buildFinalAlienGreenLaser());
+                  finalAlienGreenChargeMesh=createMesh(gl,buildFinalAlienGreenCharge());
+                  finalAlienWindMesh=createMesh(gl,buildFinalAlienWind());
+                  finalAlienLiftRingMesh=createMesh(gl,buildFinalAlienLiftRing());
                  finalAlienPulseRingMesh=createMesh(gl,buildFinalAlienPulseRing());
                }catch(finalAlienEffectMeshError){
-                 console.warn("No se pudieron preparar algunos efectos violetas del objetivo final",finalAlienEffectMeshError);
-                 for(const mesh of [finalAlienVioletBloodMesh,finalAlienVioletLaserMesh,finalAlienPulseRingMesh]){
+                 console.warn("No se pudieron preparar los efectos del combate alienígena final",finalAlienEffectMeshError);
+                 for(const mesh of [finalAlienVioletBloodMesh,finalAlienGreenLaserMesh,finalAlienGreenChargeMesh,finalAlienWindMesh,finalAlienLiftRingMesh,finalAlienPulseRingMesh]){
                    if(mesh)gl.deleteBuffer(mesh.buffer);
                  }
-                 finalAlienVioletBloodMesh=null;finalAlienVioletLaserMesh=null;finalAlienPulseRingMesh=null;
+                 finalAlienVioletBloodMesh=null;finalAlienGreenLaserMesh=null;finalAlienGreenChargeMesh=null;
+                  finalAlienWindMesh=null;finalAlienLiftRingMesh=null;finalAlienPulseRingMesh=null;
                }
                campingPortalRingMesh=createMesh(gl,buildCampingPortalRing());
                campingPortalApertureMesh=createMesh(gl,buildCampingPortalAperture());
@@ -20242,7 +20303,7 @@ export function Route40LowPolyOpening() {
             }
           }
 
-          if(finalAlienVioletLaserMesh&&enemy.behavior==="hover-laser"&&
+          if(finalAlienGreenLaserMesh&&enemy.behavior==="hover-laser"&&
             (enemy.state==="telegraph"||enemy.state==="attack")){
             const attackAge=now-enemy.stateStartedAt;
             if(attackAge>240||enemy.state==="attack"){
@@ -20264,7 +20325,7 @@ export function Route40LowPolyOpening() {
               const laserOpacity=enemy.state==="telegraph"
                 ?(.20+.16*smooth(240,spec.windupMs,attackAge)):.91;
               gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
-              bindMesh(gl,program,finalAlienVioletLaserMesh,viewProjection,view,beamModel,laserOpacity);
+              bindMesh(gl,program,finalAlienGreenLaserMesh,viewProjection,view,beamModel,laserOpacity);
               gl.depthMask(true);gl.disable(gl.BLEND);
             }
           }
@@ -21453,7 +21514,10 @@ export function Route40LowPolyOpening() {
         if(surgeryJumpscareRig)for(const mesh of Object.values(surgeryJumpscareRig))gl.deleteBuffer(mesh.buffer);
       if (campingGreyAlienMesh) gl.deleteBuffer(campingGreyAlienMesh.buffer);
       if(finalAlienVioletBloodMesh)gl.deleteBuffer(finalAlienVioletBloodMesh.buffer);
-      if(finalAlienVioletLaserMesh)gl.deleteBuffer(finalAlienVioletLaserMesh.buffer);
+      if(finalAlienGreenLaserMesh)gl.deleteBuffer(finalAlienGreenLaserMesh.buffer);
+       if(finalAlienGreenChargeMesh)gl.deleteBuffer(finalAlienGreenChargeMesh.buffer);
+       if(finalAlienWindMesh)gl.deleteBuffer(finalAlienWindMesh.buffer);
+       if(finalAlienLiftRingMesh)gl.deleteBuffer(finalAlienLiftRingMesh.buffer);
       if(finalAlienPulseRingMesh)gl.deleteBuffer(finalAlienPulseRingMesh.buffer);
       if (campingAshFlakeMesh) gl.deleteBuffer(campingAshFlakeMesh.buffer);
       if (campingMeteorShockwaveMesh) gl.deleteBuffer(campingMeteorShockwaveMesh.buffer);
