@@ -18711,7 +18711,9 @@ export function Route40LowPolyOpening() {
         const hoverBob=hoverProgress>0?Math.sin(now*.0024+enemy.phase)*.12*hoverProgress:0;
         return {
           id:enemy.id,x:enemy.x,z:enemy.z,yaw:enemy.yaw,behavior:enemy.behavior,state:enemy.state,
-          stateStartedAt:enemy.stateStartedAt,hitAt:enemy.hitAt,hitDirection:enemy.hitDirection,
+          stateStartedAt:enemy.stateStartedAt,
+          walkPlaybackRate:spec?Math.max(.82,Math.min(2.05,spec.speed/2.35)):1,
+          hitAt:enemy.hitAt,hitDirection:enemy.hitDirection,
           dyingAt:enemy.dyingAt,hoverY:hoverBase+hoverBob,
         };
       }):[];
