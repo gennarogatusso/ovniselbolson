@@ -68,6 +68,22 @@ export type FinalAlienVec3 = readonly [number, number, number];
 export const FINAL_ALIEN_COUNT = 8;
 export const FINAL_ALIEN_DEATH_HOLD_MS = 1_650;
 export const FINAL_ALIEN_PLAYER_MAX_HEALTH = 100;
+export const FINAL_ALIEN_HOVER_RECOVERY_MS = 610;
+
+/** Smooth levitation envelope shared by the renderer, hit testing and camera effects. */
+export function getFinalAlienHoverProgress(enemy: FinalAlienEnemy, now: number): number {
+  const spec = getFinalAlienSpec(enemy.id);
+  if (!spec || enemy.behavior !== "hover-laser" || spec.hoverHeight <= 0) return 0;
+  const age = Math.max(0, now - enemy.stateStartedAt);
+  if (enemy.state === "telegraph") {
+    return smoothstep(age, 0, Math.max(1, spec.windupMs * 0.86));
+  }
+  if (enemy.state === "attack") return 1;
+  if (enemy.state === "recover") {
+    return 1 - smoothstep(age, 0, FINAL_ALIEN_HOVER_RECOVERY_MS);
+  }
+  return 0;
+}
 
 export const FINAL_ALIEN_SPECS: readonly FinalAlienSpec[] = [
   { id: 1, name: "Grey", behavior: "tree-stalker", scale: 0.78, health: 1, speed: 1.45, damage: 19, attackRange: 1.85, cooldownMs: 2_100, windupMs: 520, pressureRadius: 22, hoverHeight: 0, ranged: false, spawnDelayMs: 0 },
