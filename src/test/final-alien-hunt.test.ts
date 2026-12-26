@@ -3,6 +3,7 @@ import {
   FINAL_ALIEN_COUNT,
   FINAL_ALIEN_PLAYER_MAX_HEALTH,
   FINAL_ALIEN_SPECS,
+  getFinalAlienHoverProgress,
   applyFinalAlienBullet,
   createFinalAlienEnemy,
   getFinalAlienHuntPressure,
@@ -50,6 +51,27 @@ describe("Patagonia final alien hunt", () => {
     enemy.state = "dead";
     enemy.hp = 0;
     expect(intersectFinalAlienShot([0, 1.6, 0], [0, 0, -1], 30, enemy, 0)).toBeNull();
+  });
+
+  it("raises, suspends and lowers the fifth alien through one shared hover envelope", () => {
+    const enemy = createFinalAlienEnemy(5, 0, -12, 1000)!;
+    enemy.state = "chase";
+    expect(getFinalAlienHoverProgress(enemy, 1000)).toBe(0);
+
+    enemy.state = "telegraph";
+    enemy.stateStartedAt = 2000;
+    const rising = getFinalAlienHoverProgress(enemy, 2500);
+    expect(rising).toBeGreaterThan(0);
+    expect(rising).toBeLessThan(1);
+
+    enemy.state = "attack";
+    enemy.stateStartedAt = 3000;
+    expect(getFinalAlienHoverProgress(enemy, 3000)).toBe(1);
+
+    enemy.state = "recover";
+    enemy.stateStartedAt = 4000;
+    expect(getFinalAlienHoverProgress(enemy, 4305)).toBeCloseTo(0.5, 6);
+    expect(getFinalAlienHoverProgress(enemy, 4610)).toBe(0);
   });
 
   it("keeps the fifth alien hittable at its hovering height", () => {
