@@ -68,6 +68,9 @@ export type FinalAlienVec3 = readonly [number, number, number];
 export const FINAL_ALIEN_COUNT = 8;
 export const FINAL_ALIEN_DEATH_HOLD_MS = 1_650;
 export const FINAL_ALIEN_PLAYER_MAX_HEALTH = 100;
+/** Same visual scale used by the original sniper-cross encounter. */
+export const FINAL_ALIEN_VISUAL_SCALE = 0.96;
+export const FINAL_ALIEN_HITBOX_HEIGHT = FINAL_ALIEN_VISUAL_SCALE * 3.15;
 export const FINAL_ALIEN_HOVER_RECOVERY_MS = 610;
 
 /** Smooth levitation envelope shared by the renderer, hit testing and camera effects. */
@@ -200,9 +203,12 @@ export function intersectFinalAlienShot(
   groundY: number,
 ): { distance: number; point: FinalAlienVec3 } | null {
   if (!isFinalAlienAlive(enemy) || !Number.isFinite(maxDistance) || maxDistance <= 0) return null;
-  const radius = Math.max(0.34, enemy.scale * 0.49);
-  const bottom = groundY + enemy.scale * 0.28;
-  const top = groundY + enemy.scale * 4.05;
+  // Final enemies now share the original sniper-cross GLB at one consistent scale.
+  // Keep the hitscan capsule aligned to that visible body instead of the old procedural
+  // per-enemy scale, which made the former final boss hittable far above its silhouette.
+  const radius = Math.max(0.34, FINAL_ALIEN_VISUAL_SCALE * 0.49);
+  const bottom = groundY + 0.08;
+  const top = groundY + FINAL_ALIEN_HITBOX_HEIGHT;
   const step = 0.12;
   const length = Math.sqrt(direction[0] ** 2 + direction[1] ** 2 + direction[2] ** 2);
   if (length < 0.0001) return null;
