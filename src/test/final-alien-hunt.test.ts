@@ -77,9 +77,20 @@ describe("Patagonia final alien hunt", () => {
   it("keeps the fifth alien hittable at its hovering height", () => {
     const enemy = createFinalAlienEnemy(5, 0, -12, 1000)!;
     const groundedRay = intersectFinalAlienShot([0, 8.1, 0], [0, 0, -1], 30, enemy, 0);
-    const hoverRay = intersectFinalAlienShot([0, 8.1, 0], [0, 0, -1], 30, enemy, 4.5);
+    const hoverRay = intersectFinalAlienShot([0, 6.3, 0], [0, 0, -1], 30, enemy, 4.5);
     expect(groundedRay).toBeNull();
     expect(hoverRay).not.toBeNull();
+  });
+
+  it("uses one model-aligned hitscan size for small and boss encounter IDs", () => {
+    const first = createFinalAlienEnemy(1, 0, -12, 1000)!;
+    const boss = createFinalAlienEnemy(8, 0, -12, 1000)!;
+    const firstHit = intersectFinalAlienShot([0, 2.45, 0], [0, 0, -1], 30, first, 0);
+    const bossHit = intersectFinalAlienShot([0, 2.45, 0], [0, 0, -1], 30, boss, 0);
+    expect(firstHit).not.toBeNull();
+    expect(bossHit).not.toBeNull();
+    const aboveModel = intersectFinalAlienShot([0, 3.7, 0], [0, 0, -1], 30, boss, 0);
+    expect(aboveModel).toBeNull();
   });
 
   it("counts each kill once and prevents corpses from taking more damage", () => {
