@@ -356,12 +356,13 @@ export function FinalAlienHuntOverlay({ preload, frameRef }: Props) {
           const worldX = frame.origin[0] + enemy.x;
           const worldZ = frame.origin[1] + enemy.z;
           const isDead = enemy.state === "dying" || enemy.state === "dead";
+          const isReaction = enemy.state === "hit" || isDead;
           const hitDirection = enemy.hitDirection;
           const hitLength = Math.hypot(hitDirection[0], hitDirection[2]);
           const impactYaw = hitLength > 0.08
             ? Math.atan2(-hitDirection[0], -hitDirection[2])
             : enemy.yaw;
-          const yaw = isDead ? impactYaw : enemy.yaw;
+          const yaw = isReaction ? impactYaw : enemy.yaw;
           const impactAge = enemy.dyingAt > 0
             ? Math.max(0, now - enemy.dyingAt)
             : enemy.hitAt > 0 ? Math.max(0, now - enemy.hitAt) : 1000;
@@ -369,7 +370,7 @@ export function FinalAlienHuntOverlay({ preload, frameRef }: Props) {
           const impulseX = hitLength > 0.08 ? hitDirection[0] / hitLength * recoil : 0;
           const impulseZ = hitLength > 0.08 ? hitDirection[2] / hitLength * recoil : 0;
 
-          actor.root.position.set(worldX + impulseX, localGroundY + (isDead ? 0 : enemy.hoverY), worldZ + impulseZ);
+          actor.root.position.set(worldX + impulseX, localGroundY + enemy.hoverY, worldZ + impulseZ);
           actor.root.rotation.set(0, yaw, 0);
           actor.root.scale.setScalar(1);
           actor.contactShadow.material.opacity = isDead ? 0.28 : 0.32 * (1 - Math.min(0.82, enemy.hoverY * 0.13));
