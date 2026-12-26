@@ -85,6 +85,11 @@ export function getFinalAlienHoverProgress(enemy: FinalAlienEnemy, now: number):
   if (enemy.state === "recover") {
     return 1 - smoothstep(age, 0, FINAL_ALIEN_HOVER_RECOVERY_MS);
   }
+  if (enemy.state === "hit" || enemy.state === "dying" || enemy.state === "dead") {
+    const hitAge = Math.max(0, now - enemy.hitAt);
+    const dropDuration = enemy.state === "hit" ? 270 : 520;
+    return 1 - smoothstep(hitAge, 0, dropDuration);
+  }
   return 0;
 }
 
