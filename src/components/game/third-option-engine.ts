@@ -63,6 +63,7 @@ type Enemy = {
   stagger: number;
   boss: boolean;
   baseY: number;
+  specialCooldown: number;
 };
 
 type Relic = {
@@ -466,6 +467,11 @@ export function createThirdOptionEngine(host: HTMLDivElement, callbacks: ThirdOp
   let pulseMaterial: THREE.MeshBasicMaterial | null = null;
   let healthHudTimer = 0;
   let bossSpeechPlayed = false;
+  let secretObject: THREE.Group | null = null;
+  let secretDiscovered = false;
+  let playerSlowUntil = 0;
+  let nextWorldEventAt = 0;
+  let worldEventTriggered = false;
   const loader = new GLTFLoader();
 
   function emitHud() {
@@ -548,6 +554,7 @@ export function createThirdOptionEngine(host: HTMLDivElement, callbacks: ThirdOp
       root.remove(child); disposeTree(child);
     }
     enemies = []; relics = []; sparks = []; portal = null; activePulse = null; pulseMaterial = null;
+    secretObject = null; secretDiscovered = false;
     if (gltfMixer) { gltfMixer.stopAllAction(); gltfMixer = null; }
     gltfWatcher = null;
   }
@@ -632,7 +639,7 @@ export function createThirdOptionEngine(host: HTMLDivElement, callbacks: ThirdOp
       detect: (boss ? 32 : 20) * d.detection,
       cooldown: 1.5 + Math.random(),
       patrolAngle: Math.random() * Math.PI * 2,
-      phase: "patrol", stagger: 0, boss, baseY: 0,
+      phase: "patrol", stagger: 0, boss, baseY: 0, specialCooldown: 7 + Math.random() * 6,
     };
     enemies.push(enemy);
     if (boss) { bossHealth = max; bossMaxHealth = max; }
@@ -689,6 +696,15 @@ export function createThirdOptionEngine(host: HTMLDivElement, callbacks: ThirdOp
     const lightB = new THREE.PointLight(tint.accent, 18, 25, 1.65);
     lightB.position.set(8, 5.5, -18); root.add(lightB);
 
+    const secretPositions: Record<ThirdOptionLevel["world"], [number, number, number]> = {
+      factory: [-14.2, 1.0, -23.4],
+      pord: [13.6, 1.2, -24.8],
+      trian: [-14.5, 1.2, -14.8],
+      verdant: [16.2, 1.0, -26.4],
+    };
+    secretObject = makeObjectiveShard(root, new THREE.Vector3(...secretPositions[level.world]), 0xb9a2ff, 1600 + level.index);
+    secretObject.scale.setScalar(0.68);
+
     const relicPositions: [number, number, number][] = [
       [-7.5, 1.3, -7.5],
       [7.4, 1.5, -15.5],
@@ -696,6 +712,7 @@ export function createThirdOptionEngine(host: HTMLDivElement, callbacks: ThirdOp
     ];
     relicPositions.forEach((p, i) => addRelic(p, tint.accent, 900 + level.index * 17 + i + (level.world === "verdant" ? 80 : 0)));
 
+    bossHealth = 0; bossMaxHealth = 0;
     const enemyKind = enemyKindFor(level);
     const bossPos: [number, number, number] = [0, 0, -18.5];
     if (level.boss) addEnemy(enemyKind, bossPos, true, difficulty, level.index + 800);
@@ -751,6 +768,9 @@ export function createThirdOptionEngine(host: HTMLDivElement, callbacks: ThirdOp
     playerHealth = THIRD_OPTION_DIFFICULTIES[difficulty].playerHealth;
     maxHealth = playerHealth; relicCount = 0;
     pulseCooldown = 0; invulnerable = 0; bossSpeechPlayed = false;
+    playerSlowUntil = 0;
+    nextWorldEventAt = elapsed + 22 + Math.random() * 14;
+    worldEventTriggered = false;
     enemyAttackDelay = 0; caption = level.title; hint = "WASD · MOUSE · E PARA INTERACTUAR · Q PARA IMPULSO";
     flashlightOn = true; cameraLight.intensity = 3.5;
     if (level.boss) {
@@ -779,6 +799,16 @@ export function createThirdOptionEngine(host: HTMLDivElement, callbacks: ThirdOp
   function interact() {
     if (phase !== "playing" || !currentLevel) return;
     const p = camera.position;
+    if (secretObject && !secretDiscovered && p.distanceTo(secretObject.position) < 2.8) {
+      secretDiscovered = true;
+      const secretPosition = secretObject.position.clone();
+      spawnSpark(secretPosition, 0xc8adff, 28);
+      root.remove(secretObject); disposeTree(secretObject); secretObject = null;
+      setCaption("SECRETO DESCUBIERTO: " + currentLevel.secret);
+      setHint("REGISTRO OCULTO RECUPERADO.");
+      soundTone(660, 1.2, 0.16, "triangle");
+      return;
+    }
     let nearest: Relic | null = null, nearestDistance = Infinity;
     for (const relic of relics) {
       if (relic.collected) continue;
@@ -1045,7 +1075,9 @@ export function createThirdOptionEngine(host: HTMLDivElement, callbacks: ThirdOp
       if (keys.has("keya") || keys.has("arrowleft")) move.sub(right);
       const sprinting = keys.has("shiftleft") || keys.has("shiftright");
       if (move.lengthSq() > 0) {
-        move.normalize(); camera.position.addScaledVector(move, (sprinting ? 7.4 : 4.7) * delta);
+        move.normalize();
+        const slowFactor = elapsed < playerSlowUntil ? 0.48 : 1;
+        camera.position.addScaledVector(move, (sprinting ? 7.4 : 4.7) * slowFactor * delta);
         if (elapsed - lastFootstep > (sprinting ? 0.28 : 0.48)) {
           lastFootstep = elapsed; soundTone(sprinting ? 64 : 45, 0.08, 0.025, "triangle");
         }
