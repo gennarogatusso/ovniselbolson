@@ -316,6 +316,61 @@ function Index() {
           </div>
         </div>
       </section>
+
+      <section id="the-third-option" aria-labelledby="the-third-option-title" className="grain relative isolate overflow-hidden border-y border-violet-200/15 bg-[#080713]">
+        <div className="absolute inset-0 -z-20 bg-[radial-gradient(ellipse_at_72%_48%,rgba(132,91,220,0.25),transparent_38%),radial-gradient(ellipse_at_16%_90%,rgba(49,89,154,0.18),transparent_38%)]" />
+        <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(5,7,17,0.97)_0%,rgba(9,8,23,0.86)_52%,rgba(7,8,20,0.94)_100%)]" />
+        <div className="mx-auto grid max-w-7xl items-center gap-12 px-6 py-20 md:grid-cols-12 md:px-10 md:py-28">
+          <div className="md:col-span-8">
+            <p className="label-mono !text-violet-200/75">Proyecto 03 · Nueva experiencia</p>
+            <h2 id="the-third-option-title" className="display-serif mt-5 max-w-4xl text-6xl leading-[0.88] text-white md:text-8xl">
+              THE THIRD
+              <span className="mt-2 block text-violet-200">OPTION.</span>
+            </h2>
+            <p className="mt-8 max-w-2xl font-serif text-2xl font-light leading-relaxed text-white/90 md:text-3xl">
+              Bienvenido a un universo donde siempre existe otra respuesta.
+            </p>
+            <p className="mt-5 max-w-2xl text-base leading-relaxed text-white/65">
+              Una vaca cuestiona la fábrica. Un laboratorio descubre Pord. Y un reloj demuestra que el tiempo tiene tres etapas. Lo que empieza como una teoría absurda termina convirtiéndose en algo mucho más grande.
+            </p>
+            <Link
+              to="/the-third-option"
+              aria-label="Entrar al videojuego The Third Option"
+              className="group relative mt-9 inline-flex min-h-[62px] items-center gap-4 overflow-hidden border border-violet-100/70 bg-[linear-gradient(110deg,#e5d7ff,#b69aff_55%,#8d70d8)] px-6 py-4 font-mono text-xs font-bold tracking-[0.22em] text-[#171022] shadow-[0_8px_35px_rgba(156,122,255,0.22)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_15px_50px_rgba(156,122,255,0.38)]"
+            >
+              <span className="grid h-9 w-9 place-items-center rounded-full bg-[#211934] text-violet-100">
+                <Play size={15} fill="currentColor" />
+              </span>
+              <span>DESCUBRIR EL JUEGO</span>
+              <ArrowRight size={17} className="transition-transform duration-300 group-hover:translate-x-1.5" />
+            </Link>
+            <p className="label-mono mt-7 !text-violet-100/45">Una aventura surrealista en tres actos · Experiencia 3D</p>
+          </div>
+          <div className="relative mx-auto w-full max-w-sm md:col-span-4">
+            <div className="absolute inset-5 rounded-full bg-violet-400/15 blur-3xl" />
+            <div className="relative overflow-hidden border border-violet-100/20 bg-[#0c0c1d]/80 p-6 shadow-[0_20px_70px_rgba(0,0,0,0.48),0_0_48px_rgba(156,122,255,0.12)] backdrop-blur-md">
+              <div className="flex items-center justify-between border-b border-violet-100/15 pb-4">
+                <span className="label-mono !text-violet-100/65">Archivo de anomalías</span>
+                <span className="label-mono !text-emerald-200/75">ACTIVO</span>
+              </div>
+              <div className="relative flex h-64 items-center justify-center">
+                <div className="absolute h-48 w-48 rounded-full border border-violet-200/25" />
+                <div className="absolute h-40 w-40 animate-[spin_24s_linear_infinite] rounded-full border border-dashed border-cyan-200/35" />
+                <div className="absolute h-28 w-28 rounded-full border border-violet-100/35 shadow-[0_0_55px_rgba(167,139,250,0.22)]" />
+                <div className="absolute h-16 w-16 rotate-45 border border-violet-100/70 bg-violet-200/15 shadow-[0_0_40px_rgba(167,139,250,0.55)]" />
+                <span className="absolute left-7 top-12 font-mono text-[9px] tracking-[0.2em] text-cyan-100/65">PORD</span>
+                <span className="absolute right-5 top-16 font-mono text-[9px] tracking-[0.2em] text-violet-100/65">TRIAN</span>
+                <span className="absolute bottom-10 font-mono text-[9px] tracking-[0.2em] text-white/45">THIRD OPTION THEORY</span>
+              </div>
+              <div className="border-t border-violet-100/15 pt-4 text-center">
+                <p className="font-mono text-lg font-semibold tracking-[0.2em] text-violet-100">TRES ACTOS</p>
+                <p className="label-mono mt-2 !text-white/40">Una tercera posibilidad</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
     </>
   );
 }
