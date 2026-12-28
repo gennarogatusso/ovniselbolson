@@ -376,6 +376,31 @@ function makeObjectiveShard(parent: THREE.Object3D, position: THREE.Vector3, col
   return group;
 }
 
+function makeObjectiveShard(parent: THREE.Object3D, position: THREE.Vector3, color: number, seed: number) {
+  const group = new THREE.Group();
+  group.position.copy(position);
+  parent.add(group);
+  const shard = new THREE.Mesh(
+    createOrganicGeometry(0.3, 0.62, 0.26, seed, 36, 32, 0.32),
+    new THREE.MeshPhysicalMaterial({
+      color, roughness: 0.14, metalness: 0.42, transmission: 0.18,
+      emissive: color, emissiveIntensity: 0.72, clearcoat: 1,
+    }),
+  );
+  group.add(shard);
+  const orbit = new THREE.Mesh(
+    new THREE.TorusGeometry(0.58, 0.025, 8, 56),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.76 }),
+  );
+  orbit.rotation.x = Math.PI / 2;
+  group.add(orbit);
+  const glow = new THREE.PointLight(color, 3.8, 7, 1.7);
+  group.add(glow);
+  group.userData.mesh = shard;
+  group.userData.ring = orbit;
+  return group;
+}
+
 function enemyKindFor(level: ThirdOptionLevel): CreatureKind {
   if (level.boss) {
     if (level.world === "factory") return "demon-cow";
@@ -619,6 +644,8 @@ export function createThirdOptionEngine(host: HTMLDivElement, callbacks: ThirdOp
     const d = THIRD_OPTION_DIFFICULTIES[difficulty];
     const group = kind === "demon-cow" ? createDemonCow() : createNightCreature(kind, seed);
     group.position.set(...position);
+    group.userData.homeX = position[0];
+    group.userData.homeZ = position[2];
     if (boss && kind !== "demon-cow") group.scale.multiplyScalar(1.18);
     root.add(group);
     const base = boss ? 8 : 3.1;
@@ -855,7 +882,13 @@ export function createThirdOptionEngine(host: HTMLDivElement, callbacks: ThirdOp
     setCaption("LA TERCERA OPCIÓN HA SIDO REGISTRADA.");
     spawnSpark(portal?.position.clone() ?? camera.position.clone(), WORLD_TINT[level.world].accent, 60);
     soundTone(520, 2.4, 0.2, "triangle");
-    setPhase("levelComplete");
+    const lastLevel = THIRD_OPTION_LEVELS[THIRD_OPTION_LEVELS.length - 1];
+    if (lastLevel?.id === level.id) {
+      setPhase("gameComplete");
+      callbacks.onGameComplete();
+    } else {
+      setPhase("levelComplete");
+    }
     callbacks.onLevelComplete(level, playerHealth);
   }
 
