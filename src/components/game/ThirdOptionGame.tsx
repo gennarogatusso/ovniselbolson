@@ -845,7 +845,8 @@ function createEngine(host: HTMLDivElement, callbacks: EngineCallbacks): GameEng
       if (act === 1 && cowObject?.userData.head) {
         const head = cowObject.userData.head as THREE.Group;
         head.rotation.y = THREE.MathUtils.lerp(head.rotation.y, Math.sin(moment * 2) * 0.72, 0.025);
-        cowObject.position.z = -3 - Math.max(0, moment - 2.5) * 0.34;
+        cowObject.position.z = -3.5 - Math.max(0, moment - 1.4) * 1.15;
+        cowObject.position.y = Math.max(0, moment - 3.6) * 0.92;
       }
       if (act === 2 && pordCore) {
         const pulse = 1 + Math.sin(moment * 8) * 0.12 + Math.max(0, moment - 2.4) * 0.08;
@@ -866,6 +867,7 @@ function createEngine(host: HTMLDivElement, callbacks: EngineCallbacks): GameEng
       if (current && (animate as unknown as { lastMomentCaption?: string }).lastMomentCaption !== current[1]) {
         (animate as unknown as { lastMomentCaption?: string }).lastMomentCaption = current[1];
         callbacks.onCaption(current[1]);
+        speak(current[1]);
         tone(act === 1 ? 280 : act === 2 ? 370 : 520, 1.5, 0.1);
       }
       if (moment > 6.4) {
