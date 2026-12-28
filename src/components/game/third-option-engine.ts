@@ -28,6 +28,7 @@ export type ThirdOptionHud = {
   bossHealth: number;
   bossMaxHealth: number;
   enemyName: string;
+  objective: string;
   hint: string;
   caption: string;
   effectsReduced: boolean;
@@ -484,6 +485,7 @@ export function createThirdOptionEngine(host: HTMLDivElement, callbacks: ThirdOp
       bossHealth,
       bossMaxHealth,
       enemyName: enemies.find((enemy) => enemy.boss && enemy.phase !== "dead")?.name ?? "",
+      objective: currentLevel?.objective ?? "",
       hint,
       caption,
       effectsReduced: reducedEffects,
