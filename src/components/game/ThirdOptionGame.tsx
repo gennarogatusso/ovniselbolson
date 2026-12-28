@@ -246,6 +246,7 @@ function createEngine(host: HTMLDivElement, callbacks: EngineCallbacks): GameEng
   let masterGain: GainNode | null = null;
   const oscillators: OscillatorNode[] = [];
   const movingBelts: THREE.Object3D[] = [];
+  const factoryCows: THREE.Group[] = [];
   const animatedRings: THREE.Object3D[] = [];
   const animatedObjects: THREE.Object3D[] = [];
   const portalObjects: THREE.Group[] = [];
@@ -302,6 +303,25 @@ function createEngine(host: HTMLDivElement, callbacks: EngineCallbacks): GameEng
     }
   }
 
+  function speak(line: string) {
+    if (!soundEnabled || !("speechSynthesis" in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(line);
+      utterance.lang = "es-AR";
+      utterance.rate = 0.94;
+      utterance.pitch = 0.88;
+      utterance.volume = 0.92;
+      const voices = window.speechSynthesis.getVoices();
+      const argentine = voices.find((voice) => voice.lang.toLowerCase() === "es-ar")
+        ?? voices.find((voice) => voice.lang.toLowerCase().startsWith("es-"));
+      if (argentine) utterance.voice = argentine;
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      // Las voces dependen de las voces instaladas en el navegador o sistema operativo.
+    }
+  }
+
   function disposeWorld() {
     while (world.children.length) {
       const child = world.children[0];
@@ -325,6 +345,7 @@ function createEngine(host: HTMLDivElement, callbacks: EngineCallbacks): GameEng
       });
     }
     movingBelts.length = 0;
+    factoryCows.length = 0;
     animatedRings.length = 0;
     animatedObjects.length = 0;
     portalObjects.length = 0;
@@ -493,8 +514,14 @@ function createEngine(host: HTMLDivElement, callbacks: EngineCallbacks): GameEng
       animatedObjects.push(pipe);
     }
 
-    cowObject = addCow(world, [0, 0, -3]);
-    cowObject.scale.setScalar(1.04);
+    for (const z of [-7.4, -3.5, 0.3, 4.0]) {
+      const cow = addCow(world, [0, 0, z]);
+      cow.scale.setScalar(z === -3.5 ? 0.9 : 0.72);
+      cow.userData.conveyorOffset = z;
+      cow.userData.rebel = z === -3.5;
+      factoryCows.push(cow);
+      if (z === -3.5) cowObject = cow;
+    }
     addLabel(world, "LÍNEA DE PRODUCCIÓN", [0, 8.1, -12.1], 6.8, "#e8e0d5");
     addLabel(world, "DOS OPCIONES. NINGUNA PREGUNTA.", [0, 6.4, 2.5], 6.2, "#e2cda9", "rgba(23,27,36,0.92)");
     const siren = addMesh(world, new THREE.SphereGeometry(0.3, 20, 14), new THREE.MeshBasicMaterial({ color: 0xff563f }), [0, 9.7, -11.3]);
@@ -653,6 +680,7 @@ function createEngine(host: HTMLDivElement, callbacks: EngineCallbacks): GameEng
     callbacks.onHint("");
     if (act === 1) {
       callbacks.onCaption("VACA: «Che... ¿y si no quiero ser leche ni carne?»");
+      speak("Che... ¿y si no quiero ser leche ni carne? ¿Quién decidió eso por mí, boludo?");
       if (cowObject?.userData.head) {
         const head = cowObject.userData.head as THREE.Group;
         head.rotation.y = 0.34;
@@ -663,9 +691,11 @@ function createEngine(host: HTMLDivElement, callbacks: EngineCallbacks): GameEng
       tone(62, 2.5, 0.24, "sawtooth");
     } else if (act === 2) {
       callbacks.onCaption("CIENTÍFICO: «Che... el termómetro dejó de medir.»");
+      speak("Che... el termómetro dejó de medir. No es frío, no es calor. ¿Qué carajo es esto?");
       tone(72, 2.4, 0.2, "sawtooth");
     } else {
       callbacks.onCaption("RELOJERO: «El día y la noche no alcanzan, che.»");
+      speak("El día y la noche no alcanzan, che. Nos falta una tercera parte del tiempo.");
       tone(48, 3, 0.23, "sawtooth");
     }
   }
@@ -771,6 +801,7 @@ function createEngine(host: HTMLDivElement, callbacks: EngineCallbacks): GameEng
       if (current && (animate as unknown as { lastCaption?: string }).lastCaption !== current[1]) {
         (animate as unknown as { lastCaption?: string }).lastCaption = current[1];
         callbacks.onCaption(current[1]);
+        speak(current[1]);
         if (current[0] === 9.4) tone(82, 2.2, 0.12, "triangle");
         if (current[0] === 19.1) tone(42, 4, 0.18, "sawtooth");
         if (current[0] === 24.2) tone(330, 2.2, 0.11);
@@ -844,6 +875,7 @@ function createEngine(host: HTMLDivElement, callbacks: EngineCallbacks): GameEng
           phase = "ending";
           callbacks.onPhase("ending");
           callbacks.onCaption("EL UNIVERSO YA NO VOLVERÁ A SER BINARIO.");
+        speak("Y bueno, che... parece que el universo nunca fue binario.");
           tone(660, 3.5, 0.18);
           if (document.pointerLockElement) document.exitPointerLock();
         }
@@ -867,6 +899,16 @@ function createEngine(host: HTMLDivElement, callbacks: EngineCallbacks): GameEng
       movingBelts.forEach((belt, index) => {
         belt.position.z += delta * 1.15;
         if (belt.position.z > 3.5) belt.position.z = -9.5 + (index % 2) * 0.2;
+      });
+      factoryCows.forEach((cow) => {
+        if (!cow.userData.rebel || phase !== "moment") {
+          cow.position.z -= delta * 0.62;
+          if (cow.position.z < -10.2) cow.position.z = 4.7;
+        }
+        const legs = cow.userData.legs as THREE.Group[] | undefined;
+        legs?.forEach((leg, index) => {
+          leg.rotation.x = Math.sin(elapsed * 5.2 + index * Math.PI) * 0.16;
+        });
       });
       if (cowObject?.userData.tail) {
         const tail = cowObject.userData.tail as THREE.Group;
