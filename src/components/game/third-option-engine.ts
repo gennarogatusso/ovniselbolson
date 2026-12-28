@@ -822,8 +822,10 @@ export function createThirdOptionEngine(host: HTMLDivElement, callbacks: ThirdOp
       spawnSpark(position, WORLD_TINT[currentLevel.world].accent, 22);
       root.remove(nearest.group); disposeTree(nearest.group);
       soundTone(430 + relicCount * 115, 0.45, 0.12, "triangle");
-      setCaption(["La primera marca responde.","Dos sellos vibran en tu bolsillo.","Los tres sellos están despiertos."][Math.min(2, relicCount - 1)] ?? "Sello recuperado.");
-      setHint(relicCount >= currentLevel.relics ? "EL PORTAL ESTÁ ACTIVO. ACERCATE Y PULSÁ E." : "ENCONTRÁ LOS SELLOS RESTANTES.");
+      const relicName = currentLevel.world === "pord" ? "núcleo térmico" : currentLevel.world === "trian" ? "engranaje celeste" : currentLevel.world === "verdant" ? "semilla lumínica" : "sello de producción";
+      const relicPlural = currentLevel.world === "pord" ? "núcleos" : currentLevel.world === "trian" ? "engranajes" : currentLevel.world === "verdant" ? "semillas" : "sellos";
+      setCaption("RECUPERASTE " + relicName.toUpperCase() + " · " + relicCount + "/3");
+      setHint(relicCount >= currentLevel.relics ? "LOS " + relicPlural.toUpperCase() + " RESPONDEN. ALCANZÁ EL PORTAL." : "BUSCÁ LOS " + relicPlural.toUpperCase() + " RESTANTES.");
       emitHud(); return;
     }
     if (portal && portalDistance < 4.2) {
@@ -1190,6 +1192,30 @@ export function createThirdOptionEngine(host: HTMLDivElement, callbacks: ThirdOp
         cameraShake = Math.max(0, cameraShake - delta * 0.48);
       }
       updateEnemies(delta);
+      if (!worldEventTriggered && elapsed >= nextWorldEventAt && currentLevel) {
+        worldEventTriggered = true;
+        const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+        if (currentLevel.world === "factory") {
+          setCaption("EVENTO: LA LÍNEA SE DETUVO. ALGO CAMINA ENTRE LAS MÁQUINAS.");
+          spawnSpark(camera.position.clone().addScaledVector(forward, 4), 0xff6a45, 34);
+          soundTone(39, 1.8, 0.16, "sawtooth");
+        } else if (currentLevel.world === "pord") {
+          playerSlowUntil = elapsed + 3.1;
+          setCaption("EVENTO: INVERSIÓN TÉRMICA. EL FRÍO Y EL CALOR SE INTERCAMBIAN.");
+          spawnSpark(camera.position.clone().addScaledVector(forward, 3), 0x9fdfff, 30);
+          soundTone(88, 1.8, 0.15, "triangle");
+        } else if (currentLevel.world === "trian") {
+          cameraShake = reducedEffects ? 0 : 0.18;
+          enemies.forEach((enemy) => { if (enemy.phase !== "dead") { enemy.stagger = 1.15; enemy.phase = "stagger"; } });
+          setCaption("EVENTO: EL RELOJ RETROCEDIÓ. LAS SOMBRAS CAMBIARON DE DUEÑO.");
+          soundTone(42, 2.4, 0.17, "sawtooth");
+        } else {
+          spawnSpark(camera.position.clone().addScaledVector(forward, 3), 0x9dff80, 48);
+          playerSlowUntil = elapsed + 1.6;
+          setCaption("EVENTO: EL BOSQUE EXHALA. LAS RAÍCES SE MUEVEN BAJO TUS PIES.");
+          soundTone(56, 2.2, 0.16, "triangle");
+        }
+      }
       for (const relic of relics) {
         if (relic.collected) continue;
         relic.group.rotation.y += delta * 0.65;
@@ -1198,10 +1224,14 @@ export function createThirdOptionEngine(host: HTMLDivElement, callbacks: ThirdOp
         if (mesh) mesh.rotation.z = Math.sin(elapsed * 1.2) * 0.13;
       }
       if (portal) {
-        portal.visible = relicCount >= 0;
+        portal.visible = true;
         portal.rotation.y = Math.sin(elapsed * 0.35) * 0.06;
+        const portalReady = relicCount >= (currentLevel?.relics ?? 3) && enemies.every((enemy) => enemy.phase === "dead");
         const shader = portal.userData.shader as THREE.ShaderMaterial | undefined;
-        if (shader) shader.uniforms.uTime.value = elapsed;
+        if (shader) {
+          shader.uniforms.uTime.value = elapsed;
+          shader.uniforms.uStrength.value = portalReady ? 1 : 0.24;
+        }
         const ring = portal.userData.ring as THREE.Object3D | undefined;
         if (ring) ring.rotation.z += delta * 0.14;
         const outer = portal.userData.outer as THREE.Object3D | undefined;
