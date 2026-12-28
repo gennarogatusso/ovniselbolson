@@ -978,14 +978,40 @@ export function createThirdOptionEngine(host: HTMLDivElement, callbacks: ThirdOp
         enemy.group.position.y = THREE.MathUtils.lerp(enemy.group.position.y, -0.7, delta * 0.8);
         continue;
       }
-      const dx = player.x - enemy.group.position.x, dz = player.z - enemy.group.position.z;
-      const distance = Math.hypot(dx, dz);
+      enemy.specialCooldown -= delta;
+      const dx = player.x - enemy.group.position.x;
+      const dz = player.z - enemy.group.position.z;
+      let distance = Math.hypot(dx, dz);
+
+      if (enemy.kind === "root-stalker" && enemy.specialCooldown <= 0 && distance < 12 && distance > 4.2) {
+        const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+        const ambush = player.clone().addScaledVector(forward, -3.6);
+        enemy.group.position.set(ambush.x, 0, ambush.z);
+        enemy.specialCooldown = 10.5;
+        enemy.cooldown = 0.72;
+        spawnSpark(enemy.group.position.clone().add(new THREE.Vector3(0, 2, 0)), 0x9eea89, 24);
+        setCaption("Algo salió de las raíces detrás de vos.");
+        soundTone(58, 0.7, 0.14, "sawtooth");
+        distance = player.distanceTo(enemy.group.position);
+      }
+
       enemy.cooldown -= delta;
+      let attackRange = 2.3;
+      if (enemy.kind === "pord-core") attackRange = 13.5;
+      else if (enemy.kind === "blind-astronomer") attackRange = 9.5;
+      else if (enemy.kind === "time-eater") attackRange = 3.4;
+      else if (enemy.kind === "demon-cow") attackRange = 3.7;
+      else if (enemy.kind === "root-warden") attackRange = 3.2;
+      else if (enemy.kind === "frost-crawler") attackRange = 2.8;
+
       if (enemy.stagger > 0) {
-        enemy.stagger -= delta; enemy.phase = "stagger";
+        enemy.stagger -= delta;
+        enemy.phase = "stagger";
       } else if (distance < enemy.detect) {
-        enemy.phase = distance < 2.2 ? "attack" : "hunt";
-      } else enemy.phase = "patrol";
+        enemy.phase = distance < attackRange ? "attack" : "hunt";
+      } else {
+        enemy.phase = "patrol";
+      }
 
       if (enemy.phase === "patrol") {
         enemy.patrolAngle += delta * 0.22;
@@ -994,25 +1020,98 @@ export function createThirdOptionEngine(host: HTMLDivElement, callbacks: ThirdOp
         enemy.group.position.x = THREE.MathUtils.damp(enemy.group.position.x, targetX, 0.6, delta);
         enemy.group.position.z = THREE.MathUtils.damp(enemy.group.position.z, targetZ, 0.6, delta);
       } else if (enemy.phase === "hunt") {
-        const speed = enemy.speed * (enemy.boss ? 1.06 : 1);
+        const speedFactor = enemy.kind === "frost-crawler" && distance < 8 ? 1.7 : enemy.kind === "demon-cow" ? 1.16 : 1;
+        const speed = enemy.speed * speedFactor * (enemy.boss ? 1.06 : 1);
         enemy.group.position.x += dx / Math.max(distance, 0.01) * speed * delta;
         enemy.group.position.z += dz / Math.max(distance, 0.01) * speed * delta;
       } else if (enemy.phase === "attack" && enemy.cooldown <= 0 && invulnerable <= 0) {
-        enemy.cooldown = enemy.boss ? 1.05 : 1.65;
-        playerHealth = Math.max(0, playerHealth - enemy.damage);
-        invulnerable = 0.82; cameraShake = reducedEffects ? 0 : 0.16;
-        soundTone(68, 0.4, 0.16, "sawtooth");
-        setCaption(enemy.boss ? enemy.name + ": «No te vayas todavía, che.»" : "ALGO TE ALCANZÓ. RETROCEDÉ.");
+        enemy.cooldown = enemy.boss ? 1.1 : 1.65;
+        let damage = enemy.damage;
+        let lineColor = WORLD_TINT[currentLevel?.world ?? "factory"].accent;
+        let frequency = 72;
+        let dialogue = "ALGO TE ALCANZÓ. RETROCEDÉ.";
+
+        if (enemy.kind === "demon-cow") {
+          const direction = new THREE.Vector3(dx, 0, dz).normalize();
+          enemy.group.position.addScaledVector(direction, 2.2);
+          damage *= 1.34;
+          lineColor = 0xff5539;
+          frequency = 43;
+          dialogue = "LA VACA PROFANA: «¡No te vas a ir sin elegir, che!»";
+        } else if (enemy.kind === "frost-crawler") {
+          const direction = new THREE.Vector3(dx, 0, dz).normalize();
+          enemy.group.position.addScaledVector(direction, 1.4);
+          damage *= 1.1;
+          lineColor = 0x8fe8ff;
+          frequency = 118;
+          dialogue = "Una descarga helada te corta el movimiento.";
+        } else if (enemy.kind === "pord-core") {
+          const origin = enemy.group.position.clone().add(new THREE.Vector3(0, 2.6, 0));
+          const target = player.clone().add(new THREE.Vector3(0, -0.25, 0));
+          const beam = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints([origin, target]),
+            new THREE.LineBasicMaterial({ color: 0xb98cff, transparent: true, opacity: 0.86 }),
+          );
+          root.add(beam);
+          window.setTimeout(() => { root.remove(beam); disposeTree(beam); }, 260);
+          damage *= 0.82;
+          lineColor = 0xb98cff;
+          frequency = 154;
+          dialogue = "PORD te atraviesa con una descarga que no tiene temperatura.";
+        } else if (enemy.kind === "blind-astronomer" || enemy.kind === "time-eater") {
+          playerSlowUntil = elapsed + (enemy.kind === "time-eater" ? 3.6 : 2.7);
+          damage *= 0.72;
+          lineColor = 0xb9a4ff;
+          frequency = 52;
+          dialogue = enemy.kind === "time-eater"
+            ? "El tiempo se espesa. Cada paso cuesta el doble."
+            : "EL ASTRÓNOMO CIEGO: «Te robé tres segundos, che.»";
+          cameraShake = reducedEffects ? 0 : 0.08;
+        } else if (enemy.kind === "root-warden") {
+          for (let i = 0; i < 5; i++) {
+            const a = i / 5 * Math.PI * 2;
+            const start = new THREE.Vector3(player.x + Math.cos(a) * 0.6, -0.2, player.z + Math.sin(a) * 0.6);
+            const top = new THREE.Vector3(player.x + Math.cos(a) * 1.25, 1.8, player.z + Math.sin(a) * 1.25);
+            const tip = new THREE.Vector3(player.x + Math.cos(a + 0.4) * 1.65, 0.4, player.z + Math.sin(a + 0.4) * 1.65);
+            const rootMesh = new THREE.Mesh(
+              createTaperedOrganicTube([start, top, tip], 0.12, i + Math.floor(elapsed), 10, 20, true),
+              makeMaterial(0x477a42, 0.83, 0.02, 0x3f9a44, 0.6),
+            );
+            root.add(rootMesh);
+            window.setTimeout(() => { root.remove(rootMesh); disposeTree(rootMesh); }, 2400);
+          }
+          damage *= 1.15;
+          lineColor = 0x9be97c;
+          frequency = 62;
+          dialogue = "Las raíces se cierran alrededor de tus piernas.";
+        } else if (enemy.kind === "root-stalker") {
+          damage *= 1.18;
+          lineColor = 0x8fea8a;
+          frequency = 58;
+          dialogue = "El acechador te corta el camino.";
+        } else {
+          dialogue = "EL CAPATAZ HUECO: «Volvé a la fila, boludo.»";
+        }
+
+        playerHealth = Math.max(0, playerHealth - damage);
+        invulnerable = 0.88;
+        cameraShake = reducedEffects ? 0 : Math.max(cameraShake, 0.13);
+        spawnSpark(player.clone().add(new THREE.Vector3(0, -0.45, 0)), lineColor, 14);
+        soundTone(frequency, 0.48, 0.15, "sawtooth");
+        setCaption(dialogue);
         emitHud();
         if (playerHealth <= 0) defeatPlayer();
       }
+
       enemy.group.rotation.y = Math.atan2(-dx, -dz);
       const rig = enemy.group.userData.rig as THREE.Group | undefined;
       const legs = enemy.group.userData.legs as THREE.Group[] | undefined;
       const arms = enemy.group.userData.arms as THREE.Group[] | undefined;
       const motion = Math.sin(elapsed * (enemy.phase === "hunt" ? 8 : 3.4) + enemy.patrolAngle);
-      legs?.forEach((leg, i) => { leg.rotation.x = motion * 0.24 * (i % 2 === 0 ? 1 : -1); });
-      arms?.forEach((arm, i) => { arm.rotation.x = -0.22 + Math.sin(elapsed * 2.5 + i) * 0.12; });
+      legs?.forEach((leg, i) => { leg.rotation.x = motion * (enemy.kind === "frost-crawler" ? 0.36 : 0.24) * (i % 2 === 0 ? 1 : -1); });
+      arms?.forEach((arm, i) => {
+        arm.rotation.x = (enemy.kind === "demon-cow" ? -0.48 : -0.22) + Math.sin(elapsed * 2.5 + i) * 0.12;
+      });
       if (rig) {
         const head = enemy.group.userData.head as THREE.Group | undefined;
         if (head) head.rotation.x = Math.sin(elapsed * 1.45 + enemy.patrolAngle) * 0.09;
