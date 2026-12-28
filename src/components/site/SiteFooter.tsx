@@ -48,6 +48,7 @@ export function SiteFooter() {
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-2 px-6 py-6 md:flex-row md:px-10">
           <span className="label-mono">© {year} Gennaro Montecino</span>
           <span className="label-mono">El Bolsón · Patagonia argentina</span>
+          <span className="label-mono !text-violet-200/70">Juego hecho por La Ganza.</span>
         </div>
       </div>
     </footer>
