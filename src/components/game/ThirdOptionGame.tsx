@@ -17,7 +17,7 @@ import {
 
 const INITIAL_HUD: ThirdOptionHud = {
   level: null, health: 100, maxHealth: 100, relics: 0, relicGoal: 3,
-  bossHealth: 0, bossMaxHealth: 0, enemyName: "", hint: "", caption: "", effectsReduced: false,
+  bossHealth: 0, bossMaxHealth: 0, enemyName: "", objective: "", hint: "", caption: "", effectsReduced: false,
 };
 const WORLD_LABELS = {
   factory: "ACTO I · LA FÁBRICA",
@@ -25,6 +25,7 @@ const WORLD_LABELS = {
   trian: "ACTO III · TRIAN",
   verdant: "ACTO IV · EL PORTAL VERDE",
 } as const;
+const RELIC_LABELS = { factory: "SELLOS", pord: "NÚCLEOS", trian: "ENGRANAJES", verdant: "SEMILLAS" } as const;
 function percent(value: number, max: number) {
   return max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
 }
@@ -263,6 +264,7 @@ export function ThirdOptionGame() {
             <p className="font-mono text-[8px] tracking-[0.26em] text-violet-100/62">{hud.level?.chapter ?? "CAMPAÑA"}</p>
             <p className="mt-1 font-mono text-[10px] tracking-[0.13em] text-white/92 sm:text-xs">{hud.level?.title}</p>
             <p className="mt-1 font-mono text-[8px] tracking-[0.14em] text-white/45">{hud.level?.subtitle}</p>
+            <p className="mt-2 max-w-[min(60vw,420px)] text-[10px] leading-4 text-violet-100/68">{hud.objective}</p>
           </div>
 
           <div className="absolute right-5 top-24 w-44 border border-white/12 bg-black/45 p-3 backdrop-blur-sm sm:right-8 sm:top-28 sm:w-56">
@@ -273,7 +275,7 @@ export function ThirdOptionGame() {
               <div className="h-full bg-gradient-to-r from-red-400 to-amber-200 transition-[width] duration-200" style={{ width: String(percent(hud.health, hud.maxHealth)) + "%" }} />
             </div>
             <div className="mt-4 flex items-center justify-between font-mono text-[8px] tracking-[0.12em] text-white/60">
-              <span>SELLOS</span><span>{hud.relics} / {hud.relicGoal}</span>
+              <span>{hud.level ? RELIC_LABELS[hud.level.world] : "OBJETOS"}</span><span>{hud.relics} / {hud.relicGoal}</span>
             </div>
             <div className="mt-2 flex gap-1.5">
               {Array.from({ length: hud.relicGoal }, (_, i) => (
