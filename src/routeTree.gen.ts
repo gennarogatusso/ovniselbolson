@@ -16,6 +16,7 @@ import { Route as JuegoRouteImport } from './routes/juego'
 import { Route as LaSenalRuta40RouteImport } from './routes/la-senal-ruta-40'
 import { Route as MapaRouteImport } from './routes/mapa'
 import { Route as ReportesRouteImport } from './routes/reportes'
+import { Route as TheThirdOptionRouteImport } from './routes/the-third-option'
 import { Route as CasosIndexRouteImport } from './routes/casos.index'
 import { Route as CasosCodigoRouteImport } from './routes/casos.$codigo'
 
@@ -54,6 +55,11 @@ const ReportesRoute = ReportesRouteImport.update({
   path: '/reportes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TheThirdOptionRoute = TheThirdOptionRouteImport.update({
+  id: '/the-third-option',
+  path: '/the-third-option',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CasosIndexRoute = CasosIndexRouteImport.update({
   id: '/casos/',
   path: '/casos/',
@@ -73,6 +79,7 @@ export interface FileRoutesByFullPath {
   '/la-senal-ruta-40': typeof LaSenalRuta40Route
   '/mapa': typeof MapaRoute
   '/reportes': typeof ReportesRoute
+  '/the-third-option': typeof TheThirdOptionRoute
   '/casos/$codigo': typeof CasosCodigoRoute
   '/casos/': typeof CasosIndexRoute
 }
@@ -84,6 +91,7 @@ export interface FileRoutesByTo {
   '/la-senal-ruta-40': typeof LaSenalRuta40Route
   '/mapa': typeof MapaRoute
   '/reportes': typeof ReportesRoute
+  '/the-third-option': typeof TheThirdOptionRoute
   '/casos/$codigo': typeof CasosCodigoRoute
   '/casos': typeof CasosIndexRoute
 }
@@ -96,6 +104,7 @@ export interface FileRoutesById {
   '/la-senal-ruta-40': typeof LaSenalRuta40Route
   '/mapa': typeof MapaRoute
   '/reportes': typeof ReportesRoute
+  '/the-third-option': typeof TheThirdOptionRoute
   '/casos/$codigo': typeof CasosCodigoRoute
   '/casos/': typeof CasosIndexRoute
 }
@@ -109,6 +118,7 @@ export interface FileRouteTypes {
     | '/la-senal-ruta-40'
     | '/mapa'
     | '/reportes'
+    | '/the-third-option'
     | '/casos/$codigo'
     | '/casos/'
   fileRoutesByTo: FileRoutesByTo
@@ -143,6 +153,7 @@ export interface RootRouteChildren {
   LaSenalRuta40Route: typeof LaSenalRuta40Route
   MapaRoute: typeof MapaRoute
   ReportesRoute: typeof ReportesRoute
+  TheThirdOptionRoute: typeof TheThirdOptionRoute
   CasosCodigoRoute: typeof CasosCodigoRoute
   CasosIndexRoute: typeof CasosIndexRoute
 }
@@ -198,6 +209,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReportesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/the-third-option': {
+      id: '/the-third-option'
+      path: '/the-third-option'
+      fullPath: '/the-third-option'
+      preLoaderRoute: typeof TheThirdOptionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/casos/': {
       id: '/casos/'
       path: '/casos'
@@ -223,6 +241,7 @@ const rootRouteChildren: RootRouteChildren = {
   LaSenalRuta40Route: LaSenalRuta40Route,
   MapaRoute: MapaRoute,
   ReportesRoute: ReportesRoute,
+  TheThirdOptionRoute: TheThirdOptionRoute,
   CasosCodigoRoute: CasosCodigoRoute,
   CasosIndexRoute: CasosIndexRoute,
 }
