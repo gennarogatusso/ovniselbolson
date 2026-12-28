@@ -130,6 +130,7 @@ export interface FileRouteTypes {
     | '/la-senal-ruta-40'
     | '/mapa'
     | '/reportes'
+    | '/the-third-option'
     | '/casos/$codigo'
     | '/casos'
   id:
@@ -141,6 +142,7 @@ export interface FileRouteTypes {
     | '/la-senal-ruta-40'
     | '/mapa'
     | '/reportes'
+    | '/the-third-option'
     | '/casos/$codigo'
     | '/casos/'
   fileRoutesById: FileRoutesById
