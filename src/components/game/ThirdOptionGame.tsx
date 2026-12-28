@@ -902,14 +902,24 @@ function createEngine(host: HTMLDivElement, callbacks: EngineCallbacks): GameEng
         belt.position.z += delta * 1.15;
         if (belt.position.z > 3.5) belt.position.z = -9.5 + (index % 2) * 0.2;
       });
-      factoryCows.forEach((cow) => {
-        if (!cow.userData.rebel || phase !== "moment") {
-          cow.position.z -= delta * 0.62;
-          if (cow.position.z < -10.2) cow.position.z = 4.7;
+      factoryCows.forEach((cow, index) => {
+        if (!cow.userData.rebel) {
+          cow.position.z -= delta * 0.68;
+          const routeSide = (cow.userData.routeSide as number | undefined) ?? (index % 2 === 0 ? -1 : 1);
+          cow.userData.routeSide = routeSide;
+          if (cow.position.z < -6.1) {
+            cow.position.x = THREE.MathUtils.lerp(cow.position.x, routeSide * 6.15, delta * 1.35);
+          }
+          if (cow.position.z < -10.2 || Math.abs(cow.position.x) > 5.7) {
+            cow.position.set(0, 0, 4.8);
+            cow.userData.routeSide = index % 2 === 0 ? -1 : 1;
+          }
+          const turn = cow.position.z < -6.1 ? routeSide * 0.28 : 0;
+          cow.rotation.y = THREE.MathUtils.lerp(cow.rotation.y, turn, delta * 2.2);
         }
         const legs = cow.userData.legs as THREE.Group[] | undefined;
-        legs?.forEach((leg, index) => {
-          leg.rotation.x = Math.sin(elapsed * 5.2 + index * Math.PI) * 0.16;
+        legs?.forEach((leg, legIndex) => {
+          leg.rotation.x = Math.sin(elapsed * 5.2 + legIndex * Math.PI + index) * 0.19;
         });
       });
       if (cowObject?.userData.tail) {
