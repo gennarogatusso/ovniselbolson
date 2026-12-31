@@ -21079,7 +21079,7 @@ export function Route40LowPolyOpening() {
         const postAlienVehicleAudio=postAlienPhase==="drive"||postAlienPhase==="fade";
         const postAlienAirAudio=postAlienPhase==="airEvent";
         const vehicleAudioStage = ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(stageRef.current)||postAlienVehicleAudio;
-        engineAudioRef.current.setRoadWind(postAlienAirAudio?.72:vehicleAudioStage ? driveSpeed / 5.4 : 0);
+        engineAudioRef.current.setRoadWind(postAlienAirAudio ? 0.72 : vehicleAudioStage ? driveSpeed / 5.4 : 0);
         if(postAlienAirAudio){
           engineAudioRef.current.setThrottle(0);
           engineAudioRef.current.setRoadSpeed(0);
