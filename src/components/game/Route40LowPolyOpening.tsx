@@ -21221,7 +21221,6 @@ export function Route40LowPolyOpening() {
         postAlienNitroFxRef.current.style.opacity=String(boostOpacity);
         postAlienNitroFxRef.current.style.transform="scale("+String(1.02+boostOpacity*.035)+")";
       }
-      }
       if (gameHudRef.current) {
         const vehicleHudOpacity = smooth(DURATION + 0.1, DURATION + 0.9, elapsed) *
           (stageRef.current === "driving" || stageRef.current === "climbing" || stageRef.current === "escape" ? 1 : 0);
