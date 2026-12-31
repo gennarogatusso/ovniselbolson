@@ -49,8 +49,9 @@ export function getPostAlienRoadCenter(
     const progress = smoothstep((startZ - z) / Math.max(1, startZ - bridgeZ));
     return startCenter + (bridgeX - startCenter) * progress;
   }
-  const progress = smoothstep((bridgeZ - z) / Math.max(1, bridgeZ - endZ));
-  return bridgeX + progress * 19 + Math.sin(progress * Math.PI * 0.86) * 5;
+  const progress = (bridgeZ - z) / Math.max(1, bridgeZ - endZ);
+  const bend = smoothstep(progress) * 19 + Math.sin(progress * Math.PI) ** 2 * 5;
+  return bridgeX + bend;
 }
 
 /** One saucer leading exactly three fighter jets and five B-2 bombers. */
