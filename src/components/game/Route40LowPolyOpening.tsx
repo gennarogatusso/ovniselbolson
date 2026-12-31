@@ -2260,6 +2260,30 @@ function campingRiverCenter(x: number) {
   return -142 + Math.sin(x * 0.018) * 11 + Math.sin(x * 0.047 + 1.1) * 3.8;
 }
 
+// El generador del bosque conserva el claro que ya existía junto al corredor
+// procedural anterior. No crea una carretera ni interviene en la nueva ruta.
+function campingForestReservedCorridorCenter(z:number) {
+  const startZ=-68,startCenter=campingPathCenter(startZ),bridgeX=32;
+  const bridgeZ=campingRiverCenter(32),endZ=-258;
+  const ease=(value:number)=>{
+    const t=clamp(value,0,1);
+    return t*t*(3-2*t);
+  };
+  if(z>=startZ)return startCenter;
+  if(z>=bridgeZ){
+    const progress=ease((startZ-z)/Math.max(1,startZ-bridgeZ));
+    return startCenter+(bridgeX-startCenter)*progress;
+  }
+  const progress=(bridgeZ-z)/Math.max(1,bridgeZ-endZ);
+  return bridgeX+ease(progress)*19+Math.sin(progress*Math.PI)**2*5;
+}
+
+function isPostAlienEscapeParkingTurnCorridor(x:number,z:number) {
+  if(z < -56 || z > -26)return false;
+  const parkedCenter=campingPathCenter(-48);
+  return x>=parkedCenter-3.5 && x<=parkedCenter+9.4;
+}
+
 const CAMPING_BRIDGE_X = 32;
 const CAMPING_BRIDGE_DECK_CENTER_Y = -0.14;
 const CAMPING_BRIDGE_WALK_HEIGHT = CAMPING_BRIDGE_DECK_CENTER_Y + 0.08;
@@ -5144,7 +5168,7 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
   const pendingMountainPines: Array<{x:number;z:number;height:number;seed:number}> = [];
   const isPostAlienEscapeRoadReserved=(x:number,z:number,extra=0)=>{
     if(z>=-66||z<=-262)return false;
-    return Math.abs(x-postAlienEscapeRoadCenter(z))<8.6+extra;
+    return Math.abs(x-campingForestReservedCorridorCenter(z))<8.6+extra;
   };
   let nearForestCount = 0;
   const tryNearForestTree = (x: number, z: number, height: number, seed: number) => {
@@ -5492,6 +5516,7 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
     const z = 9 - random() * 72;
     const side = i % 2 === 0 ? -1 : 1;
     const x = campingPathCenter(z) + side * (5.05 + random() * 5.4);
+    if(isPostAlienEscapeParkingTurnCorridor(x,z))continue;
     const radius = 0.09 + random() * 0.17;
     obstacles.push({x,z,radius:radius+0.34});
     mesh.cone(x, -0.015, z, radius, 0.08 + random() * 0.09, 5,
@@ -5501,6 +5526,7 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
     const z = -8 - random() * 57;
     const side = i % 2 === 0 ? -1 : 1;
     const x = campingPathCenter(z) + side * (7.2 + random() * 3.2);
+    if(isPostAlienEscapeParkingTurnCorridor(x,z))continue;
     obstacles.push({x,z,radius:0.95});
     mesh.cone(x, -0.02, z, 0.24 + random() * 0.24, 0.28 + random() * 0.3, 5,
       i % 3 === 0 ? hex("#40513b") : hex("#354638"));
@@ -12587,7 +12613,7 @@ export function Route40LowPolyOpening() {
         }
       }
       const audio=engineAudioRef.current,context=audio?.context,master=audio?.master;
-      if(context&&master&&context.state!=="closed"){
+      if(postAlienPhase==="idle"&&context&&master&&context.state!=="closed"){
         if(context.state!=="running")void context.resume().catch(()=>{});
         try{
           const buffer=crossRifleShotAudioBufferRef.current;
@@ -20944,7 +20970,8 @@ export function Route40LowPolyOpening() {
       }
       const lightVisibility = smooth(4.8, 5.65, elapsed);
       if (stageRef.current !== "crashed" && lightVisibility > 0.01) {
-        const postAlienCockpit=postAlienPhase==="boarding"&&now-postAlienBoardingStartedAt>=720;
+        const postAlienCockpit=(postAlienPhase==="boarding"&&now-postAlienBoardingStartedAt>=720)||
+          postAlienPhase==="drive"||postAlienPhase==="fade"||postAlienPhase==="title";
         const showCockpit = postAlienCockpit || (stageRef.current !== "campingOnFoot" && stageRef.current !== "campingAssembly" && stageRef.current !== "campingResting" && stageRef.current !== "campingCinematic" && stageRef.current !== "campingAfterMeteor" &&
           (stageRef.current !== "campingExit" || now-campingExitStartedAt < 430));
         if(showCockpit){
