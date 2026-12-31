@@ -17611,7 +17611,7 @@ export function Route40LowPolyOpening() {
       updateFinalAlienHunt(now,dt);
       if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive){
         if(postAlienPhase==="runToCar"){
-          const doorX=postAlienCarLocalX+2.35,doorZ=postAlienCarLocalZ+.12;
+          const doorX=postAlienCarLocalX-2.35,doorZ=postAlienCarLocalZ+.12;
           const distance=Math.hypot(campingPlayerX-doorX,campingPlayerZ-doorZ);
           if(distance<=5.25)beginPostAlienAirEvent(now);
         }
@@ -17624,7 +17624,7 @@ export function Route40LowPolyOpening() {
             try{airGain.gain.setTargetAtTime(0,engineAudioRef.current!.context.currentTime,.085);}catch{}
           }
           postAlienPhase="awaitEnter";postAlienReturnStartedAt=now;
-          campingPlayerX=postAlienCarLocalX+2.35;campingPlayerZ=postAlienCarLocalZ+.12;
+          campingPlayerX=postAlienCarLocalX-2.35;campingPlayerZ=postAlienCarLocalZ+.12;
           onFootYaw=Math.atan2(postAlienCarLocalX-campingPlayerX,-(postAlienCarLocalZ-campingPlayerZ));
           onFootPitch=0;onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
           keys.clear();resetMobileTouchControls();
@@ -21222,7 +21222,7 @@ export function Route40LowPolyOpening() {
         postAlienObjectiveRef.current.style.visibility=postAlienObjectiveActive?"visible":"hidden";
       }
       if(postAlienMarkerDistanceRef.current&&postAlienObjectiveActive){
-        const dx=postAlienCarLocalX+2.35-campingPlayerX,dz=postAlienCarLocalZ+.12-campingPlayerZ;
+        const dx=postAlienCarLocalX-2.35-campingPlayerX,dz=postAlienCarLocalZ+.12-campingPlayerZ;
         postAlienMarkerDistanceRef.current.textContent=Math.max(0,Math.round(Math.hypot(dx,dz)))+" m";
         const targetYaw=Math.atan2(dx,-dz);
         const relativeYaw=Math.atan2(Math.sin(targetYaw-onFootYaw),Math.cos(targetYaw-onFootYaw));
