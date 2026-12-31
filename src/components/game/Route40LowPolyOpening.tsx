@@ -18601,6 +18601,68 @@ export function Route40LowPolyOpening() {
         eye=[eye[0]+shakeX,eye[1]+shakeY,eye[2]];
         target=[target[0]+shakeX*.48,target[1]+shakeY*.35,target[2]];
       }
+      if(postAlienPhase==="airEvent"){
+        const airAge=Math.max(0,now-postAlienAirStartedAt);
+        const formation=getPostAlienAerialFormation(postAlienAirOriginX,postAlienAirOriginZ,airAge);
+        const airTarget:V3=[
+          campingOriginX+formation.saucer.x,
+          campingGroundY+formation.saucer.y,
+          campingOriginZ+formation.saucer.z,
+        ];
+        const pan=smooth(0,420,airAge);
+        target=[
+          mix(target[0],airTarget[0],pan),
+          mix(target[1],airTarget[1],pan),
+          mix(target[2],airTarget[2],pan),
+        ];
+        fov=mix(fov,76*Math.PI/180,pan);
+        postAlienAirReturnEye=[eye[0],eye[1],eye[2]];
+        postAlienAirReturnTarget=[target[0],target[1],target[2]];
+      }else if(postAlienPhase==="awaitEnter"&&postAlienReturnStartedAt>0){
+        const returnBlend=smooth(0,560,now-postAlienReturnStartedAt);
+        eye=[
+          mix(postAlienAirReturnEye[0],eye[0],returnBlend),
+          mix(postAlienAirReturnEye[1],eye[1],returnBlend),
+          mix(postAlienAirReturnEye[2],eye[2],returnBlend),
+        ];
+        target=[
+          mix(postAlienAirReturnTarget[0],target[0],returnBlend),
+          mix(postAlienAirReturnTarget[1],target[1],returnBlend),
+          mix(postAlienAirReturnTarget[2],target[2],returnBlend),
+        ];
+      }else if(postAlienPhase==="boarding"){
+        const boardingProgress=smooth(0,1320,now-postAlienBoardingStartedAt);
+        const seatGround=campingWalkingHeight(postAlienCarLocalX,postAlienCarLocalZ);
+        const seatEye:V3=[
+          campingOriginX+postAlienCarLocalX-.36,
+          campingGroundY+seatGround+1.38,
+          campingOriginZ+postAlienCarLocalZ+.38,
+        ];
+        const seatTarget:V3=[
+          seatEye[0]+Math.sin(-Math.PI/2)*24,
+          seatEye[1]+.10,
+          seatEye[2]-Math.cos(-Math.PI/2)*24,
+        ];
+        eye=[
+          mix(postAlienBoardingStartEye[0],seatEye[0],boardingProgress),
+          mix(postAlienBoardingStartEye[1],seatEye[1],boardingProgress),
+          mix(postAlienBoardingStartEye[2],seatEye[2],boardingProgress),
+        ];
+        target=[
+          mix(postAlienBoardingStartTarget[0],seatTarget[0],boardingProgress),
+          mix(postAlienBoardingStartTarget[1],seatTarget[1],boardingProgress),
+          mix(postAlienBoardingStartTarget[2],seatTarget[2],boardingProgress),
+        ];
+        fov=mix(fov,68*Math.PI/180,boardingProgress);
+      }else if(postAlienPhase==="drive"||postAlienPhase==="fade"||postAlienPhase==="title"){
+        const roadZ=-campingProgress;
+        const roadSlope=(postAlienEscapeRoadCenter(roadZ+.35)-postAlienEscapeRoadCenter(roadZ-.35))/.7;
+        const roadYaw=Math.atan2(roadSlope,1);
+        const rearX=-Math.sin(roadYaw),rearZ=Math.cos(roadYaw);
+        eye=[carX+rearX*8.5,carY+4.2,carZ+rearZ*12.5];
+        target=[carX+Math.sin(roadYaw)*1.2,carY+1.05,carZ-Math.cos(roadYaw)*7.5];
+        fov=78*Math.PI/180;
+      }
       const projection = perspective(fov, width / height, 0.1, 520);
       const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
       const cameraLean=onFootMoving?onFootCameraLean:0;
@@ -19791,6 +19853,50 @@ export function Route40LowPolyOpening() {
             0.13*(1-pressureProgress)*(1-pressureProgress));
           gl.depthMask(true);
           gl.disable(gl.BLEND);
+        }
+      }
+      if(postAlienPhase==="airEvent"&&campingAbductionUfoMesh&&campingB2AircraftMesh&&campingEscortAircraftMesh){
+        const airAge=Math.max(0,now-postAlienAirStartedAt);
+        const formation=getPostAlienAerialFormation(postAlienAirOriginX,postAlienAirOriginZ,airAge);
+        const bank=Math.sin(airAge*.0031)*.042;
+        const aircraftModel=(position:{x:number;y:number;z:number},roll:number)=>multiply(
+          translation(campingOriginX+position.x,campingGroundY+position.y,campingOriginZ+position.z),
+          multiply(rotationY(formation.yaw),rotationZ(roll)),
+        );
+        const saucerModel=multiply(
+          translation(campingOriginX+formation.saucer.x,campingGroundY+formation.saucer.y,campingOriginZ+formation.saucer.z),
+          multiply(rotationY(formation.yaw+Math.sin(airAge*.004)*.055),scaling(2.05,1.04,2.05)),
+        );
+        gl.disable(gl.BLEND);gl.depthMask(true);
+        bindMesh(gl,program,campingAbductionUfoMesh,viewProjection,view,saucerModel,1);
+        gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+        bindMesh(gl,program,campingAbductionUfoMesh,viewProjection,view,
+          multiply(saucerModel,scaling(1.035,1.045,1.035)),.22+.08*Math.sin(airAge*.019));
+        gl.depthMask(true);gl.disable(gl.BLEND);
+        // Cinco B-2 vuelan en escalón detrás del platillo, respetando la silueta del bombardero original.
+        formation.b2.forEach((position,index)=>{
+          const roll=bank*(index%2===0?1:-1)*(1+index*.07);
+          const model=multiply(aircraftModel(position,roll),scaling(1,1,1.44));
+          bindMesh(gl,program,campingB2AircraftMesh,viewProjection,view,model,1);
+        });
+        // Tres cazas de escolta mantienen una formación más cerrada y ligeramente más baja.
+        formation.jets.forEach((position,index)=>{
+          const roll=bank*(index===1?-.35:index===0?1.4:-1.4);
+          const model=multiply(aircraftModel(position,roll),scaling(.86,.86,.92));
+          bindMesh(gl,program,campingEscortAircraftMesh,viewProjection,view,model,1);
+        });
+        const aircraftAudio=engineAudioRef.current,flyoverAudio=supersonicCraftAudioRef.current;
+        if(aircraftAudio){
+          const saucerWorld:V3=[
+            campingOriginX+formation.saucer.x,
+            campingGroundY+formation.saucer.y,
+            campingOriginZ+formation.saucer.z,
+          ];
+          setSpatialAudioPosition(supersonicCraftPannerRef.current,saucerWorld,aircraftAudio.context);
+          aircraftAudio.setRoadWind(.72);
+        }
+        if(flyoverAudio&&!flyoverAudio.paused){
+          try{flyoverAudio.playbackRate=1.12+Math.sin(airAge*.002)*.035;}catch{}
         }
       }
       if(stageRef.current==="campingCinematic"&&campingMeteorSequenceStartedAt>0){
@@ -21081,7 +21187,42 @@ export function Route40LowPolyOpening() {
           : 0;
         const ignitionAge=campingCampfireIgnitionStartedAt>0?now-campingCampfireIgnitionStartedAt:0;
         const ignitionFade=campingCampfireIgnitionStartedAt>0?(ignitionAge<650?smooth(0,650,ignitionAge):1-smooth(1650,2760,ignitionAge)):0;
-        campingFadeRef.current.style.opacity=String(Math.max(fadeIn,fadeOut,assemblyFade,ignitionFade));
+        const postAlienFade=postAlienPhase==="fade"
+          ?smooth(0,POST_ALIEN_FADE_DURATION_MS,now-postAlienFadeStartedAt)
+          :postAlienPhase==="title"?1:0;
+        campingFadeRef.current.style.opacity=String(Math.max(fadeIn,fadeOut,assemblyFade,ignitionFade,postAlienFade));
+      }
+      const postAlienObjectiveActive=postAlienPhase==="runToCar";
+      if(postAlienObjectiveRef.current){
+        postAlienObjectiveRef.current.style.opacity=postAlienObjectiveActive?"1":"0";
+        postAlienObjectiveRef.current.style.visibility=postAlienObjectiveActive?"visible":"hidden";
+      }
+      if(postAlienMarkerDistanceRef.current&&postAlienObjectiveActive){
+        const dx=postAlienCarLocalX+2.35-campingPlayerX,dz=postAlienCarLocalZ+.12-campingPlayerZ;
+        postAlienMarkerDistanceRef.current.textContent=Math.max(0,Math.round(Math.hypot(dx,dz)))+" m";
+        const targetYaw=Math.atan2(dx,-dz);
+        const relativeYaw=Math.atan2(Math.sin(targetYaw-onFootYaw),Math.cos(targetYaw-onFootYaw));
+        if(postAlienMarkerArrowRef.current)postAlienMarkerArrowRef.current.style.transform="rotate("+String(relativeYaw*180/Math.PI)+"deg)";
+      }
+      const postAlienPromptActive=postAlienPhase==="awaitEnter";
+      if(postAlienPromptRef.current){
+        postAlienPromptRef.current.style.opacity=postAlienPromptActive?"1":"0";
+        postAlienPromptRef.current.style.visibility=postAlienPromptActive?"visible":"hidden";
+      }
+      if(postAlienMobileEnterRef.current){
+        postAlienMobileEnterRef.current.style.display=postAlienPromptActive&&supportsTouchControls?"inline-flex":"none";
+      }
+      if(postAlienFinalTitleRef.current){
+        const titleVisible=postAlienPhase==="title";
+        postAlienFinalTitleRef.current.style.opacity=titleVisible?"1":"0";
+        postAlienFinalTitleRef.current.style.visibility=titleVisible?"visible":"hidden";
+      }
+      if(postAlienNitroFxRef.current){
+        const driveAge=postAlienPhase==="drive"?now-postAlienDriveStartedAt:0;
+        const boostOpacity=postAlienPhase==="drive"?.18+.48*smooth(0,850,driveAge):0;
+        postAlienNitroFxRef.current.style.opacity=String(boostOpacity);
+        postAlienNitroFxRef.current.style.transform="scale("+String(1.02+boostOpacity*.035)+")";
+      }
       }
       if (gameHudRef.current) {
         const vehicleHudOpacity = smooth(DURATION + 0.1, DURATION + 0.9, elapsed) *
@@ -22439,6 +22580,51 @@ export function Route40LowPolyOpening() {
           </span>
         </div>
       )}
+      <div
+        ref={postAlienObjectiveRef}
+        className="pointer-events-none absolute inset-x-0 top-[7%] z-[80] flex justify-center px-4 transition-opacity duration-200"
+        style={{opacity:0,visibility:"hidden"}}
+      >
+        <div className="border border-amber-100/30 bg-[#06101b]/78 px-5 py-3 text-center shadow-[0_8px_32px_rgba(0,0,0,.52)] backdrop-blur-md">
+          <p className="font-mono text-[9px] tracking-[.28em] text-amber-100/65">NUEVO OBJETIVO</p>
+          <p className="mt-1 font-mono text-sm font-bold tracking-[.20em] text-white sm:text-base">CORRE HACIA EL AUTO</p>
+          <p className="mt-1 flex items-center justify-center gap-2 font-mono text-[10px] tracking-[.14em] text-amber-100/85">
+            <span ref={postAlienMarkerArrowRef} className="inline-block text-base transition-transform duration-100">↑</span>
+            <span>AUTO</span><span ref={postAlienMarkerDistanceRef}>-- m</span>
+          </p>
+        </div>
+      </div>
+      <div
+        ref={postAlienPromptRef}
+        className="pointer-events-none absolute inset-x-0 bottom-[11%] z-[90] flex justify-center px-4 transition-opacity duration-200"
+        style={{opacity:0,visibility:"hidden"}}
+      >
+        <div className="flex flex-col items-center gap-3 border border-amber-100/35 bg-[#06101b]/85 px-6 py-4 shadow-[0_8px_35px_rgba(0,0,0,.64)] backdrop-blur-md">
+          <p className="font-mono text-sm font-bold tracking-[.2em] text-amber-50">[E] SUBIRSE AL AUTO</p>
+          <button
+            ref={postAlienMobileEnterRef}
+            type="button"
+            onClick={()=>postAlienEnterActionRef.current?.()}
+            className="pointer-events-auto hidden border border-amber-100/45 bg-amber-50/10 px-5 py-2 font-mono text-xs font-bold tracking-[.18em] text-amber-50"
+          >
+            SUBIRSE
+          </button>
+        </div>
+      </div>
+      <div
+        ref={postAlienNitroFxRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[34] opacity-0"
+        style={{background:"radial-gradient(ellipse at 50% 58%,rgba(57,198,255,.20),transparent 44%),repeating-linear-gradient(100deg,transparent 0%,rgba(126,225,255,.10) .35%,transparent .85%,transparent 3.2%)",mixBlendMode:"screen",transition:"opacity 90ms linear"}}
+      />
+      <div
+        ref={postAlienFinalTitleRef}
+        className="pointer-events-none absolute inset-0 z-[130] flex items-center justify-center bg-black px-5 text-center transition-opacity duration-500"
+        style={{opacity:0,visibility:"hidden"}}
+        aria-live="polite"
+      >
+        <h2 className="font-serif text-3xl font-medium tracking-[.08em] text-white drop-shadow-[0_2px_18px_rgba(255,255,255,.12)] sm:text-5xl">1 año después...</h2>
+      </div>
       <div ref={campingFadeRef} className="pointer-events-none absolute inset-0 z-[45] bg-black" style={{ opacity: 0 }} />
       <div
         ref={driverDialogueRef}
