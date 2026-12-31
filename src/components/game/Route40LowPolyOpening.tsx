@@ -22,6 +22,15 @@ import {
   type MilitaryFlyoverPath,
 } from "./camping-flyover";
 import {
+  POST_ALIEN_AIR_DURATION_MS,
+  POST_ALIEN_BOARDING_DURATION_MS,
+  POST_ALIEN_DRIVE_DURATION_MS,
+  POST_ALIEN_FADE_DURATION_MS,
+  getPostAlienAerialFormation,
+  getPostAlienPhaseProgress,
+  getPostAlienRoadCenter,
+} from "./post-alien-escape";
+import {
   FINAL_ALIEN_COUNT,
   FINAL_ALIEN_DEATH_HOLD_MS,
   FINAL_ALIEN_HOVER_RECOVERY_MS,
@@ -93,6 +102,7 @@ type CampingFishJump = { x:number; z:number; direction:number; startedAt:number;
 
 type CampingPrompt = "none" | "openTrunk" | "takeTent" | "assembleTent" | "takeToolbox" | "placeToolbox" | "collectWood" | "lightCampfire" | "openToolbox" | "takeFlashlight" | "takeMetalCase" | "sitRest" | "openRestCase" | "smoke" | "standUp" | "takeBinoculars" | "takeRadio";
 type CampingObjective = "none" | "assembleTent" | "findToolbox" | "placeToolbox" | "collectWood" | "openToolbox" | "sitRest" | "exploreImpact" | "exploreCabin" | "enterBunker" | "powerGenerator" | "decodeComputer" | "hideInLocker" | "grabJeffWeapon" | "exitBunker" | "returnToCar";
+type PostAlienEscapePhase = "idle" | "runToCar" | "airEvent" | "awaitEnter" | "boarding" | "drive" | "fade" | "title";
 
 const DURATION = 14.4;
 const CAMPING_METEOR_IMPACT_OFFSET_MS = 7600;
@@ -2333,6 +2343,38 @@ function campingWalkingHeight(x: number, z: number) {
   const pathHalfWidth = 4.25 + smooth(27, 45, -z) * 1.8;
   if (z >= -68 && z <= 12 && Math.abs(x - campingPathCenter(z)) < pathHalfWidth) return 0.018;
   return campingGroundHeight(x, z);
+}
+
+function postAlienEscapeRoadCenter(z:number) {
+  if(z>=-68)return campingPathCenter(z);
+  return getPostAlienRoadCenter(z,campingPathCenter(-68),-68,32,campingRiverCenter(32),-258);
+}
+
+function buildPostAlienEscapeRoad() {
+  const road = new MeshBuilder();
+  const bridgeZ = campingRiverCenter(32);
+  const segments = 86;
+  for(let index=0;index<segments;index++){
+    const z0=-62-index*2.35;
+    const z1=Math.max(-264,z0-2.35);
+    const center0=postAlienEscapeRoadCenter(z0),center1=postAlienEscapeRoadCenter(z1);
+    const narrow0=1-smooth(18.5,28,Math.abs(z0-bridgeZ));
+    const narrow1=1-smooth(18.5,28,Math.abs(z1-bridgeZ));
+    const half0=mix(5.35,1.12,narrow0),half1=mix(5.35,1.12,narrow1);
+    const ground=(x:number,z:number)=>campingWalkingHeight(x,z)+0.035;
+    const left0:V3=[center0-half0,ground(center0-half0,z0),z0],right0:V3=[center0+half0,ground(center0+half0,z0),z0];
+    const left1:V3=[center1-half1,ground(center1-half1,z1),z1],right1:V3=[center1+half1,ground(center1+half1,z1),z1];
+    const asphalt=index%5===0?hex("#4b4b47"):index%3===0?hex("#414440"):hex("#454642");
+    road.quad(left0,right0,right1,left1,asphalt);
+    const shoulder0=half0+mix(1.25,.12,narrow0),shoulder1=half1+mix(1.25,.12,narrow1);
+    road.quad([center0-shoulder0,ground(center0-shoulder0,z0)-.012,z0],left0,left1,[center1-shoulder1,ground(center1-shoulder1,z1)-.012,z1],hex("#6a6251"));
+    road.quad(right0,[center0+shoulder0,ground(center0+shoulder0,z0)-.012,z0],[center1+shoulder1,ground(center1+shoulder1,z1)-.012,z1],right1,hex("#6a6251"));
+    const track=Math.min(.62,half0*.42,half1*.42);
+    road.quad([center0-track,ground(center0-track,z0)+.006,z0],[center0-track+.12,ground(center0-track+.12,z0)+.006,z0],[center1-track+.12,ground(center1-track+.12,z1)+.006,z1],[center1-track,ground(center1-track,z1)+.006,z1],hex("#353936"));
+    road.quad([center0+track-.12,ground(center0+track-.12,z0)+.006,z0],[center0+track,ground(center0+track,z0)+.006,z0],[center1+track,ground(center1+track,z1)+.006,z1],[center1+track-.12,ground(center1+track-.12,z1)+.006,z1],hex("#353936"));
+    if(z1<=-264)break;
+  }
+  return road;
 }
 
 function campingTentSpot(): { x: number; z: number } {
@@ -5094,10 +5136,15 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
   // el camino, el puente, la ribera y una pequeña explanada firme para la carpa.
   const plantedTrees: CampingObstacle[] = [];
   const pendingMountainPines: Array<{x:number;z:number;height:number;seed:number}> = [];
+  const isPostAlienEscapeRoadReserved=(x:number,z:number,extra=0)=>{
+    if(z>=-66||z<=-262)return false;
+    return Math.abs(x-postAlienEscapeRoadCenter(z))<8.6+extra;
+  };
   let nearForestCount = 0;
   const tryNearForestTree = (x: number, z: number, height: number, seed: number) => {
     if (x < -238 || x > 238 || z > 25 || z < -286) return;
     if (isCampingCrossLookoutTreeReserved(x,z,height)) return;
+    if (isPostAlienEscapeRoadReserved(x,z)) return;
     if (z > -74 && Math.abs(x) < 20.5) return;
     if (Math.abs(z - campingRiverCenter(x)) < 13.8) return;
     if (isCampingAccessTrail(x, z, 4.2) || isCampingBridgeAccess(x, z, 10.5)) return;
@@ -5196,6 +5243,7 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
   const tryFarBankTree = (x: number, z: number, height: number, seed: number) => {
     if (x < -230 || x > 230 || z < -278) return;
     if (isCampingCrossLookoutTreeReserved(x,z,height)) return;
+    if (isPostAlienEscapeRoadReserved(x,z)) return;
     if (z > campingRiverCenter(x) - 30) return;
     if (Math.abs(z - campingRiverCenter(x)) < 13.8) return;
     if (isCampingAccessTrail(x, z, 4.2) || isCampingBridgeAccess(x, z, 10.5)) return;
@@ -5286,6 +5334,7 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
     if (isCampingTentClearing(x, z, 9.0) || isCampingAccessTrail(x, z, 4.0) || isCampingBridgeAccess(x, z)) continue;
     const y = campingTerrainHeight(x, z);
     const radius = 0.85 + landscapeRandom() * 1.0;
+    if(isPostAlienEscapeRoadReserved(x,z,radius+1.0))continue;
     obstacles.push({x,z,radius:radius+0.25});
     const shrubColor = i % 3 === 0 ? hex("#385941") : i % 3 === 1 ? hex("#496545") : hex("#2b493a");
     canopyMesh.ellipsoid(x, y + 0.48, z, radius, 0.62 + landscapeRandom() * 0.35, radius * 0.82, shrubColor, 7, 4);
@@ -5305,6 +5354,7 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
     if (isCampingTentClearing(x, z, 8.5) || isCampingAccessTrail(x, z, 3.8) || isCampingBridgeAccess(x, z)) continue;
     const y = campingTerrainHeight(x, z);
     const radius = 0.28 + landscapeRandom() * 0.72;
+    if(isPostAlienEscapeRoadReserved(x,z,radius+0.8))continue;
     obstacles.push({x,z,radius:radius+0.42});
     mesh.ellipsoid(x, y + radius * 0.36, z, radius, radius * 0.58, radius * 0.7,
       i % 3 === 0 ? hex("#77776c") : i % 3 === 1 ? hex("#626a65") : hex("#4b5c59"), 7, 4);
@@ -8386,6 +8436,29 @@ function buildCarExterior() {
   }
   return car;
 }
+function buildPostAlienDriverDoorOpening() {
+  const opening=new MeshBuilder();
+  const cavity=hex("#10191e"),inner=hex("#1a252b"),trim=hex("#66767d");
+  // Oscurece el hueco mientras la puerta exterior gira, ocultando la chapa del modelo base.
+  opening.quad([-.925,.41,-.98],[-.925,.41,.57],[-.925,.91,.57],[-.925,.91,-.98],cavity);
+  opening.quad([-.936,.87,-.93],[-.936,.87,.52],[-.936,.94,.52],[-.936,.94,-.93],trim);
+  opening.quad([-.936,.41,-.98],[-.936,.41,-.88],[-.936,.91,-.88],[-.936,.91,-.98],inner);
+  opening.quad([-.936,.41,.47],[-.936,.41,.57],[-.936,.91,.57],[-.936,.91,.47],inner);
+  return opening;
+}
+function buildPostAlienDriverDoor() {
+  const door = new MeshBuilder();
+  const paint = hex("#263640"), paintLight = hex("#657680");
+  const glass = hex("#192a35"), glassEdge = hex("#82929a");
+  const black = hex("#10171c"), chrome = hex("#9aa6aa");
+  door.quad([-.94,.40,-.99],[-.94,.40,.58],[-.94,.91,.60],[-.94,.91,-.98],paint);
+  door.quad([-.94,.93,-.88],[-.94,.93,-.13],[-.80,1.30,-.19],[-.80,1.30,-.70],glass);
+  door.beam([-.94,.92,-.91],[-.94,.92,.56],.025,paintLight);
+  door.beam([-.94,.42,-.94],[-.94,.42,.55],.026,black);
+  door.box([-.975,.79,.19],[.075,.075,.23],black,chrome);
+  door.beam([-.95,.98,-.86],[-.81,1.29,-.69],.035,glassEdge);
+  return door;
+}
 function buildRefuelHose() {
   const hose = new MeshBuilder();
   const rubber = hex("#171b1e");
@@ -11385,6 +11458,14 @@ export function Route40LowPolyOpening() {
   const [flashlightEnabled, setFlashlightEnabled] = useState(false);
   const [flashlightHintVisible, setFlashlightHintVisible] = useState(false);
   const [campingPrompt, setCampingPrompt] = useState<CampingPrompt>("none");
+  const postAlienEnterActionRef=useRef<(()=>void)|null>(null);
+  const postAlienObjectiveRef=useRef<HTMLDivElement|null>(null);
+  const postAlienMarkerArrowRef=useRef<HTMLSpanElement|null>(null);
+  const postAlienMarkerDistanceRef=useRef<HTMLSpanElement|null>(null);
+  const postAlienPromptRef=useRef<HTMLDivElement|null>(null);
+  const postAlienMobileEnterRef=useRef<HTMLButtonElement|null>(null);
+  const postAlienFinalTitleRef=useRef<HTMLDivElement|null>(null);
+  const postAlienNitroFxRef=useRef<HTMLDivElement|null>(null);
   const [campingObjective, setCampingObjective] = useState<CampingObjective>("none");
   const [jeffWeaponHudVisible,setJeffWeaponHudVisible]=useState(false);
   const [jeffWeaponAmmo,setJeffWeaponAmmo]=useState(8);
@@ -12139,6 +12220,10 @@ export function Route40LowPolyOpening() {
     let finalAlienPlayerHealthLocal=FINAL_ALIEN_PLAYER_MAX_HEALTH,finalAlienKillCountLocal=0;
     let finalAlienRespawnX=0,finalAlienRespawnZ=0,finalAlienRespawnYaw=0;
     let finalAlienPulseStartedAt=0,finalAlienPulseX=0,finalAlienPulseZ=0;
+    let postAlienPhase:PostAlienEscapePhase="idle";
+    let postAlienAirStartedAt=0,postAlienBoardingStartedAt=0,postAlienDriveStartedAt=0,postAlienFadeStartedAt=0,postAlienReturnStartedAt=0;
+    let postAlienCarLocalX=0,postAlienCarLocalZ=0,postAlienAirOriginX=0,postAlienAirOriginZ=0,postAlienDriveStartProgress=0;
+    let postAlienAirReturnEye:V3=[0,0,0],postAlienAirReturnTarget:V3=[0,0,0],postAlienBoardingStartEye:V3=[0,0,0],postAlienBoardingStartTarget:V3=[0,0,0];
     const finalAlienEnemies:FinalAlienEnemy[]=[];
     let campingMeteorSequenceStartedAt=0,campingMeteorImpactLocalX=66,campingMeteorImpactLocalZ=-198;
     let campingAfterMeteorStartedAt=0;
@@ -12475,7 +12560,15 @@ export function Route40LowPolyOpening() {
               stopFinalAlienFightMusic();
               stopAlienShotHorrorAmbience(1.65);
               engineAudioRef.current?.setGreySignalInterference(0);
-              console.info("OBJETIVO FINAL completado: 8/8 alienígenas eliminados.");
+              postAlienPhase="runToCar";
+              postAlienCarLocalX=campingPathCenter(-campingProgress);
+              postAlienCarLocalZ=-campingProgress;
+              setFinalAlienHuntVisible(false);
+              setJeffWeaponHudVisible(false);
+              jeffSG553FrameRef.current.aiming=false;
+              jeffWeaponAimBlend=0;
+              revealCampingObjective("none");
+              console.info("OBJETIVO FINAL completado: 8/8 alienígenas eliminados. Nuevo objetivo: CORRE HACIA EL AUTO.");
             }
           }
         }
@@ -13534,6 +13627,14 @@ export function Route40LowPolyOpening() {
         return;
       }
       if (pausedRef.current) return;
+      if(postAlienPhase==="runToCar"){
+        if(key==="e"){event.preventDefault();event.stopPropagation();}
+      }else if(postAlienPhase!=="idle"){
+        if(postAlienPhase==="awaitEnter"&&key==="e"&&!event.repeat){
+          event.preventDefault();event.stopPropagation();postAlienEnterActionRef.current?.();
+        }else{event.preventDefault();event.stopPropagation();}
+        return;
+      }
       if(stageRef.current==="campingAfterMeteor"&&key==="q"&&!event.repeat&&
         sniperRadioIncomingPromptStartedAt>0&&sniperRadioConversationStartedAt<=0&&sniperRadioConversationFinishedAt<=0&&
         campingAwakeningRadioTakenRef.current){
@@ -13868,6 +13969,8 @@ export function Route40LowPolyOpening() {
     };
     const performMobileInteraction = () => {
       if (!gameStartedRef.current || pausedRef.current) return;
+      if(postAlienPhase==="awaitEnter"){postAlienEnterActionRef.current?.();return;}
+      if(postAlienPhase!=="idle")return;
       if(campingBasementLockerStage==="hidden"){
         if(labSecuritySequenceRef.current==="aftermath")startCampingBasementLockerAction();
         return;
@@ -14010,6 +14113,7 @@ export function Route40LowPolyOpening() {
     let windshieldCracksMesh: Mesh | null = null;
     let windLeafMeshes: Mesh[] = [];
     let campingApproachMesh: Mesh | null = null;
+    let postAlienEscapeRoadMesh:Mesh|null=null,postAlienDriverDoorMesh:Mesh|null=null,postAlienDriverDoorOpeningMesh:Mesh|null=null;
     let campingCabinTrailMesh: Mesh | null = null;
     let campingCabinMesh: Mesh | null = null;
     let campingCabinDoorMesh: Mesh | null = null;
@@ -14380,6 +14484,45 @@ export function Route40LowPolyOpening() {
         if(enemy.state==="dead"&&now-enemy.dyingAt>22000)finalAlienEnemies.splice(index,1);
       }
     };
+    const beginPostAlienAirEvent=(now:number)=>{
+      if(postAlienPhase!=="runToCar"||finalAlienKillCountLocal!==FINAL_ALIEN_COUNT)return;
+      postAlienPhase="airEvent";postAlienAirStartedAt=now;
+      postAlienAirOriginX=campingPlayerX;postAlienAirOriginZ=campingPlayerZ;
+      keys.clear();resetMobileTouchControls();
+      onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+      jeffSG553FrameRef.current.aiming=false;jeffWeaponAimBlend=0;
+      setJeffWeaponHudVisible(false);
+      if(document.pointerLockElement===canvas)document.exitPointerLock();
+      engineAudioRef.current?.pauseRadio();
+      try{
+        const audioEngine=ensureEngineAudio(),flyoverAudio=supersonicCraftAudioRef.current;
+        if(flyoverAudio){
+          flyoverAudio.pause();flyoverAudio.currentTime=0;flyoverAudio.playbackRate=1.16;
+          const gain=supersonicCraftGraphRef.current?.gain;
+          gain?.gain.setTargetAtTime(clamp(gameVolumeRef.current*.92,0,.92),audioEngine.context.currentTime,.045);
+          if(audioEngine.context.state!=="running")void audioEngine.context.resume().catch(()=>{});
+          void flyoverAudio.play().catch(error=>console.warn("No se pudo iniciar la persecución aérea final",error));
+        }
+      }catch(error){console.warn("No se pudo iniciar el audio de la persecución aérea",error);}
+    };
+    const startPostAlienBoarding=()=>{
+      if(postAlienPhase!=="awaitEnter")return;
+      postAlienPhase="boarding";postAlienBoardingStartedAt=performance.now();
+      const ground=campingPlayerSurfaceHeight(campingPlayerX,campingPlayerZ);
+      const playerWorldX=campingOriginX+campingPlayerX,playerWorldY=campingGroundY+ground,playerWorldZ=campingOriginZ+campingPlayerZ;
+      postAlienBoardingStartEye=[playerWorldX,playerWorldY+1.58,playerWorldZ];
+      postAlienBoardingStartTarget=[
+        playerWorldX+Math.sin(onFootYaw)*24,
+        playerWorldY+1.58+Math.sin(onFootPitch)*24,
+        playerWorldZ-Math.cos(onFootYaw)*24,
+      ];
+      keys.clear();resetMobileTouchControls();
+      onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+      if(document.pointerLockElement===canvas)document.exitPointerLock();
+      engineAudioRef.current?.pauseRadio();
+    };
+    postAlienEnterActionRef.current=startPostAlienBoarding;
+
     let lastCampingShadowProgress = -1;
     let campingSunMesh: Mesh | null = null;
     let campingSunGlowMesh: Mesh | null = null;
@@ -14858,6 +15001,13 @@ export function Route40LowPolyOpening() {
       finalAlienPlayerHealthLocal=FINAL_ALIEN_PLAYER_MAX_HEALTH;finalAlienKillCountLocal=0;
       finalAlienRespawnX=0;finalAlienRespawnZ=0;finalAlienRespawnYaw=0;
       finalAlienPulseStartedAt=0;finalAlienPulseX=0;finalAlienPulseZ=0;finalAlienEnemies.length=0;
+      postAlienPhase="idle";postAlienAirStartedAt=0;postAlienBoardingStartedAt=0;postAlienDriveStartedAt=0;postAlienFadeStartedAt=0;postAlienReturnStartedAt=0;
+      postAlienCarLocalX=0;postAlienCarLocalZ=0;postAlienAirOriginX=0;postAlienAirOriginZ=0;postAlienDriveStartProgress=0;
+      postAlienAirReturnEye=[0,0,0];postAlienAirReturnTarget=[0,0,0];postAlienBoardingStartEye=[0,0,0];postAlienBoardingStartTarget=[0,0,0];
+      postAlienEnterActionRef.current=null;
+      if(postAlienObjectiveRef.current){postAlienObjectiveRef.current.style.opacity="0";postAlienObjectiveRef.current.style.visibility="hidden";}
+      if(postAlienPromptRef.current){postAlienPromptRef.current.style.opacity="0";postAlienPromptRef.current.style.visibility="hidden";}
+      if(postAlienFinalTitleRef.current){postAlienFinalTitleRef.current.style.opacity="0";postAlienFinalTitleRef.current.style.visibility="hidden";}
       setFinalAlienHuntVisible(false);setFinalAlienKills(0);setFinalAlienPlayerHealth(FINAL_ALIEN_PLAYER_MAX_HEALTH);
       setFinalAlienPlayerDead(false);setFinalAlienHuntCompleted(false);setFinalAlienDamageFlash(false);
       stopFinalAlienFightMusic(true);
@@ -15954,7 +16104,7 @@ export function Route40LowPolyOpening() {
         nitroCooldownUntil = nitroVisualFadeStartedAt + NITRO_COOLDOWN_MS;
         nitroStartedAt = 0;
       }
-      const nitroStage = (stageRef.current === "driving" && elapsed >= DURATION) || stageRef.current === "climbing";
+      const nitroStage = ((stageRef.current === "driving" && elapsed >= DURATION) || stageRef.current === "climbing" || postAlienPhase==="drive");
       let nitroPulse = nitroStage ? getNitroPulse(now) : 0;
       let nitroVisualPulse = nitroStage ? getNitroVisualPulse(now) : 0;
       // La curva de activación original (260 ms) se conserva; solo aumenta el pico de velocidad x2.6.
@@ -16091,6 +16241,14 @@ export function Route40LowPolyOpening() {
             campingObstacles.length=0;campingTreeShadowData.length=0;
             const treeCanopyBuilder = new MeshBuilder();
             campingApproachMesh=createMesh(gl,buildCampingApproach(campingObstacles,campingTreeShadowData,treeCanopyBuilder));
+            try{
+              postAlienEscapeRoadMesh=createMesh(gl,buildPostAlienEscapeRoad());
+              postAlienDriverDoorMesh=createMesh(gl,buildPostAlienDriverDoor());
+              postAlienDriverDoorOpeningMesh=createMesh(gl,buildPostAlienDriverDoorOpening());
+            }catch(postAlienMeshError){
+              console.warn("No se pudieron preparar algunas mallas de la secuencia de escape; se conserva el camping.",postAlienMeshError);
+              postAlienEscapeRoadMesh=null;postAlienDriverDoorMesh=null;postAlienDriverDoorOpeningMesh=null;
+            }
             campingBasementAnchor=findCampingBasementAnchor(campingObstacles);
             campingBasementBaseGround=campingGroundHeight(campingBasementAnchor.x,campingBasementAnchor.z);
             jeffWeaponCollected=false;jeffWeaponOwnedRef.current=false;
@@ -16808,10 +16966,11 @@ export function Route40LowPolyOpening() {
         const cabinExitMovementLock=cabinExitedAfterPowerCutAt>0&&
           cabinAbductionCinematicStartedAt<=0&&!cabinAbductionCinematicFinished&&
           now-cabinExitedAfterPowerCutAt<8200&&!cabinAutoWalkActive;
+        const postAlienMovementLock=postAlienPhase!=="idle"&&postAlienPhase!=="runToCar";
         const alienMovementLock=portalTransitionLock||forestGreyMovementLock||surgeryMovementLock||awakeningMovementLock||
           cabinPhotoInspectRef.current!==null||cabinNoteInspectRef.current||cabinAbductionMovementLock||
           standUpMovementLock||alienShotSequenceMovementLock||cabinExitMovementLock||campingBasementLadderActive||
-          campingBasementGeneratorActivationStartedAt>0||finalAlienPlayerDeadAt>0;
+          campingBasementGeneratorActivationStartedAt>0||finalAlienPlayerDeadAt>0||postAlienMovementLock;
         const forward=cabinAutoWalkActive?cabinAutoWalkBlend:alienMovementLock?0:clamp((keys.has("w")?1:0)-(keys.has("s")?1:0)-mobileWalkStickRef.current.y,-1,1);
         const strafe=cabinAutoWalkActive?0:alienMovementLock?0:clamp((keys.has("d")?1:0)-(keys.has("a")?1:0)+mobileWalkStickRef.current.x,-1,1);
         const magnitude=Math.hypot(forward,strafe);
@@ -17461,6 +17620,58 @@ export function Route40LowPolyOpening() {
         }
       }
       updateFinalAlienHunt(now,dt);
+      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive){
+        if(postAlienPhase==="runToCar"){
+          const doorX=postAlienCarLocalX-2.35,doorZ=postAlienCarLocalZ+.12;
+          const distance=Math.hypot(campingPlayerX-doorX,campingPlayerZ-doorZ);
+          if(distance<=5.25)beginPostAlienAirEvent(now);
+        }
+        if(postAlienPhase==="airEvent"&&now-postAlienAirStartedAt>=POST_ALIEN_AIR_DURATION_MS){
+          const airAudio=supersonicCraftAudioRef.current;
+          if(airAudio){airAudio.pause();try{airAudio.currentTime=0;}catch{}}
+          try{engineAudioRef.current?.setRoadWind(0);}catch{}
+          const airGain=supersonicCraftGraphRef.current?.gain;
+          if(airGain&&engineAudioRef.current?.context.state!=="closed"){
+            try{airGain.gain.setTargetAtTime(0,engineAudioRef.current!.context.currentTime,.085);}catch{}
+          }
+          postAlienPhase="awaitEnter";postAlienReturnStartedAt=now;
+          campingPlayerX=postAlienCarLocalX-2.35;campingPlayerZ=postAlienCarLocalZ+.12;
+          onFootYaw=Math.atan2(postAlienCarLocalX-campingPlayerX,-(postAlienCarLocalZ-campingPlayerZ));
+          onFootPitch=0;onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+          keys.clear();resetMobileTouchControls();
+        }
+        if(postAlienPhase==="awaitEnter"&&postAlienReturnStartedAt>0&&now-postAlienReturnStartedAt>640){
+          postAlienReturnStartedAt=0;
+        }
+        if(postAlienPhase==="boarding"&&now-postAlienBoardingStartedAt>=POST_ALIEN_BOARDING_DURATION_MS){
+          postAlienPhase="drive";postAlienDriveStartedAt=now;postAlienDriveStartProgress=campingProgress;
+          nitroStartedAt=now;nitroCooldownUntil=0;nitroVisualFadeStartedAt=0;nitroBurstStartedAt=now;
+          try{
+            const audio=ensureEngineAudio();
+            audio.setThrottle(1.18);audio.setRoadSpeed(1.75);
+          }catch(error){console.warn("No se pudo iniciar el motor durante el escape",error);}
+        }
+        if(postAlienPhase==="drive"){
+          const driveProgress=getPostAlienPhaseProgress(postAlienDriveStartedAt,now,POST_ALIEN_DRIVE_DURATION_MS);
+          campingProgress=postAlienDriveStartProgress+165*(driveProgress*driveProgress*(3-2*driveProgress));
+          driveSpeed=mix(10.2,22.8,driveProgress);
+          try{engineAudioRef.current?.setThrottle(mix(1.12,1.22,driveProgress));engineAudioRef.current?.setRoadSpeed(1.25+driveProgress*.75);}catch{}
+          if(driveProgress>=1){
+            postAlienPhase="fade";postAlienFadeStartedAt=now;
+            nitroVisualFadeStartedAt=now;nitroCooldownUntil=now+NITRO_COOLDOWN_MS;nitroStartedAt=0;
+            try{engineAudioRef.current?.setThrottle(.28);engineAudioRef.current?.setRoadSpeed(.55);}catch{}
+          }
+        }
+        if(postAlienPhase==="fade"){
+          const fadeProgress=getPostAlienPhaseProgress(postAlienFadeStartedAt,now,POST_ALIEN_FADE_DURATION_MS);
+          campingProgress=postAlienDriveStartProgress+165+fadeProgress*12;
+          try{engineAudioRef.current?.setThrottle(.28*(1-fadeProgress));engineAudioRef.current?.setRoadSpeed(.55*(1-fadeProgress));}catch{}
+          if(fadeProgress>=1){
+            postAlienPhase="title";
+            try{engineAudioRef.current?.setThrottle(0);engineAudioRef.current?.setRoadSpeed(0);engineAudioRef.current?.pauseRadio();}catch{}
+          }
+        }
+      }
       const meteorSequenceAge=campingMeteorSequenceStartedAt>0?now-campingMeteorSequenceStartedAt:-1;
       const meteorImpactAge=meteorSequenceAge-CAMPING_METEOR_IMPACT_OFFSET_MS;
       const meteorImpactWorld:V3=[campingOriginX+campingMeteorImpactLocalX,campingGroundY+campingGroundHeight(campingMeteorImpactLocalX,campingMeteorImpactLocalZ),campingOriginZ+campingMeteorImpactLocalZ];
@@ -17615,9 +17826,12 @@ export function Route40LowPolyOpening() {
       gl.uniform1f(bunkerSectorAStrengthLocation,bunkerInteriorActive&&bunkerGeneratorAge>=0?smooth(950,3200,bunkerGeneratorAge)*.88:0);
       gl.uniform3f(bunkerSectorBPositionLocation,bunkerWorldOriginX+9.0,bunkerWorldOriginY-7.7,bunkerWorldOriginZ-78.0);
       gl.uniform1f(bunkerSectorBStrengthLocation,bunkerInteriorActive&&bunkerGeneratorAge>=0?smooth(2600,5000,bunkerGeneratorAge)*.82:0);
+      const postAlienDriving=postAlienPhase==="drive"||postAlienPhase==="fade"||postAlienPhase==="title";
+      const carLocalZ=-campingProgress;
+      const carLocalX=postAlienDriving?postAlienEscapeRoadCenter(carLocalZ):campingPathCenter(carLocalZ);
       const carZ = campingStage ? campingOriginZ - campingProgress : elapsed < DURATION ? -elapsed * 4.1 : -DURATION * 4.1 - travelled;
-      const carX = campingStage ? campingOriginX + campingPathCenter(-campingProgress) : roadCenter(carZ) + laneOffset;
-      const carY = campingStage ? campingGroundY : roadHeightAt(carZ) - 0.18;
+      const carX = campingStage ? campingOriginX + carLocalX : roadCenter(carZ) + laneOffset;
+      const carY = campingStage ? campingGroundY+(postAlienDriving?campingWalkingHeight(carLocalX,carLocalZ):0) : roadHeightAt(carZ) - 0.18;
       const activeRoadHeight = carY + 0.18;
       gl.uniform3f(headlightLocation, carX, carY + 0.48, carZ - 2.08);
       const campfireEnabled=campingStage&&campingCampfireLit;
@@ -18411,6 +18625,64 @@ export function Route40LowPolyOpening() {
         eye=[eye[0]+shakeX,eye[1]+shakeY,eye[2]];
         target=[target[0]+shakeX*.48,target[1]+shakeY*.35,target[2]];
       }
+      if(postAlienPhase==="airEvent"){
+        const airAge=Math.max(0,now-postAlienAirStartedAt);
+        const formation=getPostAlienAerialFormation(postAlienAirOriginX,postAlienAirOriginZ,airAge);
+        const airTarget:V3=[
+          campingOriginX+formation.saucer.x,
+          campingGroundY+formation.saucer.y,
+          campingOriginZ+formation.saucer.z,
+        ];
+        const pan=smooth(0,420,airAge);
+        target=[
+          mix(target[0],airTarget[0],pan),
+          mix(target[1],airTarget[1],pan),
+          mix(target[2],airTarget[2],pan),
+        ];
+        fov=mix(fov,76*Math.PI/180,pan);
+        postAlienAirReturnEye=[eye[0],eye[1],eye[2]];
+        postAlienAirReturnTarget=[target[0],target[1],target[2]];
+      }else if(postAlienPhase==="awaitEnter"&&postAlienReturnStartedAt>0){
+        const returnBlend=smooth(0,560,now-postAlienReturnStartedAt);
+        eye=[
+          mix(postAlienAirReturnEye[0],eye[0],returnBlend),
+          mix(postAlienAirReturnEye[1],eye[1],returnBlend),
+          mix(postAlienAirReturnEye[2],eye[2],returnBlend),
+        ];
+        target=[
+          mix(postAlienAirReturnTarget[0],target[0],returnBlend),
+          mix(postAlienAirReturnTarget[1],target[1],returnBlend),
+          mix(postAlienAirReturnTarget[2],target[2],returnBlend),
+        ];
+      }else if(postAlienPhase==="boarding"){
+        const boardingProgress=smooth(0,1320,now-postAlienBoardingStartedAt);
+        const seatGround=campingWalkingHeight(postAlienCarLocalX,postAlienCarLocalZ);
+        const seatEye:V3=[
+          campingOriginX+postAlienCarLocalX-.36,
+          campingGroundY+seatGround+1.38,
+          campingOriginZ+postAlienCarLocalZ+.38,
+        ];
+        const seatTarget:V3=[seatEye[0],seatEye[1]+.10,seatEye[2]-24];
+        eye=[
+          mix(postAlienBoardingStartEye[0],seatEye[0],boardingProgress),
+          mix(postAlienBoardingStartEye[1],seatEye[1],boardingProgress),
+          mix(postAlienBoardingStartEye[2],seatEye[2],boardingProgress),
+        ];
+        target=[
+          mix(postAlienBoardingStartTarget[0],seatTarget[0],boardingProgress),
+          mix(postAlienBoardingStartTarget[1],seatTarget[1],boardingProgress),
+          mix(postAlienBoardingStartTarget[2],seatTarget[2],boardingProgress),
+        ];
+        fov=mix(fov,68*Math.PI/180,boardingProgress);
+      }else if(postAlienPhase==="drive"||postAlienPhase==="fade"||postAlienPhase==="title"){
+        const roadZ=-campingProgress;
+        const roadSlope=(postAlienEscapeRoadCenter(roadZ+.35)-postAlienEscapeRoadCenter(roadZ-.35))/.7;
+        const roadYaw=Math.atan2(roadSlope,1);
+        const rearX=-Math.sin(roadYaw),rearZ=Math.cos(roadYaw);
+        eye=[carX+rearX*8.5,carY+4.2,carZ+rearZ*12.5];
+        target=[carX+Math.sin(roadYaw)*1.2,carY+1.05,carZ-Math.cos(roadYaw)*7.5];
+        fov=78*Math.PI/180;
+      }
       const projection = perspective(fov, width / height, 0.1, 520);
       const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
       const cameraLean=onFootMoving?onFootCameraLean:0;
@@ -18446,7 +18718,7 @@ export function Route40LowPolyOpening() {
       };
       const jeffWeaponFrame=jeffSG553FrameRef.current;
       const weaponOwned=jeffWeaponCollected||jeffWeaponOwnedRef.current;
-      jeffWeaponFrame.active=isJeffWeaponGameplayStage()&&(
+      jeffWeaponFrame.active=postAlienPhase==="idle"&&isJeffWeaponGameplayStage()&&(
         weaponOwned||
         (labSecuritySequenceRef.current==="aftermath"&&campingBasementEntered)
       );
@@ -18702,7 +18974,7 @@ export function Route40LowPolyOpening() {
       injuredAlienFrame.frameId += 1;
 
       const finalHuntFrame=finalAlienHuntFrameRef.current;
-      finalHuntFrame.visible=finalAlienHuntStartedAt>0&&
+      finalHuntFrame.visible=finalAlienHuntStartedAt>0&&finalAlienHuntCompletedAt<=0&&postAlienPhase==="idle"&&
         stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive;
       finalHuntFrame.enemies=finalHuntFrame.visible?finalAlienEnemies.map(enemy=>{
         const spec=getFinalAlienSpec(enemy.id);
@@ -18834,6 +19106,10 @@ export function Route40LowPolyOpening() {
           gl.depthMask(true);
           bindMesh(gl,program,campingApproachMesh,viewProjection,view,campingModel);
           gl.uniform4f(basementTerrainCutoutLocation,0,0,0,0);
+        }
+        if(postAlienEscapeRoadMesh&&postAlienPhase!=="idle"){
+          gl.disable(gl.BLEND);gl.depthMask(true);
+          bindMesh(gl,program,postAlienEscapeRoadMesh,viewProjection,view,translation(campingOriginX,campingGroundY,campingOriginZ));
         }
         if(campingTreeCanopyMesh){
           const canopyModel=translation(campingOriginX,campingGroundY,campingOriginZ);
@@ -19599,6 +19875,53 @@ export function Route40LowPolyOpening() {
           gl.disable(gl.BLEND);
         }
       }
+      const postAlienSaucerMesh=campingAbductionUfoMesh;
+      const postAlienB2Mesh=campingB2AircraftMesh;
+      const postAlienJetMesh=campingEscortAircraftMesh;
+      if(postAlienPhase==="airEvent"&&postAlienSaucerMesh&&postAlienB2Mesh&&postAlienJetMesh){
+        const airAge=Math.max(0,now-postAlienAirStartedAt);
+        const formation=getPostAlienAerialFormation(postAlienAirOriginX,postAlienAirOriginZ,airAge);
+        const bank=Math.sin(airAge*.0031)*.042;
+        const aircraftModel=(position:{x:number;y:number;z:number},roll:number)=>multiply(
+          translation(campingOriginX+position.x,campingGroundY+position.y,campingOriginZ+position.z),
+          multiply(rotationY(formation.yaw),rotationZ(roll)),
+        );
+        const saucerModel=multiply(
+          translation(campingOriginX+formation.saucer.x,campingGroundY+formation.saucer.y,campingOriginZ+formation.saucer.z),
+          multiply(rotationY(formation.yaw+Math.sin(airAge*.004)*.055),scaling(2.05,1.04,2.05)),
+        );
+        gl.disable(gl.BLEND);gl.depthMask(true);
+        bindMesh(gl,program,postAlienSaucerMesh,viewProjection,view,saucerModel,1);
+        gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+        bindMesh(gl,program,postAlienSaucerMesh,viewProjection,view,
+          multiply(saucerModel,scaling(1.035,1.045,1.035)),.22+.08*Math.sin(airAge*.019));
+        gl.depthMask(true);gl.disable(gl.BLEND);
+        // Cinco B-2 vuelan en escalón detrás del platillo, respetando la silueta del bombardero original.
+        formation.b2.forEach((position,index)=>{
+          const roll=bank*(index%2===0?1:-1)*(1+index*.07);
+          const model=multiply(aircraftModel(position,roll),scaling(1,1,1.44));
+          bindMesh(gl,program,postAlienB2Mesh,viewProjection,view,model,1);
+        });
+        // Tres cazas de escolta mantienen una formación más cerrada y ligeramente más baja.
+        formation.jets.forEach((position,index)=>{
+          const roll=bank*(index===1?-.35:index===0?1.4:-1.4);
+          const model=multiply(aircraftModel(position,roll),scaling(.86,.86,.92));
+          bindMesh(gl,program,postAlienJetMesh,viewProjection,view,model,1);
+        });
+        const aircraftAudio=engineAudioRef.current,flyoverAudio=supersonicCraftAudioRef.current;
+        if(aircraftAudio){
+          const saucerWorld:V3=[
+            campingOriginX+formation.saucer.x,
+            campingGroundY+formation.saucer.y,
+            campingOriginZ+formation.saucer.z,
+          ];
+          setSpatialAudioPosition(supersonicCraftPannerRef.current,saucerWorld,aircraftAudio.context);
+          aircraftAudio.setRoadWind(.72);
+        }
+        if(flyoverAudio&&!flyoverAudio.paused){
+          try{flyoverAudio.playbackRate=1.12+Math.sin(airAge*.002)*.035;}catch{}
+        }
+      }
       if(stageRef.current==="campingCinematic"&&campingMeteorSequenceStartedAt>0){
         const cinematicAge=now-campingMeteorSequenceStartedAt;
         const impactWorld:V3=[campingOriginX+campingMeteorImpactLocalX,campingGroundY+campingGroundHeight(campingMeteorImpactLocalX,campingMeteorImpactLocalZ),campingOriginZ+campingMeteorImpactLocalZ];
@@ -19780,7 +20103,8 @@ export function Route40LowPolyOpening() {
         }
       }
       const campingLocalZ = -campingProgress;
-      const campingPathSlope = (campingPathCenter(campingLocalZ + 0.35) - campingPathCenter(campingLocalZ - 0.35)) / 0.7;
+      const escapeRoadCenter=postAlienDriving?postAlienEscapeRoadCenter:campingPathCenter;
+      const campingPathSlope = (escapeRoadCenter(campingLocalZ + 0.35) - escapeRoadCenter(campingLocalZ - 0.35)) / 0.7;
       const campingHeading = campingStage ? Math.atan2(campingPathSlope, 1) : 0;
       const carRotation=multiply(rotationY(steeringAngle + campingHeading),rotationX(uphillPitch));
       const carModel=multiply(translation(carX,carY,carZ),carRotation);
@@ -19908,6 +20232,18 @@ export function Route40LowPolyOpening() {
       if (stageRef.current !== "crashed" && carVisibility > 0.01) {
         const exteriorFinish = stageRef.current === "campingOnFoot" || stageRef.current === "campingAfterMeteor" ? 1 : 0;
         bindMesh(gl, program, carMesh, viewProjection, view, carModel, 1, exteriorFinish);
+      }
+      if(postAlienPhase==="boarding"){
+        const boardingAge=now-postAlienBoardingStartedAt;
+        const doorProgress=smooth(110,470,boardingAge)*(1-smooth(1030,1340,boardingAge));
+        if(postAlienDriverDoorOpeningMesh&&doorProgress>.04){
+          bindMesh(gl,program,postAlienDriverDoorOpeningMesh,viewProjection,view,carModel);
+        }
+        if(postAlienDriverDoorMesh){
+          const hinge=translation(-.94,.92,-.99);
+          const doorTransform=multiply(hinge,multiply(rotationY(-1.08*doorProgress),translation(.94,-.92,.99)));
+          bindMesh(gl,program,postAlienDriverDoorMesh,viewProjection,view,multiply(carModel,doorTransform));
+        }
       }
       if (campingStage && campingTrunkOpenedAt > 0 && campingTrunkLidMesh) {
         const trunkProgress = smooth(0, 900, now - campingTrunkOpenedAt);
@@ -20277,7 +20613,7 @@ export function Route40LowPolyOpening() {
       }
 
 
-      if(finalAlienHuntStartedAt>0&&!campingPortalDimensionActive){
+      if(finalAlienHuntStartedAt>0&&finalAlienHuntCompletedAt<=0&&postAlienPhase==="idle"&&!campingPortalDimensionActive){
         for(const enemy of finalAlienEnemies){
           const spec=getFinalAlienSpec(enemy.id);
           if(!spec)continue;
@@ -20560,8 +20896,9 @@ export function Route40LowPolyOpening() {
       }
       const lightVisibility = smooth(4.8, 5.65, elapsed);
       if (stageRef.current !== "crashed" && lightVisibility > 0.01) {
-        const showCockpit = stageRef.current !== "campingOnFoot" && stageRef.current !== "campingAssembly" && stageRef.current !== "campingResting" && stageRef.current !== "campingCinematic" && stageRef.current !== "campingAfterMeteor" &&
-          (stageRef.current !== "campingExit" || now-campingExitStartedAt < 430);
+        const postAlienCockpit=postAlienPhase==="boarding"&&now-postAlienBoardingStartedAt>=720;
+        const showCockpit = postAlienCockpit || (stageRef.current !== "campingOnFoot" && stageRef.current !== "campingAssembly" && stageRef.current !== "campingResting" && stageRef.current !== "campingCinematic" && stageRef.current !== "campingAfterMeteor" &&
+          (stageRef.current !== "campingExit" || now-campingExitStartedAt < 430));
         if(showCockpit){
           bindMesh(gl, program, cockpitMesh, viewProjection, view, carModel);
         const steeringModel = multiply(
@@ -20760,9 +21097,21 @@ export function Route40LowPolyOpening() {
       }
 
       if (engineAudioRef.current) {
-        const vehicleAudioStage = ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(stageRef.current);
-        engineAudioRef.current.setRoadWind(vehicleAudioStage ? driveSpeed / 5.4 : 0);
-        if ((stageRef.current === "driving" || stageRef.current === "climbing" || stageRef.current === "escape" || stageRef.current === "campingArrival") &&
+        const postAlienVehicleAudio=postAlienPhase==="drive"||postAlienPhase==="fade";
+        const postAlienAirAudio=postAlienPhase==="airEvent";
+        const vehicleAudioStage = ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(stageRef.current)||postAlienVehicleAudio;
+        engineAudioRef.current.setRoadWind(postAlienAirAudio ? 0.72 : vehicleAudioStage ? driveSpeed / 5.4 : 0);
+        if(postAlienAirAudio){
+          engineAudioRef.current.setThrottle(0);
+          engineAudioRef.current.setRoadSpeed(0);
+        }else if(postAlienVehicleAudio){
+          const fadeProgress=postAlienPhase==="fade"?getPostAlienPhaseProgress(postAlienFadeStartedAt,now,POST_ALIEN_FADE_DURATION_MS):0;
+          const throttle=postAlienPhase==="drive"?Math.min(1.22,1.10+nitroPulse*.12):.28*(1-fadeProgress);
+          const boostedRoadSpeed=driveSpeed*(1+nitroPulse*.6);
+          const roadSpeed=postAlienPhase==="drive"?Math.min(2,boostedRoadSpeed/5.4):.55*(1-fadeProgress);
+          engineAudioRef.current.setThrottle(throttle);
+          engineAudioRef.current.setRoadSpeed(roadSpeed);
+        }else if ((stageRef.current === "driving" || stageRef.current === "climbing" || stageRef.current === "escape" || stageRef.current === "campingArrival") &&
           (stageRef.current === "climbing" || stageRef.current === "escape" || stageRef.current === "campingArrival" || elapsed >= DURATION)) {
           const brakingInput = keys.has("s") || mobileDriveBrakeRef.current;
           const accelerating = (keys.has("w") || mobileDriveThrottleRef.current) && !brakingInput;
@@ -20878,13 +21227,47 @@ export function Route40LowPolyOpening() {
           : 0;
         const ignitionAge=campingCampfireIgnitionStartedAt>0?now-campingCampfireIgnitionStartedAt:0;
         const ignitionFade=campingCampfireIgnitionStartedAt>0?(ignitionAge<650?smooth(0,650,ignitionAge):1-smooth(1650,2760,ignitionAge)):0;
-        campingFadeRef.current.style.opacity=String(Math.max(fadeIn,fadeOut,assemblyFade,ignitionFade));
+        const postAlienFade=postAlienPhase==="fade"
+          ?smooth(0,POST_ALIEN_FADE_DURATION_MS,now-postAlienFadeStartedAt)
+          :postAlienPhase==="title"?1:0;
+        campingFadeRef.current.style.opacity=String(Math.max(fadeIn,fadeOut,assemblyFade,ignitionFade,postAlienFade));
+      }
+      const postAlienObjectiveActive=postAlienPhase==="runToCar";
+      if(postAlienObjectiveRef.current){
+        postAlienObjectiveRef.current.style.opacity=postAlienObjectiveActive?"1":"0";
+        postAlienObjectiveRef.current.style.visibility=postAlienObjectiveActive?"visible":"hidden";
+      }
+      if(postAlienMarkerDistanceRef.current&&postAlienObjectiveActive){
+        const dx=postAlienCarLocalX-2.35-campingPlayerX,dz=postAlienCarLocalZ+.12-campingPlayerZ;
+        postAlienMarkerDistanceRef.current.textContent=Math.max(0,Math.round(Math.hypot(dx,dz)))+" m";
+        const targetYaw=Math.atan2(dx,-dz);
+        const relativeYaw=Math.atan2(Math.sin(targetYaw-onFootYaw),Math.cos(targetYaw-onFootYaw));
+        if(postAlienMarkerArrowRef.current)postAlienMarkerArrowRef.current.style.transform="rotate("+String(relativeYaw*180/Math.PI)+"deg)";
+      }
+      const postAlienPromptActive=postAlienPhase==="awaitEnter";
+      if(postAlienPromptRef.current){
+        postAlienPromptRef.current.style.opacity=postAlienPromptActive?"1":"0";
+        postAlienPromptRef.current.style.visibility=postAlienPromptActive?"visible":"hidden";
+      }
+      if(postAlienMobileEnterRef.current){
+        postAlienMobileEnterRef.current.style.display=postAlienPromptActive&&supportsTouchControls?"inline-flex":"none";
+      }
+      if(postAlienFinalTitleRef.current){
+        const titleVisible=postAlienPhase==="title";
+        postAlienFinalTitleRef.current.style.opacity=titleVisible?"1":"0";
+        postAlienFinalTitleRef.current.style.visibility=titleVisible?"visible":"hidden";
+      }
+      if(postAlienNitroFxRef.current){
+        const driveAge=postAlienPhase==="drive"?now-postAlienDriveStartedAt:0;
+        const boostOpacity=postAlienPhase==="drive"?.18+.48*smooth(0,850,driveAge):0;
+        postAlienNitroFxRef.current.style.opacity=String(boostOpacity);
+        postAlienNitroFxRef.current.style.transform="scale("+String(1.02+boostOpacity*.035)+")";
       }
       if (gameHudRef.current) {
         const vehicleHudOpacity = smooth(DURATION + 0.1, DURATION + 0.9, elapsed) *
           (stageRef.current === "driving" || stageRef.current === "climbing" || stageRef.current === "escape" ? 1 : 0);
         gameHudRef.current.style.opacity = String(vehicleHudOpacity);
-        gameHudRef.current.style.visibility = vehicleHudOpacity > 0.001 ? "visible" : "hidden";
+        gameHudRef.current.style.visibility = vehicleHudOpacity > 0.001 && postAlienPhase!=="title" ? "visible" : "hidden";
       }
       // La radio se revela al acabar la toma aérea inicial y solo durante las fases dentro del auto.
       if (radioPanelRef.current) {
@@ -21447,6 +21830,9 @@ export function Route40LowPolyOpening() {
       if(campingBinocularsPickupHintRef.current){campingBinocularsPickupHintRef.current.style.opacity="0";campingBinocularsPickupHintRef.current.style.visibility="hidden";}
       if (worldMesh) gl.deleteBuffer(worldMesh.buffer);
       if (campingApproachMesh) gl.deleteBuffer(campingApproachMesh.buffer);
+       if(postAlienEscapeRoadMesh)gl.deleteBuffer(postAlienEscapeRoadMesh.buffer);
+       if(postAlienDriverDoorMesh)gl.deleteBuffer(postAlienDriverDoorMesh.buffer);
+       if(postAlienDriverDoorOpeningMesh)gl.deleteBuffer(postAlienDriverDoorOpeningMesh.buffer);
       if (campingCabinTrailMesh) gl.deleteBuffer(campingCabinTrailMesh.buffer);
       if (campingCabinMesh) gl.deleteBuffer(campingCabinMesh.buffer);
       if (campingCabinDoorMesh) gl.deleteBuffer(campingCabinDoorMesh.buffer);
@@ -22234,6 +22620,51 @@ export function Route40LowPolyOpening() {
           </span>
         </div>
       )}
+      <div
+        ref={postAlienObjectiveRef}
+        className="pointer-events-none absolute inset-x-0 top-[7%] z-[80] flex justify-center px-4 transition-opacity duration-200"
+        style={{opacity:0,visibility:"hidden"}}
+      >
+        <div className="border border-amber-100/30 bg-[#06101b]/78 px-5 py-3 text-center shadow-[0_8px_32px_rgba(0,0,0,.52)] backdrop-blur-md">
+          <p className="font-mono text-[9px] tracking-[.28em] text-amber-100/65">NUEVO OBJETIVO</p>
+          <p className="mt-1 font-mono text-sm font-bold tracking-[.20em] text-white sm:text-base">CORRE HACIA EL AUTO</p>
+          <p className="mt-1 flex items-center justify-center gap-2 font-mono text-[10px] tracking-[.14em] text-amber-100/85">
+            <span ref={postAlienMarkerArrowRef} className="inline-block text-base transition-transform duration-100">↑</span>
+            <span>AUTO</span><span ref={postAlienMarkerDistanceRef}>-- m</span>
+          </p>
+        </div>
+      </div>
+      <div
+        ref={postAlienPromptRef}
+        className="pointer-events-none absolute inset-x-0 bottom-[11%] z-[90] flex justify-center px-4 transition-opacity duration-200"
+        style={{opacity:0,visibility:"hidden"}}
+      >
+        <div className="flex flex-col items-center gap-3 border border-amber-100/35 bg-[#06101b]/85 px-6 py-4 shadow-[0_8px_35px_rgba(0,0,0,.64)] backdrop-blur-md">
+          <p className="font-mono text-sm font-bold tracking-[.2em] text-amber-50">[E] SUBIRSE AL AUTO</p>
+          <button
+            ref={postAlienMobileEnterRef}
+            type="button"
+            onClick={()=>postAlienEnterActionRef.current?.()}
+            className="pointer-events-auto hidden border border-amber-100/45 bg-amber-50/10 px-5 py-2 font-mono text-xs font-bold tracking-[.18em] text-amber-50"
+          >
+            SUBIRSE
+          </button>
+        </div>
+      </div>
+      <div
+        ref={postAlienNitroFxRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[34] opacity-0"
+        style={{background:"radial-gradient(ellipse at 50% 58%,rgba(57,198,255,.20),transparent 44%),repeating-linear-gradient(100deg,transparent 0%,rgba(126,225,255,.10) .35%,transparent .85%,transparent 3.2%)",mixBlendMode:"screen",transition:"opacity 90ms linear"}}
+      />
+      <div
+        ref={postAlienFinalTitleRef}
+        className="pointer-events-none absolute inset-0 z-[130] flex items-center justify-center bg-black px-5 text-center transition-opacity duration-500"
+        style={{opacity:0,visibility:"hidden"}}
+        aria-live="polite"
+      >
+        <h2 className="font-serif text-3xl font-medium tracking-[.08em] text-white drop-shadow-[0_2px_18px_rgba(255,255,255,.12)] sm:text-5xl">1 año después...</h2>
+      </div>
       <div ref={campingFadeRef} className="pointer-events-none absolute inset-0 z-[45] bg-black" style={{ opacity: 0 }} />
       <div
         ref={driverDialogueRef}
