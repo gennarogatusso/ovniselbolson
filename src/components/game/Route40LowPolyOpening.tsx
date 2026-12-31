@@ -11446,6 +11446,7 @@ export function Route40LowPolyOpening() {
   const postAlienPromptRef=useRef<HTMLDivElement|null>(null);
   const postAlienMobileEnterRef=useRef<HTMLButtonElement|null>(null);
   const postAlienFinalTitleRef=useRef<HTMLDivElement|null>(null);
+  const postAlienNitroFxRef=useRef<HTMLDivElement|null>(null);
   const [campingObjective, setCampingObjective] = useState<CampingObjective>("none");
   const [jeffWeaponHudVisible,setJeffWeaponHudVisible]=useState(false);
   const [jeffWeaponAmmo,setJeffWeaponAmmo]=useState(8);
@@ -17608,6 +17609,7 @@ export function Route40LowPolyOpening() {
         if(postAlienPhase==="airEvent"&&now-postAlienAirStartedAt>=POST_ALIEN_AIR_DURATION_MS){
           const airAudio=supersonicCraftAudioRef.current;
           if(airAudio){airAudio.pause();try{airAudio.currentTime=0;}catch{}}
+          try{engineAudioRef.current?.setRoadWind(0);}catch{}
           const airGain=supersonicCraftGraphRef.current?.gain;
           if(airGain&&engineAudioRef.current?.context.state!=="closed"){
             try{airGain.gain.setTargetAtTime(0,engineAudioRef.current!.context.currentTime,.085);}catch{}
@@ -18638,11 +18640,7 @@ export function Route40LowPolyOpening() {
           campingGroundY+seatGround+1.38,
           campingOriginZ+postAlienCarLocalZ+.38,
         ];
-        const seatTarget:V3=[
-          seatEye[0]+Math.sin(-Math.PI/2)*24,
-          seatEye[1]+.10,
-          seatEye[2]-Math.cos(-Math.PI/2)*24,
-        ];
+        const seatTarget:V3=[seatEye[0],seatEye[1]+.10,seatEye[2]-24];
         eye=[
           mix(postAlienBoardingStartEye[0],seatEye[0],boardingProgress),
           mix(postAlienBoardingStartEye[1],seatEye[1],boardingProgress),
@@ -21228,7 +21226,7 @@ export function Route40LowPolyOpening() {
         const vehicleHudOpacity = smooth(DURATION + 0.1, DURATION + 0.9, elapsed) *
           (stageRef.current === "driving" || stageRef.current === "climbing" || stageRef.current === "escape" ? 1 : 0);
         gameHudRef.current.style.opacity = String(vehicleHudOpacity);
-        gameHudRef.current.style.visibility = vehicleHudOpacity > 0.001 ? "visible" : "hidden";
+        gameHudRef.current.style.visibility = vehicleHudOpacity > 0.001 && postAlienPhase!=="title" ? "visible" : "hidden";
       }
       // La radio se revela al acabar la toma aérea inicial y solo durante las fases dentro del auto.
       if (radioPanelRef.current) {
