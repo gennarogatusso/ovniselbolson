@@ -33,16 +33,24 @@ export function getPostAlienPhaseProgress(startedAt: number, now: number, durati
 }
 
 /**
- * Extends the existing campground road smoothly from its last generated section.
- * The caller supplies the old road's center at the join point to guarantee continuity.
+ * Extends the campground road and aligns it with the existing bridge over the river.
+ * The supplied start center makes the join match the original parking road exactly.
  */
-export function getPostAlienRoadCenter(z: number, startCenter: number, startZ = -68, endZ = -258) {
-  const distance = Math.max(0, startZ - z);
-  const length = Math.max(1, startZ - endZ);
-  const progress = smoothstep(distance / length);
-  const bend = Math.sin(progress * Math.PI * 0.92) * 9.5;
-  const drift = progress * 19;
-  return startCenter + bend + drift;
+export function getPostAlienRoadCenter(
+  z: number,
+  startCenter: number,
+  startZ = -68,
+  bridgeX = 32,
+  bridgeZ = -134,
+  endZ = -258,
+) {
+  if (z >= startZ) return startCenter;
+  if (z >= bridgeZ) {
+    const progress = smoothstep((startZ - z) / Math.max(1, startZ - bridgeZ));
+    return startCenter + (bridgeX - startCenter) * progress;
+  }
+  const progress = smoothstep((bridgeZ - z) / Math.max(1, bridgeZ - endZ));
+  return bridgeX + progress * 19 + Math.sin(progress * Math.PI * 0.86) * 5;
 }
 
 /** One saucer leading exactly three fighter jets and five B-2 bombers. */
