@@ -2346,6 +2346,7 @@ function campingWalkingHeight(x: number, z: number) {
 }
 
 function postAlienEscapeRoadCenter(z:number) {
+  if(z>=-68)return campingPathCenter(z);
   return getPostAlienRoadCenter(z,campingPathCenter(-68),-68,32,campingRiverCenter(32),-258);
 }
 
@@ -2365,7 +2366,7 @@ function buildPostAlienEscapeRoad() {
     const left1:V3=[center1-half1,ground(center1-half1,z1),z1],right1:V3=[center1+half1,ground(center1+half1,z1),z1];
     const asphalt=index%5===0?hex("#4b4b47"):index%3===0?hex("#414440"):hex("#454642");
     road.quad(left0,right0,right1,left1,asphalt);
-    const shoulder0=half0+1.25,shoulder1=half1+1.25;
+    const shoulder0=half0+mix(1.25,.12,narrow0),shoulder1=half1+mix(1.25,.12,narrow1);
     road.quad([center0-shoulder0,ground(center0-shoulder0,z0)-.012,z0],left0,left1,[center1-shoulder1,ground(center1-shoulder1,z1)-.012,z1],hex("#6a6251"));
     road.quad(right0,[center0+shoulder0,ground(center0+shoulder0,z0)-.012,z0],[center1+shoulder1,ground(center1+shoulder1,z1)-.012,z1],right1,hex("#6a6251"));
     const track=Math.min(.62,half0*.42,half1*.42);
@@ -5135,10 +5136,15 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
   // el camino, el puente, la ribera y una pequeña explanada firme para la carpa.
   const plantedTrees: CampingObstacle[] = [];
   const pendingMountainPines: Array<{x:number;z:number;height:number;seed:number}> = [];
+  const isPostAlienEscapeRoadReserved=(x:number,z:number,extra=0)=>{
+    if(z>=-66||z<=-262)return false;
+    return Math.abs(x-postAlienEscapeRoadCenter(z))<8.6+extra;
+  };
   let nearForestCount = 0;
   const tryNearForestTree = (x: number, z: number, height: number, seed: number) => {
     if (x < -238 || x > 238 || z > 25 || z < -286) return;
     if (isCampingCrossLookoutTreeReserved(x,z,height)) return;
+    if (isPostAlienEscapeRoadReserved(x,z)) return;
     if (z > -74 && Math.abs(x) < 20.5) return;
     if (Math.abs(z - campingRiverCenter(x)) < 13.8) return;
     if (isCampingAccessTrail(x, z, 4.2) || isCampingBridgeAccess(x, z, 10.5)) return;
@@ -5237,6 +5243,7 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
   const tryFarBankTree = (x: number, z: number, height: number, seed: number) => {
     if (x < -230 || x > 230 || z < -278) return;
     if (isCampingCrossLookoutTreeReserved(x,z,height)) return;
+    if (isPostAlienEscapeRoadReserved(x,z)) return;
     if (z > campingRiverCenter(x) - 30) return;
     if (Math.abs(z - campingRiverCenter(x)) < 13.8) return;
     if (isCampingAccessTrail(x, z, 4.2) || isCampingBridgeAccess(x, z, 10.5)) return;
@@ -5327,6 +5334,7 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
     if (isCampingTentClearing(x, z, 9.0) || isCampingAccessTrail(x, z, 4.0) || isCampingBridgeAccess(x, z)) continue;
     const y = campingTerrainHeight(x, z);
     const radius = 0.85 + landscapeRandom() * 1.0;
+    if(isPostAlienEscapeRoadReserved(x,z,radius+1.0))continue;
     obstacles.push({x,z,radius:radius+0.25});
     const shrubColor = i % 3 === 0 ? hex("#385941") : i % 3 === 1 ? hex("#496545") : hex("#2b493a");
     canopyMesh.ellipsoid(x, y + 0.48, z, radius, 0.62 + landscapeRandom() * 0.35, radius * 0.82, shrubColor, 7, 4);
@@ -5346,6 +5354,7 @@ function buildCampingApproach(obstacles: CampingObstacle[], shadowData: Array<{x
     if (isCampingTentClearing(x, z, 8.5) || isCampingAccessTrail(x, z, 3.8) || isCampingBridgeAccess(x, z)) continue;
     const y = campingTerrainHeight(x, z);
     const radius = 0.28 + landscapeRandom() * 0.72;
+    if(isPostAlienEscapeRoadReserved(x,z,radius+0.8))continue;
     obstacles.push({x,z,radius:radius+0.42});
     mesh.ellipsoid(x, y + radius * 0.36, z, radius, radius * 0.58, radius * 0.7,
       i % 3 === 0 ? hex("#77776c") : i % 3 === 1 ? hex("#626a65") : hex("#4b5c59"), 7, 4);
