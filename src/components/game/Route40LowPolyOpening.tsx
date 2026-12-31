@@ -14464,6 +14464,45 @@ export function Route40LowPolyOpening() {
         if(enemy.state==="dead"&&now-enemy.dyingAt>22000)finalAlienEnemies.splice(index,1);
       }
     };
+    const beginPostAlienAirEvent=(now:number)=>{
+      if(postAlienPhase!=="runToCar"||finalAlienKillCountLocal!==FINAL_ALIEN_COUNT)return;
+      postAlienPhase="airEvent";postAlienAirStartedAt=now;
+      postAlienAirOriginX=campingPlayerX;postAlienAirOriginZ=campingPlayerZ;
+      keys.clear();resetMobileTouchControls();
+      onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+      jeffSG553FrameRef.current.aiming=false;jeffWeaponAimBlend=0;
+      setJeffWeaponHudVisible(false);
+      if(document.pointerLockElement===canvas)document.exitPointerLock();
+      engineAudioRef.current?.pauseRadio();
+      try{
+        const audioEngine=ensureEngineAudio(),flyoverAudio=supersonicCraftAudioRef.current;
+        if(flyoverAudio){
+          flyoverAudio.pause();flyoverAudio.currentTime=0;flyoverAudio.playbackRate=1.16;
+          const gain=supersonicCraftGraphRef.current?.gain;
+          gain?.gain.setTargetAtTime(clamp(gameVolumeRef.current*.92,0,.92),audioEngine.context.currentTime,.045);
+          if(audioEngine.context.state!=="running")void audioEngine.context.resume().catch(()=>{});
+          void flyoverAudio.play().catch(error=>console.warn("No se pudo iniciar la persecución aérea final",error));
+        }
+      }catch(error){console.warn("No se pudo iniciar el audio de la persecución aérea",error);}
+    };
+    const startPostAlienBoarding=()=>{
+      if(postAlienPhase!=="awaitEnter")return;
+      postAlienPhase="boarding";postAlienBoardingStartedAt=performance.now();
+      const ground=campingPlayerSurfaceHeight(campingPlayerX,campingPlayerZ);
+      const playerWorldX=campingOriginX+campingPlayerX,playerWorldY=campingGroundY+ground,playerWorldZ=campingOriginZ+campingPlayerZ;
+      postAlienBoardingStartEye=[playerWorldX,playerWorldY+1.58,playerWorldZ];
+      postAlienBoardingStartTarget=[
+        playerWorldX+Math.sin(onFootYaw)*24,
+        playerWorldY+1.58+Math.sin(onFootPitch)*24,
+        playerWorldZ-Math.cos(onFootYaw)*24,
+      ];
+      keys.clear();resetMobileTouchControls();
+      onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+      if(document.pointerLockElement===canvas)document.exitPointerLock();
+      engineAudioRef.current?.pauseRadio();
+    };
+    postAlienEnterActionRef.current=startPostAlienBoarding;
+
     let lastCampingShadowProgress = -1;
     let campingSunMesh: Mesh | null = null;
     let campingSunGlowMesh: Mesh | null = null;
@@ -17560,6 +17599,55 @@ export function Route40LowPolyOpening() {
         }
       }
       updateFinalAlienHunt(now,dt);
+      if(stageRef.current==="campingAfterMeteor"&&!campingPortalDimensionActive){
+        if(postAlienPhase==="runToCar"){
+          const doorX=postAlienCarLocalX+2.35,doorZ=postAlienCarLocalZ+.12;
+          const distance=Math.hypot(campingPlayerX-doorX,campingPlayerZ-doorZ);
+          if(distance<=5.25)beginPostAlienAirEvent(now);
+        }
+        if(postAlienPhase==="airEvent"&&now-postAlienAirStartedAt>=POST_ALIEN_AIR_DURATION_MS){
+          const airAudio=supersonicCraftAudioRef.current;
+          if(airAudio){airAudio.pause();try{airAudio.currentTime=0;}catch{}}
+          const airGain=supersonicCraftGraphRef.current?.gain;
+          if(airGain&&engineAudioRef.current?.context.state!=="closed"){
+            try{airGain.gain.setTargetAtTime(0,engineAudioRef.current!.context.currentTime,.085);}catch{}
+          }
+          postAlienPhase="awaitEnter";postAlienReturnStartedAt=now;
+          campingPlayerX=postAlienCarLocalX+2.35;campingPlayerZ=postAlienCarLocalZ+.12;
+          onFootYaw=Math.atan2(postAlienCarLocalX-campingPlayerX,-(postAlienCarLocalZ-campingPlayerZ));
+          onFootPitch=0;onFootMoving=false;onFootRunBlend=0;onFootCrouchBlend=0;onFootCameraLean=0;
+          keys.clear();resetMobileTouchControls();
+        }
+        if(postAlienPhase==="awaitEnter"&&postAlienReturnStartedAt>0&&now-postAlienReturnStartedAt>640){
+          postAlienReturnStartedAt=0;
+        }
+        if(postAlienPhase==="boarding"&&now-postAlienBoardingStartedAt>=POST_ALIEN_BOARDING_DURATION_MS){
+          postAlienPhase="drive";postAlienDriveStartedAt=now;postAlienDriveStartProgress=campingProgress;
+          try{
+            const audio=ensureEngineAudio();
+            audio.setThrottle(1.18);audio.setRoadSpeed(1.75);
+          }catch(error){console.warn("No se pudo iniciar el motor durante el escape",error);}
+        }
+        if(postAlienPhase==="drive"){
+          const driveProgress=getPostAlienPhaseProgress(postAlienDriveStartedAt,now,POST_ALIEN_DRIVE_DURATION_MS);
+          campingProgress=postAlienDriveStartProgress+165*(driveProgress*driveProgress*(3-2*driveProgress));
+          driveSpeed=mix(10.2,22.8,driveProgress);
+          try{engineAudioRef.current?.setThrottle(mix(1.12,1.22,driveProgress));engineAudioRef.current?.setRoadSpeed(1.25+driveProgress*.75);}catch{}
+          if(driveProgress>=1){
+            postAlienPhase="fade";postAlienFadeStartedAt=now;
+            try{engineAudioRef.current?.setThrottle(.28);engineAudioRef.current?.setRoadSpeed(.55);}catch{}
+          }
+        }
+        if(postAlienPhase==="fade"){
+          const fadeProgress=getPostAlienPhaseProgress(postAlienFadeStartedAt,now,POST_ALIEN_FADE_DURATION_MS);
+          campingProgress=postAlienDriveStartProgress+165+fadeProgress*12;
+          try{engineAudioRef.current?.setThrottle(.28*(1-fadeProgress));engineAudioRef.current?.setRoadSpeed(.55*(1-fadeProgress));}catch{}
+          if(fadeProgress>=1){
+            postAlienPhase="title";
+            try{engineAudioRef.current?.setThrottle(0);engineAudioRef.current?.setRoadSpeed(0);engineAudioRef.current?.pauseRadio();}catch{}
+          }
+        }
+      }
       const meteorSequenceAge=campingMeteorSequenceStartedAt>0?now-campingMeteorSequenceStartedAt:-1;
       const meteorImpactAge=meteorSequenceAge-CAMPING_METEOR_IMPACT_OFFSET_MS;
       const meteorImpactWorld:V3=[campingOriginX+campingMeteorImpactLocalX,campingGroundY+campingGroundHeight(campingMeteorImpactLocalX,campingMeteorImpactLocalZ),campingOriginZ+campingMeteorImpactLocalZ];
