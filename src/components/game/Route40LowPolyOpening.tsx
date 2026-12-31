@@ -26,9 +26,12 @@ import {
   POST_ALIEN_BOARDING_DURATION_MS,
   POST_ALIEN_DRIVE_DURATION_MS,
   POST_ALIEN_FADE_DURATION_MS,
+  POST_ALIEN_FADE_DRIVE_DISTANCE,
+  createPostAlienEscapeRoute,
   getPostAlienAerialFormation,
   getPostAlienPhaseProgress,
-  getPostAlienRoadCenter,
+  samplePostAlienEscapeRoute,
+  type PostAlienEscapeRoute,
 } from "./post-alien-escape";
 import {
   FINAL_ALIEN_COUNT,
@@ -2345,34 +2348,37 @@ function campingWalkingHeight(x: number, z: number) {
   return campingGroundHeight(x, z);
 }
 
-function postAlienEscapeRoadCenter(z:number) {
-  if(z>=-68)return campingPathCenter(z);
-  return getPostAlienRoadCenter(z,campingPathCenter(-68),-68,32,campingRiverCenter(32),-258);
-}
-
-function buildPostAlienEscapeRoad() {
+function buildPostAlienEscapeRoad(route:PostAlienEscapeRoute) {
   const road = new MeshBuilder();
-  const bridgeZ = campingRiverCenter(32);
-  const segments = 86;
-  for(let index=0;index<segments;index++){
-    const z0=-62-index*2.35;
-    const z1=Math.max(-264,z0-2.35);
-    const center0=postAlienEscapeRoadCenter(z0),center1=postAlienEscapeRoadCenter(z1);
-    const narrow0=1-smooth(18.5,28,Math.abs(z0-bridgeZ));
-    const narrow1=1-smooth(18.5,28,Math.abs(z1-bridgeZ));
-    const half0=mix(5.35,1.12,narrow0),half1=mix(5.35,1.12,narrow1);
-    const ground=(x:number,z:number)=>campingWalkingHeight(x,z)+0.035;
-    const left0:V3=[center0-half0,ground(center0-half0,z0),z0],right0:V3=[center0+half0,ground(center0+half0,z0),z0];
-    const left1:V3=[center1-half1,ground(center1-half1,z1),z1],right1:V3=[center1+half1,ground(center1+half1,z1),z1];
-    const asphalt=index%5===0?hex("#4b4b47"):index%3===0?hex("#414440"):hex("#454642");
-    road.quad(left0,right0,right1,left1,asphalt);
-    const shoulder0=half0+mix(1.25,.12,narrow0),shoulder1=half1+mix(1.25,.12,narrow1);
-    road.quad([center0-shoulder0,ground(center0-shoulder0,z0)-.012,z0],left0,left1,[center1-shoulder1,ground(center1-shoulder1,z1)-.012,z1],hex("#6a6251"));
-    road.quad(right0,[center0+shoulder0,ground(center0+shoulder0,z0)-.012,z0],[center1+shoulder1,ground(center1+shoulder1,z1)-.012,z1],right1,hex("#6a6251"));
-    const track=Math.min(.62,half0*.42,half1*.42);
-    road.quad([center0-track,ground(center0-track,z0)+.006,z0],[center0-track+.12,ground(center0-track+.12,z0)+.006,z0],[center1-track+.12,ground(center1-track+.12,z1)+.006,z1],[center1-track,ground(center1-track,z1)+.006,z1],hex("#353936"));
-    road.quad([center0+track-.12,ground(center0+track-.12,z0)+.006,z0],[center0+track,ground(center0+track,z0)+.006,z0],[center1+track,ground(center1+track,z1)+.006,z1],[center1+track-.12,ground(center1+track-.12,z1)+.006,z1],hex("#353936"));
-    if(z1<=-264)break;
+  const gravel=hex("#5a5146"),asphalt=hex("#414440"),shoulder=hex("#6a6251");
+  const pointSide=(point:PostAlienEscapeRoute["points"][number],normalX:number,normalZ:number,side:number,extra=0):V3=>{
+    const width=point.halfWidth+extra;
+    return [point.x+normalX*side*width,point.surfaceY+(extra>0?.012:.035),point.z+normalZ*side*width];
+  };
+  for(let index=0;index<route.points.length-1;index++){
+    const a=route.points[index]!,b=route.points[index+1]!;
+    const dx=b.x-a.x,dz=b.z-a.z,length=Math.max(.001,Math.hypot(dx,dz));
+    const normalX=dz/length,normalZ=-dx/length;
+    const leftA=pointSide(a,normalX,normalZ,-1),rightA=pointSide(a,normalX,normalZ,1);
+    const leftB=pointSide(b,normalX,normalZ,-1),rightB=pointSide(b,normalX,normalZ,1);
+    const blend=(a.asphaltBlend+b.asphaltBlend)*.5;
+    const roadColor:V3=[
+      mix(gravel[0],asphalt[0],blend),
+      mix(gravel[1],asphalt[1],blend),
+      mix(gravel[2],asphalt[2],blend),
+    ];
+    road.quad(leftA,leftB,rightB,rightA,roadColor);
+    road.quad(
+      pointSide(a,normalX,normalZ,-1,0.82),
+      pointSide(b,normalX,normalZ,-1,0.82),
+      leftB,leftA,shoulder,
+    );
+    road.quad(
+      rightA,rightB,
+      pointSide(b,normalX,normalZ,1,0.82),
+      pointSide(a,normalX,normalZ,1,0.82),
+      shoulder,
+    );
   }
   return road;
 }
@@ -12222,7 +12228,7 @@ export function Route40LowPolyOpening() {
     let finalAlienPulseStartedAt=0,finalAlienPulseX=0,finalAlienPulseZ=0;
     let postAlienPhase:PostAlienEscapePhase="idle";
     let postAlienAirStartedAt=0,postAlienBoardingStartedAt=0,postAlienDriveStartedAt=0,postAlienFadeStartedAt=0,postAlienReturnStartedAt=0;
-    let postAlienCarLocalX=0,postAlienCarLocalZ=0,postAlienAirOriginX=0,postAlienAirOriginZ=0,postAlienDriveStartProgress=0;
+    let postAlienCarLocalX=0,postAlienCarLocalZ=0,postAlienAirOriginX=0,postAlienAirOriginZ=0,postAlienDriveDistance=0;
     let postAlienAirReturnEye:V3=[0,0,0],postAlienAirReturnTarget:V3=[0,0,0],postAlienBoardingStartEye:V3=[0,0,0],postAlienBoardingStartTarget:V3=[0,0,0];
     const finalAlienEnemies:FinalAlienEnemy[]=[];
     let campingMeteorSequenceStartedAt=0,campingMeteorImpactLocalX=66,campingMeteorImpactLocalZ=-198;
@@ -12370,6 +12376,7 @@ export function Route40LowPolyOpening() {
         current==="campingResting"||current==="campingCinematic";
     };
     const playJeffMechanicalClick=()=>{
+      if(postAlienPhase!=="idle")return;
       const audio=engineAudioRef.current,context=audio?.context,master=audio?.master;
       if(!context||!master||context.state==="closed")return;
       if(context.state!=="running")void context.resume().catch(()=>{});
@@ -12382,7 +12389,8 @@ export function Route40LowPolyOpening() {
         gain.gain.setValueAtTime(.0001,at);gain.gain.linearRampToValueAtTime(.048,at+.006);
         gain.gain.exponentialRampToValueAtTime(.0001,at+.105);
         oscillator.connect(band);band.connect(gain);gain.connect(master);
-        oscillator.onended=()=>{try{oscillator.disconnect();band.disconnect();gain.disconnect();}catch{}};
+        activeJeffWeaponAudioNodes.add(oscillator);
+        oscillator.onended=()=>{activeJeffWeaponAudioNodes.delete(oscillator);try{oscillator.disconnect();band.disconnect();gain.disconnect();}catch{}};
         oscillator.start(at);oscillator.stop(at+.11);
       }catch(error){console.warn("No se pudo reproducir el clic mecánico de la SG 553",error);}
     };
@@ -12521,7 +12529,7 @@ export function Route40LowPolyOpening() {
     };
     const reloadJeffWeapon=()=>{
       const weapon=jeffSG553FrameRef.current;
-      if(!(jeffWeaponCollected||jeffWeaponOwnedRef.current)||!weapon.pickupComplete||weapon.reloading||
+      if(postAlienPhase!=="idle"||!(jeffWeaponCollected||jeffWeaponOwnedRef.current)||!weapon.pickupComplete||weapon.reloading||
         weapon.bullets>=8||weapon.reserve<=0||pausedRef.current||finalAlienPlayerDeadAt>0||
         !isJeffWeaponGameplayStage()||campingBasementLockerStage!=="idle")return;
       weapon.reloading=true;weapon.reloadStartedAt=performance.now();weapon.aiming=false;
@@ -12529,7 +12537,7 @@ export function Route40LowPolyOpening() {
     };
     const fireJeffWeapon=()=>{
       const weapon=jeffSG553FrameRef.current,now=performance.now();
-      if(!(jeffWeaponCollected||jeffWeaponOwnedRef.current)||!weapon.pickupComplete||weapon.reloading||
+      if(postAlienPhase!=="idle"||!(jeffWeaponCollected||jeffWeaponOwnedRef.current)||!weapon.pickupComplete||weapon.reloading||
         weapon.bullets<=0||now<jeffWeaponNextShotAt||pausedRef.current||finalAlienPlayerDeadAt>0||
         !isJeffWeaponGameplayStage()||campingBasementLockerStage!=="idle")return;
       jeffWeaponNextShotAt=now+145;weapon.bullets=Math.max(0,weapon.bullets-1);weapon.shotAt=now;
@@ -12563,10 +12571,15 @@ export function Route40LowPolyOpening() {
               postAlienPhase="runToCar";
               postAlienCarLocalX=campingPathCenter(-campingProgress);
               postAlienCarLocalZ=-campingProgress;
+              stopJeffWeaponAudio();
+              jeffWeaponNextShotAt=0;
+              jeffSG553FrameRef.current.aiming=false;
+              jeffSG553FrameRef.current.reloading=false;
+              jeffSG553FrameRef.current.reloadStartedAt=0;
+              jeffSG553FrameRef.current.shotAt=0;
+              jeffWeaponAimBlend=0;
               setFinalAlienHuntVisible(false);
               setJeffWeaponHudVisible(false);
-              jeffSG553FrameRef.current.aiming=false;
-              jeffWeaponAimBlend=0;
               revealCampingObjective("none");
               console.info("OBJETIVO FINAL completado: 8/8 alienígenas eliminados. Nuevo objetivo: CORRE HACIA EL AUTO.");
             }
@@ -12597,7 +12610,8 @@ export function Route40LowPolyOpening() {
           delay.delayTime.value=.29;filter.type="lowpass";filter.frequency.value=1450;echo.gain.value=.23;
           source.connect(panner);panner.connect(dry);dry.connect(compressor);compressor.connect(master);
           panner.connect(delay);delay.connect(filter);filter.connect(echo);echo.connect(master);
-          source.onended=()=>{try{source.disconnect();panner.disconnect();dry.disconnect();compressor.disconnect();delay.disconnect();filter.disconnect();echo.disconnect();}catch{}};
+          activeJeffWeaponAudioNodes.add(source);
+          source.onended=()=>{activeJeffWeaponAudioNodes.delete(source);try{source.disconnect();panner.disconnect();dry.disconnect();compressor.disconnect();delay.disconnect();filter.disconnect();echo.disconnect();}catch{}};
           source.start(context.currentTime);
           source.stop(context.currentTime+(buffer?Math.min(2.8,Math.max(.2,buffer.duration)):.27));
           if(shot.hit){
@@ -12611,7 +12625,8 @@ export function Route40LowPolyOpening() {
             impactGain.gain.linearRampToValueAtTime(shot.material==="metal"?.065:.045,context.currentTime+.006);
             impactGain.gain.exponentialRampToValueAtTime(.0001,context.currentTime+.22);
             impact.connect(impactFilter);impactFilter.connect(impactGain);impactGain.connect(master);
-            impact.onended=()=>{try{impact.disconnect();impactFilter.disconnect();impactGain.disconnect();}catch{}};
+            activeJeffWeaponAudioNodes.add(impact);
+            impact.onended=()=>{activeJeffWeaponAudioNodes.delete(impact);try{impact.disconnect();impactFilter.disconnect();impactGain.disconnect();}catch{}};
             impact.start(context.currentTime);impact.stop(context.currentTime+.23);
           }
         }catch(error){console.warn("No se pudo reproducir el sonido de la SG 553",error);}
@@ -12619,7 +12634,7 @@ export function Route40LowPolyOpening() {
     };
     jeffWeaponAimActionRef.current=(aiming:boolean)=>{
       const weapon=jeffSG553FrameRef.current;
-      if(!(jeffWeaponCollected||jeffWeaponOwnedRef.current)||!weapon.pickupComplete||weapon.reloading||
+      if(postAlienPhase!=="idle"||!(jeffWeaponCollected||jeffWeaponOwnedRef.current)||!weapon.pickupComplete||weapon.reloading||
         !isJeffWeaponGameplayStage()||campingBasementLockerStage!=="idle")return;
       if(weapon.aiming===aiming)return;
       weapon.aiming=aiming;
@@ -13756,7 +13771,10 @@ export function Route40LowPolyOpening() {
         }
       }
       if(key==="control"&&(stageRef.current==="campingOnFoot"||stageRef.current==="campingAfterMeteor")){event.preventDefault();keys.add("control");return;}
-      if(key==="r"&&!event.repeat&&(jeffWeaponCollected||jeffWeaponOwnedRef.current)){
+      if(key==="r"&&!event.repeat&&postAlienPhase==="runToCar"){
+        event.preventDefault();keys.add("r");return;
+      }
+      if(key==="r"&&!event.repeat&&postAlienPhase==="idle"&&(jeffWeaponCollected||jeffWeaponOwnedRef.current)){
         event.preventDefault();event.stopPropagation();reloadJeffWeapon();return;
       }
       if (key === "r" && !event.repeat) {
@@ -13869,7 +13887,7 @@ export function Route40LowPolyOpening() {
     // Esto permite disparar con el izquierdo mientras el derecho mantiene activa la mira.
     const onMouseDown = (event: MouseEvent) => {
       if (event.button !== 0 && event.button !== 2) return;
-      if (!(jeffWeaponCollected || jeffWeaponOwnedRef.current) ||
+      if (postAlienPhase !== "idle" || !(jeffWeaponCollected || jeffWeaponOwnedRef.current) ||
         !jeffSG553FrameRef.current.pickupComplete || !isJeffWeaponGameplayStage() ||
         campingBasementLockerStage !== "idle") return;
       event.preventDefault();
@@ -14103,6 +14121,14 @@ export function Route40LowPolyOpening() {
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointercancel", onPointerUp);
     window.addEventListener("wheel",onWheel,{passive:false});
+    let postAlienEscapeRoute:PostAlienEscapeRoute|null=null;
+    const activeJeffWeaponAudioNodes=new Set<AudioScheduledSourceNode>();
+    const stopJeffWeaponAudio=()=>{
+      for(const node of activeJeffWeaponAudioNodes){
+        try{node.stop();}catch{}
+      }
+      activeJeffWeaponAudioNodes.clear();
+    };
     let worldMesh: Mesh | null = null;
     let destinationSignMesh: Mesh | null = null;
     let skyMesh: Mesh | null = null;
@@ -15002,7 +15028,7 @@ export function Route40LowPolyOpening() {
       finalAlienRespawnX=0;finalAlienRespawnZ=0;finalAlienRespawnYaw=0;
       finalAlienPulseStartedAt=0;finalAlienPulseX=0;finalAlienPulseZ=0;finalAlienEnemies.length=0;
       postAlienPhase="idle";postAlienAirStartedAt=0;postAlienBoardingStartedAt=0;postAlienDriveStartedAt=0;postAlienFadeStartedAt=0;postAlienReturnStartedAt=0;
-      postAlienCarLocalX=0;postAlienCarLocalZ=0;postAlienAirOriginX=0;postAlienAirOriginZ=0;postAlienDriveStartProgress=0;
+      postAlienCarLocalX=0;postAlienCarLocalZ=0;postAlienAirOriginX=0;postAlienAirOriginZ=0;postAlienDriveDistance=0;
       postAlienAirReturnEye=[0,0,0];postAlienAirReturnTarget=[0,0,0];postAlienBoardingStartEye=[0,0,0];postAlienBoardingStartTarget=[0,0,0];
       postAlienEnterActionRef.current=null;
       if(postAlienObjectiveRef.current){postAlienObjectiveRef.current.style.opacity="0";postAlienObjectiveRef.current.style.visibility="hidden";}
@@ -16242,12 +16268,23 @@ export function Route40LowPolyOpening() {
             const treeCanopyBuilder = new MeshBuilder();
             campingApproachMesh=createMesh(gl,buildCampingApproach(campingObstacles,campingTreeShadowData,treeCanopyBuilder));
             try{
-              postAlienEscapeRoadMesh=createMesh(gl,buildPostAlienEscapeRoad());
+              postAlienEscapeRoute=createPostAlienEscapeRoute({
+                startX:campingPathCenter(-48),
+                startZ:-48,
+                accessCenterAt:campingPathCenter,
+                accessSurfaceYAt:(x,z)=>campingWalkingHeight(x,z),
+                accessVehicleYAt:(x,z)=>campingWalkingHeight(x,z),
+                highwayCenterAt:(z)=>roadCenter(campingOriginZ+z)-campingOriginX,
+                highwaySurfaceYAt:(_x,z)=>roadHeightAt(campingOriginZ+z)-campingGroundY,
+                highwayVehicleYAt:(_x,z)=>roadHeightAt(campingOriginZ+z)-.18-campingGroundY,
+                endZ:128,
+              });
+              postAlienEscapeRoadMesh=createMesh(gl,buildPostAlienEscapeRoad(postAlienEscapeRoute));
               postAlienDriverDoorMesh=createMesh(gl,buildPostAlienDriverDoor());
               postAlienDriverDoorOpeningMesh=createMesh(gl,buildPostAlienDriverDoorOpening());
             }catch(postAlienMeshError){
               console.warn("No se pudieron preparar algunas mallas de la secuencia de escape; se conserva el camping.",postAlienMeshError);
-              postAlienEscapeRoadMesh=null;postAlienDriverDoorMesh=null;postAlienDriverDoorOpeningMesh=null;
+              postAlienEscapeRoute=null;postAlienEscapeRoadMesh=null;postAlienDriverDoorMesh=null;postAlienDriverDoorOpeningMesh=null;
             }
             campingBasementAnchor=findCampingBasementAnchor(campingObstacles);
             campingBasementBaseGround=campingGroundHeight(campingBasementAnchor.x,campingBasementAnchor.z);
@@ -17644,7 +17681,7 @@ export function Route40LowPolyOpening() {
           postAlienReturnStartedAt=0;
         }
         if(postAlienPhase==="boarding"&&now-postAlienBoardingStartedAt>=POST_ALIEN_BOARDING_DURATION_MS){
-          postAlienPhase="drive";postAlienDriveStartedAt=now;postAlienDriveStartProgress=campingProgress;
+          postAlienPhase="drive";postAlienDriveStartedAt=now;postAlienDriveDistance=0;
           nitroStartedAt=now;nitroCooldownUntil=0;nitroVisualFadeStartedAt=0;nitroBurstStartedAt=now;
           try{
             const audio=ensureEngineAudio();
@@ -17653,7 +17690,10 @@ export function Route40LowPolyOpening() {
         }
         if(postAlienPhase==="drive"){
           const driveProgress=getPostAlienPhaseProgress(postAlienDriveStartedAt,now,POST_ALIEN_DRIVE_DURATION_MS);
-          campingProgress=postAlienDriveStartProgress+165*(driveProgress*driveProgress*(3-2*driveProgress));
+          const routeDriveDistance=Math.max(0,(postAlienEscapeRoute?.totalDistance??0)-POST_ALIEN_FADE_DRIVE_DISTANCE);
+          postAlienDriveDistance=routeDriveDistance*(driveProgress*driveProgress*(3-2*driveProgress));
+          const routePosition=postAlienEscapeRoute?samplePostAlienEscapeRoute(postAlienEscapeRoute,postAlienDriveDistance):null;
+          if(routePosition)campingProgress=-routePosition.z;
           driveSpeed=mix(10.2,22.8,driveProgress);
           try{engineAudioRef.current?.setThrottle(mix(1.12,1.22,driveProgress));engineAudioRef.current?.setRoadSpeed(1.25+driveProgress*.75);}catch{}
           if(driveProgress>=1){
@@ -17664,7 +17704,9 @@ export function Route40LowPolyOpening() {
         }
         if(postAlienPhase==="fade"){
           const fadeProgress=getPostAlienPhaseProgress(postAlienFadeStartedAt,now,POST_ALIEN_FADE_DURATION_MS);
-          campingProgress=postAlienDriveStartProgress+165+fadeProgress*12;
+          postAlienDriveDistance=Math.max(0,(postAlienEscapeRoute?.totalDistance??0)-POST_ALIEN_FADE_DRIVE_DISTANCE)+POST_ALIEN_FADE_DRIVE_DISTANCE*fadeProgress;
+          const routePosition=postAlienEscapeRoute?samplePostAlienEscapeRoute(postAlienEscapeRoute,postAlienDriveDistance):null;
+          if(routePosition)campingProgress=-routePosition.z;
           try{engineAudioRef.current?.setThrottle(.28*(1-fadeProgress));engineAudioRef.current?.setRoadSpeed(.55*(1-fadeProgress));}catch{}
           if(fadeProgress>=1){
             postAlienPhase="title";
@@ -17827,13 +17869,18 @@ export function Route40LowPolyOpening() {
       gl.uniform3f(bunkerSectorBPositionLocation,bunkerWorldOriginX+9.0,bunkerWorldOriginY-7.7,bunkerWorldOriginZ-78.0);
       gl.uniform1f(bunkerSectorBStrengthLocation,bunkerInteriorActive&&bunkerGeneratorAge>=0?smooth(2600,5000,bunkerGeneratorAge)*.82:0);
       const postAlienDriving=postAlienPhase==="drive"||postAlienPhase==="fade"||postAlienPhase==="title";
-      const carLocalZ=-campingProgress;
-      const carLocalX=postAlienDriving?postAlienEscapeRoadCenter(carLocalZ):campingPathCenter(carLocalZ);
-      const carZ = campingStage ? campingOriginZ - campingProgress : elapsed < DURATION ? -elapsed * 4.1 : -DURATION * 4.1 - travelled;
+      const postAlienRoutePoint=postAlienDriving&&postAlienEscapeRoute
+        ?samplePostAlienEscapeRoute(postAlienEscapeRoute,postAlienDriveDistance):null;
+      const carLocalZ=postAlienRoutePoint?.z??-campingProgress;
+      const carLocalX=postAlienRoutePoint?.x??campingPathCenter(carLocalZ);
+      const carZ = campingStage ? campingOriginZ + carLocalZ : elapsed < DURATION ? -elapsed * 4.1 : -DURATION * 4.1 - travelled;
       const carX = campingStage ? campingOriginX + carLocalX : roadCenter(carZ) + laneOffset;
-      const carY = campingStage ? campingGroundY+(postAlienDriving?campingWalkingHeight(carLocalX,carLocalZ):0) : roadHeightAt(carZ) - 0.18;
+      const carY = campingStage ? campingGroundY+(postAlienRoutePoint?.vehicleY??(postAlienDriving?campingWalkingHeight(carLocalX,carLocalZ):0)) : roadHeightAt(carZ) - 0.18;
+      const carHeading=postAlienRoutePoint?.yaw??0;
+      const carForwardX=postAlienRoutePoint?-Math.sin(carHeading):0;
+      const carForwardZ=postAlienRoutePoint?-Math.cos(carHeading):-1;
       const activeRoadHeight = carY + 0.18;
-      gl.uniform3f(headlightLocation, carX, carY + 0.48, carZ - 2.08);
+      gl.uniform3f(headlightLocation, carX+carForwardX*2.08, carY + 0.48, carZ+carForwardZ*2.08);
       const campfireEnabled=campingStage&&campingCampfireLit;
       const campfireGroundForLight=campfireEnabled?campingGroundHeight(campingCampfireX,campingCampfireZ):0;
       const campfireFlicker=campfireEnabled?1.28+Math.sin(now*0.014)*0.17+Math.sin(now*0.027+0.8)*0.085:0;
@@ -18675,13 +18722,14 @@ export function Route40LowPolyOpening() {
         ];
         fov=mix(fov,68*Math.PI/180,boardingProgress);
       }else if(postAlienPhase==="drive"||postAlienPhase==="fade"||postAlienPhase==="title"){
-        const roadZ=-campingProgress;
-        const roadSlope=(postAlienEscapeRoadCenter(roadZ+.35)-postAlienEscapeRoadCenter(roadZ-.35))/.7;
-        const roadYaw=Math.atan2(roadSlope,1);
-        const rearX=-Math.sin(roadYaw),rearZ=Math.cos(roadYaw);
-        eye=[carX+rearX*8.5,carY+4.2,carZ+rearZ*12.5];
-        target=[carX+Math.sin(roadYaw)*1.2,carY+1.05,carZ-Math.cos(roadYaw)*7.5];
-        fov=78*Math.PI/180;
+        const driverYaw=postAlienRoutePoint?.yaw??0;
+        const seatX=carX-.36*Math.cos(driverYaw)+.38*Math.sin(driverYaw);
+        const seatY=carY+1.40;
+        const seatZ=carZ+.36*Math.sin(driverYaw)+.38*Math.cos(driverYaw);
+        const forwardX=-Math.sin(driverYaw),forwardZ=-Math.cos(driverYaw);
+        eye=[seatX,seatY,seatZ];
+        target=[seatX+forwardX*24,seatY+.08,seatZ+forwardZ*24];
+        fov=73*Math.PI/180;
       }
       const projection = perspective(fov, width / height, 0.1, 520);
       const runRoll=onFootMoving?Math.sin(onFootStepPhase)*0.015*onFootRunBlend:0;
@@ -20102,11 +20150,11 @@ export function Route40LowPolyOpening() {
           gl.depthMask(true);gl.disable(gl.BLEND);
         }
       }
-      const campingLocalZ = -campingProgress;
-      const escapeRoadCenter=postAlienDriving?postAlienEscapeRoadCenter:campingPathCenter;
+      const campingLocalZ = postAlienRoutePoint?.z??-campingProgress;
+      const escapeRoadCenter=campingPathCenter;
       const campingPathSlope = (escapeRoadCenter(campingLocalZ + 0.35) - escapeRoadCenter(campingLocalZ - 0.35)) / 0.7;
       const campingHeading = campingStage ? Math.atan2(campingPathSlope, 1) : 0;
-      const carRotation=multiply(rotationY(steeringAngle + campingHeading),rotationX(uphillPitch));
+      const carRotation=multiply(rotationY(postAlienRoutePoint?postAlienRoutePoint.yaw:steeringAngle + campingHeading),rotationX(uphillPitch));
       const carModel=multiply(translation(carX,carY,carZ),carRotation);
       const aerialVisibility = 1 - smooth(5.1, 5.95, elapsed);
       const carVisibility = campingPortalDimensionActive?0:stageRef.current === "campingExit" || stageRef.current === "campingOnFoot" || stageRef.current === "campingAssembly" || stageRef.current === "campingResting" || stageRef.current === "campingCinematic" || stageRef.current === "campingAfterMeteor" ? 1 : aerialVisibility;
