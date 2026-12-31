@@ -19864,7 +19864,10 @@ export function Route40LowPolyOpening() {
           gl.disable(gl.BLEND);
         }
       }
-      if(postAlienPhase==="airEvent"&&campingAbductionUfoMesh&&campingB2AircraftMesh&&campingEscortAircraftMesh){
+      const postAlienSaucerMesh=campingAbductionUfoMesh;
+      const postAlienB2Mesh=campingB2AircraftMesh;
+      const postAlienJetMesh=campingEscortAircraftMesh;
+      if(postAlienPhase==="airEvent"&&postAlienSaucerMesh&&postAlienB2Mesh&&postAlienJetMesh){
         const airAge=Math.max(0,now-postAlienAirStartedAt);
         const formation=getPostAlienAerialFormation(postAlienAirOriginX,postAlienAirOriginZ,airAge);
         const bank=Math.sin(airAge*.0031)*.042;
@@ -19877,22 +19880,22 @@ export function Route40LowPolyOpening() {
           multiply(rotationY(formation.yaw+Math.sin(airAge*.004)*.055),scaling(2.05,1.04,2.05)),
         );
         gl.disable(gl.BLEND);gl.depthMask(true);
-        bindMesh(gl,program,campingAbductionUfoMesh,viewProjection,view,saucerModel,1);
+        bindMesh(gl,program,postAlienSaucerMesh,viewProjection,view,saucerModel,1);
         gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
-        bindMesh(gl,program,campingAbductionUfoMesh,viewProjection,view,
+        bindMesh(gl,program,postAlienSaucerMesh,viewProjection,view,
           multiply(saucerModel,scaling(1.035,1.045,1.035)),.22+.08*Math.sin(airAge*.019));
         gl.depthMask(true);gl.disable(gl.BLEND);
         // Cinco B-2 vuelan en escalón detrás del platillo, respetando la silueta del bombardero original.
         formation.b2.forEach((position,index)=>{
           const roll=bank*(index%2===0?1:-1)*(1+index*.07);
           const model=multiply(aircraftModel(position,roll),scaling(1,1,1.44));
-          bindMesh(gl,program,campingB2AircraftMesh,viewProjection,view,model,1);
+          bindMesh(gl,program,postAlienB2Mesh,viewProjection,view,model,1);
         });
         // Tres cazas de escolta mantienen una formación más cerrada y ligeramente más baja.
         formation.jets.forEach((position,index)=>{
           const roll=bank*(index===1?-.35:index===0?1.4:-1.4);
           const model=multiply(aircraftModel(position,roll),scaling(.86,.86,.92));
-          bindMesh(gl,program,campingEscortAircraftMesh,viewProjection,view,model,1);
+          bindMesh(gl,program,postAlienJetMesh,viewProjection,view,model,1);
         });
         const aircraftAudio=engineAudioRef.current,flyoverAudio=supersonicCraftAudioRef.current;
         if(aircraftAudio){
