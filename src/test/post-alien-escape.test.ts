@@ -39,12 +39,14 @@ describe("Patagonia post-alien escape sequence", () => {
     }
   });
 
-  it("joins the existing road continuously and bends progressively outward", () => {
+  it("joins the original road at the parking exit and meets the existing bridge", () => {
     const start = getPostAlienRoadCenter(-68, 4.25);
-    const justPastJoin = getPostAlienRoadCenter(-68.01, 4.25);
+    const join = getPostAlienRoadCenter(-68.01, 4.25);
+    const bridge = getPostAlienRoadCenter(-134, 4.25);
     const far = getPostAlienRoadCenter(-240, 4.25);
     expect(start).toBeCloseTo(4.25, 6);
-    expect(Math.abs(justPastJoin - start)).toBeLessThan(0.02);
-    expect(far).toBeGreaterThan(start + 12);
+    expect(Math.abs(join - start)).toBeLessThan(0.02);
+    expect(bridge).toBeCloseTo(32, 6);
+    expect(far).toBeGreaterThan(bridge + 12);
   });
 });
