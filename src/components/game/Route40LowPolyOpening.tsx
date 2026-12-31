@@ -16094,7 +16094,7 @@ export function Route40LowPolyOpening() {
         nitroCooldownUntil = nitroVisualFadeStartedAt + NITRO_COOLDOWN_MS;
         nitroStartedAt = 0;
       }
-      const nitroStage = (stageRef.current === "driving" && elapsed >= DURATION) || stageRef.current === "climbing";
+      const nitroStage = ((stageRef.current === "driving" && elapsed >= DURATION) || stageRef.current === "climbing" || postAlienPhase==="drive");
       let nitroPulse = nitroStage ? getNitroPulse(now) : 0;
       let nitroVisualPulse = nitroStage ? getNitroVisualPulse(now) : 0;
       // La curva de activación original (260 ms) se conserva; solo aumenta el pico de velocidad x2.6.
@@ -17634,6 +17634,7 @@ export function Route40LowPolyOpening() {
         }
         if(postAlienPhase==="boarding"&&now-postAlienBoardingStartedAt>=POST_ALIEN_BOARDING_DURATION_MS){
           postAlienPhase="drive";postAlienDriveStartedAt=now;postAlienDriveStartProgress=campingProgress;
+          nitroStartedAt=now;nitroCooldownUntil=0;nitroVisualFadeStartedAt=0;nitroBurstStartedAt=now;
           try{
             const audio=ensureEngineAudio();
             audio.setThrottle(1.18);audio.setRoadSpeed(1.75);
@@ -17646,6 +17647,7 @@ export function Route40LowPolyOpening() {
           try{engineAudioRef.current?.setThrottle(mix(1.12,1.22,driveProgress));engineAudioRef.current?.setRoadSpeed(1.25+driveProgress*.75);}catch{}
           if(driveProgress>=1){
             postAlienPhase="fade";postAlienFadeStartedAt=now;
+            nitroVisualFadeStartedAt=now;nitroCooldownUntil=now+NITRO_COOLDOWN_MS;nitroStartedAt=0;
             try{engineAudioRef.current?.setThrottle(.28);engineAudioRef.current?.setRoadSpeed(.55);}catch{}
           }
         }
@@ -21085,8 +21087,9 @@ export function Route40LowPolyOpening() {
           engineAudioRef.current.setRoadSpeed(0);
         }else if(postAlienVehicleAudio){
           const fadeProgress=postAlienPhase==="fade"?getPostAlienPhaseProgress(postAlienFadeStartedAt,now,POST_ALIEN_FADE_DURATION_MS):0;
-          const throttle=postAlienPhase==="drive"?Math.min(1.22,1.12+fadeProgress*.1):.28*(1-fadeProgress);
-          const roadSpeed=postAlienPhase==="drive"?Math.min(2,driveSpeed/5.4):.55*(1-fadeProgress);
+          const throttle=postAlienPhase==="drive"?Math.min(1.22,1.10+nitroPulse*.12):.28*(1-fadeProgress);
+          const boostedRoadSpeed=driveSpeed*(1+nitroPulse*.6);
+          const roadSpeed=postAlienPhase==="drive"?Math.min(2,boostedRoadSpeed/5.4):.55*(1-fadeProgress);
           engineAudioRef.current.setThrottle(throttle);
           engineAudioRef.current.setRoadSpeed(roadSpeed);
         }else if ((stageRef.current === "driving" || stageRef.current === "climbing" || stageRef.current === "escape" || stageRef.current === "campingArrival") &&
