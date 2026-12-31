@@ -8432,12 +8432,12 @@ function buildPostAlienDriverDoor() {
   const paint = hex("#263640"), paintLight = hex("#657680");
   const glass = hex("#192a35"), glassEdge = hex("#82929a");
   const black = hex("#10171c"), chrome = hex("#9aa6aa");
-  door.quad([.91,.40,-.99],[.91,.40,.58],[.91,.91,.60],[.91,.91,-.98],paint);
-  door.quad([.91,.93,-.88],[.91,.93,-.13],[.78,1.30,-.19],[.78,1.30,-.70],glass);
-  door.beam([.91,.92,-.91],[.91,.92,.56],.025,paintLight);
-  door.beam([.91,.42,-.94],[.91,.42,.55],.026,black);
-  door.box([.945,.79,.19],[.075,.075,.23],black,chrome);
-  door.beam([.92,.98,-.86],[.79,1.29,-.69],.035,glassEdge);
+  door.quad([-.94,.40,-.99],[-.94,.40,.58],[-.94,.91,.60],[-.94,.91,-.98],paint);
+  door.quad([-.94,.93,-.88],[-.94,.93,-.13],[-.80,1.30,-.19],[-.80,1.30,-.70],glass);
+  door.beam([-.94,.92,-.91],[-.94,.92,.56],.025,paintLight);
+  door.beam([-.94,.42,-.94],[-.94,.42,.55],.026,black);
+  door.box([-.975,.79,.19],[.075,.075,.23],black,chrome);
+  door.beam([-.95,.98,-.86],[-.81,1.29,-.69],.035,glassEdge);
   return door;
 }
 function buildRefuelHose() {
@@ -18696,7 +18696,7 @@ export function Route40LowPolyOpening() {
       };
       const jeffWeaponFrame=jeffSG553FrameRef.current;
       const weaponOwned=jeffWeaponCollected||jeffWeaponOwnedRef.current;
-      jeffWeaponFrame.active=isJeffWeaponGameplayStage()&&(
+      jeffWeaponFrame.active=postAlienPhase==="idle"&&isJeffWeaponGameplayStage()&&(
         weaponOwned||
         (labSecuritySequenceRef.current==="aftermath"&&campingBasementEntered)
       );
@@ -19085,7 +19085,7 @@ export function Route40LowPolyOpening() {
           bindMesh(gl,program,campingApproachMesh,viewProjection,view,campingModel);
           gl.uniform4f(basementTerrainCutoutLocation,0,0,0,0);
         }
-        if(postAlienEscapeRoadMesh){
+        if(postAlienEscapeRoadMesh&&postAlienPhase!=="idle"){
           gl.disable(gl.BLEND);gl.depthMask(true);
           bindMesh(gl,program,postAlienEscapeRoadMesh,viewProjection,view,translation(campingOriginX,campingGroundY,campingOriginZ));
         }
@@ -20211,8 +20211,8 @@ export function Route40LowPolyOpening() {
       if(postAlienDriverDoorMesh&&postAlienPhase==="boarding"){
         const boardingAge=now-postAlienBoardingStartedAt;
         const doorProgress=smooth(110,470,boardingAge)*(1-smooth(1030,1340,boardingAge));
-        const hinge=translation(.91,.92,-.99);
-        const doorTransform=multiply(hinge,multiply(rotationY(1.08*doorProgress),translation(-.91,-.92,.99)));
+        const hinge=translation(-.94,.92,-.99);
+        const doorTransform=multiply(hinge,multiply(rotationY(-1.08*doorProgress),translation(.94,-.92,.99)));
         bindMesh(gl,program,postAlienDriverDoorMesh,viewProjection,view,multiply(carModel,doorTransform));
       }
       if (campingStage && campingTrunkOpenedAt > 0 && campingTrunkLidMesh) {
@@ -21067,9 +21067,16 @@ export function Route40LowPolyOpening() {
       }
 
       if (engineAudioRef.current) {
-        const vehicleAudioStage = ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(stageRef.current);
+        const postAlienVehicleAudio=postAlienPhase==="drive"||postAlienPhase==="fade";
+        const vehicleAudioStage = ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(stageRef.current)||postAlienVehicleAudio;
         engineAudioRef.current.setRoadWind(vehicleAudioStage ? driveSpeed / 5.4 : 0);
-        if ((stageRef.current === "driving" || stageRef.current === "climbing" || stageRef.current === "escape" || stageRef.current === "campingArrival") &&
+        if(postAlienVehicleAudio){
+          const fadeProgress=postAlienPhase==="fade"?getPostAlienPhaseProgress(postAlienFadeStartedAt,now,POST_ALIEN_FADE_DURATION_MS):0;
+          const throttle=postAlienPhase==="drive"?Math.min(1.22,1.12+fadeProgress*.1):.28*(1-fadeProgress);
+          const roadSpeed=postAlienPhase==="drive"?Math.min(2,driveSpeed/5.4):.55*(1-fadeProgress);
+          engineAudioRef.current.setThrottle(throttle);
+          engineAudioRef.current.setRoadSpeed(roadSpeed);
+        }else if ((stageRef.current === "driving" || stageRef.current === "climbing" || stageRef.current === "escape" || stageRef.current === "campingArrival") &&
           (stageRef.current === "climbing" || stageRef.current === "escape" || stageRef.current === "campingArrival" || elapsed >= DURATION)) {
           const brakingInput = keys.has("s") || mobileDriveBrakeRef.current;
           const accelerating = (keys.has("w") || mobileDriveThrottleRef.current) && !brakingInput;
