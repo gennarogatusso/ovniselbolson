@@ -8436,6 +8436,16 @@ function buildCarExterior() {
   }
   return car;
 }
+function buildPostAlienDriverDoorOpening() {
+  const opening=new MeshBuilder();
+  const cavity=hex("#10191e"),inner=hex("#1a252b"),trim=hex("#66767d");
+  // Oscurece el hueco mientras la puerta exterior gira, ocultando la chapa del modelo base.
+  opening.quad([-.925,.41,-.98],[-.925,.41,.57],[-.925,.91,.57],[-.925,.91,-.98],cavity);
+  opening.quad([-.936,.87,-.93],[-.936,.87,.52],[-.936,.94,.52],[-.936,.94,-.93],trim);
+  opening.quad([-.936,.41,-.98],[-.936,.41,-.88],[-.936,.91,-.88],[-.936,.91,-.98],inner);
+  opening.quad([-.936,.41,.47],[-.936,.41,.57],[-.936,.91,.57],[-.936,.91,.47],inner);
+  return opening;
+}
 function buildPostAlienDriverDoor() {
   const door = new MeshBuilder();
   const paint = hex("#263640"), paintLight = hex("#657680");
@@ -14103,7 +14113,7 @@ export function Route40LowPolyOpening() {
     let windshieldCracksMesh: Mesh | null = null;
     let windLeafMeshes: Mesh[] = [];
     let campingApproachMesh: Mesh | null = null;
-    let postAlienEscapeRoadMesh:Mesh|null=null,postAlienDriverDoorMesh:Mesh|null=null;
+    let postAlienEscapeRoadMesh:Mesh|null=null,postAlienDriverDoorMesh:Mesh|null=null,postAlienDriverDoorOpeningMesh:Mesh|null=null;
     let campingCabinTrailMesh: Mesh | null = null;
     let campingCabinMesh: Mesh | null = null;
     let campingCabinDoorMesh: Mesh | null = null;
@@ -16234,9 +16244,10 @@ export function Route40LowPolyOpening() {
             try{
               postAlienEscapeRoadMesh=createMesh(gl,buildPostAlienEscapeRoad());
               postAlienDriverDoorMesh=createMesh(gl,buildPostAlienDriverDoor());
+              postAlienDriverDoorOpeningMesh=createMesh(gl,buildPostAlienDriverDoorOpening());
             }catch(postAlienMeshError){
               console.warn("No se pudieron preparar algunas mallas de la secuencia de escape; se conserva el camping.",postAlienMeshError);
-              postAlienEscapeRoadMesh=null;postAlienDriverDoorMesh=null;
+              postAlienEscapeRoadMesh=null;postAlienDriverDoorMesh=null;postAlienDriverDoorOpeningMesh=null;
             }
             campingBasementAnchor=findCampingBasementAnchor(campingObstacles);
             campingBasementBaseGround=campingGroundHeight(campingBasementAnchor.x,campingBasementAnchor.z);
@@ -20222,12 +20233,17 @@ export function Route40LowPolyOpening() {
         const exteriorFinish = stageRef.current === "campingOnFoot" || stageRef.current === "campingAfterMeteor" ? 1 : 0;
         bindMesh(gl, program, carMesh, viewProjection, view, carModel, 1, exteriorFinish);
       }
-      if(postAlienDriverDoorMesh&&postAlienPhase==="boarding"){
+      if(postAlienPhase==="boarding"){
         const boardingAge=now-postAlienBoardingStartedAt;
         const doorProgress=smooth(110,470,boardingAge)*(1-smooth(1030,1340,boardingAge));
-        const hinge=translation(-.94,.92,-.99);
-        const doorTransform=multiply(hinge,multiply(rotationY(-1.08*doorProgress),translation(.94,-.92,.99)));
-        bindMesh(gl,program,postAlienDriverDoorMesh,viewProjection,view,multiply(carModel,doorTransform));
+        if(postAlienDriverDoorOpeningMesh&&doorProgress>.04){
+          bindMesh(gl,program,postAlienDriverDoorOpeningMesh,viewProjection,view,carModel);
+        }
+        if(postAlienDriverDoorMesh){
+          const hinge=translation(-.94,.92,-.99);
+          const doorTransform=multiply(hinge,multiply(rotationY(-1.08*doorProgress),translation(.94,-.92,.99)));
+          bindMesh(gl,program,postAlienDriverDoorMesh,viewProjection,view,multiply(carModel,doorTransform));
+        }
       }
       if (campingStage && campingTrunkOpenedAt > 0 && campingTrunkLidMesh) {
         const trunkProgress = smooth(0, 900, now - campingTrunkOpenedAt);
@@ -21816,6 +21832,7 @@ export function Route40LowPolyOpening() {
       if (campingApproachMesh) gl.deleteBuffer(campingApproachMesh.buffer);
        if(postAlienEscapeRoadMesh)gl.deleteBuffer(postAlienEscapeRoadMesh.buffer);
        if(postAlienDriverDoorMesh)gl.deleteBuffer(postAlienDriverDoorMesh.buffer);
+       if(postAlienDriverDoorOpeningMesh)gl.deleteBuffer(postAlienDriverDoorOpeningMesh.buffer);
       if (campingCabinTrailMesh) gl.deleteBuffer(campingCabinTrailMesh.buffer);
       if (campingCabinMesh) gl.deleteBuffer(campingCabinMesh.buffer);
       if (campingCabinDoorMesh) gl.deleteBuffer(campingCabinDoorMesh.buffer);
