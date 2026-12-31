@@ -21077,9 +21077,13 @@ export function Route40LowPolyOpening() {
 
       if (engineAudioRef.current) {
         const postAlienVehicleAudio=postAlienPhase==="drive"||postAlienPhase==="fade";
+        const postAlienAirAudio=postAlienPhase==="airEvent";
         const vehicleAudioStage = ["driving", "climbing", "signalEncounter", "signalAim", "escape"].includes(stageRef.current)||postAlienVehicleAudio;
-        engineAudioRef.current.setRoadWind(vehicleAudioStage ? driveSpeed / 5.4 : 0);
-        if(postAlienVehicleAudio){
+        engineAudioRef.current.setRoadWind(postAlienAirAudio?.72:vehicleAudioStage ? driveSpeed / 5.4 : 0);
+        if(postAlienAirAudio){
+          engineAudioRef.current.setThrottle(0);
+          engineAudioRef.current.setRoadSpeed(0);
+        }else if(postAlienVehicleAudio){
           const fadeProgress=postAlienPhase==="fade"?getPostAlienPhaseProgress(postAlienFadeStartedAt,now,POST_ALIEN_FADE_DURATION_MS):0;
           const throttle=postAlienPhase==="drive"?Math.min(1.22,1.12+fadeProgress*.1):.28*(1-fadeProgress);
           const roadSpeed=postAlienPhase==="drive"?Math.min(2,driveSpeed/5.4):.55*(1-fadeProgress);
